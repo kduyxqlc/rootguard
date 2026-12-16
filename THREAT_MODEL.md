@@ -1,0 +1,51 @@
+# Mô hình mối đe dọa (Threat model)
+
+Tài liệu này nói rõ Root Guard **bảo vệ được gì** và **không bảo vệ được gì**, để người dùng không tin nhầm
+và người đóng góp biết nên tập trung vào đâu.
+
+> **Ghi chú về nguồn gốc.** Ý tưởng, yêu cầu và toàn bộ việc thử nghiệm trên máy thật do
+> [kduyxqlc](https://github.com/kduyxqlc) thực hiện. Phần lớn mã nguồn và tài liệu (kể cả tài liệu này)
+> được viết với sự hỗ trợ của **Claude**, trợ lý AI của Anthropic. Mô hình này **chưa được chuyên gia bảo mật
+> độc lập kiểm tra** và có thể còn sai sót, kể cả sai sót về an ninh. Rất mong được soát lỗi: hãy mở Issue.
+
+## Tài sản cần bảo vệ
+
+1. **Superkey của APatch** – ai có nó là có toàn quyền nhân (nạp/gỡ KPM, cấp root).
+2. **Quyền root** – danh sách app được cấp su, và su từ Termux/adb shell.
+3. **Tính toàn vẹn khi khởi động** – phân vùng boot/vbmeta/dtbo/recovery, thư mục `/data/adb/ap` (KPM, `apd`, busybox, kptools), script chạy sớm.
+4. **Chính Root Guard** – KPM, module và cấu hình cổng PIN, để kẻ tấn công không tắt được lớp bảo vệ.
+
+## Kẻ tấn công trong phạm vi
+
+| Kẻ tấn công | Khả năng | Lớp chống |
+|---|---|---|
+| **A1. App độc không có root** | Chạy như app thường, có thể khai thác lỗi để giả danh UID khác | Chặn đổi sang UID app APatch ngoài zygote/installd; chặn ptrace / `/proc/pid/mem` / `process_vm_*` vào zygote và app APatch; chặn tự chuyển ngữ cảnh SELinux sang zygote/init |
+| **A2. Module/KPM độc** người dùng lỡ cài | Chạy script root lúc khởi động | Quét trước khi cài, cách ly module mới/đổi mã; khoá ghi `kpm/`, `apd`, phân vùng boot ngoài cửa sổ bảo trì; chặn `init_module`/`finit_module` từ miền lạ |
+| **A3. Người cầm máy đang mở khoá** (người thân, mượn máy) dùng Termux/adb | Gõ `su` | **Cổng root bằng PIN** cho Termux và uid 2000; tự đóng sau thời hạn và khi khởi động lại |
+| **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch |
+
+## Ngoài phạm vi (KHÔNG chống được)
+
+- **Kẻ có bootloader đã mở khoá và cầm máy vật lý**: có thể `fastboot boot` một ảnh tuỳ ý, bỏ qua toàn bộ KPM.
+  Khi đó chỉ còn **mã hoá /data** và **mật khẩu màn hình khoá** giữ dữ liệu. Hãy đặt mật khẩu mạnh.
+- **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
+- **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
+- **Tiến trình root đã chạy trước khi RootGuardK được nạp** (KPM nạp ở giai đoạn post-fs-data).
+- **Phần mềm quản lý thiết bị của bên thứ ba, attestation, trạng thái khoá bootloader** – dự án không làm giả hay vượt các cơ chế này.
+
+## Điểm yếu đã biết
+
+1. **Mã băm PIN là POSIX `cksum` (CRC32)** – không phải băm mật mã. Nếu đọc được tệp `sugate`, PIN ngắn dò ra được.
+   Đang bù bằng khoá thư mục và giới hạn 5 lần sai / 5 phút. → cần băm có salt, lặp nhiều vòng.
+2. **App mới được cấp root chỉ bị phát hiện ở lần `rguard check`** (sau khởi động), không tức thì.
+3. **Không giới hạn số lần thử superkey** qua supercall.
+4. **Nhật ký sự kiện có thể bị tiến trình root xoá/sửa** mà không để lại dấu.
+5. **Offset cấu trúc nhân** chỉ được kiểm tra trên kernel 4.19 (NX659J); máy khác có thể sai.
+6. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
+
+Lộ trình xử lý: xem các Issue có nhãn `security`.
+
+## Báo lỗi bảo mật
+
+Lỗi cho phép vượt lớp bảo vệ: xin báo riêng qua
+[Security advisories](https://github.com/kduyxqlc/rootguard/security/advisories/new) thay vì Issue công khai.

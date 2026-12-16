@@ -51,11 +51,22 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 
 ## Mô hình bảo mật
 
+Chi tiết: [THREAT_MODEL.md](THREAT_MODEL.md).
+
+
 Mã nguồn công khai không làm yếu bảo vệ: bí mật nằm ở **superkey của APatch** và **mã PIN** (chỉ lưu dạng băm `cksum`
 trong thư mục được khoá), không nằm ở mã. Lưu ý mã băm `cksum` không phải băm mật mã – PIN ngắn có thể bị dò nếu kẻ tấn công
 đọc được file; lớp khoá thư mục và giới hạn 5 lần sai/5 phút là để bù lại. Đóng góp cải thiện điểm này rất được hoan nghênh.
 
 Không hỗ trợ: giả mạo trạng thái khoá bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
+
+## Nguồn gốc và ghi công
+
+* **Ý tưởng, yêu cầu, thử nghiệm trên máy thật:** [kduyxqlc](https://github.com/kduyxqlc).
+* **Viết mã và tài liệu:** phần lớn được viết với sự hỗ trợ của **Claude** (trợ lý AI của Anthropic), theo yêu cầu
+  và kết quả thử nghiệm của tác giả.
+* Dự án **chưa được chuyên gia bảo mật độc lập kiểm tra** và có thể còn sai sót. Xem [THREAT_MODEL.md](THREAT_MODEL.md)
+  để biết dự án bảo vệ được gì, không bảo vệ được gì và các điểm yếu đã biết.
 
 ## Đóng góp
 
@@ -75,3 +86,5 @@ impersonation, ptrace/memory writes to zygote and the manager, writes to KernelP
 maintenance window, foreign kernel modules, and gates `su` for Termux/adb shell behind a PIN; plus companion modules for
 module scanning, self-tests and a real-status boot splash. Developed on a Red Magic 5G (kernel 4.19). Messages and docs are
 mainly in Vietnamese; contributions and testing on other devices are welcome. GPL-3.0.
+
+Ideas, requirements and on-device testing by kduyxqlc; most code and docs were written with the help of Claude (Anthropic's AI assistant). Not independently audited — see THREAT_MODEL.md for scope and known weaknesses.
