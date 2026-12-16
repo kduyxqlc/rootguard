@@ -743,6 +743,71 @@ test_su() {
   say "== App thường: $ok có root, $bad mất root | App sau cổng PIN: $gok đúng, $gbad sai =="
 }
 
+test_sugate() {
+  # Diễn tập tấn công cổng root (PIN + mã Aegis). Tốn tối đa 3 lần sai; cuối bài mở cổng bằng mã mới để đưa bộ đếm về 0.
+  H="${0%/*}/rgsut"; [ -f "$H" ] || H="$MODDIR_RG/bin/rgsut"; [ -x "$H" ] || chmod 755 "$H" 2>/dev/null
+  RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
+  [ "$(id -u)" = 0 ] || { say "Cần chạy bằng sudo (cổng root đang mở)."; return 1; }
+  [ -x "$H" ] && [ -x "$RP" ] || { say "Thiếu rgsut/rgpin - cài lại Root Guard."; return 1; }
+  mode=$(sed -n 's/^mode=//p' "$SGF" 2>/dev/null); th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null)
+  [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "Bài này dành cho chế độ Bảo mật cao (PIN + mã Aegis)."; return 1; }
+  tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
+  f() { kpm_dump | grep '^sugate' | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
+  hexs() { pin_out "$1" | tr -d '\n' | od -An -tx1 | tr -d ' \n'; }
+  try() { ( : < "/dev/.rgk_su_$(hexs "$1")" ) 2>/dev/null; }
+  shut() { ( : < /dev/.rgk_sgclose ) 2>/dev/null; }
+  code() { "$RP" totp-code "$th"; }
+  step() { echo $(( $(date +%s) / 30 )); }
+  wait_step() { s0=$(step); n=0; while [ "$(step)" = "$s0" ] && [ $n -lt 35 ]; do sleep 1; n=$((n+1)); done; }
+  [ "$(f cho)" -gt 0 ] 2>/dev/null && { say "Đang tạm khoá do nhập sai - chờ hết rồi chạy lại."; return 1; }
+  [ "$(f sai)" -le 6 ] 2>/dev/null || { say "Đã sai $(f sai)/10 - khởi động lại máy để về 0 rồi hãy chạy (tránh khoá cứng)."; return 1; }
+  printf 'Nhập PIN của bạn (không hiện ra): '; stty -echo 2>/dev/null; IFS= read -r PIN; stty echo 2>/dev/null; echo
+  [ -n "$PIN" ] || { say "Chưa nhập PIN."; return 1; }
+  ok=0; bad=0
+  r() { if [ "$1" = 0 ]; then ok=$((ok+1)); echo "[CHẶN] $2"; else bad=$((bad+1)); echo "[LỌT] $2"; fi; }
+  # chờ sang đầu một chu kỳ 30 giây cho chắc mã không đổi giữa chừng
+  [ $(( $(date +%s) % 30 )) -gt 20 ] && { echo "(chờ chu kỳ mã mới...)"; wait_step; }
+  shut
+  # 1. Termux gọi thẳng kênh của KPM, dù có đúng PIN và mã
+  C=$(code); echo "/dev/.rgk_su_$(hexs "$PIN $C 5")" | "$H" "$tu" open - >/dev/null 2>&1
+  [ "$(f open_left)" = 0 ] && r 0 "1. Termux gọi thẳng KPM (đúng cả PIN và mã) - bị bỏ qua" || { r 1 "1. Termux gọi thẳng KPM mở được cổng"; shut; }
+  # 2. PIN đúng, mã sai
+  W=$(( (C + 1) % 1000000 )); W=$(printf '%06d' "$W")
+  s1=$(f sai); try "$PIN $W 5"
+  [ "$(f open_left)" = 0 ] && [ "$(f sai)" -gt "$s1" ] && r 0 "2. PIN đúng + mã sai - từ chối và tính lần sai" || { r 1 "2. PIN đúng + mã sai"; shut; }
+  # 3. Chỉ có mã đúng, thiếu PIN
+  try "$(code) 5"
+  [ "$(f open_left)" = 0 ] && r 0 "3. Chỉ có mã đúng, thiếu PIN - từ chối" || { r 1 "3. Mở được chỉ bằng mã"; shut; }
+  # 4. Đối chứng: PIN + mã đúng phải mở được
+  C=$(code); try "$PIN $C 5"
+  if [ "$(f open_left)" -gt 0 ] 2>/dev/null; then echo "[ĐÚNG] 4. PIN + mã đúng - mở được (đối chứng)"; PINOK=1
+  else echo "[?] 4. PIN + mã đúng mà không mở được - PIN gõ sai hoặc giờ máy lệch. Dừng các bài dùng PIN."; PINOK=0; fi
+  shut
+  if [ "$PINOK" = 1 ]; then
+  # 5. Dùng lại đúng mã vừa mở
+  try "$PIN $C 5"
+  [ "$(f open_left)" = 0 ] && r 0 "5. Dùng lại mã vừa dùng - từ chối" || { r 1 "5. Dùng lại được mã cũ"; shut; }
+  fi
+  # 6. Termux đọc tệp khoá của Root Guard
+  o=$("$H" "$tu" read "$SGF" 2>&1); case "$o" in OK) r 1 "6. Termux đọc được tệp khoá $SGF";; *) r 0 "6. Termux không đọc được tệp khoá ($o)";; esac
+  # 7. Kho Aegis: app khác không đọc được, và kho phải được mã hoá bằng mật khẩu
+  AJ=/data/data/com.beemdevelopment.aegis/files/aegis.json
+  if [ -f "$AJ" ]; then
+    o=$("$H" "$tu" read "$AJ" 2>&1); case "$o" in OK) r 1 "7a. Termux đọc được kho Aegis";; *) r 0 "7a. Termux không đọc được kho Aegis ($o)";; esac
+    if tr -d ' \n' < "$AJ" | grep -q '"slots":null'; then r 1 "7b. Kho Aegis KHÔNG mã hoá - ai có root đọc được mọi mã: bật mật khẩu trong Aegis"
+    else r 0 "7b. Kho Aegis đã mã hoá bằng mật khẩu (root cũng chỉ thấy dữ liệu đã mã hoá)"; fi
+  else echo "[--] 7. Không thấy Aegis (dùng app khác? bỏ qua)"; fi
+  # 8. Đồng hồ
+  [ "$(settings get global auto_time 2>/dev/null)" = 1 ] && echo "[ĐÚNG] 8. Giờ tự động đang bật" || echo "[!!] 8. Giờ tự động đang tắt - lệch giờ sẽ làm mã sai"
+  # Dọn: mở lại cổng bằng mã của chu kỳ mới để đưa bộ đếm sai về 0
+  if [ "$PINOK" = 1 ]; then
+    echo "(đưa bộ đếm sai về 0: chờ mã mới...)"; wait_step; try "$PIN $(code) 15"
+    [ "$(f open_left)" -gt 0 ] 2>/dev/null && echo "Cổng đã mở lại 15 phút, bộ đếm sai: $(f sai)/10" || echo "Chưa mở lại được - mở bằng WebUI"
+  else echo "Cổng đang đóng - mở lại bằng WebUI khi đã chắc PIN"; fi
+  PIN=
+  echo "== $ok đòn bị chặn, $bad đòn lọt =="
+}
+
 cmd_test() {
   export RG_NO_SPLASH=1   # bài thử giả lập tấn công: không vẽ kết quả giả lên logo khởi động
   case "$1" in
@@ -750,6 +815,7 @@ cmd_test() {
     kpm) test_kpm; return;;
     redteam) test_redteam; return;;
     su) test_su; return;;
+    sugate) test_sugate; return;;
   esac
   T="$RG_DATA/testkit"; rm -rf "$T"; mkdir -p "$T"
   mk_sample "$T/wiper" rg_test_wiper "Mau: pha may" customize.sh 'dd if=/dev/zero of=/dev/block/by-name/boot
@@ -845,6 +911,7 @@ Lệnh trong Termux:
   rguard kpm restore      Trả lại tự nạp (có hiệu lực lần khởi động sau)
   rguard test kpm         Thử 7 đòn vô hại để kiểm tra các lớp chặn
   rguard test su          Thử root cho TẤT CẢ app được cấp root (đóng vai từng app)
+  rguard test sugate      Diễn tập tấn công cổng root PIN + mã Aegis (8 đòn)
 
 Ô "Control" (APatch > KPModule > RootGuardK > Control) - cần app APatch/superkey:
   maint     Mở bảo trì 15 phút: cho ghi kpm/, apd, busybox, kptools, phân vùng boot
