@@ -455,6 +455,16 @@ cmd_bl() {
 
 # ---------- cổng root có mật khẩu (thực thi trong RootGuardK) ----------
 SGF="$ADB/ap/kpm/RootGuardK/sugate"
+# Lấy bí mật cho WebUI dưới dạng hex (RG_SECRET_HEX, hoặc RG_SECRET / stdin rồi đổi sang hex) -> biến SX
+secret_hex() {
+  SX=${RG_SECRET_HEX-}; unset RG_SECRET_HEX
+  case "$SX" in *[!0-9a-f]*) SX=;; esac
+  if [ -z "$SX" ]; then
+    s_=${RG_SECRET-}; unset RG_SECRET; [ -n "$s_" ] || IFS= read -r s_
+    [ -n "$s_" ] && SX=$(pin_out "$s_" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); s_=
+  fi
+  [ -n "$SX" ]
+}
 # In PIN ra đường ống bằng lệnh DỰNG SẴN của shell (không tạo tiến trình mới, PIN không lộ trong /proc/*/cmdline):
 # mksh của Android có print; dash/ash (sh của Termux, busybox) có printf dựng sẵn.
 pin_out() {
@@ -527,10 +537,14 @@ uids=${tu:+$tu,}2000"
     unlock)
       # Dùng cho WebUI (chạy dưới quyền root). Bí mật lấy từ biến môi trường RG_SECRET hoặc stdin,
       # không bao giờ từ tham số dòng lệnh. Gửi tới RootGuardK qua đường /dev/.rgk_su_<hex>.
-      sec=${RG_SECRET-}; unset RG_SECRET
-      [ -n "$sec" ] || IFS= read -r sec
-      [ -n "$sec" ] || { say "Thiếu mã."; return 1; }
-      hx=$(pin_out "$sec" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); sec=
+      hx=${RG_SECRET_HEX-}; unset RG_SECRET_HEX
+      case "$hx" in *[!0-9a-f]*) hx=;; esac
+      if [ -z "$hx" ]; then
+        sec=${RG_SECRET-}; unset RG_SECRET
+        [ -n "$sec" ] || IFS= read -r sec
+        [ -n "$sec" ] || { say "Thiếu mã."; return 1; }
+        hx=$(pin_out "$sec" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); sec=
+      fi
       ( : < "/dev/.rgk_su_$hx" ) 2>/dev/null; hx=
       cmd_sugate result;;
     result)
@@ -541,11 +555,12 @@ uids=${tu:+$tu,}2000"
     # ----- các lệnh cho WebUI: in kết quả gọn, bí mật chỉ nhận qua biến RG_SECRET hoặc stdin -----
     info) d=$(kpm_dump); echo "$d" | grep -E '^(sugate|lock) '; echo "pref $(cat "$RG_DATA/mode_pref" 2>/dev/null || echo simple)";;
     setpin)
-      sec=${RG_SECRET-}; unset RG_SECRET; [ -n "$sec" ] || IFS= read -r sec
-      case "$sec" in *' '*|'') echo "LOI PIN không hợp lệ"; return 1;; esac
-      [ ${#sec} -ge 6 ] && [ ${#sec} -le 64 ] || { echo "LOI PIN cần 6-64 ký tự"; return 1; }
+      secret_hex || { echo "LOI Thiếu PIN"; return 1; }
+      n=$(( ${#SX} / 2 ))
+      echo "$SX" | sed 's/../& /g' | grep -qwE '20|09|0a|0d' && { SX=; echo "LOI PIN không được có dấu cách"; return 1; }
+      [ $n -ge 6 ] && [ $n -le 64 ] || { SX=; echo "LOI PIN cần 6-64 ký tự"; return 1; }
       RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
-      line=$(pin_out "$sec" | "$RP" hash) || line=""; sec=
+      line=$(echo "$SX" | "$RP" hash -x) || line=""; SX=
       case "$line" in pin2=*) ;; *) echo "LOI rgpin"; return 1;; esac
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
       keep=$(grep -E '^(totp|mode|uids)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
@@ -571,10 +586,10 @@ uids=${tu:+$tu,}2000"
       if am start --user 0 -a android.intent.action.VIEW -d "$uri" >/dev/null 2>&1; then uri=; echo OK
       else uri=; echo "LOI Không tìm thấy app xác thực - dùng Sao chép khoá"; return 1; fi;;
     totp-confirm)
-      sec=${RG_SECRET-}; unset RG_SECRET; [ -n "$sec" ] || IFS= read -r sec
+      secret_hex || { echo "LOI Thiếu mã"; return 1; }
       RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
       th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null); [ -n "$th" ] || { echo "LOI chưa có khoá"; return 1; }
-      if pin_out "$sec" | "$RP" totp-check "$th"; then
+      if echo "$SX" | "$RP" totp-check "$th" -x; then SX=
         m=pin+totp; grep -qE '^pin2?=' "$SGF" || m=totp
         body=$(grep -v '^mode=' "$SGF")
         if ( printf '%s\nmode=%s\n' "$body" "$m" > "$SGF" ) 2>/dev/null; then

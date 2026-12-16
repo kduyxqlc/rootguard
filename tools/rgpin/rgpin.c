@@ -5,7 +5,8 @@
  *   rgpin totp-code <hex>                -> in mã TOTP hiện tại (kiểm thử)
  *   rgpin totp-uri <hex>                 -> in liên kết otpauth:// cho app xác thực
  *   echo MÃ | rgpin totp-check <hex>      -> mã thoát 0 nếu mã 6 số đúng (lệch tối đa ±30 giây)
- * PIN đọc từ stdin (dòng đầu), không bao giờ nhận qua tham số dòng lệnh. */
+ * PIN đọc từ stdin (dòng đầu), không bao giờ nhận qua tham số dòng lệnh.
+ * Thêm -x ở cuối lệnh: dòng stdin là chuỗi hex của PIN/mã (dùng cho WebUI, tránh dấu cách và ký tự lạ). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,10 +15,17 @@
 #include <time.h>
 #include "../../kpm/rootguardk/rg_pbkdf2.h"
 #define DEF_ITER 100000
+static int hexmode;
 static int read_pin(char* p, int cap) {
   if (!fgets(p, cap, stdin)) return -1;
   int n = (int)strlen(p);
   while (n && (p[n - 1] == '\n' || p[n - 1] == '\r')) p[--n] = 0;
+  if (hexmode) {
+    const char* q = p;
+    n = rg_unhex(&q, (unsigned char*)p, n / 2);
+    p[n] = 0;
+    if (*q) return -1;
+  }
   return n;
 }
 static void hex(const unsigned char* b, int n) { for (int i = 0; i < n; i++) printf("%02x", b[i]); }
@@ -33,6 +41,7 @@ static void b32(const unsigned char* b, int n) {
 int main(int c, char** v) {
   char pin[128];
   unsigned char salt[16], h[32], h2[32];
+  if (c > 2 && !strcmp(v[c - 1], "-x")) { hexmode = 1; c--; }
   if (c < 2) { fprintf(stderr, "dung: rgpin hash [vong] | verify DONG | totp-new | totp-code HEX\n"); return 2; }
   if (!strcmp(v[1], "totp-new")) {
     unsigned char k[20];
@@ -53,7 +62,7 @@ int main(int c, char** v) {
   if (!strcmp(v[1], "totp-check") && c > 2) {
     unsigned char k[32]; const char* p = v[2]; char in[32];
     int n = rg_unhex(&p, k, 32);
-    if (n < 10 || !fgets(in, sizeof in, stdin)) return 2;
+    if (n < 10 || read_pin(in, sizeof in) < 0) return 2;
     char* e; unsigned long code = strtoul(in, &e, 10);
     if (e - in != 6) return 1;
     rg_u64 st = (rg_u64)time(0) / 30;
