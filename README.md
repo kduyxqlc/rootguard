@@ -115,8 +115,14 @@ VNeID… (cần bảo trì, tối đa 16 app). RootGuardK chặn mọi tiến tr
 `/proc/<pid>/mem` và `process_vm_readv/writev` vào các app đó. Kiểm chứng: `rguard test protect` (mở app cần
 thử trước).
 
-**Mất Aegis / đổi máy:** mở bảo trì (`maint`), nếu cổng đang khoá thì gõ `unlock` trong Điều khiển, rồi
-WebUI › ⚙ › **Chế độ** › *Đơn giản* (chỉ PIN) – hoặc **Tạo khoá** mới và thêm lại vào Aegis.
+**Lỡ gỡ Aegis, reset máy hoặc chuyển Aegis sang điện thoại khác?** Không sao, bạn vẫn lấy lại được cổng root:
+
+* **Có file sao lưu Aegis** (nên bật *Sao lưu tự động* lên Google Drive): cài lại Aegis › **Nhập** file sao lưu ›
+  nhập mật khẩu kho. Mã Root Guard trở lại như cũ, không cần làm gì thêm.
+* **Không có sao lưu**: ô Điều khiển của APatch không cần Aegis, nên vẫn đặt lại được:
+  1. APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint` (nếu cổng đang khoá vì nhập sai thì gõ thêm `unlock`).
+  2. WebUI › ⚙ › **Tạo khoá** mới › thêm vào Aegis – hoặc tạm chọn **Chế độ** › *Đơn giản* (chỉ PIN).
+  3. Xong gõ `seal`.
 
 ## Ảnh demo
 
