@@ -455,6 +455,13 @@ cmd_bl() {
 
 # ---------- cổng root có mật khẩu (thực thi trong RootGuardK) ----------
 SGF="$ADB/ap/kpm/RootGuardK/sugate"
+# In PIN ra đường ống bằng lệnh DỰNG SẴN của shell (không tạo tiến trình mới, PIN không lộ trong /proc/*/cmdline):
+# mksh của Android có print; dash/ash (sh của Termux, busybox) có printf dựng sẵn.
+pin_out() {
+  if [ "$(command -v print 2>/dev/null)" = print ]; then print -r -- "$1"
+  elif [ "$(command -v printf 2>/dev/null)" = printf ]; then printf '%s\n' "$1"
+  else return 1; fi
+}
 cmd_sugate() {
   case "$1" in
     setup)
@@ -462,7 +469,7 @@ cmd_sugate() {
       [ -d "$ADB/ap/kpm/RootGuardK" ] || { say "RootGuardK chưa được cài tự nạp."; return 1; }
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
       uids="${2:-${tu:+$tu,}2000}"
-      printf 'Đặt mã PIN (4-16 ký tự, không dấu cách): '; stty -echo 2>/dev/null; read -r p1; stty echo 2>/dev/null; echo
+      printf 'Đặt mã PIN (6-64 ký tự, không dấu cách, nên trộn chữ và số): '; stty -echo 2>/dev/null; read -r p1; stty echo 2>/dev/null; echo
       printf 'Nhập lại: '; stty -echo 2>/dev/null; read -r p2; stty echo 2>/dev/null; echo
       [ "$p1" = "$p2" ] || { say "Hai lần nhập không khớp."; return 1; }
       case "$p1" in *' '*|'') say "PIN không hợp lệ."; return 1;; esac
@@ -470,7 +477,7 @@ cmd_sugate() {
       [ ${#p1} -le 64 ] || { say "PIN quá dài (tối đa 64)."; return 1; }
       # PIN chỉ đi qua đường ống từ lệnh dựng sẵn của shell, không nằm trong tham số dòng lệnh
       if [ -x "$RP" ]; then
-        line=$(print -r -- "$p1" 2>/dev/null | "$RP" hash) || line=""
+        line=$(pin_out "$p1" | "$RP" hash) || line=""
         case "$line" in pin2=*) ;; *) say "rgpin lỗi - không cài được."; return 1;; esac
       else
         say "Thiếu bin/rgpin - không cài được (cài lại Root Guard)."; return 1
