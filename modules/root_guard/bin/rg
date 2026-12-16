@@ -538,6 +538,42 @@ uids=${tu:+$tu,}2000"
       ol=$(echo "$l" | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'); sai=$(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p')
       if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
     close) ( : < /dev/.rgk_sgclose ) 2>/dev/null; echo DONG;;
+    # ----- các lệnh cho WebUI: in kết quả gọn, bí mật chỉ nhận qua biến RG_SECRET hoặc stdin -----
+    info) d=$(kpm_dump); echo "$d" | grep -E '^(sugate|lock) '; echo "pref $(cat "$RG_DATA/mode_pref" 2>/dev/null || echo simple)";;
+    setpin)
+      sec=${RG_SECRET-}; unset RG_SECRET; [ -n "$sec" ] || IFS= read -r sec
+      case "$sec" in *' '*|'') echo "LOI PIN không hợp lệ"; return 1;; esac
+      [ ${#sec} -ge 6 ] && [ ${#sec} -le 64 ] || { echo "LOI PIN cần 6-64 ký tự"; return 1; }
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
+      line=$(pin_out "$sec" | "$RP" hash) || line=""; sec=
+      case "$line" in pin2=*) ;; *) echo "LOI rgpin"; return 1;; esac
+      tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
+      keep=$(grep -E '^(totp|mode|uids)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+uids=${tu:+$tu,}2000"
+      if ( printf '%s\n%s\n' "$line" "$keep" | grep . > "$SGF" ) 2>/dev/null; then
+        chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo OK
+      else echo KHOA; return 1; fi;;
+    totp-new)
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
+      out=$("$RP" totp-new) || { echo "LOI rgpin"; return 1; }
+      th=$(echo "$out" | sed -n 's/^totp=//p'); tb=$(echo "$out" | sed -n 's/^base32=//p')
+      # khoá mới chưa được xác nhận bằng một mã đúng: tạm dùng chế độ PIN để không bị khoá ngoài
+      cur=pin
+      body=$(grep -E '^(pin2?|uids)=' "$SGF" 2>/dev/null)
+      if ( printf '%s\ntotp=%s\nmode=%s\n' "$body" "$th" "$cur" | grep . > "$SGF" ) 2>/dev/null; then
+        chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "B32 $tb"
+      else echo KHOA; return 1; fi;;
+    totp-confirm)
+      sec=${RG_SECRET-}; unset RG_SECRET; [ -n "$sec" ] || IFS= read -r sec
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
+      th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null); [ -n "$th" ] || { echo "LOI chưa có khoá"; return 1; }
+      if pin_out "$sec" | "$RP" totp-check "$th"; then
+        m=pin+totp; grep -qE '^pin2?=' "$SGF" || m=totp
+        body=$(grep -v '^mode=' "$SGF")
+        if ( printf '%s\nmode=%s\n' "$body" "$m" > "$SGF" ) 2>/dev/null; then
+          ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "OK $m"
+        else echo KHOA; return 1; fi
+      else echo SAI; return 1; fi;;
     off) if ( rm -f "$SGF" ) 2>/dev/null && [ ! -f "$SGF" ]; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã tắt cổng root."; else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
     *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}"; [ -f "$SGF" ] && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")"
        grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup";;

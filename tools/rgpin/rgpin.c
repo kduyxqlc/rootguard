@@ -3,6 +3,7 @@
  *   echo PIN | rgpin verify "pin2=..."   -> mã thoát 0 nếu đúng (dùng để kiểm thử)
  *   rgpin totp-new                       -> in "totp=<hex>" và "base32=<khoá cho app xác thực>"
  *   rgpin totp-code <hex>                -> in mã TOTP hiện tại (kiểm thử)
+ *   echo MÃ | rgpin totp-check <hex>      -> mã thoát 0 nếu mã 6 số đúng (lệch tối đa ±30 giây)
  * PIN đọc từ stdin (dòng đầu), không bao giờ nhận qua tham số dòng lệnh. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,16 @@ int main(int c, char** v) {
     close(fd);
     printf("totp="); hex(k, 20); printf("\nbase32="); b32(k, 20); putchar('\n');
     return 0;
+  }
+  if (!strcmp(v[1], "totp-check") && c > 2) {
+    unsigned char k[32]; const char* p = v[2]; char in[32];
+    int n = rg_unhex(&p, k, 32);
+    if (n < 10 || !fgets(in, sizeof in, stdin)) return 2;
+    char* e; unsigned long code = strtoul(in, &e, 10);
+    if (e - in != 6) return 1;
+    rg_u64 st = (rg_u64)time(0) / 30;
+    for (int d = -1; d <= 1; d++) if (rg_totp(k, n, st + d) == code) return 0;
+    return 1;
   }
   if (!strcmp(v[1], "totp-code") && c > 2) {
     unsigned char k[32]; const char* p = v[2];
