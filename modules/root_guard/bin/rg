@@ -563,6 +563,13 @@ uids=${tu:+$tu,}2000"
       if ( printf '%s\ntotp=%s\nmode=%s\n' "$body" "$th" "$cur" | grep . > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "B32 $tb"
       else echo KHOA; return 1; fi;;
+    totp-open)
+      # Nhờ Android mở app xác thực với khoá đã điền sẵn (WebView không tự mở được otpauth://)
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
+      th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null); [ -n "$th" ] || { echo "LOI chưa có khoá"; return 1; }
+      uri=$("$RP" totp-uri "$th"); th=
+      if am start --user 0 -a android.intent.action.VIEW -d "$uri" >/dev/null 2>&1; then uri=; echo OK
+      else uri=; echo "LOI Không tìm thấy app xác thực - dùng Sao chép khoá"; return 1; fi;;
     totp-confirm)
       sec=${RG_SECRET-}; unset RG_SECRET; [ -n "$sec" ] || IFS= read -r sec
       RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"

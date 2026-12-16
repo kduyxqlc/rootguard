@@ -3,6 +3,7 @@
  *   echo PIN | rgpin verify "pin2=..."   -> mã thoát 0 nếu đúng (dùng để kiểm thử)
  *   rgpin totp-new                       -> in "totp=<hex>" và "base32=<khoá cho app xác thực>"
  *   rgpin totp-code <hex>                -> in mã TOTP hiện tại (kiểm thử)
+ *   rgpin totp-uri <hex>                 -> in liên kết otpauth:// cho app xác thực
  *   echo MÃ | rgpin totp-check <hex>      -> mã thoát 0 nếu mã 6 số đúng (lệch tối đa ±30 giây)
  * PIN đọc từ stdin (dòng đầu), không bao giờ nhận qua tham số dòng lệnh. */
 #include <stdio.h>
@@ -39,6 +40,14 @@ int main(int c, char** v) {
     if (fd < 0 || read(fd, k, 20) != 20) { fprintf(stderr, "khong doc duoc /dev/urandom\n"); return 3; }
     close(fd);
     printf("totp="); hex(k, 20); printf("\nbase32="); b32(k, 20); putchar('\n');
+    return 0;
+  }
+  if (!strcmp(v[1], "totp-uri") && c > 2) {
+    unsigned char k[32]; const char* p = v[2];
+    int n = rg_unhex(&p, k, 32);
+    if (n < 10) return 2;
+    printf("otpauth://totp/Root%%20Guard?secret="); b32(k, n);
+    printf("&issuer=RootGuard&algorithm=SHA1&digits=6&period=30\n");
     return 0;
   }
   if (!strcmp(v[1], "totp-check") && c > 2) {

@@ -139,7 +139,7 @@
       <div class="warnbox" style="margin-top:10px">Đừng chụp/quay màn hình lúc này. Aegis: dấu <b>+</b> › <b>Nhập thủ công</b> › Tên: Root Guard › dán khoá. (TOTP, SHA1, 6 số, 30 giây – mặc định)</div>
       <div class="key32" id="k32"></div>
       <button class="btn2" id="b-copy">Sao chép khoá</button>
-      <a class="btn2" id="b-aegis" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="#">Mở bằng app xác thực</a>
+      <button class="btn2" id="b-aegis">Mở bằng app xác thực</button>
       <div class="lbl" style="margin-top:12px">Nhập mã 6 số đang hiện trong Aegis</div>
       <div class="dots" id="d-cc" data-f="cc"><span class="ph">— — — — — —</span></div>
       <button class="btn2" id="b-confirm" disabled>Xác nhận và bật Bảo mật cao</button>
@@ -160,7 +160,7 @@
 const RG = "sh /data/adb/modules/root_guard/bin/rg";
 const $ = id => document.getElementById(id);
 let st = { mode: "pin", open: 0, maint: 0, hasPin: false }, buf = { pin: "", code: "", np1: "", np2: "", cc: "" };
-let field = "pin", mins = 15, tick = null, otpUri = "";
+let field = "pin", mins = 15, tick = null;
 const LIM = { pin: 64, np1: 64, np2: 64, code: 6, cc: 6 };
 
 function exec(cmd, opts) {
@@ -214,8 +214,9 @@ async function refresh() {
 }
 function paintMaint() {
   const on = st.maint > 0;
-  $("maint-pill").textContent = on ? "bảo trì mở · " + Math.ceil(st.maint / 60) + " phút" : "bảo trì đóng";
-  $("maint-pill").className = "pill " + (on ? "on" : "off");
+  const low = on && st.maint < 180;
+  $("maint-pill").textContent = on ? (low ? "bảo trì sắp hết · " : "bảo trì mở · ") + Math.ceil(st.maint / 60) + " phút" : "bảo trì đóng";
+  $("maint-pill").className = "pill " + (low ? "warn" : on ? "on" : "off");
   $("maint-help").classList.toggle("hide", on);
 }
 function paintGate() {
@@ -318,8 +319,6 @@ async function totpNew() {
   if (!o.startsWith("B32 ")) return say("msg2", o === "KHOA" ? "Đang khoá – mở bảo trì trước" : "Không tạo được khoá", "err");
   const k = o.slice(4);
   $("k32").textContent = k.replace(/(.{4})/g, "$1 ").trim();
-  otpUri = "otpauth://totp/Root%20Guard?secret=" + k + "&issuer=RootGuard&algorithm=SHA1&digits=6&period=30";
-  $("b-aegis").href = otpUri;
   $("totp-step").classList.remove("hide"); $("totp-intro").classList.add("hide");
   setField("cc"); buildKeys("keys2"); say("msg2", "");
   refresh();
@@ -328,7 +327,7 @@ async function totpConfirm() {
   const c = buf.cc; buf.cc = ""; paint();
   const o = last(await execSecret("totp-confirm", c));
   if (o.startsWith("OK")) {
-    $("k32").textContent = ""; otpUri = ""; $("totp-step").classList.add("hide"); $("totp-intro").classList.remove("hide");
+    $("k32").textContent = ""; $("totp-step").classList.add("hide"); $("totp-intro").classList.remove("hide");
     say("msg2", "Đã bật Bảo mật cao. Từ giờ mở cổng bằng PIN + mã Aegis. Nhớ: Điều khiển › seal", "ok"); toast("Root Guard: đã bật Bảo mật cao");
   } else if (o === "SAI") say("msg2", "Mã chưa khớp – kiểm tra khoá đã dán đúng và đồng hồ máy đúng giờ", "err");
   else say("msg2", o === "KHOA" ? "Đang khoá – mở bảo trì trước" : (o || "Lỗi"), "err");
@@ -355,6 +354,11 @@ $("seg-mode").onclick = e => { const b = e.target.closest("button"); if (b) setM
 $("b-totpnew").onclick = totpNew;
 $("b-confirm").onclick = totpConfirm;
 $("b-copy").onclick = copyKey;
+$("b-aegis").onclick = async () => {
+  const o = last(await exec(RG + " sugate totp-open"));
+  if (o === "OK") say("msg2", "Đã mở app xác thực: bấm Lưu trong đó, rồi quay lại nhập mã 6 số", "ok");
+  else say("msg2", o.replace(/^LOI /, "") || "Không mở được app – dùng Sao chép khoá", "err");
+};
 $("set-det").addEventListener("toggle", () => { if ($("set-det").open) { setField("np1"); refresh(); } else setField(st.mode === "totp" ? "code" : "pin"); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) clearAll(); else refresh(); });
 buildKeys("keys"); buildKeys("keys2"); paint(); refresh();
