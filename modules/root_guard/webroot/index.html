@@ -43,6 +43,12 @@
   .box { background:rgba(232,179,57,.10); border:1px solid rgba(232,179,57,.35); color:var(--amb); border-radius:14px; padding:12px; font-size:14px; line-height:1.5; margin-bottom:12px; }
   .key32 { font-family:ui-monospace,"DejaVu Sans Mono",monospace; font-size:18px; text-align:center; word-spacing:6px; background:#0b0f14; border:1px dashed var(--amb); border-radius:12px; padding:12px; margin:8px 0; user-select:text; -webkit-user-select:text; }
   .row2 { display:flex; gap:8px; } .row2 .btn { margin-top:0; }
+  .app { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); margin-bottom:8px; font-size:14px; word-break:break-all; }
+  .app.on { border-color:var(--ok); }
+  .sw { flex:none; margin-left:10px; width:46px; height:26px; border-radius:13px; background:#30363d; position:relative; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#8b949e; transition:left .15s; }
+  .app.on .sw { background:rgba(56,210,107,.35); } .app.on .sw::after { left:23px; background:var(--ok); }
+  input.search { width:100%; height:44px; border-radius:12px; border:1px solid var(--line); background:#0b0f14; color:var(--txt); font-size:15px; padding:0 12px; margin-bottom:10px; }
   .hide { display:none !important; }
   .foot { text-align:center; color:#4b535d; font-size:12px; margin-top:16px; }
 </style>
@@ -86,6 +92,7 @@
     <button id="b-mode"><span>Chế độ<br><small id="mode-txt">…</small></span><span>›</span></button>
     <button id="b-pin"><span id="pin-label">Đổi PIN</span><span>›</span></button>
     <button id="b-totp"><span>Mã dùng một lần (Aegis)<br><small id="totp-txt">…</small></span><span>›</span></button>
+    <button id="b-prot"><span>Bảo vệ bộ nhớ app<br><small id="prot-txt">…</small></span><span>›</span></button>
   </div>
   <div class="msg" id="msg-set"></div>
 </section>
@@ -97,6 +104,14 @@
     <button data-v="pin+totp"><span>Bảo mật cao<br><small>PIN + mã 6 số từ Aegis · an toàn cả khi bị quay màn hình</small></span><span id="m-strong"></span></button>
   </div>
   <div class="msg" id="msg-mode"></div>
+</section>
+
+<!-- ======= BẢO VỆ BỘ NHỚ APP ======= -->
+<section id="v-prot" class="hide">
+  <div class="box" style="color:var(--dim);border-color:var(--line);background:var(--card)">Không tiến trình nào khác – kể cả app có root – đọc hay ghi được bộ nhớ của app được bật. Nên bật cho <b>Aegis</b>, app ngân hàng, ví, VNeID. Bật/tắt cần <b>bảo trì</b>.</div>
+  <input class="search" id="p-search" placeholder="Tìm tên gói… (vd: aegis, bank, vneid)" autocomplete="off" autocapitalize="off">
+  <div id="p-list"></div>
+  <div class="msg" id="msg-prot"></div>
 </section>
 
 <!-- ======= TRÌNH HƯỚNG DẪN (đổi PIN / Aegis) ======= -->
@@ -151,6 +166,14 @@ function startInput(cfg) {
   $("txt").classList.add("hide"); $("disp").classList.remove("hide"); $("txt").value = "";
   buildKeys(); paint();
 }
+// Bật/tắt ô nhập chữ. Nút đổi nhãn ABC <-> 123; giá trị luôn đồng bộ giữa bàn phím số và ô chữ
+function setText(on) {
+  textMode = on; const t = $("txt"), b = $("k-abc");
+  if (b) b.textContent = on ? "123" : "ABC";
+  if (on) { $("disp").classList.add("hide"); t.classList.remove("hide"); t.value = val; t.focus(); }
+  else { t.blur(); t.classList.add("hide"); $("disp").classList.remove("hide"); }
+  paint();
+}
 function buildKeys() {
   const k = $("keys"); k.innerHTML = "";
   const isCode = input && input.kind === "code";
@@ -158,7 +181,7 @@ function buildKeys() {
     const b = document.createElement("button");
     if (c === "del") { b.textContent = "⌫"; b.className = "fn"; }
     else if (c === "go") { b.textContent = input && input.goText || "Tiếp"; b.className = "go"; b.style.gridColumn = "1 / span 3"; b.id = "k-go"; }
-    else if (c === "ABC") { b.textContent = "ABC"; b.className = "fn"; }
+    else if (c === "ABC") { b.textContent = textMode ? "123" : "ABC"; b.className = "fn"; b.id = "k-abc"; }
     else if (c === "") { b.className = "fn"; b.disabled = true; }
     else b.textContent = c;
     b.onclick = () => key(c);
@@ -167,13 +190,15 @@ function buildKeys() {
 }
 function key(c) {
   if (!input) return;
+  if (textMode) val = $("txt").value;
   if (c === "del") val = val.slice(0, -1);
   else if (c === "go") return submit();
-  else if (c === "ABC") { textMode = true; $("disp").classList.add("hide"); const t = $("txt"); t.classList.remove("hide"); t.value = val; t.focus(); }
+  else if (c === "ABC") return setText(!textMode);
   else if (c && val.length < (input.kind === "code" ? 6 : 64)) {
     val += c;
     if (input.kind === "code" && val.length === 6) { paint(); return submit(); }
   }
+  if (textMode) $("txt").value = val;
   paint();
 }
 function paint() {
@@ -186,7 +211,8 @@ function paint() {
 }
 function submit() {
   if (textMode) val = $("txt").value;
-  const v = val; val = ""; $("txt").value = ""; paint();
+  const v = val; val = ""; $("txt").value = "";
+  if (textMode) setText(false); else paint();
   if (input && input.onDone) input.onDone(v);
 }
 $("txt").oninput = () => { val = $("txt").value; const g = $("k-go"); if (g) g.disabled = val.length < (input.min || 1); };
@@ -201,6 +227,7 @@ async function refresh() {
   st.loaded = !!kv.loaded; st.mode = kv.mode || "pin"; st.open = +kv.open_left || 0;
   st.hasPin = kv.pin && kv.pin !== "0"; st.hasTotp = kv.totp === "1";
   st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1"; st.pinOk = +kv.pin_ok || 0; st.wait = +kv.cho || 0;
+  st.prot = (((lines.find(l => l.startsWith("protect ")) || "").match(/apps=([\d,]+)/) || [])[1] || "").split(",").filter(Boolean);
   st.pref = ((lines.find(l => l.startsWith("pref ")) || "").split(" ")[1] || "simple").trim();
   paintAll();
 }
@@ -228,6 +255,7 @@ function paintAll() {
   $("mode-txt").textContent = modeName;
   $("pin-label").textContent = st.hasPin ? "Đổi PIN" : "Đặt PIN";
   $("totp-txt").textContent = st.mode === "pin+totp" ? "Đang dùng · tạo khoá mới nếu đổi máy/mất Aegis" : "Chưa bật";
+  $("prot-txt").textContent = st.prot.length ? "Đang bảo vệ " + st.prot.length + " app" : "Chưa bật";
   $("m-pin").textContent = st.mode === "pin" ? "✓" : ""; $("m-strong").textContent = st.mode !== "pin" ? "✓" : "";
   if (view === "home") homeView(true);
 }
@@ -265,6 +293,8 @@ function homeAsk() {
   } else {
     $("h-step").innerHTML = (two ? "Bước 2/2 · PIN đã đúng · " : "") + "Nhập <b>mã 6 số</b> trong Aegis";
     if (two && st.pinOk > 0 && !$("msg-home").textContent) say("msg-home", "PIN đã xác nhận – còn " + st.pinOk + " giây để nhập mã", "ok");
+    $("h-step").innerHTML += ' · <a href="#" id="go-aegis" style="color:var(--red)">Mở Aegis ↗</a>';
+    $("go-aegis").onclick = async e => { e.preventDefault(); const r = await exec("monkey -p com.beemdevelopment.aegis -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 && echo OK"); if (last(r) !== "OK") say("msg-home", "Không mở được Aegis (chưa cài?)", "err"); };
     startInput({ kind: "code", hint: "— — — — — —", goText: "Mở cổng", onDone: v => unlock(v) });
   }
 }
@@ -286,9 +316,9 @@ $("mins").onclick = e => { const m = e.target.dataset.m; if (!m) return; mins = 
 /* ---------- điều hướng ---------- */
 function show(v) {
   view = v;
-  ["home", "set", "mode", "wiz"].forEach(x => $("v-" + x).classList.toggle("hide", x !== v));
+  ["home", "set", "mode", "wiz", "prot"].forEach(x => $("v-" + x).classList.toggle("hide", x !== v));
   $("b-nav").textContent = v === "home" ? "⚙" : "←";
-  $("title").innerHTML = { home: "Root <span>Guard</span>", set: "Cài đặt", mode: "Chế độ", wiz: $("title").dataset.wiz || "Cài đặt" }[v];
+  $("title").innerHTML = { home: "Root <span>Guard</span>", set: "Cài đặt", mode: "Chế độ", prot: "Bảo vệ bộ nhớ app", wiz: $("title").dataset.wiz || "Cài đặt" }[v];
 }
 $("b-nav").onclick = () => {
   if (view === "home") { input = null; show("set"); say("msg-set", ""); refresh(); }
@@ -331,6 +361,35 @@ $("b-pin").onclick = () => {
   } });
 };
 
+/* ---------- Bảo vệ bộ nhớ app ---------- */
+let pkgs = [];
+$("b-prot").onclick = async () => {
+  show("prot"); say("msg-prot", "Đang đọc danh sách app…");
+  const r = await exec("pm list packages -3 -U");
+  pkgs = (r.out || "").split("\n").map(l => { const m = l.match(/package:(\S+)\s+uid:(\d+)/); return m ? { p: m[1], u: String(+m[2] % 100000) } : null; }).filter(Boolean);
+  const top = ["com.beemdevelopment.aegis", "com.vnid"];
+  pkgs.sort((a, b) => (st.prot.includes(b.u) - st.prot.includes(a.u)) || (top.includes(b.p) - top.includes(a.p)) || a.p.localeCompare(b.p));
+  say("msg-prot", st.maint > 0 ? "" : "Đang xem – mở bảo trì (maint) để bật/tắt", st.maint > 0 ? "" : "err");
+  drawProt();
+};
+function drawProt() {
+  const q = $("p-search").value.trim().toLowerCase(), box = $("p-list"); box.innerHTML = "";
+  pkgs.filter(x => !q || x.p.toLowerCase().includes(q)).slice(0, 80).forEach(x => {
+    const on = st.prot.includes(x.u), d = document.createElement("div");
+    d.className = "app" + (on ? " on" : ""); d.innerHTML = "<span></span><span class=sw></span>"; d.firstChild.textContent = x.p;
+    d.onclick = async () => {
+      if (needMaint("msg-prot")) return;
+      say("msg-prot", "Đang lưu…");
+      const o = last(await exec(RG + " protect " + (on ? "del " : "add ") + x.p));
+      if (o === "OK") { await refresh(); say("msg-prot", (on ? "Đã tắt bảo vệ " : "Đã bảo vệ ") + x.p, "ok"); drawProt(); }
+      else say("msg-prot", o === "KHOA" ? "Đang khoá – mở bảo trì trước" : o.replace(/^LOI /, ""), "err");
+    };
+    box.appendChild(d);
+  });
+  if (st.prot.length > 16) say("msg-prot", "Tối đa 16 app", "err");
+}
+$("p-search").oninput = drawProt;
+
 /* ---------- Aegis ---------- */
 $("b-totp").onclick = () => startTotp();
 async function startTotp() {
@@ -370,7 +429,7 @@ setInterval(() => {
     homeStage = "pin"; homeAsk(); say("msg-home", "Hết 2 phút – nhập lại PIN", "err");
   }
 }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; paint(); } else refresh(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; if (textMode) setText(false); else paint(); } else refresh(); });
 mountPad("slot-home"); show("home"); refresh();
 </script>
 </body>

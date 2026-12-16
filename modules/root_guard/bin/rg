@@ -315,12 +315,12 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   else
     cl=$(echo "$kd" | grep '^counts')
     sus=$(echo "$cl" | sed -n 's/.*SETUID_SUS=\([0-9]*\).*/\1/p'); blk=$(echo "$cl" | sed -n 's/.*BLOCK_WRITE=\([0-9]*\).*/\1/p')
-    num() { echo "$cl" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
+    num() { v_=$(echo "$cl" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"); echo "${v_:-0}"; }
     sblk=$(num SETUID_BLOCKED); zblk=$(num ZYGOTE_BLOCKED)
     # tự hạ xuống miền app thường (untrusted_app...) là giảm quyền, không đáng ngờ -> không tính
     scon=$(echo "$kd" | grep ' SETCON ' | grep -v -E 'u:r:(untrusted_app|platform_app|priv_app|isolated_app|shell)' | grep -c .)
     zblk=$(( ${zblk:-0} + $(num SETCON_BLOCKED | grep . || echo 0) + $(num VMWRITE_BLOCKED | grep . || echo 0) ))
-    lblk=$(num LOCK_BLOCKED); mblk=$(num APATCH_MEM_BLOCKED)
+    lblk=$(num LOCK_BLOCKED); mblk=$(( $(num MEM_BLOCKED) + $(num APATCH_MEM_BLOCKED) ))
     lk=$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')
     mode=$(echo "$kd" | sed -n 's/^mode \([A-Z_]*\).*/\1/p')
     case "$mode" in CHAN) mtxt="đang CHẶN";; THEO_DOI) mtxt="chỉ theo dõi (đã mở khoá)";; *) mtxt="chỉ theo dõi (bản cũ)";; esac
@@ -364,7 +364,7 @@ splash_lines() {
   if [ "${CHECK_HIGH:-0}" -gt 0 ]; then echo "R|[ !! ]|W|Root Guard: $CHECK_HIGH mục nguy hiểm"
   else echo "G|[ OK ]|W|Root Guard: $n module, an toàn"; fi
   if [ -n "$kd" ]; then
-    sb=$(( $(cnt2 SETUID_BLOCKED) + $(cnt2 ZYGOTE_BLOCKED) + $(cnt2 SETCON_BLOCKED) + $(cnt2 VMWRITE_BLOCKED) + $(cnt2 LOCK_BLOCKED) + $(cnt2 APATCH_MEM_BLOCKED) ))
+    sb=$(( $(cnt2 SETUID_BLOCKED) + $(cnt2 ZYGOTE_BLOCKED) + $(cnt2 SETCON_BLOCKED) + $(cnt2 VMWRITE_BLOCKED) + $(cnt2 LOCK_BLOCKED) + $(cnt2 MEM_BLOCKED) + $(cnt2 APATCH_MEM_BLOCKED) ))
     if [ "$sb" -gt 0 ]; then echo "A|[ !! ]|W|Đã chặn $sb lần can thiệp"; else echo "G|[ OK ]|W|Chưa có lần can thiệp nào"; fi
   fi
   echo "A|[ .. ]|W|Đang nạp nhân Linux"
@@ -493,7 +493,7 @@ cmd_sugate() {
         say "Thiếu bin/rgpin - không cài được (cài lại Root Guard)."; return 1
       fi
       p1=; p2=
-      if ! ( printf '%s\nuids=%s\n' "$line" "$uids" > "$SGF" ) 2>/dev/null; then
+      pk_=$(grep -E '^(totp|mode|protect)=' "$SGF" 2>/dev/null); if ! ( printf '%s\nuids=%s\n%s\n' "$line" "$uids" "$pk_" | grep . > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: APatch > KPModule > RootGuardK > Control: maint, rồi chạy lại."; return 1; fi
       chmod 600 "$SGF"; cat /dev/.rgk_sgreload >/dev/null 2>&1
       say "Đã bật cổng root cho UID: $uids (Termux${tu:+=$tu}, adb shell=2000)."
@@ -508,7 +508,7 @@ cmd_sugate() {
       mode=pin+totp; grep -qE '^pin2?=' "$SGF" 2>/dev/null || mode=totp
       [ -n "$2" ] && mode=$2
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
-      keep=$(grep -E '^(pin2?|uids)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+      keep=$(grep -E '^(pin2?|uids|protect)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
 uids=${tu:+$tu,}2000"
       if ! ( printf '%s\ntotp=%s\nmode=%s\n' "$keep" "$th" "$mode" | grep . > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: Control: maint, rồi chạy lại."; return 1; fi
@@ -563,7 +563,7 @@ uids=${tu:+$tu,}2000"
       elif [ "${ch:-0}" -gt 0 ]; then echo "CHO $ch"; return 1
       else echo "SAI $(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p') $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
     # ----- các lệnh cho WebUI: in kết quả gọn, bí mật chỉ nhận qua biến RG_SECRET hoặc stdin -----
-    info) d=$(kpm_dump); echo "$d" | grep -E '^(sugate|lock) '; echo "pref $(cat "$RG_DATA/mode_pref" 2>/dev/null || echo simple)";;
+    info) d=$(kpm_dump); echo "$d" | grep -E '^(sugate|lock|protect) '; echo "pref $(cat "$RG_DATA/mode_pref" 2>/dev/null || echo simple)";;
     setpin)
       secret_hex || { echo "LOI Thiếu PIN"; return 1; }
       n=$(( ${#SX} / 2 ))
@@ -573,7 +573,7 @@ uids=${tu:+$tu,}2000"
       line=$(echo "$SX" | "$RP" hash -x) || line=""; SX=
       case "$line" in pin2=*) ;; *) echo "LOI rgpin"; return 1;; esac
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
-      keep=$(grep -E '^(totp|mode|uids)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+      keep=$(grep -E '^(totp|mode|uids|protect)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
 uids=${tu:+$tu,}2000"
       if ( printf '%s\n%s\n' "$line" "$keep" | grep . > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo OK
@@ -584,7 +584,7 @@ uids=${tu:+$tu,}2000"
       th=$(echo "$out" | sed -n 's/^totp=//p'); tb=$(echo "$out" | sed -n 's/^base32=//p')
       # khoá mới chưa được xác nhận bằng một mã đúng: tạm dùng chế độ PIN để không bị khoá ngoài
       cur=pin
-      body=$(grep -E '^(pin2?|uids)=' "$SGF" 2>/dev/null)
+      body=$(grep -E '^(pin2?|uids|protect)=' "$SGF" 2>/dev/null)
       if ( printf '%s\ntotp=%s\nmode=%s\n' "$body" "$th" "$cur" | grep . > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "B32 $tb"
       else echo KHOA; return 1; fi;;
@@ -823,6 +823,49 @@ test_sugate() {
   echo "== $ok đòn bị chặn, $bad đòn lọt =="
 }
 
+# ---------- bảo vệ bộ nhớ app (thực thi trong RootGuardK, cấu hình chung tệp với cổng root) ----------
+cmd_protect() {
+  case "$1" in
+    add|del)
+      pkg=$2; uid=$(grep -m1 "^$pkg " /data/system/packages.list 2>/dev/null | cut -d' ' -f2)
+      case "$uid" in ''|*[!0-9]*) echo "LOI Không thấy gói $pkg"; return 1;; esac
+      cur=$(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -vx "$uid" | grep .)
+      [ "$1" = add ] && cur=$(printf '%s\n%s\n' "$cur" "$uid" | grep . | sort -un)
+      list=$(echo "$cur" | grep . | head -n 16 | tr '\n' ',' | sed 's/,$//')
+      body=$(grep -v '^protect=' "$SGF" 2>/dev/null)
+      if ( { [ -n "$body" ] && echo "$body"; [ -n "$list" ] && echo "protect=$list"; } > "$SGF" ) 2>/dev/null; then
+        chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo OK
+      else echo KHOA; return 1; fi;;
+    ids) sed -n 's/^protect=//p' "$SGF" 2>/dev/null;;
+    *)
+      l=$(kpm_dump | grep '^protect'); say "RootGuardK: ${l:-chưa nạp}"
+      for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do
+        say "  - $(awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list) ($u)"
+      done
+      say "Thêm/bớt (cần maint): rguard protect add|del <tên gói>  - hoặc WebUI > Cài đặt > Bảo vệ bộ nhớ app";;
+  esac
+}
+
+test_protect() {
+  H="${0%/*}/rgsut"; [ -f "$H" ] || H="$MODDIR_RG/bin/rgsut"
+  [ "$(id -u)" = 0 ] || { say "Cần chạy bằng sudo."; return 1; }
+  ids=$(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' ')
+  [ -n "$ids" ] || { say "Chưa bảo vệ app nào: rguard protect add <gói>"; return 1; }
+  tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
+  ok=0; bad=0; n=0
+  for u in $ids; do
+    pk=$(awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list)
+    pid=$(/system/bin/ps -A -o PID,UID 2>/dev/null | awk -v u="$u" '$2==u{print $1; exit}')
+    if [ -z "$pid" ]; then say "[--] $pk chưa chạy - mở app đó rồi thử lại"; continue; fi
+    n=$((n+1))
+    o=$("$H" 0 open "/proc/$pid/mem" 2>&1)
+    case "$o" in OK) bad=$((bad+1)); say "[LỌT] root đọc được bộ nhớ $pk";; *) ok=$((ok+1)); say "[CHẶN] root mở /proc/$pid/mem của $pk ($o)";; esac
+    o=$("$H" "$tu" open "/proc/$pid/mem" 2>&1)
+    case "$o" in OK) bad=$((bad+1)); say "[LỌT] Termux đọc được bộ nhớ $pk";; *) ok=$((ok+1)); say "[CHẶN] Termux mở bộ nhớ $pk ($o)";; esac
+  done
+  say "== $ok đòn bị chặn, $bad đòn lọt ($n app đang chạy) =="
+}
+
 cmd_test() {
   export RG_NO_SPLASH=1   # bài thử giả lập tấn công: không vẽ kết quả giả lên logo khởi động
   case "$1" in
@@ -831,6 +874,7 @@ cmd_test() {
     redteam) test_redteam; return;;
     su) test_su; return;;
     sugate) test_sugate; return;;
+    protect) test_protect; return;;
   esac
   T="$RG_DATA/testkit"; rm -rf "$T"; mkdir -p "$T"
   mk_sample "$T/wiper" rg_test_wiper "Mau: pha may" customize.sh 'dd if=/dev/zero of=/dev/block/by-name/boot
@@ -927,6 +971,7 @@ Lệnh trong Termux:
   rguard test kpm         Thử 7 đòn vô hại để kiểm tra các lớp chặn
   rguard test su          Thử root cho TẤT CẢ app được cấp root (đóng vai từng app)
   rguard test sugate      Diễn tập tấn công cổng root PIN + mã Aegis (8 đòn)
+  rguard test protect     Thử đọc trộm bộ nhớ các app được bảo vệ (từ root và Termux)
 
 Ô "Control" (APatch > KPModule > RootGuardK > Control) - cần app APatch/superkey:
   maint     Mở bảo trì 15 phút: cho ghi kpm/, apd, busybox, kptools, phân vùng boot
@@ -970,6 +1015,7 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate off         Tắt (cần maint)
   rguard sugate totp        Bật mã dùng một lần (app Aegis...) (cần maint)
   rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
+  rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (Aegis, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
   Hoặc mở cổng bằng WebUI: APatch > APModule > chạm vào thẻ Root Guard
   Mở cổng: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]
 
@@ -1016,6 +1062,7 @@ case "$1" in
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
   sugate) shift; cmd_sugate "$@";;
+  protect) shift; cmd_protect "$@";;
   bl) shift; cmd_bl "$1";;
   strict) shift; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" || say "Nghiêm ngặt: TẮT";; esac;;
   test) shift; cmd_test "$1";;
