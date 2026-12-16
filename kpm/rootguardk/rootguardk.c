@@ -92,11 +92,21 @@ static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
  * cho tới khi zygote tạo ra system_server (zygote chuyển sang UID 1000) - sau mốc đó mới khoá. */
 static int zyg_sealed;
 static int lock_active(void);
+#include "rg_pbkdf2.h"
 static int64_t (*ktime_sec_fn)(void);
+static int64_t sg_until, sg_lock_until;
 static int sg_n, sg_loaded, sg_hooked, sg_fail, sg_busy, sg_lerr, sg_v2, sg_slen, sg_total_fail, sg_hard;
 static uint32_t sg_iter;
+static int sg_has_totp, sg_mode; /* sg_mode: 0=pin 1=totp 2=pin+totp */
+static unsigned char sg_totp_key[32];
+static int sg_totp_len;
+static int64_t sg_totp_last; /* bước TOTP đã dùng gần nhất - chống dùng lại mã */
+static int64_t sg_pin_ok_until; /* chế độ pin+totp: PIN đã đúng, chờ mã 6 số (mở cổng 2 giai đoạn) */
+static int sg_pin_only(const char* a);
+static int64_t (*real_sec_fn)(void);
+static int sg_unlock(const char* a, char* msg, int cap);
 static unsigned char sg_salt[16], sg_hash[32];
-#define SG_SET() (sg_pin || sg_v2)
+#define SG_SET() (sg_pin || sg_v2 || sg_has_totp)
 static int64_t sg_next_try;
 static uint32_t sg_pin;
 static int sg_open_left(void);
@@ -302,8 +312,11 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
-  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s open_left=%d sai=%d khoa_cung=%d\n", tag, sg_hooked,
-         sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_open_left(), sg_total_fail, sg_hard);
+  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d cho=%d\n", tag,
+         sg_hooked, sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_has_totp,
+         sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard,
+         (sg_pin_ok_until && ktime_sec_fn && sg_pin_ok_until > ktime_sec_fn()) ? (int)(sg_pin_ok_until - ktime_sec_fn()) : 0,
+         (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
          "APATCH_MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
@@ -380,6 +393,39 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
   if (wr && p[1] == 'd' && starts(p, "/dev/block/") && is_crit_block(p)) {
     /* khi khoá, lớp sau (do_filp_open_after) sẽ chặn; ở đây chỉ ghi lại khi đang mở bảo trì / mở khoá */
     if (!lock_active() || !file_off_ok) record(EV_BLKWRITE, current_uid(), 1, p);
+    return;
+  }
+  if (p[1] == 'd' && starts(p, "/dev/.rgk_su_") && current_uid() == 0) {
+    /* kênh mở cổng cho tiến trình root (WebUI của Root Guard): /dev/.rgk_su_<hex của "bí mật [phút]"> */
+    char arg[160];
+    const char* q = p + 13;
+    int n = rg_unhex(&q, (unsigned char*)arg, sizeof(arg) - 1);
+    arg[n] = 0;
+    char m[96];
+    if (!sg_loaded) sg_load();
+    sg_unlock(arg, m, sizeof(m));
+    for (int i = 0; i < n; i++) {
+      arg[i] = 0;
+      asm volatile("" ::: "memory");
+    }
+    return;
+  }
+  if (p[1] == 'd' && starts(p, "/dev/.rgk_sp_") && current_uid() == 0) {
+    char arg[80];
+    const char* q = p + 13;
+    int n = rg_unhex(&q, (unsigned char*)arg, sizeof(arg) - 1);
+    arg[n] = 0;
+    if (!sg_loaded) sg_load();
+    sg_pin_only(arg);
+    for (int i = 0; i < n; i++) {
+      arg[i] = 0;
+      asm volatile("" ::: "memory");
+    }
+    return;
+  }
+  if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgclose") && current_uid() == 0) {
+    sg_pin_ok_until = 0;
+    sg_until = 0;
     return;
   }
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgreload") && current_uid() == 0) {
@@ -736,10 +782,8 @@ extern int is_su_allow_uid(uid_t uid);
 extern int su_allow_uid_profile(int is_user, uid_t uid, void* profile);
 #define SG_MAX 8
 static uint32_t sg_uid[SG_MAX];
-static int64_t sg_until, sg_lock_until;
 static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
 
-#include "rg_pbkdf2.h"
 /* CRC theo chuẩn POSIX cksum - giống lệnh `cksum` trên Android, để Root Guard tính được cùng giá trị */
 static uint32_t posix_cksum(const char* s, int len) {
   uint32_t crc = 0;
@@ -777,7 +821,17 @@ static void sg_load(void) {
   sg_n = 0;
   sg_pin = 0;
   sg_v2 = 0;
+  sg_has_totp = 0;
+  sg_mode = -1;
   for (const char* p = buf; *p;) {
+    if (starts(p, "totp=")) {
+      p += 5;
+      sg_totp_len = rg_unhex(&p, sg_totp_key, 32);
+      sg_has_totp = sg_totp_len >= 10;
+    } else if (starts(p, "mode=")) {
+      p += 5;
+      sg_mode = starts(p, "pin+totp") ? 2 : starts(p, "totp") ? 1 : starts(p, "pin") ? 0 : -1;
+    } else
     if (starts(p, "pin2=")) {
       /* pin2=<vòng>:<salt hex>:<băm hex>  (PBKDF2-HMAC-SHA256) */
       p += 5;
@@ -803,6 +857,10 @@ static void sg_load(void) {
     while (*p && *p != '\n') p++;
     if (*p) p++;
   }
+  /* chế độ mặc định / hợp lệ hoá: thiếu thứ cần dùng thì lùi về cái đang có */
+  if (sg_mode < 0) sg_mode = sg_has_totp ? ((sg_v2 || sg_pin) ? 2 : 1) : 0;
+  if (sg_mode >= 1 && !sg_has_totp) sg_mode = 0;
+  if (sg_mode != 1 && !(sg_v2 || sg_pin)) sg_mode = sg_has_totp ? 1 : 0;
   sg_lerr = 0;
   sg_loaded = 1;
   logk("cong root: %d uid can mat khau, pin %s\n", sg_n, sg_v2 ? "PBKDF2" : (sg_pin ? "cksum (cu)" : "CHUA dat"));
@@ -847,43 +905,119 @@ static int sg_unlock(const char* a, char* msg, int cap) {
     sprintf(msg, "rgk: nhap sai qua nhieu, thu lai sau %ds\n", (int)(sg_lock_until - now));
     return -1;
   }
+  /* tách tối đa 3 từ: pin|totp -> "<bí mật> [phút]", pin+totp -> "<PIN> <mã> [phút]" */
+  const char* w[3] = {0, 0, 0};
+  int wl[3] = {0, 0, 0}, nw = 0;
   const char* p = a;
-  while (*p == ' ') p++;
-  const char* pin = p;
-  while (*p && *p != ' ') p++;
-  int plen = (int)(p - pin);
-  while (*p == ' ') p++;
-  uint32_t mins = parse_u32(&p);
+  while (*p && nw < 3) {
+    while (*p == ' ') p++;
+    if (!*p) break;
+    w[nw] = p;
+    while (*p && *p != ' ') p++;
+    wl[nw] = (int)(p - w[nw]);
+    nw++;
+  }
+  int need = sg_mode == 2 ? 2 : 1;
+  int pin_pre = 0;
+  if (sg_mode == 2 && sg_pin_ok_until > now && nw >= 1 && nw <= 2 && wl[0] == 6) {
+    /* giai đoạn 2: PIN đã đúng trong 2 phút qua -> từ đầu tiên là mã 6 số */
+    pin_pre = 1;
+    need = 1;
+  }
+  uint32_t mins = 0;
+  if (nw > need) {
+    const char* q = w[need];
+    mins = parse_u32(&q);
+  }
   if (!mins) mins = 15;
   if (mins > 240) mins = 240;
-  int ok = 0;
-  if (plen > 0 && plen <= 64) {
-    if (sg_v2) {
-      unsigned char h[32];
-      rg_pbkdf2((const unsigned char*)pin, plen, sg_salt, sg_slen, sg_iter, h);
-      ok = rg_ct_eq(h, sg_hash, 32);
-    } else
-      ok = posix_cksum(pin, plen) == sg_pin;
+  int ok = nw >= need;
+  /* PIN */
+  if (ok && sg_mode != 1 && !pin_pre) {
+    const char* pin = w[0];
+    int plen = wl[0];
+    int pok = 0;
+    if (plen > 0 && plen <= 64) {
+      if (sg_v2) {
+        unsigned char h[32];
+        rg_pbkdf2((const unsigned char*)pin, plen, sg_salt, sg_slen, sg_iter, h);
+        pok = rg_ct_eq(h, sg_hash, 32);
+      } else
+        pok = posix_cksum(pin, plen) == sg_pin;
+    }
+    ok = pok;
+  }
+  /* mã TOTP 6 số, chấp nhận lệch 1 bước (±30 giây), không nhận lại bước đã dùng */
+  int64_t used_step = -1;
+  if (ok && sg_mode >= 1) {
+    int ci = (sg_mode == 2 && !pin_pre) ? 1 : 0;
+    const char* c = w[ci];
+    int cl = wl[ci];
+    int tok = 0;
+    if (cl == 6 && real_sec_fn) {
+      const char* q = c;
+      uint32_t code = parse_u32(&q);
+      int64_t st = real_sec_fn() / 30;
+      for (int d = -1; d <= 1 && !tok; d++) {
+        int64_t s2 = st + d;
+        if (s2 <= sg_totp_last) continue;
+        if (rg_totp(sg_totp_key, sg_totp_len, (uint64_t)s2) == code && q == c + 6) {
+          tok = 1;
+          used_step = s2;
+        }
+      }
+    }
+    ok = tok;
   }
   if (!ok) {
     sg_total_fail++;
     if (sg_total_fail >= 10) {
       sg_hard = 1;
       record(EV_SU_GATED, current_uid(), sg_total_fail, "sai PIN 10 lan - khoa cong toi khi khoi dong lai");
-      sprintf(msg, "rgk: SAI ma PIN lan thu %d - cong root KHOA toi lan khoi dong sau\n", sg_total_fail);
+      sprintf(msg, "rgk: SAI ma lan thu %d - cong root KHOA toi lan khoi dong sau\n", sg_total_fail);
       return -1;
     }
     if (++sg_fail >= 5) {
       sg_fail = 0;
       sg_lock_until = now + 300;
     }
-    sprintf(msg, "rgk: SAI ma PIN (%d/10)\n", sg_total_fail);
+    sprintf(msg, "rgk: SAI ma (%d/10)%s\n", sg_total_fail, sg_mode == 1 ? " - ma TOTP 6 so" : sg_mode == 2 ? " - can: su <PIN> <ma 6 so>" : "");
     return -1;
   }
   sg_fail = 0;
   sg_total_fail = 0;
+  if (used_step >= 0) sg_totp_last = used_step;
+  sg_pin_ok_until = 0;
   sg_until = now + (int64_t)mins * 60;
   sprintf(msg, "rgk: MO cong root %u phut. Dong som: dong (hoac su-close)\n", mins);
+  return 0;
+}
+
+/* Giai đoạn 1 của chế độ pin+totp: chỉ kiểm tra PIN, đúng thì nhớ 120 giây (không lưu PIN). */
+static int sg_pin_only(const char* a) {
+  int64_t now = ktime_sec_fn ? ktime_sec_fn() : 0;
+  if (!sg_loaded || sg_mode != 2 || sg_hard || (sg_lock_until && now < sg_lock_until)) return -1;
+  const char* p = a;
+  while (*p == ' ') p++;
+  int plen = 0;
+  while (p[plen] && p[plen] != ' ') plen++;
+  int ok = 0;
+  if (plen > 0 && plen <= 64) {
+    if (sg_v2) {
+      unsigned char h[32];
+      rg_pbkdf2((const unsigned char*)p, plen, sg_salt, sg_slen, sg_iter, h);
+      ok = rg_ct_eq(h, sg_hash, 32);
+    } else
+      ok = posix_cksum(p, plen) == sg_pin;
+  }
+  if (!ok) {
+    sg_total_fail++;
+    if (sg_total_fail >= 10) sg_hard = 1;
+    else if (++sg_fail >= 5) { sg_fail = 0; sg_lock_until = now + 300; }
+    return -1;
+  }
+  sg_fail = 0;
+  sg_pin_ok_until = now + 120;
   return 0;
 }
 
@@ -1097,6 +1231,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   if (!hook_syscalln(RGK_NR_process_vm_writev, 6, vm_writev_before, 0, 0)) vmw_hooked = 1;
   if (!hook_syscalln(RGK_NR_process_vm_readv, 6, vm_readv_before, 0, 0)) vmr_hooked = 1;
   kernel_read_fn = (void*)kallsyms_lookup_name("kernel_read");
+  real_sec_fn = (void*)kallsyms_lookup_name("ktime_get_real_seconds");
   if (!hook_wrap1((void*)is_su_allow_uid, is_su_allow_before, 0, 0)) sg_hooked |= 1;
   if (!hook_wrap3((void*)su_allow_uid_profile, su_profile_before, 0, 0)) sg_hooked |= 2;
   sg_load();

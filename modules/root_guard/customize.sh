@@ -83,9 +83,41 @@ else
 fi
 NM=""; for n in /data/adb/modules/nomount /data/adb/ap/kpm/NoMount /data/adb/ap/kpm/nomount; do [ -e "$n" ] && NM=1; done
 [ -n "$NM" ] && ok "Có NoMount (Clean Root Traces dùng được)" || info "Không thấy NoMount (chỉ cần cho Clean Root Traces)"
-bar 80
+bar 70
 
-# ---------- 5. Mốc ban đầu ----------
+# ---------- 5. Chế độ mở cổng root ----------
+ui_print "▌ Cách mở cổng root (Termux / adb shell)"
+vol_key() { # 0 = âm lượng +, 1 = âm lượng -, 2 = hết giờ
+  end=$(( $(date +%s) + 15 )); ev="$TMPDIR/rg_ev"
+  while [ "$(date +%s)" -lt "$end" ]; do
+    timeout 1 getevent -lqc 1 > "$ev" 2>/dev/null
+    grep -q 'KEY_VOLUMEUP *DOWN' "$ev" 2>/dev/null && return 0
+    grep -q 'KEY_VOLUMEDOWN *DOWN' "$ev" 2>/dev/null && return 1
+  done
+  return 2
+}
+mkdir -p /data/adb/root_guard 2>/dev/null
+CURM=$(sed -n 's/^mode=//p' "$KD/sugate" 2>/dev/null)
+if [ -f "$KD/sugate" ]; then
+  case "$CURM" in pin+totp|totp) ok "Đang dùng: Bảo mật cao (PIN + mã dùng một lần) - giữ nguyên";;
+    *) ok "Đang dùng: Đơn giản (PIN) - giữ nguyên";; esac
+  info "Đổi chế độ: chạm thẻ Root Guard > WebUI > Cài đặt"
+else
+  ui_print "    Âm lượng +  =  ĐƠN GIẢN (khuyên dùng)"
+  ui_print "                   chỉ cần PIN, nhập trên WebUI"
+  ui_print "    Âm lượng -  =  BẢO MẬT CAO"
+  ui_print "                   PIN + mã 6 số từ app Aegis,"
+  ui_print "                   an toàn cả khi bị quay màn hình"
+  ui_print "    (không bấm gì trong 15 giây = Đơn giản)"
+  vol_key; k=$?
+  if [ $k = 1 ]; then echo strong > /data/adb/root_guard/mode_pref; ok "Đã chọn: BẢO MẬT CAO"
+  else echo simple > /data/adb/root_guard/mode_pref; ok "Đã chọn: ĐƠN GIẢN"; fi
+  info "Đặt PIN sau khi khởi động lại: chạm thẻ Root Guard > Cài đặt"
+fi
+
+bar 85
+
+# ---------- 6. Mốc ban đầu ----------
 ui_print "▌ Ghi mốc và duyệt module hiện có"
 RG_MOD="$MODPATH" sh "$MODPATH/bin/rg" baseline 2>&1 | while read -r l; do ui_print "    $l"; done
 ok "Đã ghi mốc phân vùng, KPM, script ẩn"
@@ -97,7 +129,8 @@ Máy khởi động lỗi liên tục: bấm giảm âm lượng 3 lần khi log
 Quét module lạ TRƯỚC khi cài: rguard scan <file.zip>.
 Kiểm tra mọi app có root cùng lúc: rguard test su.
 Quên PIN cổng root: Control > unlock > maint > rguard sugate off.
-Xem RootGuardK đã chặn gì: rguard kpm log."
+Xem RootGuardK đã chặn gì: rguard kpm log.
+Bật mã dùng một lần (an toàn khi quay màn hình): rguard sugate totp."
 n=$(echo "$TIPS" | wc -l); pick=$(( $(date +%s) % n + 1 ))
 ui_print " "
 ui_print "  ┌──────────────────────────────────┐"
@@ -106,7 +139,7 @@ ui_print "  └─────────────────────�
 ui_print "  Tiếp theo:"
 ui_print "   1. Khởi động lại máy"
 ui_print "   2. Termux: rguard check"
-ui_print "   3. Bấm 'Hành động' trên thẻ module để xem nhanh"
+ui_print "   3. Chạm vào thẻ Root Guard: mở WebUI (cổng root)"
 ui_print " "
 ui_print "  Mẹo: $(echo "$TIPS" | sed -n "${pick}p")"
 ui_print " "

@@ -1,6 +1,6 @@
 id=root_guard
 name=Root Guard
-version=v2.5.1
-versionCode=18
+version=v2.6
+versionCode=19
 author=kduyxqlc
 description=Bảo vệ máy root: quét module trước khi cài, cách ly module mới/đổi mã khi khởi động, kiểm tra boot/vbmeta, KPM, script ẩn, cổng mạng của root. Lệnh: rguard (trong Termux, ở dấu #).
