@@ -315,12 +315,12 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   else
     cl=$(echo "$kd" | grep '^counts')
     sus=$(echo "$cl" | sed -n 's/.*SETUID_SUS=\([0-9]*\).*/\1/p'); blk=$(echo "$cl" | sed -n 's/.*BLOCK_WRITE=\([0-9]*\).*/\1/p')
-    num() { echo "$cl" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
+    num() { v_=$(echo "$cl" | sed -n "s/.* $1=\([0-9]*\).*/\1/p"); echo "${v_:-0}"; }
     sblk=$(num SETUID_BLOCKED); zblk=$(num ZYGOTE_BLOCKED)
     # tự hạ xuống miền app thường (untrusted_app...) là giảm quyền, không đáng ngờ -> không tính
     scon=$(echo "$kd" | grep ' SETCON ' | grep -v -E 'u:r:(untrusted_app|platform_app|priv_app|isolated_app|shell)' | grep -c .)
     zblk=$(( ${zblk:-0} + $(num SETCON_BLOCKED | grep . || echo 0) + $(num VMWRITE_BLOCKED | grep . || echo 0) ))
-    lblk=$(num LOCK_BLOCKED); mblk=$(num APATCH_MEM_BLOCKED)
+    lblk=$(num LOCK_BLOCKED); mblk=$(( $(num MEM_BLOCKED) + $(num APATCH_MEM_BLOCKED) ))
     lk=$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')
     mode=$(echo "$kd" | sed -n 's/^mode \([A-Z_]*\).*/\1/p')
     case "$mode" in CHAN) mtxt="đang CHẶN";; THEO_DOI) mtxt="chỉ theo dõi (đã mở khoá)";; *) mtxt="chỉ theo dõi (bản cũ)";; esac
@@ -364,7 +364,7 @@ splash_lines() {
   if [ "${CHECK_HIGH:-0}" -gt 0 ]; then echo "R|[ !! ]|W|Root Guard: $CHECK_HIGH mục nguy hiểm"
   else echo "G|[ OK ]|W|Root Guard: $n module, an toàn"; fi
   if [ -n "$kd" ]; then
-    sb=$(( $(cnt2 SETUID_BLOCKED) + $(cnt2 ZYGOTE_BLOCKED) + $(cnt2 SETCON_BLOCKED) + $(cnt2 VMWRITE_BLOCKED) + $(cnt2 LOCK_BLOCKED) + $(cnt2 APATCH_MEM_BLOCKED) ))
+    sb=$(( $(cnt2 SETUID_BLOCKED) + $(cnt2 ZYGOTE_BLOCKED) + $(cnt2 SETCON_BLOCKED) + $(cnt2 VMWRITE_BLOCKED) + $(cnt2 LOCK_BLOCKED) + $(cnt2 MEM_BLOCKED) + $(cnt2 APATCH_MEM_BLOCKED) ))
     if [ "$sb" -gt 0 ]; then echo "A|[ !! ]|W|Đã chặn $sb lần can thiệp"; else echo "G|[ OK ]|W|Chưa có lần can thiệp nào"; fi
   fi
   echo "A|[ .. ]|W|Đang nạp nhân Linux"

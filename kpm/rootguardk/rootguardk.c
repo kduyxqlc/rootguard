@@ -67,7 +67,7 @@ static const char *ev_name[EV_MAX] = { "?", "setuid_apatch_ok", "SETUID_APATCH_S
                                        "BLOCK_WRITE", "proc_mem", "ptrace",
                                        "SETUID_BLOCKED", "ZYGOTE_BLOCKED", "SETCON",
                                        "SETCON_BLOCKED", "VMWRITE_BLOCKED", "LOCK_BLOCKED",
-                                       "APATCH_MEM_BLOCKED", "KMOD_BLOCKED", "SU_GATED" };
+                                       "MEM_BLOCKED", "KMOD_BLOCKED", "SU_GATED" };
 
 struct rgk_ev {
   uint32_t seq;
@@ -108,6 +108,7 @@ static int64_t (*real_sec_fn)(void);
 static uint32_t pa_app[PA_MAX]; /* app id (uid % 100000) của app người dùng chọn bảo vệ bộ nhớ */
 static int pa_n;
 static int sg_unlock(const char* a, char* msg, int cap);
+static void sg_apply(void);
 static unsigned char sg_salt[16], sg_hash[32];
 #define SG_SET() (sg_pin || sg_v2 || sg_has_totp)
 static int64_t sg_next_try;
@@ -342,7 +343,7 @@ static void dump_events(const char* tag) {
          (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
-         "APATCH_MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
+         "MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
          tag, counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9],
          counts[10], counts[11], counts[12], counts[13], counts[14], counts[15], counts[16]);
   uint32_t last = seq;
@@ -385,6 +386,12 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
   if (!fn || !fn->name || fn->name[0] != '/') return;
   const char* p = fn->name;
   int wr = op ? (op->open_flag & RGK_O_WRITE) : 0;
+  if (sg_until && ktime_sec_fn && !sg_busy && ktime_sec_fn() >= sg_until) {
+    sg_busy = 1;
+    sg_until = 0;
+    sg_apply(); /* hết thời gian mở cổng: rút uid khỏi danh sách su */
+    sg_busy = 0;
+  }
   if (!sg_loaded && !sg_busy && ktime_sec_fn && current_uid() == 0) {
     int64_t now = ktime_sec_fn();
     if (now >= sg_next_try) {
@@ -449,6 +456,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgclose") && current_uid() == 0) {
     sg_pin_ok_until = 0;
     sg_until = 0;
+    sg_apply();
     return;
   }
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgreload") && current_uid() == 0) {
@@ -807,6 +815,17 @@ extern int su_allow_uid_profile(int is_user, uid_t uid, void* profile);
 static uint32_t sg_uid[SG_MAX];
 static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
 
+extern int su_add_allow_uid(uid_t uid, uid_t to_uid, const char* scontext);
+extern int su_remove_allow_uid(uid_t uid);
+#define RG_SCTX_LEN 0x60
+struct rg_su_profile {
+  uint32_t uid, to_uid;
+  char sctx[RG_SCTX_LEN];
+};
+static struct rg_su_profile sg_saved[SG_MAX];
+static int sg_saved_ok[SG_MAX];
+static int sg_in_apply;
+static void* sg_add_fn;
 /* CRC theo chuẩn POSIX cksum - giống lệnh `cksum` trên Android, để Root Guard tính được cùng giá trị */
 static uint32_t posix_cksum(const char* s, int len) {
   uint32_t crc = 0;
@@ -829,6 +848,17 @@ static uint32_t parse_u32(const char** pp) {
 }
 static void sg_load(void) {
   if (sg_loaded || !filp_open_fn || !kernel_read_fn || !filp_close_fn) return;
+  /* đọc lại cấu hình: trả mọi uid đang bị rút về danh sách su trước, tránh "bỏ quên" uid bị xoá khỏi cấu hình */
+  for (int i = 0; i < sg_n; i++)
+    if (sg_saved_ok[i] && sg_add_fn) {
+      struct rg_su_profile cur;
+      if (su_allow_uid_profile(0, sg_uid[i], &cur) != 0) {
+        sg_in_apply = 1;
+        su_add_allow_uid(sg_uid[i], sg_saved[i].to_uid, sg_saved[i].sctx);
+        sg_in_apply = 0;
+      }
+      sg_saved_ok[i] = 0;
+    }
   void* f = filp_open_fn("/data/adb/ap/kpm/RootGuardK/sugate", 0, 0);
   if (!f || IS_ERRP(f)) {
     sg_lerr = f ? (int)(long)f : -1;
@@ -894,6 +924,7 @@ static void sg_load(void) {
   if (sg_mode != 1 && !(sg_v2 || sg_pin)) sg_mode = sg_has_totp ? 1 : 0;
   sg_lerr = 0;
   sg_loaded = 1;
+  sg_apply();
   logk("cong root: %d uid can mat khau, pin %s\n", sg_n, sg_v2 ? "PBKDF2" : (sg_pin ? "cksum (cu)" : "CHUA dat"));
 }
 static int sg_open_left(void) {
@@ -901,25 +932,56 @@ static int sg_open_left(void) {
   int64_t l = sg_until - ktime_sec_fn();
   return l > 0 ? (int)l : 0;
 }
-static int su_gated(uint32_t uid) {
-  if (!enforce || !sg_loaded || !SG_SET() || sg_open_left() > 0) return 0;
+/* Cổng root KHÔNG móc vào is_su_allow_uid (hàm chạy trên mỗi fstatat/faccessat - móc vào đó tạo dấu vân tay
+ * thời gian mà công cụ dò root đo được). Thay vào đó: khi cổng đóng, rút các uid bị chặn khỏi danh sách su của
+ * KernelPatch (lưu lại cấu hình của chúng); khi mở cổng thì trả lại. Chỉ móc su_add_allow_uid (hiếm khi chạy) để
+ * apd/APatch thêm lại uid lúc cổng đóng thì bị giữ lại. */
+
+static int sg_should_block(void) { return enforce && sg_loaded && SG_SET() && sg_open_left() <= 0; }
+static int sg_idx(uint32_t uid) {
   for (int i = 0; i < sg_n; i++)
-    if (sg_uid[i] == uid) return 1;
-  return 0;
+    if (sg_uid[i] == uid) return i;
+  return -1;
 }
-static void is_su_allow_before(hook_fargs1_t* a, void* u) {
+static void sg_save(int i, uint32_t uid, uint32_t to_uid, const char* sctx) {
+  sg_saved[i].uid = uid;
+  sg_saved[i].to_uid = to_uid;
+  int n = 0;
+  if (sctx)
+    for (; n < RG_SCTX_LEN - 1 && sctx[n]; n++) sg_saved[i].sctx[n] = sctx[n];
+  for (; n < RG_SCTX_LEN; n++) {
+    sg_saved[i].sctx[n] = 0;
+    asm volatile("" ::: "memory");
+  }
+  sg_saved_ok[i] = 1;
+}
+/* đồng bộ danh sách su của KernelPatch với trạng thái cổng */
+static void sg_apply(void) {
+  if (!sg_add_fn) return; /* chưa cài được móc thêm uid -> không động vào danh sách */
+  int block = sg_should_block();
+  for (int i = 0; i < sg_n; i++) {
+    uint32_t uid = sg_uid[i];
+    struct rg_su_profile cur;
+    int present = su_allow_uid_profile(0, uid, &cur) == 0;
+    if (block && present) {
+      sg_save(i, uid, cur.to_uid, cur.sctx);
+      su_remove_allow_uid(uid);
+    } else if (!block && !present && sg_saved_ok[i]) {
+      sg_in_apply = 1;
+      su_add_allow_uid(uid, sg_saved[i].to_uid, sg_saved[i].sctx);
+      sg_in_apply = 0;
+    }
+  }
+}
+static void su_add_before(hook_fargs3_t* a, void* u) {
+  if (sg_in_apply) return;
   uint32_t uid = (uint32_t)a->arg0;
-  if (!su_gated(uid)) return;
+  int i = sg_idx(uid);
+  if (i < 0 || !sg_should_block()) return;
+  sg_save(i, uid, (uint32_t)a->arg1, (const char*)a->arg2);
   a->skip_origin = 1;
-  a->ret = 0; /* "không được phép" -> su cũng biến mất với app đó */
-}
-static void su_profile_before(hook_fargs3_t* a, void* u) {
-  if ((int)a->arg0 != 0) return; /* is_user=1: app APatch đọc cấu hình để hiển thị - để yên */
-  uint32_t uid = (uint32_t)a->arg1;
-  if (!su_gated(uid)) return;
-  a->skip_origin = 1;
-  a->ret = (uint64_t)(long)-1;
-  record(EV_SU_GATED, uid, uid, "cong root dang dong");
+  a->ret = 0; /* báo thành công nhưng giữ uid ngoài danh sách tới khi mở cổng */
+  record(EV_SU_GATED, uid, uid, "giu uid ngoai danh sach su (cong dong)");
 }
 /* Control: "su <PIN> [phút]" */
 static int sg_unlock(const char* a, char* msg, int cap) {
@@ -1020,6 +1082,7 @@ static int sg_unlock(const char* a, char* msg, int cap) {
   if (used_step >= 0) sg_totp_last = used_step;
   sg_pin_ok_until = 0;
   sg_until = now + (int64_t)mins * 60;
+  sg_apply();
   sprintf(msg, "rgk: MO cong root %u phut. Dong som: dong (hoac su-close)\n", mins);
   return 0;
 }
@@ -1114,6 +1177,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
             !strcmp(a, "su dong") || !strcmp(a, "su-dong") || !strcmp(a, "dong") || !strcmp(a, "close"))) {
     int was = sg_open_left();
     sg_until = 0;
+    sg_apply();
     pos = append(buf, pos, sizeof(buf), was > 0 ? "rgk: da DONG cong root\n" : "rgk: cong root VON DA DONG\n");
   } else if (a && (starts(a, "su ") || !strcmp(a, "su"))) {
     sg_load();
@@ -1121,6 +1185,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     pos = append(buf, pos, sizeof(buf), line);
   } else if (a && (!strcmp(a, "unlock") || !strcmp(a, "monitor"))) {
     enforce = 0;
+    sg_apply();
     pos = append(buf, pos, sizeof(buf), "rgk: da MO KHOA - chi theo doi\n");
   } else if (a && !strcmp(a, "maint")) {
     if (ktime_sec_fn) maint_until = ktime_sec_fn() + 900;
@@ -1130,6 +1195,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     pos = append(buf, pos, sizeof(buf), "rgk: da DONG bao tri\n");
   } else if (a && !strcmp(a, "lock")) {
     enforce = 1;
+    sg_apply();
     pos = append(buf, pos, sizeof(buf), "rgk: da KHOA - dang chan\n");
   } else if (a && !strcmp(a, "reset")) {
     for (int i = 0; i < EV_MAX; i++) {
@@ -1168,8 +1234,13 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
 }
 
 static void unhook_all(void) {
-  if (sg_hooked & 1) unhook((void*)is_su_allow_uid);
-  if (sg_hooked & 2) unhook((void*)su_allow_uid_profile);
+  if (sg_hooked & 4) {
+    /* gỡ KPM: trả lại mọi uid đã rút để Termux không bị mất root vĩnh viễn */
+    enforce = 0;
+    sg_apply();
+    unhook((void*)su_add_allow_uid);
+    sg_add_fn = 0;
+  }
   sg_hooked = 0;
   if (kmod_hooked & 1) unhook_syscalln(RGK_NR_init_module, init_module_before, 0);
   if (kmod_hooked & 2) unhook_syscalln(RGK_NR_finit_module, finit_module_before, 0);
@@ -1263,8 +1334,10 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   if (!hook_syscalln(RGK_NR_process_vm_readv, 6, vm_readv_before, 0, 0)) vmr_hooked = 1;
   kernel_read_fn = (void*)kallsyms_lookup_name("kernel_read");
   real_sec_fn = (void*)kallsyms_lookup_name("ktime_get_real_seconds");
-  if (!hook_wrap1((void*)is_su_allow_uid, is_su_allow_before, 0, 0)) sg_hooked |= 1;
-  if (!hook_wrap3((void*)su_allow_uid_profile, su_profile_before, 0, 0)) sg_hooked |= 2;
+  if (!hook_wrap3((void*)su_add_allow_uid, su_add_before, 0, 0)) {
+    sg_hooked |= 4;
+    sg_add_fn = (void*)su_add_allow_uid;
+  }
   sg_load();
   if (!hook_syscalln(RGK_NR_init_module, 3, init_module_before, 0, 0)) kmod_hooked |= 1;
   if (!hook_syscalln(RGK_NR_finit_module, 3, finit_module_before, 0, 0)) kmod_hooked |= 2;
