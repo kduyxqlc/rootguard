@@ -93,7 +93,10 @@ static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
 static int zyg_sealed;
 static int lock_active(void);
 static int64_t (*ktime_sec_fn)(void);
-static int sg_n, sg_loaded, sg_hooked, sg_fail, sg_busy, sg_lerr;
+static int sg_n, sg_loaded, sg_hooked, sg_fail, sg_busy, sg_lerr, sg_v2, sg_slen, sg_total_fail, sg_hard;
+static uint32_t sg_iter;
+static unsigned char sg_salt[16], sg_hash[32];
+#define SG_SET() (sg_pin || sg_v2)
 static int64_t sg_next_try;
 static uint32_t sg_pin;
 static int sg_open_left(void);
@@ -299,8 +302,8 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
-  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%d open_left=%d\n", tag, sg_hooked, sg_loaded, sg_lerr, sg_n,
-         sg_pin ? 1 : 0, sg_open_left());
+  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s open_left=%d sai=%d khoa_cung=%d\n", tag, sg_hooked,
+         sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_open_left(), sg_total_fail, sg_hard);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
          "APATCH_MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
@@ -736,6 +739,7 @@ static uint32_t sg_uid[SG_MAX];
 static int64_t sg_until, sg_lock_until;
 static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
 
+#include "rg_pbkdf2.h"
 /* CRC theo chuẩn POSIX cksum - giống lệnh `cksum` trên Android, để Root Guard tính được cùng giá trị */
 static uint32_t posix_cksum(const char* s, int len) {
   uint32_t crc = 0;
@@ -764,7 +768,7 @@ static void sg_load(void) {
     if (sg_lerr == -2) { sg_n = 0; sg_pin = 0; sg_loaded = 1; } /* chưa cài cổng root */
     return;
   }
-  char buf[160];
+  char buf[256];
   loff_t pos = 0;
   ssize_t n = kernel_read_fn(f, buf, sizeof(buf) - 1, &pos);
   filp_close_fn(f, 0);
@@ -772,8 +776,21 @@ static void sg_load(void) {
   buf[n] = 0;
   sg_n = 0;
   sg_pin = 0;
+  sg_v2 = 0;
   for (const char* p = buf; *p;) {
-    if (starts(p, "pin=")) {
+    if (starts(p, "pin2=")) {
+      /* pin2=<vòng>:<salt hex>:<băm hex>  (PBKDF2-HMAC-SHA256) */
+      p += 5;
+      uint32_t it = parse_u32(&p);
+      int sl = 0, hl = 0;
+      if (*p == ':') { p++; sl = rg_unhex(&p, sg_salt, 16); }
+      if (*p == ':') { p++; hl = rg_unhex(&p, sg_hash, 32); }
+      if (it >= 1000 && it <= 500000 && sl >= 8 && hl == 32) {
+        sg_iter = it;
+        sg_slen = sl;
+        sg_v2 = 1;
+      }
+    } else if (starts(p, "pin=")) {
       p += 4;
       sg_pin = parse_u32(&p);
     } else if (starts(p, "uids=")) {
@@ -788,7 +805,7 @@ static void sg_load(void) {
   }
   sg_lerr = 0;
   sg_loaded = 1;
-  logk("cong root: %d uid can mat khau, pin %s\n", sg_n, sg_pin ? "da dat" : "CHUA dat");
+  logk("cong root: %d uid can mat khau, pin %s\n", sg_n, sg_v2 ? "PBKDF2" : (sg_pin ? "cksum (cu)" : "CHUA dat"));
 }
 static int sg_open_left(void) {
   if (!sg_until || !ktime_sec_fn) return 0;
@@ -796,7 +813,7 @@ static int sg_open_left(void) {
   return l > 0 ? (int)l : 0;
 }
 static int su_gated(uint32_t uid) {
-  if (!enforce || !sg_loaded || !sg_pin || sg_open_left() > 0) return 0;
+  if (!enforce || !sg_loaded || !SG_SET() || sg_open_left() > 0) return 0;
   for (int i = 0; i < sg_n; i++)
     if (sg_uid[i] == uid) return 1;
   return 0;
@@ -818,8 +835,12 @@ static void su_profile_before(hook_fargs3_t* a, void* u) {
 /* Control: "su <PIN> [phút]" */
 static int sg_unlock(const char* a, char* msg, int cap) {
   int64_t now = ktime_sec_fn ? ktime_sec_fn() : 0;
-  if (!sg_loaded || !sg_pin) {
+  if (!sg_loaded || !SG_SET()) {
     sprintf(msg, "rgk: cong root chua cai dat (rguard sugate setup)\n");
+    return -1;
+  }
+  if (sg_hard) {
+    sprintf(msg, "rgk: sai PIN qua nhieu lan - cong root KHOA toi lan khoi dong sau\n");
     return -1;
   }
   if (sg_lock_until && now < sg_lock_until) {
@@ -835,15 +856,32 @@ static int sg_unlock(const char* a, char* msg, int cap) {
   uint32_t mins = parse_u32(&p);
   if (!mins) mins = 15;
   if (mins > 240) mins = 240;
-  if (plen <= 0 || posix_cksum(pin, plen) != sg_pin) {
+  int ok = 0;
+  if (plen > 0 && plen <= 64) {
+    if (sg_v2) {
+      unsigned char h[32];
+      rg_pbkdf2((const unsigned char*)pin, plen, sg_salt, sg_slen, sg_iter, h);
+      ok = rg_ct_eq(h, sg_hash, 32);
+    } else
+      ok = posix_cksum(pin, plen) == sg_pin;
+  }
+  if (!ok) {
+    sg_total_fail++;
+    if (sg_total_fail >= 10) {
+      sg_hard = 1;
+      record(EV_SU_GATED, current_uid(), sg_total_fail, "sai PIN 10 lan - khoa cong toi khi khoi dong lai");
+      sprintf(msg, "rgk: SAI ma PIN lan thu %d - cong root KHOA toi lan khoi dong sau\n", sg_total_fail);
+      return -1;
+    }
     if (++sg_fail >= 5) {
       sg_fail = 0;
       sg_lock_until = now + 300;
     }
-    sprintf(msg, "rgk: SAI ma PIN\n");
+    sprintf(msg, "rgk: SAI ma PIN (%d/10)\n", sg_total_fail);
     return -1;
   }
   sg_fail = 0;
+  sg_total_fail = 0;
   sg_until = now + (int64_t)mins * 60;
   sprintf(msg, "rgk: MO cong root %u phut. Dong som: dong (hoac su-close)\n", mins);
   return 0;
@@ -938,7 +976,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
   } else {
     sprintf(line, "RootGuardK %s che do=%s khoa=%s bao_tri_con=%ds cong_root=%s con=%ds kp=%x\n", MYKPM_VERSION,
             enforce ? "CHAN" : "THEO_DOI", lock_active() ? "KHOA" : "MO", maint_left(),
-            !sg_loaded || !sg_pin ? "TAT" : (sg_open_left() > 0 ? "MO" : "DONG"), sg_open_left(), kpver);
+            !sg_loaded || !SG_SET() ? "TAT" : sg_hard ? "KHOA_TOI_KHI_KHOI_DONG" : (sg_open_left() > 0 ? "MO" : "DONG"), sg_open_left(), kpver);
     pos = append(buf, pos, sizeof(buf), line);
     if (a && a[0]) {
       sprintf(line, "(khong hieu lenh '%s' - lenh: maint seal lock unlock su dong reset)\n", a);

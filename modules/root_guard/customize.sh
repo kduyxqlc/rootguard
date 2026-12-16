@@ -1,9 +1,10 @@
 #!/system/bin/sh
-ui_print "- Root Guard v2.3"
+ui_print "- Root Guard v2.5"
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/bin/rg" 0 0 0755
 set_perm "$MODPATH/bin/rgsplash" 0 0 0755
 set_perm "$MODPATH/bin/rgsut" 0 0 0755
+set_perm "$MODPATH/bin/rgpin" 0 0 0755
 for s in service.sh action.sh uninstall.sh post-fs-data.sh; do set_perm "$MODPATH/$s" 0 0 0755; done
 # Móc chạy sớm lúc khởi động, trước script của các module
 mkdir -p /data/adb/post-fs-data.d

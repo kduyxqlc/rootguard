@@ -54,9 +54,8 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 Chi tiết: [THREAT_MODEL.md](THREAT_MODEL.md).
 
 
-Mã nguồn công khai không làm yếu bảo vệ: bí mật nằm ở **superkey của APatch** và **mã PIN** (chỉ lưu dạng băm `cksum`
-trong thư mục được khoá), không nằm ở mã. Lưu ý mã băm `cksum` không phải băm mật mã – PIN ngắn có thể bị dò nếu kẻ tấn công
-đọc được file; lớp khoá thư mục và giới hạn 5 lần sai/5 phút là để bù lại. Đóng góp cải thiện điểm này rất được hoan nghênh.
+Mã nguồn công khai không làm yếu bảo vệ: bí mật nằm ở **superkey của APatch** và **mã PIN** (lưu dạng PBKDF2-SHA256
+có salt trong thư mục được khoá), không nằm ở mã. Dùng PIN dài, trộn chữ và số.
 
 Không hỗ trợ: giả mạo trạng thái khoá bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
 
