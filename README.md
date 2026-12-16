@@ -46,7 +46,10 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 
 ## Dùng nhanh
 
-* Cài `RootGuardK.kpm` bằng **APatch > KPModule > Install** (tự nạp mỗi lần khởi động).
+* **Nạp thử trước, cài hẳn sau** – nhất là trên máy/kernel khác NX659J:
+  1. **APatch › KPModule › + › Load**: nạp tạm, khởi động lại là mất. Máy treo/lỗi thì chỉ cần khởi động lại.
+  2. Dùng thử, chạy `rguard test kpm` / `rguard test su`; xem `rguard kpm log` không có lỗi.
+  3. Ổn rồi mới **APatch › KPModule › + › Install** (tự nạp mỗi lần khởi động).
 * Ô **Control** của RootGuardK: `maint` (mở bảo trì 15 phút trước khi cập nhật APatch/cài KPM/module Root Guard), `seal`,
   `su <PIN> [phút]` (mở cổng root cho Termux), `dong` (đóng cổng), `lock`/`unlock`, `reset`, để trống = trạng thái.
 * **WebUI**: APatch › APModule › chạm vào thẻ Root Guard – mở/đóng cổng bằng bàn phím số riêng, PIN hiện thành chấm. Hướng dẫn đầy đủ: [Cổng root có mật khẩu](#cổng-root-có-mật-khẩu-termux--adb-shell).

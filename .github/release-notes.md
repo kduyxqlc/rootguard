@@ -10,13 +10,14 @@
 ### Tệp
 | Tệp | Cài bằng |
 |---|---|
-| `RootGuardK_*.kpm` | APatch › KPModule › Install (tự nạp mỗi lần khởi động) |
+| `RootGuardK_*.kpm` | APatch › KPModule › **Load** để thử trước, ổn rồi mới **Install** (tự nạp mỗi lần khởi động) |
 | `root_guard_*.zip` | APatch › APModule |
 | `clean_root_traces_*.zip` | APatch › APModule (cần KPM NoMount) |
 
 Thay đổi: xem lịch sử commit và các Issue đã đóng.
 
 ### Trước khi cài
+- **Nạp thử bằng Load trước** (mất sau khi khởi động lại), chạy `rguard test kpm` và `rguard test su`, ổn rồi mới Install.
 - Biết cách vào **chế độ an toàn APatch** (bấm giảm âm lượng 3 lần lúc khởi động) để tắt KPM nếu máy treo.
 - Gõ `maint` trong ô Control của RootGuardK trước khi cập nhật APatch, cài KPM hoặc cập nhật Root Guard.
 - Module không kèm ảnh logo hãng: tính năng logo khởi động hiện trạng thái cần tự dựng `splash_base.bmp` (xem README).
