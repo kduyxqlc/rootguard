@@ -1,0 +1,4 @@
+# App kích hoạt dọn dẹp: khi một app ở đây vừa mở, module xóa dấu vết ngay.
+# Module cũng tự đọc danh sách app đang bật trong HMA (không cần ghi lại ở đây).
+# Ví dụ:
+# com.eltavine.duckdetector

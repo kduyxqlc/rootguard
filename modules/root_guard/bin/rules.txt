@@ -1,0 +1,24 @@
+# mức|regex (ERE, không phân biệt hoa thường)|mô tả
+3|(dd|cat|cp)[^#]*(of=|>)[[:space:]]*/dev/block|Ghi thẳng vào phân vùng (có thể làm hỏng máy, mất root, brick)
+3|/dev/block/(bootdevice/)?by-name/(boot|recovery|vbmeta|dtbo|persist|modem|xbl|abl|devinfo|misc|super|fsg|modemst)|Nhắc tới phân vùng quan trọng
+3|rm[[:space:]]+-[a-z]*[rf][a-z]*[[:space:]]+(/|/\*|/data/?|/data/media/?|/sdcard/?|/storage/emulated/0/?)([[:space:]]|$|;|\*)|Xóa sạch hệ thống hoặc dữ liệu người dùng
+3|mke2fs|make_f2fs|mkfs\.|blkdiscard|sgdisk|Định dạng/xóa phân vùng
+3|(rm|mv|>|chmod|chattr)[^#]*/data/adb/(ap|ksu|magisk)([/[:space:]]|$)|Can thiệp vào thư mục của trình quản lý root (APatch/KSU/Magisk)
+3|superkey|Nhắc tới superkey của APatch
+3|setenforce[[:space:]]+0|>[[:space:]]*/sys/fs/selinux/enforce|Tắt SELinux
+3|(curl|wget)[^|#]*\|[[:space:]]*(sh|bash|su)|Tải mã từ mạng rồi chạy ngay
+3|nc[[:space:]][^#]*-e|nc[[:space:]]+-[a-z]*l|/dev/tcp/|socat|telnetd|dropbear|Mở cổng/shell từ xa (backdoor)
+3|reboot[[:space:]]+(edl|bootloader|download)|Khởi động vào EDL/bootloader
+3|chattr[[:space:]]+\+i|Khóa file không cho xóa
+3|package_verifier_enable[[:space:]]+0|verifier_verify_adb_installs[[:space:]]+0|Tắt Play Protect
+3|accounts(_ce|_de)?\.db|locksettings|/data/system/users|mmssms\.db|contacts2\.db|Đọc dữ liệu tài khoản/tin nhắn/danh bạ
+2|keybox\.xml|tricky_store|Dùng keybox (thường là khóa rò rỉ của máy khác)
+2|base64[[:space:]]+(-d|--decode)|xxd[[:space:]]+-r|openssl[[:space:]]+enc|eval[[:space:]]|Mã bị làm rối/giải mã rồi chạy
+2|http://|Kết nối mạng không mã hóa
+2|pm[[:space:]]+(uninstall|disable|install)|cmd[[:space:]]+package[[:space:]]+(install|uninstall)|Cài/gỡ/tắt app khác
+2|(rm|mv|>)[^#]*/data/adb/modules/[a-z0-9_.-]+|Sửa/xóa module khác
+2|/data/adb/(post-fs-data|service|post-mount|boot-completed)\.d|Cài script chạy ngầm ngoài thư mục module
+2|/data/data/[a-z]|/sdcard/(DCIM|Pictures|WhatsApp|Zalo|Telegram)|Đụng tới dữ liệu app/ảnh cá nhân
+2|\.kpm|kpatch|Nạp module kernel (KPM)
+1|https://|Có kết nối mạng
+1|resetprop|setprop[[:space:]]+persist\.|Sửa thuộc tính hệ thống

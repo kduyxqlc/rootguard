@@ -1,0 +1,10 @@
+out/
+*.o
+*.kpm
+*.zip
+*.img
+*.bmp
+*.png
+tools/rgsplash/font.h
+modules/root_guard/bin/rgsplash
+modules/root_guard/bin/rgsut

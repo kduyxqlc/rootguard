@@ -1,2 +1,77 @@
-# rootguard
-Bảo vệ máy root APatch: KPM + module
+# Root Guard
+
+Bộ công cụ bảo vệ máy Android đã root bằng **APatch**: một KPM chạy trong nhân (RootGuardK) và các module đi kèm.
+Tác giả: [kduyxqlc](https://github.com/kduyxqlc). Viết và thử nghiệm trên **Nubia Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307 / KernelPatch 0.14.0.
+
+> ⚠️ Dự án cá nhân, đang thử nghiệm. RootGuardK chạy trong nhân: lỗi có thể làm treo máy. Luôn biết cách vào
+> **chế độ an toàn của APatch** (bấm giảm âm lượng 3 lần lúc khởi động) để tắt KPM/module trước khi thử.
+> Các offset cấu trúc nhân được kiểm tra lúc chạy, nhưng chỉ đã thử trên kernel 4.19.
+
+*English summary at the bottom.*
+
+## Thành phần
+
+| Thư mục | Là gì |
+|---|---|
+| `kpm/rootguardk` | **RootGuardK** – KPM: chặn giả danh UID của app APatch, chặn ptrace/ghi bộ nhớ zygote và app APatch, khoá ghi `kpm/`, `apd`, busybox, phân vùng boot/vbmeta/dtbo/recovery ngoài lúc bảo trì, chặn nạp module nhân lạ, **cổng root bằng mã PIN** cho Termux/adb shell |
+| `modules/root_guard` | **Root Guard** – module: quét module trước khi cài, cách ly module mới/đổi mã, kiểm tra boot/vbmeta/KPM/script ẩn, lệnh `rguard`, bài thử `rguard test kpm / redteam / su`, logo khởi động hiện trạng thái thật, đồng bộ độ sáng khi tắt máy |
+| `modules/clean_root_traces` | Dùng NoMount ẩn `Android/data`, `obb` của app root khỏi app khác |
+| `modules/rg_bootanim` | Khung module animation khởi động/tắt máy tiếng Việt (ảnh phải tự dựng, xem dưới) |
+| `tools/` | Mã nguồn `rgsplash` (vẽ trạng thái lên ảnh splash), `rgsut` (bài thử cổng root), script dựng animation |
+
+## Dựng
+
+```sh
+# KPM: cần mã nguồn KernelPatch và Arm GNU Toolchain 12.2.rel1 (aarch64-none-elf) trong PATH
+cd kpm/rootguardk && make KP_DIR=/đường/dẫn/KernelPatch
+
+# Module: cần python3, Pillow, zip, ziglang (pip install ziglang)
+./build.sh
+```
+
+**Không kèm ảnh logo hãng.** Logo REDMAGIC thuộc về Nubia nên kho này không chứa ảnh nào lấy từ máy.
+Tự dựng từ file **gốc trên máy bạn**:
+
+```sh
+# Ảnh nền splash: khung logo từ bootanimation.zip gốc + bản sao lưu phân vùng splash của bạn
+python3 tools/rgsplash/make_base.py <khung_logo.png> <splash_backup.img>   # -> splash_base.bmp, chép vào modules/root_guard/bin/
+# Animation: giải nén bootanimation.zip / shutdownanimation.zip gốc rồi
+python3 tools/bootanim/mk.py   <thư_mục_bootanimation_gốc>   <thư_mục_ra>
+python3 tools/bootanim/mksd.py <thư_mục_shutdownanimation_gốc> <thư_mục_ra>
+```
+Thiếu `splash_base.bmp` thì Root Guard chỉ bỏ qua tính năng logo, phần còn lại vẫn chạy.
+Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH của Nubia) – **chỉ dùng trên đúng máy đó** và luôn giữ bản sao lưu.
+
+## Dùng nhanh
+
+* Cài `RootGuardK.kpm` bằng **APatch > KPModule > Install** (tự nạp mỗi lần khởi động).
+* Ô **Control** của RootGuardK: `maint` (mở bảo trì 15 phút trước khi cập nhật APatch/cài KPM/module Root Guard), `seal`,
+  `su <PIN> [phút]` (mở cổng root cho Termux), `dong` (đóng cổng), `lock`/`unlock`, `reset`, để trống = trạng thái.
+* Trong Termux: `rguard help`, `rguard check`, `rguard test kpm`, `rguard sugate setup`.
+
+## Mô hình bảo mật
+
+Mã nguồn công khai không làm yếu bảo vệ: bí mật nằm ở **superkey của APatch** và **mã PIN** (chỉ lưu dạng băm `cksum`
+trong thư mục được khoá), không nằm ở mã. Lưu ý mã băm `cksum` không phải băm mật mã – PIN ngắn có thể bị dò nếu kẻ tấn công
+đọc được file; lớp khoá thư mục và giới hạn 5 lần sai/5 phút là để bù lại. Đóng góp cải thiện điểm này rất được hoan nghênh.
+
+Không hỗ trợ: giả mạo trạng thái khoá bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
+
+## Đóng góp
+
+Issue và pull request đều được chào đón: báo lỗi trên máy/kernel khác (kèm `rguard kpm log` và phiên bản APatch),
+giảm việc chạy nền, chuyển thêm tính năng vào nhân, dịch README.
+
+## Giấy phép
+
+GPL-3.0 – xem `LICENSE`. RootGuardK dựng trên API của [KernelPatch](https://github.com/bmax121/KernelPatch) / [APatch](https://github.com/bmax121/APatch).
+
+---
+
+### English summary
+
+Root Guard is a hardening kit for **APatch**-rooted Android devices: a kernel module (KPM) that blocks APatch manager UID
+impersonation, ptrace/memory writes to zygote and the manager, writes to KernelPatch files and boot partitions outside a
+maintenance window, foreign kernel modules, and gates `su` for Termux/adb shell behind a PIN; plus companion modules for
+module scanning, self-tests and a real-status boot splash. Developed on a Red Magic 5G (kernel 4.19). Messages and docs are
+mainly in Vietnamese; contributions and testing on other devices are welcome. GPL-3.0.
