@@ -35,8 +35,12 @@ và người đóng góp biết nên tập trung vào đâu.
 
 ## Điểm yếu đã biết
 
-1. **Mã băm PIN là POSIX `cksum` (CRC32)** – không phải băm mật mã. Nếu đọc được tệp `sugate`, PIN ngắn dò ra được.
-   Đang bù bằng khoá thư mục và giới hạn 5 lần sai / 5 phút. → cần băm có salt, lặp nhiều vòng.
+1. ~~Mã băm PIN là POSIX `cksum`~~ – **đã sửa ở RootGuardK 0.8.0 / Root Guard v2.5** (#1): PIN lưu dạng
+   PBKDF2-HMAC-SHA256, salt ngẫu nhiên 16 byte, 100 000 vòng; so sánh thời gian hằng; sai 5 lần khoá 5 phút,
+   sai 10 lần khoá cổng tới lần khởi động sau. Vẫn đọc định dạng cũ để nâng cấp. **Lưu ý:** salt và số vòng chỉ
+   làm chậm việc dò; nếu ai đọc được tệp `sugate`, PIN ngắn vẫn dò được offline – hãy dùng PIN dài, trộn chữ và số.
+   Tệp `sugate` có dòng `pin2=` hỏng (ví dụ số vòng ngoài 1000–500000) sẽ bị bỏ qua, tức là cổng **tắt** – tệp nằm
+   trong thư mục bị khoá nên chỉ sửa được khi mở bảo trì.
 2. **App mới được cấp root chỉ bị phát hiện ở lần `rguard check`** (sau khởi động), không tức thì.
 3. **Không giới hạn số lần thử superkey** qua supercall.
 4. **Nhật ký sự kiện có thể bị tiến trình root xoá/sửa** mà không để lại dấu.

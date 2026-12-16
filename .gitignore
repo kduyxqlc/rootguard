@@ -8,3 +8,4 @@ out/
 tools/rgsplash/font.h
 modules/root_guard/bin/rgsplash
 modules/root_guard/bin/rgsut
+modules/root_guard/bin/rgpin

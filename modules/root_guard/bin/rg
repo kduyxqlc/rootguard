@@ -455,27 +455,44 @@ cmd_bl() {
 
 # ---------- cổng root có mật khẩu (thực thi trong RootGuardK) ----------
 SGF="$ADB/ap/kpm/RootGuardK/sugate"
+# In PIN ra đường ống bằng lệnh DỰNG SẴN của shell (không tạo tiến trình mới, PIN không lộ trong /proc/*/cmdline):
+# mksh của Android có print; dash/ash (sh của Termux, busybox) có printf dựng sẵn.
+pin_out() {
+  if [ "$(command -v print 2>/dev/null)" = print ]; then print -r -- "$1"
+  elif [ "$(command -v printf 2>/dev/null)" = printf ]; then printf '%s\n' "$1"
+  else return 1; fi
+}
 cmd_sugate() {
   case "$1" in
     setup)
-      [ "$(printf abc | cksum | cut -d' ' -f1)" = 1219131554 ] || { say "Lệnh cksum trên máy cho kết quả khác chuẩn - không cài được."; return 1; }
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"; [ -x "$RP" ] || chmod 755 "$RP" 2>/dev/null
       [ -d "$ADB/ap/kpm/RootGuardK" ] || { say "RootGuardK chưa được cài tự nạp."; return 1; }
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
       uids="${2:-${tu:+$tu,}2000}"
-      printf 'Đặt mã PIN (4-16 ký tự, không dấu cách): '; stty -echo 2>/dev/null; read -r p1; stty echo 2>/dev/null; echo
+      printf 'Đặt mã PIN (6-64 ký tự, không dấu cách, nên trộn chữ và số): '; stty -echo 2>/dev/null; read -r p1; stty echo 2>/dev/null; echo
       printf 'Nhập lại: '; stty -echo 2>/dev/null; read -r p2; stty echo 2>/dev/null; echo
       [ "$p1" = "$p2" ] || { say "Hai lần nhập không khớp."; return 1; }
       case "$p1" in *' '*|'') say "PIN không hợp lệ."; return 1;; esac
-      [ ${#p1} -ge 4 ] || { say "PIN quá ngắn."; return 1; }
-      h=$(printf '%s' "$p1" | cksum | cut -d' ' -f1)
-      if ! ( printf 'pin=%s\nuids=%s\n' "$h" "$uids" > "$SGF" ) 2>/dev/null; then
+      [ ${#p1} -ge 6 ] || { say "PIN quá ngắn (tối thiểu 6 ký tự; nên trộn chữ và số)."; return 1; }
+      [ ${#p1} -le 64 ] || { say "PIN quá dài (tối đa 64)."; return 1; }
+      # PIN chỉ đi qua đường ống từ lệnh dựng sẵn của shell, không nằm trong tham số dòng lệnh
+      if [ -x "$RP" ]; then
+        line=$(pin_out "$p1" | "$RP" hash) || line=""
+        case "$line" in pin2=*) ;; *) say "rgpin lỗi - không cài được."; return 1;; esac
+      else
+        say "Thiếu bin/rgpin - không cài được (cài lại Root Guard)."; return 1
+      fi
+      p1=; p2=
+      if ! ( printf '%s\nuids=%s\n' "$line" "$uids" > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: APatch > KPModule > RootGuardK > Control: maint, rồi chạy lại."; return 1; fi
       chmod 600 "$SGF"; cat /dev/.rgk_sgreload >/dev/null 2>&1
       say "Đã bật cổng root cho UID: $uids (Termux${tu:+=$tu}, adb shell=2000)."
-      say "Từ giờ muốn dùng sudo: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]  (mặc định 15 phút, đóng sớm: su-close)"
+      say "PIN được lưu dạng PBKDF2-SHA256 có salt. Sai 5 lần: khoá 5 phút; sai 10 lần: khoá tới lần khởi động sau."
+      say "Từ giờ muốn dùng sudo: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]  (mặc định 15 phút, đóng sớm: dong)"
       say "Quên PIN: Control: unlock (tắt chặn tạm thời) -> maint -> rguard sugate off";;
     off) if ( rm -f "$SGF" ) 2>/dev/null && [ ! -f "$SGF" ]; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã tắt cổng root."; else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
-    *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}"; [ -f "$SGF" ] && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")";;
+    *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}"; [ -f "$SGF" ] && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")"
+       grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup";;
   esac
 }
 
