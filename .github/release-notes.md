@@ -1,4 +1,7 @@
-### Mới trong v0.11.0
+### Mới trong v0.11.1
+- **Root Guard v2.8** thêm tính năng beta `rguard splash tao` (xem mục Beta bên dưới). KPM vẫn là 0.11.0, giống hệt bản v0.11.0.
+
+### Từ v0.11.0
 - **RootGuardK 0.11.0**: cổng root không còn móc vào `is_su_allow_uid` – khi đóng, Termux/adb shell được rút khỏi
   danh sách su của KernelPatch, mở thì trả lại. Hết dấu vân tay thời gian fstatat/statx (Duck "Native Root" 1.54 → 1.06).
 - **Bảo vệ bộ nhớ app** (0.10.0): chặn ptrace, `/proc/<pid>/mem`, `process_vm_readv/writev` vào Aegis, app ngân hàng… kể cả từ root.
