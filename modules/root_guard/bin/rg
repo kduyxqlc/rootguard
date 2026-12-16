@@ -761,7 +761,22 @@ test_sugate() {
   wait_step() { s0=$(step); n=0; while [ "$(step)" = "$s0" ] && [ $n -lt 35 ]; do sleep 1; n=$((n+1)); done; }
   [ "$(f cho)" -gt 0 ] 2>/dev/null && { say "Đang tạm khoá do nhập sai - chờ hết rồi chạy lại."; return 1; }
   [ "$(f sai)" -le 6 ] 2>/dev/null || { say "Đã sai $(f sai)/10 - khởi động lại máy để về 0 rồi hãy chạy (tránh khoá cứng)."; return 1; }
-  printf 'Nhập PIN của bạn (không hiện ra): '; stty -echo 2>/dev/null; IFS= read -r PIN; stty echo 2>/dev/null; echo
+  # 0. Aegis: đã có mục Root Guard đúng khoá chưa? (đối chiếu tại chỗ bằng rgpin, KHÔNG gửi tới KPM, không tính lần sai)
+  rd() { stty -echo 2>/dev/null; IFS= read -r REPLY; stty echo 2>/dev/null; echo; }
+  printf 'Mở Aegis, nhập mã 6 số của mục Root Guard (Enter nếu Aegis CHƯA có mục này): '; rd; AC=$REPLY
+  if [ -n "$AC" ] && echo "$AC" | "$RP" totp-check "$th"; then
+    echo "[ĐÚNG] 0. Aegis đã có mục Root Guard, mã khớp - bỏ qua bước thêm"
+  else
+    [ -n "$AC" ] && echo "[!!] 0. Mã không khớp - có thể Aegis đang giữ khoá cũ"
+    if [ "$(cmd_sugate totp-open)" = OK ]; then
+      echo "     Đã mở Aegis với mục Root Guard điền sẵn: bấm Lưu (nếu có mục Root Guard cũ, xoá mục cũ đi)."
+      printf '     Quay lại đây, nhập mã 6 số của mục vừa lưu: '; rd; AC=$REPLY
+      if [ -n "$AC" ] && echo "$AC" | "$RP" totp-check "$th"; then echo "[ĐÚNG] 0. Đã thêm vào Aegis, mã khớp"
+      else echo "[!!] 0. Vẫn chưa khớp - kiểm tra giờ tự động rồi chạy lại. Dừng bài thử."; return 1; fi
+    else echo "[!!] 0. Không mở được Aegis (chưa cài?) - cài Aegis rồi chạy lại. Dừng bài thử."; return 1; fi
+  fi
+  AC=
+  printf 'Nhập PIN của bạn (không hiện ra): '; rd; PIN=$REPLY
   [ -n "$PIN" ] || { say "Chưa nhập PIN."; return 1; }
   ok=0; bad=0
   r() { if [ "$1" = 0 ]; then ok=$((ok+1)); echo "[CHẶN] $2"; else bad=$((bad+1)); echo "[LỌT] $2"; fi; }
