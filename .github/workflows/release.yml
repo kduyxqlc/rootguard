@@ -1,0 +1,52 @@
+# Dựng RootGuardK + module. Gắn tag v* (vd v0.7.3) -> tự tạo Release kèm file.
+name: Build & Release
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KP_TAG: '0.14.0'
+      TC: arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài công cụ
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq fonts-liberation fonts-dejavu-core zip
+          pip install --quiet ziglang pillow numpy
+          curl -sSL "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$TC/bin" >> "$GITHUB_PATH"
+          git clone -q --depth 1 --branch "$KP_TAG" https://github.com/bmax121/KernelPatch "$RUNNER_TEMP/KernelPatch"
+
+      - name: Dựng KPM RootGuardK
+        run: |
+          cd kpm/rootguardk
+          make KP_DIR="$RUNNER_TEMP/KernelPatch"
+          V=$(sed -n 's/^MYKPM_VERSION := //p' Makefile)
+          mkdir -p ../../out && cp RootGuardK.kpm "../../out/RootGuardK_$V.kpm"
+
+      - name: Dựng module
+        run: ./build.sh
+
+      - name: Mã kiểm tra
+        run: cd out && sha256sum * | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rootguard-build
+          path: out/*
+
+      - name: Phát hành
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          body_path: .github/release-notes.md
