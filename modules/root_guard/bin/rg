@@ -617,6 +617,7 @@ uids=${tu:+$tu,}2000"
 # Tạo ảnh nền từ ảnh splash GỐC của chính máy này (không cần PC, không phát tán logo hãng).
 # Chỉ đọc phân vùng; việc ghi vẫn qua splash_update (kiểm tra DDPH, header, so mã, tự trả ảnh cũ).
 splash_make_base() {
+  say "[BETA] Tính năng mới, mới thử trên bản sao phân vùng - bản gốc luôn được lưu để trả lại."
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (sudo)."; return 1; }
   [ -e "$SPLASH_DEV" ] || { say "Máy không có phân vùng splash - tính năng này chỉ dành cho Red Magic 5G/5S."; return 1; }
   [ "$(dd if=$SPLASH_DEV bs=4 count=1 2>/dev/null)" = "DDPH" ] || { say "splash không phải định dạng DDPH của Nubia - không hỗ trợ."; return 1; }
@@ -1054,7 +1055,7 @@ RootGuardK (kernel)         -> xem chi tiết: rguard help kpm
   rguard kpm [log|park|restore]
 
 Logo khởi động
-  rguard splash tao         Tạo ảnh nền từ splash gốc của máy (Red Magic 5G/5S) và bật logo trạng thái
+  rguard splash tao         [BETA] Tạo ảnh nền từ splash gốc của máy (Red Magic 5G/5S) và bật logo trạng thái
   rguard splash             Vẽ lại logo trạng thái ngay
   rguard splash show        Xem trước nội dung logo
   rguard splash why         Xem kết quả kiểm tra đầy đủ đã tạo ra logo hiện tại

@@ -43,7 +43,7 @@ for b in rg rgsplash rgsut rgpin; do [ -f "$MODPATH/bin/$b" ] && set_perm "$MODP
 for s in service.sh action.sh uninstall.sh post-fs-data.sh; do set_perm "$MODPATH/$s" 0 0 0755; done
 ok "Lệnh rguard, rgpin, rgsut, rgsplash"
 if [ -f "$MODPATH/bin/splash_base.bmp" ] || [ -f /data/adb/root_guard/splash/base.bmp ]; then ok "Ảnh nền logo khởi động"
-else info "Logo khởi động hiện trạng thái (Red Magic 5G/5S): bật bằng lệnh rguard splash tao"; fi
+else info "Logo khởi động hiện trạng thái (Red Magic 5G/5S): bật bằng lệnh rguard splash tao (beta)"; fi
 bar 40
 
 # ---------- 3. Chốt chặn chạy sớm ----------
