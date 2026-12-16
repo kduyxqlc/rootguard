@@ -1,3 +1,10 @@
+### Mới trong v0.11.0
+- **RootGuardK 0.11.0**: cổng root không còn móc vào `is_su_allow_uid` – khi đóng, Termux/adb shell được rút khỏi
+  danh sách su của KernelPatch, mở thì trả lại. Hết dấu vân tay thời gian fstatat/statx (Duck "Native Root" 1.54 → 1.06).
+- **Bảo vệ bộ nhớ app** (0.10.0): chặn ptrace, `/proc/<pid>/mem`, `process_vm_readv/writev` vào Aegis, app ngân hàng… kể cả từ root.
+- **Root Guard v2.7.1**: WebUI chọn app cần bảo vệ, nút "Mở Aegis", `rguard test protect`; sửa lỗi nút ABC khi nhập PIN.
+- Gỡ KPM thì Termux tự được trả quyền su.
+
 Đã thử trên **Nubia Red Magic 5G (NX659J)**, Android 11, kernel 4.19.113, APatch 11307 / KernelPatch 0.14.0.
 
 ### Tệp

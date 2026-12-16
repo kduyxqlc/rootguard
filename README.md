@@ -53,6 +53,11 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 * **Mã dùng một lần (TOTP)**: `rguard sugate totp` rồi thêm khoá vào app xác thực (Aegis…). Chọn cách mở:
   `rguard sugate mode pin|totp|pin+totp`. Mã đổi sau 30 giây, không dùng lại được – quay màn hình cũng vô dụng.
 * Trong Termux: `rguard help`, `rguard check`, `rguard test kpm`, `rguard sugate setup`.
+* Lệnh `rguard` nằm trong `/data/adb/ap/bin`, `sudo` của Termux không tìm tới đó. Tạo lệnh tắt một lần:
+  ```sh
+  echo "alias rguard='sudo /system/bin/sh /data/adb/modules/root_guard/bin/rg'" >> ~/.bashrc && source ~/.bashrc
+  ```
+  Sau đó gõ `rguard test su`… khi cổng root đang mở (không cần thêm `sudo`).
 
 ## Cổng root có mật khẩu (Termux / adb shell)
 
@@ -99,16 +104,31 @@ mã khớp, nên dán sai khoá cũng không tự khoá mình ở ngoài. Xong g
 KPM nhớ “PIN đã đúng” trong 2 phút) › mở lại thẻ Root Guard › nhập **mã 6 số** › cổng mở.
 Cũng có thể gõ một lần trong ô Điều khiển: `su <PIN> <mã 6 số> [phút]`.
 
-**Kiểm chứng:** `sudo rguard test sugate` diễn tập 8 đòn tấn công vào cổng (gọi thẳng KPM từ Termux, mã sai,
+**Kiểm chứng:** `rguard test sugate` diễn tập 8 đòn tấn công vào cổng (gọi thẳng KPM từ Termux, mã sai,
 thiếu PIN, dùng lại mã, đọc tệp khoá, đọc kho Aegis…) và kiểm tra kho Aegis đã mã hoá chưa.
 
 **Bảo vệ bộ nhớ Aegis và app nhạy cảm:** WebUI › ⚙ › **Bảo vệ bộ nhớ app** › bật cho Aegis, app ngân hàng, ví,
 VNeID… (cần bảo trì, tối đa 16 app). RootGuardK chặn mọi tiến trình khác – **kể cả app có root** – ptrace, đọc/ghi
-`/proc/<pid>/mem` và `process_vm_readv/writev` vào các app đó. Kiểm chứng: `sudo rguard test protect` (mở app cần
+`/proc/<pid>/mem` và `process_vm_readv/writev` vào các app đó. Kiểm chứng: `rguard test protect` (mở app cần
 thử trước).
 
 **Mất Aegis / đổi máy:** mở bảo trì (`maint`), nếu cổng đang khoá thì gõ `unlock` trong Điều khiển, rồi
 WebUI › ⚙ › **Chế độ** › *Đơn giản* (chỉ PIN) – hoặc **Tạo khoá** mới và thêm lại vào Aegis.
+
+## Ảnh demo
+
+Chạy thật trên Red Magic 5G (NX659J), RootGuardK 0.11.0 + Root Guard v2.7.1.
+
+<p align="center"><img src="assets/demo/webui_open.png" width="420" alt="WebUI Root Guard: cổng root đang mở"></p>
+
+<p align="center"><img src="assets/demo/test_sugate.png" width="720" alt="rguard test sugate: 7 đòn bị chặn"></p>
+
+<p align="center"><img src="assets/demo/test_su_protect_kpm.png" width="720" alt="rguard test su, protect, kpm"></p>
+
+<p align="center"><img src="assets/demo/duck_native_root.png" width="720" alt="Duck Detector: Native Root dưới ngưỡng"></p>
+
+Duck Detector vẫn báo đỏ Bootloader, SELinux và TEE: đó là do bootloader đã mở khoá và chính APatch,
+Root Guard không che giấu (và không giả mạo) những dấu hiệu này.
 
 ## Mô hình bảo mật
 
