@@ -49,6 +49,9 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 * Cài `RootGuardK.kpm` bằng **APatch > KPModule > Install** (tự nạp mỗi lần khởi động).
 * Ô **Control** của RootGuardK: `maint` (mở bảo trì 15 phút trước khi cập nhật APatch/cài KPM/module Root Guard), `seal`,
   `su <PIN> [phút]` (mở cổng root cho Termux), `dong` (đóng cổng), `lock`/`unlock`, `reset`, để trống = trạng thái.
+* **WebUI**: APatch › APModule › chạm vào thẻ Root Guard – mở/đóng cổng bằng bàn phím số riêng, PIN hiện thành chấm.
+* **Mã dùng một lần (TOTP)**: `rguard sugate totp` rồi thêm khoá vào app xác thực (Aegis…). Chọn cách mở:
+  `rguard sugate mode pin|totp|pin+totp`. Mã đổi sau 30 giây, không dùng lại được – quay màn hình cũng vô dụng.
 * Trong Termux: `rguard help`, `rguard check`, `rguard test kpm`, `rguard sugate setup`.
 
 ## Mô hình bảo mật

@@ -97,7 +97,8 @@ Máy khởi động lỗi liên tục: bấm giảm âm lượng 3 lần khi log
 Quét module lạ TRƯỚC khi cài: rguard scan <file.zip>.
 Kiểm tra mọi app có root cùng lúc: rguard test su.
 Quên PIN cổng root: Control > unlock > maint > rguard sugate off.
-Xem RootGuardK đã chặn gì: rguard kpm log."
+Xem RootGuardK đã chặn gì: rguard kpm log.
+Bật mã dùng một lần (an toàn khi quay màn hình): rguard sugate totp."
 n=$(echo "$TIPS" | wc -l); pick=$(( $(date +%s) % n + 1 ))
 ui_print " "
 ui_print "  ┌──────────────────────────────────┐"
@@ -106,7 +107,7 @@ ui_print "  └─────────────────────�
 ui_print "  Tiếp theo:"
 ui_print "   1. Khởi động lại máy"
 ui_print "   2. Termux: rguard check"
-ui_print "   3. Bấm 'Hành động' trên thẻ module để xem nhanh"
+ui_print "   3. Chạm vào thẻ Root Guard: mở WebUI (cổng root)"
 ui_print " "
 ui_print "  Mẹo: $(echo "$TIPS" | sed -n "${pick}p")"
 ui_print " "

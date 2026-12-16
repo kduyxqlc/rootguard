@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Root Guard</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e; --red:#ff4a3d; --red2:#c81e1e; --ok:#38d26b; --amb:#e8b339; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { padding:max(16px, env(safe-area-inset-top)) 16px 24px; user-select:none; -webkit-user-select:none; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  header svg { width:44px; height:44px; flex:none; }
+  header h1 { font-size:22px; margin:0; letter-spacing:.3px; }
+  header h1 span { color:var(--red); }
+  header p { margin:2px 0 0; color:var(--dim); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:14px; }
+  .row b { font-weight:600; }
+  .pill { padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .pill.on { background:rgba(56,210,107,.15); color:var(--ok); }
+  .pill.off { background:rgba(255,74,61,.15); color:var(--red); }
+  .pill.warn { background:rgba(232,179,57,.15); color:var(--amb); }
+  .lbl { color:var(--dim); font-size:13px; margin:2px 0 8px; }
+  .dots { display:flex; justify-content:center; align-items:center; gap:10px; min-height:44px; background:#0b0f14; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; cursor:pointer; }
+  .dots.active { border-color:var(--red); }
+  .dot { width:12px; height:12px; border-radius:50%; background:var(--txt); }
+  .code { font-family:ui-monospace,"DejaVu Sans Mono",monospace; font-size:24px; letter-spacing:6px; }
+  .ph { color:#4b535d; font-size:14px; }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .keys button { height:56px; font-size:22px; border:none; border-radius:12px; background:#1f2630; color:var(--txt); font-family:inherit; }
+  .keys button:active { background:#2a323d; }
+  .keys button.fn { font-size:15px; color:var(--dim); }
+  .mins { display:flex; gap:8px; margin:12px 0; }
+  .mins button { flex:1; height:38px; border-radius:10px; border:1px solid var(--line); background:transparent; color:var(--dim); font-size:14px; }
+  .mins button.sel { border-color:var(--red); color:var(--txt); background:rgba(255,74,61,.10); }
+  .act { display:flex; gap:10px; }
+  .act button { flex:1; height:50px; border-radius:12px; border:none; font-size:16px; font-weight:600; }
+  .go { background:linear-gradient(180deg,var(--red),var(--red2)); color:#fff; }
+  .go:disabled { opacity:.4; }
+  .close { background:#1f2630; color:var(--txt); }
+  .msg { min-height:22px; text-align:center; font-size:14px; margin:10px 0 0; }
+  .msg.ok { color:var(--ok); } .msg.err { color:var(--red); }
+  .opts { display:flex; gap:16px; margin:10px 2px 0; font-size:13px; color:var(--dim); }
+  .opts label { display:flex; align-items:center; gap:6px; }
+  input[type=password] { width:100%; height:44px; border-radius:12px; border:1px solid var(--line); background:#0b0f14; color:var(--txt); font-size:18px; padding:0 12px; margin-bottom:10px; }
+  .note { color:var(--dim); font-size:12.5px; line-height:1.5; }
+  .note b { color:var(--txt); }
+  .hide { display:none !important; }
+  footer { text-align:center; color:#4b535d; font-size:12px; margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 512 512" aria-hidden="true">
+    <defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a3d"/><stop offset="1" stop-color="#c81e1e"/></linearGradient></defs>
+    <path d="M256 34 L438 100 V246 C438 362 356 438 256 480 C156 438 74 362 74 246 V100 Z" fill="#161b22" stroke="url(#r)" stroke-width="22" stroke-linejoin="round"/>
+    <circle cx="256" cy="200" r="50" fill="url(#r)"/><path d="M240 232 L272 232 L284 304 L228 304 Z" fill="url(#r)"/>
+    <g fill="none" stroke="#e0302a" stroke-width="14" stroke-linecap="round"><path d="M256 300 V386"/><path d="M240 300 C236 330 206 336 184 364"/><path d="M272 300 C276 330 306 336 328 364"/></g>
+  </svg>
+  <div><h1>Root <span>Guard</span></h1><p>Cổng root cho Termux / adb shell</p></div>
+</header>
+
+<div class="card" id="status">
+  <div class="row"><span>Cổng root</span><span class="pill off" id="st-gate">…</span></div>
+  <div class="row"><span>Cách mở</span><b id="st-mode">…</b></div>
+  <div class="row"><span>Nhập sai</span><b id="st-fail">…</b></div>
+</div>
+
+<div class="card" id="entry">
+  <div id="f-pin">
+    <div class="lbl">Mã PIN</div>
+    <div class="dots active" id="d-pin" data-f="pin"><span class="ph">Chạm phím bên dưới</span></div>
+    <input type="password" id="i-pin" class="hide" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="PIN có chữ cái">
+  </div>
+  <div id="f-code" class="hide">
+    <div class="lbl">Mã 6 số từ app xác thực</div>
+    <div class="dots" id="d-code" data-f="code"><span class="ph">— — — — — —</span></div>
+  </div>
+  <div class="keys" id="keys"></div>
+  <div class="opts">
+    <label><input type="checkbox" id="o-shuffle"> Xáo vị trí phím</label>
+    <label><input type="checkbox" id="o-text"> PIN có chữ</label>
+  </div>
+  <div class="mins" id="mins">
+    <button data-m="5">5 phút</button><button data-m="15" class="sel">15 phút</button><button data-m="30">30 phút</button><button data-m="60">60 phút</button>
+  </div>
+  <div class="act">
+    <button class="go" id="b-open" disabled>Mở cổng</button>
+    <button class="close" id="b-close">Đóng ngay</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="card note">
+  Ký tự PIN chỉ hiện thành chấm, bàn phím số là của Root Guard nên <b>không có ô phóng to khi gõ</b>, không cần chỉnh bàn phím hệ thống.
+  Nhưng nếu đang <b>quay màn hình</b>, video vẫn thấy bạn chạm vào đâu. An toàn nhất là bật <b>mã dùng một lần</b>:
+  mã chỉ dùng được một lần và đổi sau 30 giây, lộ cũng vô dụng. Bật trong Termux:
+  <code>rguard sugate totp</code> (cần <b>maint</b>).
+</div>
+<footer>github.com/kduyxqlc/rootguard</footer>
+
+<script>
+const RG = "sh /data/adb/modules/root_guard/bin/rg";
+const $ = id => document.getElementById(id);
+let st = { mode: "pin", open: 0 }, buf = { pin: "", code: "" }, field = "pin", mins = 15, tick = null;
+
+function exec(cmd, opts) {
+  return new Promise(res => {
+    if (typeof ksu === "undefined") return res({ code: 1, out: "", err: "Không có ksu (hãy mở từ APatch)" });
+    const cb = "rg_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+    window[cb] = (code, out, err) => { delete window[cb]; res({ code, out, err }); };
+    try { ksu.exec(cmd, JSON.stringify(opts || {}), cb); } catch (e) { delete window[cb]; res({ code: 1, out: "", err: String(e) }); }
+  });
+}
+function toast(t) { try { ksu.toast(t); } catch (e) {} }
+function say(t, cls) { const m = $("msg"); m.textContent = t; m.className = "msg " + (cls || ""); }
+
+async function refresh() {
+  const r = await exec(RG + " sugate");
+  const line = (r.out || "").split("\n").find(l => l.includes("sugate ")) || "";
+  const kv = {}; line.replace(/(\w+)=([^\s]+)/g, (_, k, v) => { kv[k] = v; });
+  if (!kv.loaded) {
+    $("st-gate").textContent = "RootGuardK chưa nạp"; $("st-gate").className = "pill warn";
+    $("st-mode").textContent = "—"; $("st-fail").textContent = "—"; return;
+  }
+  const prev = st.mode; st.mode = kv.mode || "pin"; st.open = +kv.open_left || 0;
+  if (prev !== st.mode) buildKeys();
+  const hard = kv.khoa_cung === "1", none = kv.pin === "0" && kv.totp !== "1";
+  $("st-mode").textContent = none ? "Chưa cài (rguard sugate setup)" : { pin: "PIN", totp: "Mã dùng một lần", "pin+totp": "PIN + mã dùng một lần" }[st.mode];
+  $("st-fail").textContent = hard ? "KHOÁ tới khi khởi động lại" : (kv.sai || 0) + " / 10";
+  $("f-pin").classList.toggle("hide", st.mode === "totp");
+  $("f-code").classList.toggle("hide", st.mode === "pin");
+  if (st.mode === "totp") setField("code"); else if (field === "code" && st.mode === "pin") setField("pin");
+  paintGate(); validate();
+}
+function paintGate() {
+  clearInterval(tick);
+  const g = $("st-gate");
+  const draw = () => {
+    if (st.open > 0) { const m = Math.floor(st.open / 60), s = st.open % 60; g.textContent = "MỞ · còn " + m + ":" + String(s).padStart(2, "0"); g.className = "pill on"; }
+    else { g.textContent = "ĐÓNG"; g.className = "pill off"; clearInterval(tick); }
+  };
+  draw(); if (st.open > 0) tick = setInterval(() => { st.open--; draw(); }, 1000);
+}
+
+function setField(f) { field = f; $("d-pin").classList.toggle("active", f === "pin"); $("d-code").classList.toggle("active", f === "code"); }
+function paint() {
+  const dp = $("d-pin"), dc = $("d-code");
+  dp.innerHTML = buf.pin ? '<span class="dot"></span>'.repeat(Math.min(buf.pin.length, 16)) : '<span class="ph">Chạm phím bên dưới</span>';
+  dc.innerHTML = buf.code ? '<span class="code">' + buf.code.padEnd(6, "·") + "</span>" : '<span class="ph">— — — — — —</span>';
+  validate();
+}
+function validate() {
+  const textPin = $("o-text").checked, pin = textPin ? $("i-pin").value : buf.pin;
+  const needPin = st.mode !== "totp", needCode = st.mode !== "pin";
+  $("b-open").disabled = (needPin && pin.length < 6) || (needCode && buf.code.length !== 6);
+}
+function press(k) {
+  if (k === "del") { buf[field] = buf[field].slice(0, -1); }
+  else if (k === "next") { if (st.mode === "pin+totp") setField(field === "pin" ? "code" : "pin"); }
+  else {
+    if (field === "code" && buf.code.length >= 6) return;
+    if (field === "pin" && buf.pin.length >= 64) return;
+    buf[field] += k;
+    if (field === "code" && buf.code.length === 6 && st.mode === "pin+totp" && !buf.pin) setField("pin");
+  }
+  paint();
+}
+function buildKeys() {
+  let d = ["1","2","3","4","5","6","7","8","9","0"];
+  if ($("o-shuffle").checked) for (let i = d.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+  const keys = [...d.slice(0, 9), "next", d[9], "del"];
+  $("keys").innerHTML = "";
+  keys.forEach(k => {
+    const b = document.createElement("button");
+    if (k === "del") { b.textContent = "⌫"; b.className = "fn"; }
+    else if (k === "next") { b.textContent = st.mode === "pin+totp" ? "PIN ⇄ mã" : ""; b.className = "fn"; }
+    else b.textContent = k;
+    b.onclick = () => press(k);
+    $("keys").appendChild(b);
+  });
+}
+
+async function openGate() {
+  const textPin = $("o-text").checked;
+  const pin = textPin ? $("i-pin").value : buf.pin;
+  const parts = [];
+  if (st.mode !== "totp") parts.push(pin);
+  if (st.mode !== "pin") parts.push(buf.code);
+  parts.push(String(mins));
+  let secret = parts.join(" ");
+  buf.pin = ""; buf.code = ""; $("i-pin").value = ""; paint();
+  $("b-open").disabled = true; say("Đang kiểm tra…");
+  let r = await exec(RG + " sugate unlock", { env: { RG_SECRET: secret } });
+  if ((r.out || "").includes("Thiếu mã")) {
+    // trình quản lý không truyền biến môi trường: gửi bí mật qua stdin của lệnh con thay thế
+    const hex = Array.from(new TextEncoder().encode(secret)).map(b => b.toString(16).padStart(2, "0")).join("");
+    r = await exec(": < /dev/.rgk_su_" + hex + " 2>/dev/null; " + RG + " sugate result");
+  }
+  secret = "";
+  const out = (r.out || "").trim().split("\n").pop();
+  if (out.startsWith("MO")) { say("Đã mở cổng " + mins + " phút", "ok"); toast("Root Guard: đã mở cổng root"); if ($("o-shuffle").checked) buildKeys(); }
+  else if (/ 1$/.test(out)) say("Sai quá 10 lần: cổng khoá tới khi khởi động lại", "err");
+  else if (out.startsWith("SAI")) say("Sai mã (" + out.split(" ")[1] + "/10)" + (st.mode !== "pin" ? " · mã 6 số chỉ dùng được một lần" : ""), "err");
+  else say(r.err || out || "Không mở được", "err");
+  refresh();
+}
+async function closeGate() { await exec(RG + " sugate close"); say("Đã đóng cổng root", "ok"); refresh(); }
+
+$("d-pin").onclick = () => setField("pin");
+$("d-code").onclick = () => setField("code");
+$("o-shuffle").onchange = buildKeys;
+$("o-text").onchange = () => { const t = $("o-text").checked; $("i-pin").classList.toggle("hide", !t); $("d-pin").classList.toggle("hide", t); if (t) $("i-pin").focus(); validate(); };
+$("i-pin").oninput = validate;
+$("mins").onclick = e => { const m = e.target.dataset.m; if (!m) return; mins = +m; [...$("mins").children].forEach(b => b.classList.toggle("sel", b === e.target)); };
+$("b-open").onclick = openGate;
+$("b-close").onclick = closeGate;
+document.addEventListener("visibilitychange", () => { if (document.hidden) { buf.pin = ""; buf.code = ""; $("i-pin").value = ""; paint(); } else refresh(); });
+buildKeys(); paint(); refresh();
+</script>
+</body>
+</html>

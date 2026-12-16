@@ -167,4 +167,59 @@ static int rg_ct_eq(const unsigned char* a, const unsigned char* b, int n) {
   for (int i = 0; i < n; i++) d |= a[i] ^ b[i];
   return d == 0;
 }
+/* ---------- SHA-1 + HMAC-SHA1 + TOTP (RFC 6238) - tương thích Aegis/Google Authenticator ---------- */
+#define RG_ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
+static void rg_sha1_block(rg_u32* h, const unsigned char* p) {
+  rg_u32 w[80], a, b, c, d, e, f, k, t;
+  int i;
+  for (i = 0; i < 16; i++)
+    w[i] = ((rg_u32)p[4 * i] << 24) | ((rg_u32)p[4 * i + 1] << 16) | ((rg_u32)p[4 * i + 2] << 8) | p[4 * i + 3];
+  for (i = 16; i < 80; i++) w[i] = RG_ROL(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+  a = h[0]; b = h[1]; c = h[2]; d = h[3]; e = h[4];
+  for (i = 0; i < 80; i++) {
+    if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+    else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+    else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+    else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+    t = RG_ROL(a, 5) + f + e + k + w[i];
+    e = d; d = c; c = RG_ROL(b, 30); b = a; a = t;
+  }
+  h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+}
+/* SHA-1 một lần cho thông điệp <= 119 byte (đủ cho HMAC với khoá 64 + 8 byte bộ đếm hoặc 20 byte băm) */
+static void rg_sha1_2blk(const unsigned char* pre64, const unsigned char* m, int mlen, unsigned char out[20]) {
+  rg_u32 h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+  unsigned char b[64];
+  int i;
+  rg_u64 bits = (rg_u64)(64 + mlen) * 8;
+  rg_sha1_block(h, pre64);
+  for (i = 0; i < 64; i++) b[i] = 0;
+  for (i = 0; i < mlen; i++) b[i] = m[i];
+  b[mlen] = 0x80;
+  for (i = 0; i < 8; i++) b[63 - i] = (unsigned char)(bits >> (8 * i));
+  rg_sha1_block(h, b); /* mlen <= 55 */
+  for (i = 0; i < 5; i++) {
+    out[4 * i] = (unsigned char)(h[i] >> 24); out[4 * i + 1] = (unsigned char)(h[i] >> 16);
+    out[4 * i + 2] = (unsigned char)(h[i] >> 8); out[4 * i + 3] = (unsigned char)h[i];
+  }
+}
+/* HMAC-SHA1(key<=64, msg<=55) */
+static void rg_hmac_sha1(const unsigned char* key, int klen, const unsigned char* msg, int mlen, unsigned char out[20]) {
+  unsigned char pad[64], in[20];
+  int i;
+  for (i = 0; i < 64; i++) pad[i] = (i < klen ? key[i] : 0) ^ 0x36;
+  rg_sha1_2blk(pad, msg, mlen, in);
+  for (i = 0; i < 64; i++) pad[i] = (i < klen ? key[i] : 0) ^ 0x5c;
+  rg_sha1_2blk(pad, in, 20, out);
+}
+/* Mã TOTP 6 số cho bước thời gian `step` (= unix_time / 30) */
+static rg_u32 rg_totp(const unsigned char* key, int klen, rg_u64 step) {
+  unsigned char m[8], h[20];
+  int i, o;
+  for (i = 7; i >= 0; i--) { m[i] = (unsigned char)step; step >>= 8; }
+  rg_hmac_sha1(key, klen, m, 8, h);
+  o = h[19] & 15;
+  rg_u32 v = ((rg_u32)(h[o] & 0x7f) << 24) | ((rg_u32)h[o + 1] << 16) | ((rg_u32)h[o + 2] << 8) | h[o + 3];
+  return v % 1000000;
+}
 #endif

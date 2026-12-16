@@ -490,6 +490,54 @@ cmd_sugate() {
       say "PIN được lưu dạng PBKDF2-SHA256 có salt. Sai 5 lần: khoá 5 phút; sai 10 lần: khoá tới lần khởi động sau."
       say "Từ giờ muốn dùng sudo: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]  (mặc định 15 phút, đóng sớm: dong)"
       say "Quên PIN: Control: unlock (tắt chặn tạm thời) -> maint -> rguard sugate off";;
+    totp)
+      RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"; [ -x "$RP" ] || chmod 755 "$RP" 2>/dev/null
+      [ -x "$RP" ] || { say "Thiếu bin/rgpin."; return 1; }
+      out=$("$RP" totp-new) || { say "Không tạo được khoá."; return 1; }
+      th=$(echo "$out" | sed -n 's/^totp=//p'); tb=$(echo "$out" | sed -n 's/^base32=//p')
+      mode=pin+totp; grep -qE '^pin2?=' "$SGF" 2>/dev/null || mode=totp
+      [ -n "$2" ] && mode=$2
+      tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
+      keep=$(grep -E '^(pin2?|uids)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+uids=${tu:+$tu,}2000"
+      if ! ( printf '%s\ntotp=%s\nmode=%s\n' "$keep" "$th" "$mode" | grep . > "$SGF" ) 2>/dev/null; then
+        say "Bị khoá. Mở bảo trì trước: Control: maint, rồi chạy lại."; return 1; fi
+      chmod 600 "$SGF"; : < /dev/.rgk_sgreload 2>/dev/null
+      say "Đã bật mã dùng một lần (TOTP), chế độ: $mode"
+      say ""
+      say "Thêm vào app xác thực (khuyên dùng Aegis - tự chặn chụp/quay màn hình):"
+      say "  Thêm mục > Nhập thủ công"
+      say "  Tên: Root Guard   Khoá bí mật:"
+      say "     $(echo "$tb" | sed 's/..../& /g')"
+      say "  Loại TOTP, thuật toán SHA1, 6 chữ số, chu kỳ 30 giây"
+      say "  Hoặc liên kết: otpauth://totp/Root%20Guard?secret=$tb&issuer=RootGuard"
+      say ""
+      say "KHÔNG chụp/quay màn hình này. Xong thì xoá màn hình: clear"
+      case $mode in
+        pin+totp) say "Mở cổng: Control: su <PIN> <mã 6 số> [phút]  - hoặc WebUI của Root Guard";;
+        *) say "Mở cổng: Control: su <mã 6 số> [phút]  - hoặc WebUI của Root Guard";; esac
+      say "Mã chỉ dùng được một lần và đổi sau 30 giây. Đồng hồ máy phải đúng giờ (bật giờ tự động).";;
+    mode)
+      case "$2" in pin|totp|pin+totp) ;; *) say "Dùng: rguard sugate mode pin|totp|pin+totp"; return 1;; esac
+      [ "$2" != pin ] && ! grep -q '^totp=' "$SGF" 2>/dev/null && { say "Chưa có khoá TOTP: rguard sugate totp"; return 1; }
+      [ "$2" != totp ] && ! grep -qE '^pin2?=' "$SGF" 2>/dev/null && { say "Chưa có PIN: rguard sugate setup"; return 1; }
+      body=$(grep -v '^mode=' "$SGF")
+      if ( printf '%s\nmode=%s\n' "$body" "$2" > "$SGF" ) 2>/dev/null; then : < /dev/.rgk_sgreload 2>/dev/null; say "Chế độ mở cổng: $2"
+      else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
+    unlock)
+      # Dùng cho WebUI (chạy dưới quyền root). Bí mật lấy từ biến môi trường RG_SECRET hoặc stdin,
+      # không bao giờ từ tham số dòng lệnh. Gửi tới RootGuardK qua đường /dev/.rgk_su_<hex>.
+      sec=${RG_SECRET-}; unset RG_SECRET
+      [ -n "$sec" ] || IFS= read -r sec
+      [ -n "$sec" ] || { say "Thiếu mã."; return 1; }
+      hx=$(pin_out "$sec" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); sec=
+      : < "/dev/.rgk_su_$hx" 2>/dev/null; hx=
+      cmd_sugate result;;
+    result)
+      l=$(kpm_dump | grep '^sugate')
+      ol=$(echo "$l" | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'); sai=$(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p')
+      if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
+    close) : < /dev/.rgk_sgclose 2>/dev/null; echo DONG;;
     off) if ( rm -f "$SGF" ) 2>/dev/null && [ ! -f "$SGF" ]; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã tắt cổng root."; else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
     *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}"; [ -f "$SGF" ] && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")"
        grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup";;
@@ -770,6 +818,9 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate setup       Đặt PIN và bật (cần maint)
   rguard sugate             Trạng thái
   rguard sugate off         Tắt (cần maint)
+  rguard sugate totp        Bật mã dùng một lần (app Aegis...) (cần maint)
+  rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
+  Hoặc mở cổng bằng WebUI: APatch > APModule > chạm vào thẻ Root Guard
   Mở cổng: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]
 
 RootGuardK (kernel)         -> xem chi tiết: rguard help kpm
