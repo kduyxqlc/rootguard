@@ -49,10 +49,61 @@ Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH c�
 * Cài `RootGuardK.kpm` bằng **APatch > KPModule > Install** (tự nạp mỗi lần khởi động).
 * Ô **Control** của RootGuardK: `maint` (mở bảo trì 15 phút trước khi cập nhật APatch/cài KPM/module Root Guard), `seal`,
   `su <PIN> [phút]` (mở cổng root cho Termux), `dong` (đóng cổng), `lock`/`unlock`, `reset`, để trống = trạng thái.
-* **WebUI**: APatch › APModule › chạm vào thẻ Root Guard – mở/đóng cổng bằng bàn phím số riêng, PIN hiện thành chấm.
+* **WebUI**: APatch › APModule › chạm vào thẻ Root Guard – mở/đóng cổng bằng bàn phím số riêng, PIN hiện thành chấm. Hướng dẫn đầy đủ: [Cổng root có mật khẩu](#cổng-root-có-mật-khẩu-termux--adb-shell).
 * **Mã dùng một lần (TOTP)**: `rguard sugate totp` rồi thêm khoá vào app xác thực (Aegis…). Chọn cách mở:
   `rguard sugate mode pin|totp|pin+totp`. Mã đổi sau 30 giây, không dùng lại được – quay màn hình cũng vô dụng.
 * Trong Termux: `rguard help`, `rguard check`, `rguard test kpm`, `rguard sugate setup`.
+
+## Cổng root có mật khẩu (Termux / adb shell)
+
+Khi bật, Termux và `adb shell` **không có root** cho tới khi bạn mở cổng. Các app đã được cấp root trong APatch
+(MT Manager, Swift Backup…) **không bị ảnh hưởng**. Mọi thao tác nằm trong **WebUI**: APatch › APModule ›
+**chạm vào thẻ Root Guard**.
+
+Lúc cài module bạn chọn một trong hai chế độ (bấm phím âm lượng):
+
+| Chế độ | Mở cổng bằng | Hợp với |
+|---|---|---|
+| **Đơn giản** (Âm lượng +) | PIN | Chống người cầm máy mở Termux gõ `su` |
+| **Bảo mật cao** (Âm lượng −) | PIN **+** mã 6 số từ app Aegis | Chống cả khi bị **quay màn hình** – mã đổi sau 30 giây, không dùng lại được |
+
+Đổi chế độ sau này: WebUI › ⚙ › **Chế độ**. Mọi thay đổi cài đặt cần **mở bảo trì** trước:
+APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint` (xong thì gõ `seal`).
+
+### Đặt PIN
+
+WebUI › ⚙ › **Đặt PIN** › nhập PIN (6–64 số) › nhập lại › **Lưu PIN**.
+PIN được lưu dạng PBKDF2-SHA256 có salt; sai 5 lần khoá 5 phút, sai 10 lần khoá tới lần khởi động sau.
+
+### Bảo mật cao với Aegis
+
+**1. Cài Aegis Authenticator** – miễn phí, mã nguồn mở, tự chặn chụp/quay màn hình. Chỉ tải từ nguồn chính thức
+(nhà phát triển **Beem Development**):
+
+* F-Droid: <https://f-droid.org/packages/com.beemdevelopment.aegis/>
+* Google Play: <https://play.google.com/store/apps/details?id=com.beemdevelopment.aegis>
+* GitHub: <https://github.com/beemdevelopment/Aegis/releases>
+
+**2. Mở Aegis lần đầu** – đặt **mật khẩu kho** (mật khẩu mới, chỉ để mở Aegis – **khác** PIN Root Guard) và bật
+mở khoá bằng vân tay nếu muốn. Nên bật thêm *Sao lưu tự động* trong Cài đặt của Aegis.
+
+**3. Thêm khoá Root Guard vào Aegis** (đang mở bảo trì, **không chụp/quay màn hình** ở bước này):
+WebUI › ⚙ › **Mã dùng một lần (Aegis)** › **Tạo khoá** › bấm **Mở Aegis** (mục Root Guard được điền sẵn, bấm
+*Lưu*) – hoặc **Sao chép** rồi trong Aegis: **+** › *Nhập thủ công* › dán vào ô **Bí mật**
+(TOTP · SHA1 · 6 chữ số · 30 giây – đều là mặc định).
+
+**4. Xác nhận** – quay lại WebUI, nhập mã 6 số Aegis đang hiện › **Xác nhận**. Chế độ Bảo mật cao chỉ được bật khi
+mã khớp, nên dán sai khoá cũng không tự khoá mình ở ngoài. Xong gõ `seal` trong Điều khiển.
+
+**Mở cổng hằng ngày:** WebUI › nhập **PIN** › *Tiếp* › sang Aegis xem mã (trang WebUI có thể bị đóng – không sao,
+KPM nhớ “PIN đã đúng” trong 2 phút) › mở lại thẻ Root Guard › nhập **mã 6 số** › cổng mở.
+Cũng có thể gõ một lần trong ô Điều khiển: `su <PIN> <mã 6 số> [phút]`.
+
+**Kiểm chứng:** `sudo rguard test sugate` diễn tập 8 đòn tấn công vào cổng (gọi thẳng KPM từ Termux, mã sai,
+thiếu PIN, dùng lại mã, đọc tệp khoá, đọc kho Aegis…) và kiểm tra kho Aegis đã mã hoá chưa.
+
+**Mất Aegis / đổi máy:** mở bảo trì (`maint`), nếu cổng đang khoá thì gõ `unlock` trong Điều khiển, rồi
+WebUI › ⚙ › **Chế độ** › *Đơn giản* (chỉ PIN) – hoặc **Tạo khoá** mới và thêm lại vào Aegis.
 
 ## Mô hình bảo mật
 
