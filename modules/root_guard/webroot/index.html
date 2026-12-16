@@ -200,7 +200,7 @@ async function refresh() {
   st.maint = +(((lines.find(l => l.startsWith("lock ")) || "").match(/maint_left=(\d+)/) || [])[1] || 0);
   st.loaded = !!kv.loaded; st.mode = kv.mode || "pin"; st.open = +kv.open_left || 0;
   st.hasPin = kv.pin && kv.pin !== "0"; st.hasTotp = kv.totp === "1";
-  st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1";
+  st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1"; st.pinOk = +kv.pin_ok || 0;
   st.pref = ((lines.find(l => l.startsWith("pref ")) || "").split(" ")[1] || "simple").trim();
   paintAll();
 }
@@ -236,7 +236,7 @@ function homeView(keep) {
   $("home-entry").classList.toggle("hide", open || !st.loaded || st.hard || (!st.hasPin && !st.hasTotp));
   if (st.loaded && !st.hasPin && !st.hasTotp) say("msg-home", "Chưa đặt PIN – bấm ⚙ để cài đặt");
   if (keep && input && view === "home") return;
-  homeStage = st.mode === "totp" ? "code" : "pin"; homePin = "";
+  homeStage = (st.mode === "totp" || (st.mode === "pin+totp" && st.pinOk > 0)) ? "code" : "pin"; homePin = "";
   homeAsk();
 }
 function homeAsk() {
@@ -244,12 +244,21 @@ function homeAsk() {
   mountPad("slot-home");
   if (homeStage === "pin") {
     $("h-step").innerHTML = (two ? "Bước 1/2 · " : "") + "Nhập <b>PIN</b>";
-    startInput({ kind: "pin", hint: "PIN", min: 1, goText: two ? "Tiếp" : "Mở cổng", onDone: v => {
-      if (!v) return; if (two) { homePin = v; homeStage = "code"; homeAsk(); } else unlock(v);
+    startInput({ kind: "pin", hint: "PIN", min: 1, goText: two ? "Tiếp" : "Mở cổng", onDone: async v => {
+      if (!v) return;
+      if (!two) return unlock(v);
+      // giai đoạn 1: KPM kiểm tra PIN và nhớ 2 phút -> có thể rời trang để sang Aegis
+      say("msg-home", "Đang kiểm tra PIN…");
+      const o = last(await execSecret("pincheck", v));
+      if (o.startsWith("PINOK")) { st.pinOk = +o.split(" ")[1] || 120; homeStage = "code"; homeAsk(); say("msg-home", "PIN đúng ✓ Mở Aegis lấy mã rồi quay lại – trang có thể đóng, KPM nhớ 2 phút", "ok"); }
+      else if (/ 1$/.test(o)) say("msg-home", "Sai 10 lần: cổng khoá tới khi khởi động lại", "err");
+      else say("msg-home", "Sai PIN (" + (o.split(" ")[1] || "?") + "/10)", "err");
+      refresh();
     } });
   } else {
-    $("h-step").innerHTML = (two ? "Bước 2/2 · " : "") + "Nhập <b>mã 6 số</b> trong Aegis";
-    startInput({ kind: "code", hint: "— — — — — —", goText: "Mở cổng", onDone: v => unlock(two ? homePin + " " + v : v) });
+    $("h-step").innerHTML = (two ? "Bước 2/2 · PIN đã đúng · " : "") + "Nhập <b>mã 6 số</b> trong Aegis";
+    if (two && st.pinOk > 0 && !$("msg-home").textContent) say("msg-home", "PIN đã xác nhận – còn " + st.pinOk + " giây để nhập mã", "ok");
+    startInput({ kind: "code", hint: "— — — — — —", goText: "Mở cổng", onDone: v => unlock(v) });
   }
 }
 async function unlock(secret) {
@@ -347,6 +356,12 @@ async function startTotp() {
   };
 }
 
+// PIN đã xác nhận chỉ có hiệu lực 2 phút: hết giờ thì quay về bước nhập PIN (tránh gửi mã sẽ bị tính sai)
+setInterval(() => {
+  if (st.pinOk > 0 && --st.pinOk === 0 && view === "home" && homeStage === "code" && st.mode === "pin+totp" && st.open <= 0) {
+    homeStage = "pin"; homeAsk(); say("msg-home", "Hết 2 phút – nhập lại PIN", "err");
+  }
+}, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; paint(); } else refresh(); });
 mountPad("slot-home"); show("home"); refresh();
 </script>

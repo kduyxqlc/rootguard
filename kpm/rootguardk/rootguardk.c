@@ -101,6 +101,8 @@ static int sg_has_totp, sg_mode; /* sg_mode: 0=pin 1=totp 2=pin+totp */
 static unsigned char sg_totp_key[32];
 static int sg_totp_len;
 static int64_t sg_totp_last; /* bước TOTP đã dùng gần nhất - chống dùng lại mã */
+static int64_t sg_pin_ok_until; /* chế độ pin+totp: PIN đã đúng, chờ mã 6 số (mở cổng 2 giai đoạn) */
+static int sg_pin_only(const char* a);
 static int64_t (*real_sec_fn)(void);
 static int sg_unlock(const char* a, char* msg, int cap);
 static unsigned char sg_salt[16], sg_hash[32];
@@ -310,9 +312,10 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
-  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d\n", tag,
+  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d\n", tag,
          sg_hooked, sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_has_totp,
-         sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard);
+         sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard,
+         (sg_pin_ok_until && ktime_sec_fn && sg_pin_ok_until > ktime_sec_fn()) ? (int)(sg_pin_ok_until - ktime_sec_fn()) : 0);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
          "APATCH_MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
@@ -406,7 +409,21 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
     }
     return;
   }
+  if (p[1] == 'd' && starts(p, "/dev/.rgk_sp_") && current_uid() == 0) {
+    char arg[80];
+    const char* q = p + 13;
+    int n = rg_unhex(&q, (unsigned char*)arg, sizeof(arg) - 1);
+    arg[n] = 0;
+    if (!sg_loaded) sg_load();
+    sg_pin_only(arg);
+    for (int i = 0; i < n; i++) {
+      arg[i] = 0;
+      asm volatile("" ::: "memory");
+    }
+    return;
+  }
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgclose") && current_uid() == 0) {
+    sg_pin_ok_until = 0;
     sg_until = 0;
     return;
   }
@@ -900,6 +917,12 @@ static int sg_unlock(const char* a, char* msg, int cap) {
     nw++;
   }
   int need = sg_mode == 2 ? 2 : 1;
+  int pin_pre = 0;
+  if (sg_mode == 2 && sg_pin_ok_until > now && nw >= 1 && nw <= 2 && wl[0] == 6) {
+    /* giai đoạn 2: PIN đã đúng trong 2 phút qua -> từ đầu tiên là mã 6 số */
+    pin_pre = 1;
+    need = 1;
+  }
   uint32_t mins = 0;
   if (nw > need) {
     const char* q = w[need];
@@ -909,7 +932,7 @@ static int sg_unlock(const char* a, char* msg, int cap) {
   if (mins > 240) mins = 240;
   int ok = nw >= need;
   /* PIN */
-  if (ok && sg_mode != 1) {
+  if (ok && sg_mode != 1 && !pin_pre) {
     const char* pin = w[0];
     int plen = wl[0];
     int pok = 0;
@@ -926,8 +949,9 @@ static int sg_unlock(const char* a, char* msg, int cap) {
   /* mã TOTP 6 số, chấp nhận lệch 1 bước (±30 giây), không nhận lại bước đã dùng */
   int64_t used_step = -1;
   if (ok && sg_mode >= 1) {
-    const char* c = w[sg_mode == 2 ? 1 : 0];
-    int cl = wl[sg_mode == 2 ? 1 : 0];
+    int ci = (sg_mode == 2 && !pin_pre) ? 1 : 0;
+    const char* c = w[ci];
+    int cl = wl[ci];
     int tok = 0;
     if (cl == 6 && real_sec_fn) {
       const char* q = c;
@@ -962,8 +986,37 @@ static int sg_unlock(const char* a, char* msg, int cap) {
   sg_fail = 0;
   sg_total_fail = 0;
   if (used_step >= 0) sg_totp_last = used_step;
+  sg_pin_ok_until = 0;
   sg_until = now + (int64_t)mins * 60;
   sprintf(msg, "rgk: MO cong root %u phut. Dong som: dong (hoac su-close)\n", mins);
+  return 0;
+}
+
+/* Giai đoạn 1 của chế độ pin+totp: chỉ kiểm tra PIN, đúng thì nhớ 120 giây (không lưu PIN). */
+static int sg_pin_only(const char* a) {
+  int64_t now = ktime_sec_fn ? ktime_sec_fn() : 0;
+  if (!sg_loaded || sg_mode != 2 || sg_hard || (sg_lock_until && now < sg_lock_until)) return -1;
+  const char* p = a;
+  while (*p == ' ') p++;
+  int plen = 0;
+  while (p[plen] && p[plen] != ' ') plen++;
+  int ok = 0;
+  if (plen > 0 && plen <= 64) {
+    if (sg_v2) {
+      unsigned char h[32];
+      rg_pbkdf2((const unsigned char*)p, plen, sg_salt, sg_slen, sg_iter, h);
+      ok = rg_ct_eq(h, sg_hash, 32);
+    } else
+      ok = posix_cksum(p, plen) == sg_pin;
+  }
+  if (!ok) {
+    sg_total_fail++;
+    if (sg_total_fail >= 10) sg_hard = 1;
+    else if (++sg_fail >= 5) { sg_fail = 0; sg_lock_until = now + 300; }
+    return -1;
+  }
+  sg_fail = 0;
+  sg_pin_ok_until = now + 120;
   return 0;
 }
 

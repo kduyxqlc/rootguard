@@ -50,7 +50,9 @@ và người đóng góp biết nên tập trung vào đâu.
    10 lần để khoá cổng của bạn tới lần khởi động sau** (từ chối dịch vụ). Cổng chỉ chặn Termux / adb shell.
 7. **Quay màn hình khi nhập PIN**: ô Control của APatch hiện rõ chữ. WebUI của Root Guard hiện PIN thành chấm và dùng
    bàn phím riêng (không phóng to phím), nhưng video vẫn thấy vị trí chạm. Cách khắc phục: chế độ **mã dùng một lần
-   (TOTP, RFC 6238)** – mã đổi sau 30 giây và KPM không nhận lại mã đã dùng.
+   (TOTP, RFC 6238)** – mã đổi sau 30 giây và KPM không nhận lại mã đã dùng. WebUI mở cổng theo 2 giai đoạn
+   (từ 0.9.1): PIN đúng thì KPM nhớ **trạng thái "PIN đã đúng" 120 giây** (không lưu PIN) để người dùng sang Aegis
+   lấy mã; trong khoảng đó tiến trình root chỉ cần mã 6 số đúng – vẫn phải có mã từ Aegis.
 8. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
 
 Lộ trình xử lý: xem các Issue có nhãn `security`.
