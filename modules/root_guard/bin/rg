@@ -371,9 +371,11 @@ splash_lines() {
 }
 splash_update() {
   [ -e "$SPLASH_DEV" ] || { say "Không có phân vùng splash"; return 1; }
-  RS="$MODDIR_RG/bin/rgsplash"; BASE="$MODDIR_RG/bin/splash_base.bmp"
-  [ -x "$RS" ] && [ -f "$BASE" ] || { say "Thiếu rgsplash/splash_base.bmp"; return 1; }
-  SPT="$RG_DATA/splash"; mkdir -p "$SPT"
+  RS="$MODDIR_RG/bin/rgsplash"; SPT="$RG_DATA/splash"; BASE="$MODDIR_RG/bin/splash_base.bmp"
+  [ -f "$BASE" ] || BASE="$SPT/base.bmp"
+  [ -x "$RS" ] || { say "Thiếu rgsplash"; return 1; }
+  [ -f "$BASE" ] || { say "Chưa có ảnh nền logo - tạo từ splash của chính máy: rguard splash tao"; return 1; }
+  mkdir -p "$SPT"
   # 1. đúng phân vùng, đúng định dạng: 'DDPH' ở đầu và header BMP trùng với ảnh nền
   [ "$(dd if=$SPLASH_DEV bs=4 count=1 2>/dev/null)" = "DDPH" ] || { say "splash không có chữ ký DDPH - không ghi"; return 1; }
   dd if=$SPLASH_DEV bs=2 skip=8192 count=27 of="$SPT/hdr" 2>/dev/null; head -c 54 "$BASE" > "$SPT/hdr_base"
@@ -612,13 +614,43 @@ uids=${tu:+$tu,}2000"
   esac
 }
 
+# Tạo ảnh nền từ ảnh splash GỐC của chính máy này (không cần PC, không phát tán logo hãng).
+# Chỉ đọc phân vùng; việc ghi vẫn qua splash_update (kiểm tra DDPH, header, so mã, tự trả ảnh cũ).
+splash_make_base() {
+  say "[BETA] Tính năng mới, mới thử trên bản sao phân vùng - bản gốc luôn được lưu để trả lại."
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (sudo)."; return 1; }
+  [ -e "$SPLASH_DEV" ] || { say "Máy không có phân vùng splash - tính năng này chỉ dành cho Red Magic 5G/5S."; return 1; }
+  [ "$(dd if=$SPLASH_DEV bs=4 count=1 2>/dev/null)" = "DDPH" ] || { say "splash không phải định dạng DDPH của Nubia - không hỗ trợ."; return 1; }
+  RS="$MODDIR_RG/bin/rgsplash"; SPT="$RG_DATA/splash"; mkdir -p "$SPT"
+  [ -x "$RS" ] || { say "Thiếu rgsplash - cài lại Root Guard."; return 1; }
+  # Ảnh gốc: bản cứu hộ trước lần ghi đầu tiên (nếu có), không thì đọc thẳng phân vùng (chưa bị Root Guard ghi)
+  if [ -f "$SPT/prev.bmp" ]; then src="$SPT/prev.bmp"
+  else dd if=$SPLASH_DEV bs=16384 skip=1 2>/dev/null | head -c $SPLASH_BMP_SIZE > "$SPT/orig.bmp"; src="$SPT/orig.bmp"; fi
+  [ "$(wc -c < "$src")" -eq $SPLASH_BMP_SIZE ] || { say "Ảnh splash sai kích thước (máy khác Red Magic 5G/5S?) - không dùng."; return 1; }
+  ck=$("$RS" --check "$src" 2>&1)
+  case "$ck" in
+    OK) ;;
+    BAN*) say "Vùng giữa màn hình của ảnh splash không trống - chữ sẽ đè lên hình, không dùng. ($ck)"; return 1;;
+    *) say "Ảnh splash không đúng định dạng: $ck"; return 1;;
+  esac
+  cp "$src" "$SPT/base.bmp" || return 1
+  [ -f "$SPT/prev.bmp" ] || cp "$src" "$SPT/prev.bmp"
+  rm -f "$RG_DATA/splash_off"
+  say "Đã tạo ảnh nền từ splash gốc của máy (bản gốc giữ tại $SPT/prev.bmp)."
+  say "Trả lại logo gốc bất cứ lúc nào: rguard splash restore ; tắt: rguard splash off"
+  splash_update
+}
+
 cmd_splash() {
   case "$1" in
     off) touch "$RG_DATA/splash_off"; say "Đã tắt cập nhật logo khởi động (ảnh hiện tại giữ nguyên).";;
     on) rm -f "$RG_DATA/splash_off"; splash_update;;
+    tao) splash_make_base;;
     show) splash_lines | sed 's/^[A-Z]|//; s/|[A-Z]|/ /; s/^ //';;
     why) if [ -f "$RG_DATA/splash/why.txt" ]; then say "Kết quả kiểm tra đã được vẽ lên logo khởi động:"; cat "$RG_DATA/splash/why.txt"; else say "Chưa có."; fi;;
-    restore) [ -f "$RG_DATA/splash/prev.bmp" ] && dd if="$RG_DATA/splash/prev.bmp" of=$SPLASH_DEV bs=16384 seek=1 conv=notrunc 2>/dev/null && sync && say "Đã trả lại logo trước lần ghi đầu tiên. Tắt tự cập nhật: rguard splash off";;
+    restore) [ -f "$RG_DATA/splash/prev.bmp" ] || { say "Chưa có bản lưu logo gốc (Root Guard chưa từng ghi splash)."; return 0; }
+      dd if="$RG_DATA/splash/prev.bmp" of=$SPLASH_DEV bs=16384 seek=1 conv=notrunc 2>/dev/null && sync && touch "$RG_DATA/splash_off" \
+        && say "Đã trả lại logo gốc và tắt tự cập nhật (bật lại: rguard splash on).";;
     *) splash_update;;
   esac
 }
@@ -1023,6 +1055,7 @@ RootGuardK (kernel)         -> xem chi tiết: rguard help kpm
   rguard kpm [log|park|restore]
 
 Logo khởi động
+  rguard splash tao         [BETA] Tạo ảnh nền từ splash gốc của máy (Red Magic 5G/5S) và bật logo trạng thái
   rguard splash             Vẽ lại logo trạng thái ngay
   rguard splash show        Xem trước nội dung logo
   rguard splash why         Xem kết quả kiểm tra đầy đủ đã tạo ra logo hiện tại

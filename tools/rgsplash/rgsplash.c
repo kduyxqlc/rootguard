@@ -67,9 +67,29 @@ static void text(int x, int y, const char* s, char col, int boldf) {
     n++;
   }
 }
+/* Vùng vẽ chữ: x 150..1030, y 1000..1330 (toạ độ màn hình, gốc trên-trái) */
+#define CK_X0 150
+#define CK_X1 1030
+#define CK_Y0 1000
+#define CK_Y1 1330
+/* --check: ảnh splash gốc của máy có dùng làm nền được không (đúng định dạng + vùng chữ tối, trống) */
+static int check_empty(void) {
+  long bad = 0;
+  for (int y = CK_Y0; y < CK_Y1; y++) {
+    const unsigned char* row = img + 54 + (long)STRIDE * (H - 1 - y);
+    for (int x = CK_X0; x < CK_X1; x++) {
+      const unsigned char* p = row + x * 3;
+      if (p[0] > 40 || p[1] > 40 || p[2] > 40) bad++;
+    }
+  }
+  if (bad) { printf("BAN %ld\n", bad); return 3; }
+  printf("OK\n");
+  return 0;
+}
 int main(int argc, char** argv) {
-  if (argc != 4) { fprintf(stderr, "dung: rgsplash base.bmp lines.txt out.bmp\n"); return 2; }
-  FILE* f = fopen(argv[1], "rb");
+  int ck = argc == 3 && !strcmp(argv[1], "--check");
+  if (argc != 4 && !ck) { fprintf(stderr, "dung: rgsplash base.bmp lines.txt out.bmp | rgsplash --check splash.bmp\n"); return 2; }
+  FILE* f = fopen(argv[ck ? 2 : 1], "rb");
   if (!f) { perror("base"); return 1; }
   fseek(f, 0, SEEK_END); imgsz = ftell(f); fseek(f, 0, SEEK_SET);
   img = malloc(imgsz);
@@ -80,6 +100,7 @@ int main(int argc, char** argv) {
     fprintf(stderr, "base khong dung dinh dang (%dx%d %dbpp off %d)\n", w, h, bpp, off);
     return 1;
   }
+  if (ck) return check_empty();
   FILE* l = fopen(argv[2], "r");
   if (!l) { perror("lines"); return 1; }
   char line[512];
