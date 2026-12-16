@@ -115,14 +115,33 @@ VNeID… (cần bảo trì, tối đa 16 app). RootGuardK chặn mọi tiến tr
 `/proc/<pid>/mem` và `process_vm_readv/writev` vào các app đó. Kiểm chứng: `rguard test protect` (mở app cần
 thử trước).
 
-**Lỡ gỡ Aegis, reset máy hoặc chuyển Aegis sang điện thoại khác?** Không sao, bạn vẫn lấy lại được cổng root:
+Mất Aegis, quên PIN hay mất hết dữ liệu: xem [Hỏi đáp khi mất mã](#hỏi-đáp-khi-mất-mã) – bạn luôn tự lấy lại được.
 
-* **Có file sao lưu Aegis** (nên bật *Sao lưu tự động* lên Google Drive): cài lại Aegis › **Nhập** file sao lưu ›
-  nhập mật khẩu kho. Mã Root Guard trở lại như cũ, không cần làm gì thêm.
-* **Không có sao lưu**: ô Điều khiển của APatch không cần Aegis, nên vẫn đặt lại được:
-  1. APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint` (nếu cổng đang khoá vì nhập sai thì gõ thêm `unlock`).
-  2. WebUI › ⚙ › **Tạo khoá** mới › thêm vào Aegis – hoặc tạm chọn **Chế độ** › *Đơn giản* (chỉ PIN).
-  3. Xong gõ `seal`.
+## Hỏi đáp khi mất mã
+
+> **Không ai lấy lại mật khẩu giúp bạn được – kể cả tác giả.** Root Guard không có mật khẩu chủ, không có cửa sau,
+> không gửi gì lên mạng: PIN chỉ lưu dạng băm, khoá Aegis chỉ nằm trên máy bạn. Vì vậy **đừng hỏi ai PIN/mã, và đừng
+> đưa PIN/mã cho ai** tự xưng "hỗ trợ". Tin tốt: mọi trường hợp dưới đây bạn đều **tự làm được trên máy**, vì ô
+> **Điều khiển** của APatch (cần superkey/APatch) luôn mở được cổng mà không cần PIN hay Aegis.
+
+**Quên PIN**
+1. APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint`.
+2. Nếu đang bị khoá vì nhập sai: gõ thêm `unlock` (khoá 10 lần sai thì khởi động lại máy là hết).
+3. WebUI Root Guard › ⚙ › **Đổi PIN** – đặt PIN mới, không cần PIN cũ.
+4. Gõ `seal`.
+
+**Mất Aegis** (gỡ app, reset máy, đổi điện thoại)
+* Có file sao lưu Aegis (bật *Sao lưu tự động* lên Google Drive): cài lại Aegis › **Nhập** file › nhập mật khẩu kho.
+  Mã Root Guard trở lại như cũ.
+* Không có sao lưu: gõ `maint` như trên › WebUI › ⚙ › **Tạo khoá** mới và thêm vào Aegis (hoặc tạm chọn **Chế độ** ›
+  *Đơn giản* – chỉ PIN) › `seal`.
+
+**Mất toàn bộ dữ liệu** (khôi phục cài đặt gốc)
+* Cấu hình Root Guard nằm trong `/data/adb` nên mất cùng – **không còn cổng nào khoá bạn**. APatch nằm trong boot nên
+  vẫn còn: cài lại app APatch, nhập superkey, rồi cài lại KPM (Load thử trước) và module, đặt PIN mới.
+
+**Thứ duy nhất không ai cứu được: superkey APatch.** Ghi nó ra giấy, cất cùng mật khẩu kho Aegis. Có hai thứ đó
+(và tài khoản Google giữ bản sao lưu Aegis) là khôi phục được mọi thứ còn lại.
 
 ## Ảnh demo
 

@@ -22,4 +22,6 @@ Thay đổi: xem lịch sử commit và các Issue đã đóng.
 - Gõ `maint` trong ô Control của RootGuardK trước khi cập nhật APatch, cài KPM hoặc cập nhật Root Guard.
 - Module không kèm ảnh logo hãng: tính năng logo khởi động hiện trạng thái cần tự dựng `splash_base.bmp` (xem README).
 
+Quên PIN / mất Aegis / mất dữ liệu: xem mục **Hỏi đáp khi mất mã** trong README – tự lấy lại được, không ai (kể cả tác giả) giữ mật khẩu của bạn.
+
 Kiểm tra tệp tải về bằng `SHA256SUMS.txt`. Các tệp do GitHub Actions dựng trực tiếp từ mã nguồn trong repo.
