@@ -166,6 +166,14 @@ function startInput(cfg) {
   $("txt").classList.add("hide"); $("disp").classList.remove("hide"); $("txt").value = "";
   buildKeys(); paint();
 }
+// Bật/tắt ô nhập chữ. Nút đổi nhãn ABC <-> 123; giá trị luôn đồng bộ giữa bàn phím số và ô chữ
+function setText(on) {
+  textMode = on; const t = $("txt"), b = $("k-abc");
+  if (b) b.textContent = on ? "123" : "ABC";
+  if (on) { $("disp").classList.add("hide"); t.classList.remove("hide"); t.value = val; t.focus(); }
+  else { t.blur(); t.classList.add("hide"); $("disp").classList.remove("hide"); }
+  paint();
+}
 function buildKeys() {
   const k = $("keys"); k.innerHTML = "";
   const isCode = input && input.kind === "code";
@@ -173,7 +181,7 @@ function buildKeys() {
     const b = document.createElement("button");
     if (c === "del") { b.textContent = "⌫"; b.className = "fn"; }
     else if (c === "go") { b.textContent = input && input.goText || "Tiếp"; b.className = "go"; b.style.gridColumn = "1 / span 3"; b.id = "k-go"; }
-    else if (c === "ABC") { b.textContent = "ABC"; b.className = "fn"; }
+    else if (c === "ABC") { b.textContent = textMode ? "123" : "ABC"; b.className = "fn"; b.id = "k-abc"; }
     else if (c === "") { b.className = "fn"; b.disabled = true; }
     else b.textContent = c;
     b.onclick = () => key(c);
@@ -182,13 +190,15 @@ function buildKeys() {
 }
 function key(c) {
   if (!input) return;
+  if (textMode) val = $("txt").value;
   if (c === "del") val = val.slice(0, -1);
   else if (c === "go") return submit();
-  else if (c === "ABC") { textMode = true; $("disp").classList.add("hide"); const t = $("txt"); t.classList.remove("hide"); t.value = val; t.focus(); }
+  else if (c === "ABC") return setText(!textMode);
   else if (c && val.length < (input.kind === "code" ? 6 : 64)) {
     val += c;
     if (input.kind === "code" && val.length === 6) { paint(); return submit(); }
   }
+  if (textMode) $("txt").value = val;
   paint();
 }
 function paint() {
@@ -201,7 +211,8 @@ function paint() {
 }
 function submit() {
   if (textMode) val = $("txt").value;
-  const v = val; val = ""; $("txt").value = ""; paint();
+  const v = val; val = ""; $("txt").value = "";
+  if (textMode) setText(false); else paint();
   if (input && input.onDone) input.onDone(v);
 }
 $("txt").oninput = () => { val = $("txt").value; const g = $("k-go"); if (g) g.disabled = val.length < (input.min || 1); };
@@ -418,7 +429,7 @@ setInterval(() => {
     homeStage = "pin"; homeAsk(); say("msg-home", "Hết 2 phút – nhập lại PIN", "err");
   }
 }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; paint(); } else refresh(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; if (textMode) setText(false); else paint(); } else refresh(); });
 mountPad("slot-home"); show("home"); refresh();
 </script>
 </body>
