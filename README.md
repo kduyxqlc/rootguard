@@ -41,7 +41,12 @@ python3 tools/rgsplash/make_base.py <khung_logo.png> <splash_backup.img>   # -> 
 python3 tools/bootanim/mk.py   <thư_mục_bootanimation_gốc>   <thư_mục_ra>
 python3 tools/bootanim/mksd.py <thư_mục_shutdownanimation_gốc> <thư_mục_ra>
 ```
-Thiếu `splash_base.bmp` thì Root Guard chỉ bỏ qua tính năng logo, phần còn lại vẫn chạy.
+**Không cần tự dựng nữa (từ v2.8, thử nghiệm):** trên Red Magic 5G/5S, cài module xong gõ `rguard splash tao` (khi cổng
+root đang mở). Root Guard lấy chính ảnh splash gốc của máy bạn làm nền, lưu bản gốc, rồi vẽ trạng thái vào vùng trống
+dưới logo. Không cần PC, và file phát hành không chứa logo hãng. Trả lại logo gốc: `rguard splash restore`.
+Cách dựng tay ở trên chỉ cần nếu bạn muốn nền khác (khung từ bootanimation).
+
+Thiếu ảnh nền thì Root Guard chỉ bỏ qua tính năng logo, phần còn lại vẫn chạy.
 Tính năng splash ghi thẳng vào phân vùng `splash` (định dạng DDPH của Nubia) – **chỉ dùng trên đúng máy đó** và luôn giữ bản sao lưu.
 
 ## Dùng nhanh
