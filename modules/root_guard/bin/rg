@@ -502,7 +502,7 @@ cmd_sugate() {
 uids=${tu:+$tu,}2000"
       if ! ( printf '%s\ntotp=%s\nmode=%s\n' "$keep" "$th" "$mode" | grep . > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: Control: maint, rồi chạy lại."; return 1; fi
-      chmod 600 "$SGF"; : < /dev/.rgk_sgreload 2>/dev/null
+      chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null
       say "Đã bật mã dùng một lần (TOTP), chế độ: $mode"
       say ""
       say "Thêm vào app xác thực (khuyên dùng Aegis - tự chặn chụp/quay màn hình):"
@@ -522,7 +522,7 @@ uids=${tu:+$tu,}2000"
       [ "$2" != pin ] && ! grep -q '^totp=' "$SGF" 2>/dev/null && { say "Chưa có khoá TOTP: rguard sugate totp"; return 1; }
       [ "$2" != totp ] && ! grep -qE '^pin2?=' "$SGF" 2>/dev/null && { say "Chưa có PIN: rguard sugate setup"; return 1; }
       body=$(grep -v '^mode=' "$SGF")
-      if ( printf '%s\nmode=%s\n' "$body" "$2" > "$SGF" ) 2>/dev/null; then : < /dev/.rgk_sgreload 2>/dev/null; say "Chế độ mở cổng: $2"
+      if ( printf '%s\nmode=%s\n' "$body" "$2" > "$SGF" ) 2>/dev/null; then ( : < /dev/.rgk_sgreload ) 2>/dev/null; say "Chế độ mở cổng: $2"
       else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
     unlock)
       # Dùng cho WebUI (chạy dưới quyền root). Bí mật lấy từ biến môi trường RG_SECRET hoặc stdin,
@@ -531,13 +531,13 @@ uids=${tu:+$tu,}2000"
       [ -n "$sec" ] || IFS= read -r sec
       [ -n "$sec" ] || { say "Thiếu mã."; return 1; }
       hx=$(pin_out "$sec" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); sec=
-      : < "/dev/.rgk_su_$hx" 2>/dev/null; hx=
+      ( : < "/dev/.rgk_su_$hx" ) 2>/dev/null; hx=
       cmd_sugate result;;
     result)
       l=$(kpm_dump | grep '^sugate')
       ol=$(echo "$l" | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'); sai=$(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p')
       if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
-    close) : < /dev/.rgk_sgclose 2>/dev/null; echo DONG;;
+    close) ( : < /dev/.rgk_sgclose ) 2>/dev/null; echo DONG;;
     off) if ( rm -f "$SGF" ) 2>/dev/null && [ ! -f "$SGF" ]; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã tắt cổng root."; else say "Bị khoá. Mở bảo trì trước (Control: maint)."; fi;;
     *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}"; [ -f "$SGF" ] && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")"
        grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup";;
