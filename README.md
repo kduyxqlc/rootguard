@@ -102,6 +102,11 @@ Cũng có thể gõ một lần trong ô Điều khiển: `su <PIN> <mã 6 số>
 **Kiểm chứng:** `sudo rguard test sugate` diễn tập 8 đòn tấn công vào cổng (gọi thẳng KPM từ Termux, mã sai,
 thiếu PIN, dùng lại mã, đọc tệp khoá, đọc kho Aegis…) và kiểm tra kho Aegis đã mã hoá chưa.
 
+**Bảo vệ bộ nhớ Aegis và app nhạy cảm:** WebUI › ⚙ › **Bảo vệ bộ nhớ app** › bật cho Aegis, app ngân hàng, ví,
+VNeID… (cần bảo trì, tối đa 16 app). RootGuardK chặn mọi tiến trình khác – **kể cả app có root** – ptrace, đọc/ghi
+`/proc/<pid>/mem` và `process_vm_readv/writev` vào các app đó. Kiểm chứng: `sudo rguard test protect` (mở app cần
+thử trước).
+
 **Mất Aegis / đổi máy:** mở bảo trì (`maint`), nếu cổng đang khoá thì gõ `unlock` trong Điều khiển, rồi
 WebUI › ⚙ › **Chế độ** › *Đơn giản* (chỉ PIN) – hoặc **Tạo khoá** mới và thêm lại vào Aegis.
 

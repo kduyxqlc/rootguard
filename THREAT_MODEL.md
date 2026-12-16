@@ -22,7 +22,7 @@ và người đóng góp biết nên tập trung vào đâu.
 | **A1. App độc không có root** | Chạy như app thường, có thể khai thác lỗi để giả danh UID khác | Chặn đổi sang UID app APatch ngoài zygote/installd; chặn ptrace / `/proc/pid/mem` / `process_vm_*` vào zygote và app APatch; chặn tự chuyển ngữ cảnh SELinux sang zygote/init |
 | **A2. Module/KPM độc** người dùng lỡ cài | Chạy script root lúc khởi động | Quét trước khi cài, cách ly module mới/đổi mã; khoá ghi `kpm/`, `apd`, phân vùng boot ngoài cửa sổ bảo trì; chặn `init_module`/`finit_module` từ miền lạ |
 | **A3. Người cầm máy đang mở khoá** (người thân, mượn máy) dùng Termux/adb | Gõ `su` | **Cổng root bằng PIN** cho Termux và uid 2000; tự đóng sau thời hạn và khi khởi động lại |
-| **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch |
+| **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey, đọc trộm bộ nhớ app khác (mã Aegis, phiên ngân hàng) | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch; **bảo vệ bộ nhớ app do người dùng chọn** (ptrace, `/proc/pid/mem`, `process_vm_*`, từ 0.10.0) |
 
 ## Ngoài phạm vi (KHÔNG chống được)
 
@@ -53,7 +53,10 @@ và người đóng góp biết nên tập trung vào đâu.
    (TOTP, RFC 6238)** – mã đổi sau 30 giây và KPM không nhận lại mã đã dùng. WebUI mở cổng theo 2 giai đoạn
    (từ 0.9.1): PIN đúng thì KPM nhớ **trạng thái "PIN đã đúng" 120 giây** (không lưu PIN) để người dùng sang Aegis
    lấy mã; trong khoảng đó tiến trình root chỉ cần mã 6 số đúng – vẫn phải có mã từ Aegis.
-8. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
+8. **Bảo vệ bộ nhớ app không chặn mọi đường**: tiến trình root vẫn có thể đọc tệp dữ liệu của app (kho Aegis đã mã hoá
+   nên không đọc được mã), chèn mã lúc zygote tạo app (Zygisk/LSPosed – cố ý cho phép), hoặc nạp module nhân lạ
+   (đã có lớp chặn riêng). Đây là lớp làm khó, không phải bảo đảm tuyệt đối trước kẻ đã có root.
+9. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
 
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 

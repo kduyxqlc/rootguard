@@ -104,6 +104,9 @@ static int64_t sg_totp_last; /* bước TOTP đã dùng gần nhất - chống d
 static int64_t sg_pin_ok_until; /* chế độ pin+totp: PIN đã đúng, chờ mã 6 số (mở cổng 2 giai đoạn) */
 static int sg_pin_only(const char* a);
 static int64_t (*real_sec_fn)(void);
+#define PA_MAX 16
+static uint32_t pa_app[PA_MAX]; /* app id (uid % 100000) của app người dùng chọn bảo vệ bộ nhớ */
+static int pa_n;
 static int sg_unlock(const char* a, char* msg, int cap);
 static unsigned char sg_salt[16], sg_hash[32];
 #define SG_SET() (sg_pin || sg_v2 || sg_has_totp)
@@ -164,8 +167,9 @@ static int cur_is_zygote_domain(char* out, int cap) {
   return z;
 }
 
-/* pid cần bảo vệ: 1 = miền zygote/installd, 2 = app APatch (bộ nhớ giữ superkey), 0 = không */
-static int pid_guard(int pid) {
+/* pid cần bảo vệ: 1 = miền zygote/installd, 2 = app APatch (bộ nhớ giữ superkey),
+ * 3 = app người dùng chọn bảo vệ (Aegis, ngân hàng...), 0 = không */
+static int pid_guard(int pid, uint32_t* tu_out) {
   if (!find_task_fn || !rcu_lock_fn || !rcu_unlock_fn || pid <= 0) return 0;
   uint32_t sid = 0, len = 0, tuid = (uint32_t)-1;
   char* ctx = 0;
@@ -179,7 +183,11 @@ static int pid_guard(int pid) {
     }
   }
   rcu_unlock_fn();
+  if (tu_out) *tu_out = tuid;
   if (tuid != (uint32_t)-1 && is_trusted_manager_uid_android(tuid)) return 2;
+  if (tuid != (uint32_t)-1 && tuid >= 10000)
+    for (int i = 0; i < pa_n; i++)
+      if (pa_app[i] == tuid % 100000) return 3;
   if (!sid || !secid_to_secctx_fn || secid_to_secctx_fn(sid, &ctx, &len) || !ctx) return 0;
   int z = is_guarded_ctx(ctx, len);
   if (release_secctx_fn) release_secctx_fn(ctx, len);
@@ -187,10 +195,18 @@ static int pid_guard(int pid) {
 }
 /* có được phép chạm vào pid được bảo vệ không: APatch tự chạm vào chính nó thì được */
 static int guard_hit(int pid, int* kind) {
-  int g = pid_guard(pid);
+  uint32_t tu = (uint32_t)-1;
+  int g = pid_guard(pid, &tu);
   *kind = g;
   if (!g) return 0;
   if (g == 2 && is_trusted_manager_uid_android(current_uid())) return 0;
+  if (g == 3) {
+    /* chính app đó (cùng app id) được chạm vào mình; trình ghi lỗi của Android được đọc để ghi báo cáo */
+    if (current_uid() % 100000 == tu % 100000) return 0;
+    char dom[40];
+    if (cur_is_zygote_domain(dom, sizeof(dom)) >= 0 && ctx_is(dom, 40, "u:r:crash_dump:s0")) return 0;
+    return 1;
+  }
   if (g == 1 && !zyg_sealed) return 0; /* giai đoạn Zygisk chèn mã lúc khởi động */
   if (g == 1) {
     /* crash_dump (trình ghi tombstone của Android) chỉ đọc để ghi báo cáo lỗi, không chèn được mã.
@@ -312,6 +328,13 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
+  {
+    char pl[128];
+    int pos = 0;
+    pl[0] = 0;
+    for (int i = 0; i < pa_n && pos < 110; i++) pos += sprintf(pl + pos, i ? ",%u" : "%u", pa_app[i]);
+    printk("rgk-dump%s protect n=%d apps=%s\n", tag, pa_n, pa_n ? pl : "-");
+  }
   printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d cho=%d\n", tag,
          sg_hooked, sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_has_totp,
          sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard,
@@ -450,7 +473,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
       if (guard_hit(target, &gk) && enforce) {
         args->skip_origin = 1;
         args->ret = (uint64_t)(long)-13; /* ERR_PTR(-EACCES) */
-        record(gk == 2 ? EV_MEM_BLK : EV_ZYG_BLK, current_uid(), target, p);
+        record(gk >= 2 ? EV_MEM_BLK : EV_ZYG_BLK, current_uid(), target, p);
         return;
       }
       record(EV_PROCMEM, current_uid(), target, p);
@@ -503,13 +526,13 @@ static void vm_rw(hook_fargs6_t* args, int is_write) {
   int pid = (int)(long)syscall_argn(args, 0);
   int gk;
   if (pid <= 0 || pid == cur_pid() || !guard_hit(pid, &gk)) return;
-  if (!is_write && gk != 2) return; /* đọc zygote không nguy hiểm; đọc APatch thì có (superkey) */
+  if (!is_write && gk < 2) return; /* đọc zygote không nguy hiểm; đọc APatch / app được bảo vệ thì có */
   char tc[16];
   pid_comm(pid, tc);
   if (enforce) {
     args->skip_origin = 1;
     args->ret = (uint64_t)(long)-1; /* -EPERM */
-    record(gk == 2 ? EV_MEM_BLK : EV_VMWRITE_BLK, current_uid(), pid, tc);
+    record(gk >= 2 ? EV_MEM_BLK : EV_VMWRITE_BLK, current_uid(), pid, tc);
   } else {
     record(EV_PTRACE, current_uid(), pid, tc);
   }
@@ -812,7 +835,7 @@ static void sg_load(void) {
     if (sg_lerr == -2) { sg_n = 0; sg_pin = 0; sg_loaded = 1; } /* chưa cài cổng root */
     return;
   }
-  char buf[256];
+  char buf[512];
   loff_t pos = 0;
   ssize_t n = kernel_read_fn(f, buf, sizeof(buf) - 1, &pos);
   filp_close_fn(f, 0);
@@ -823,8 +846,16 @@ static void sg_load(void) {
   sg_v2 = 0;
   sg_has_totp = 0;
   sg_mode = -1;
+  pa_n = 0;
   for (const char* p = buf; *p;) {
-    if (starts(p, "totp=")) {
+    if (starts(p, "protect=")) {
+      p += 8;
+      while (*p >= '0' && *p <= '9' && pa_n < PA_MAX) {
+        uint32_t a = parse_u32(&p) % 100000;
+        if (a >= 10000) pa_app[pa_n++] = a;
+        if (*p == ',') p++;
+      }
+    } else if (starts(p, "totp=")) {
       p += 5;
       sg_totp_len = rg_unhex(&p, sg_totp_key, 32);
       sg_has_totp = sg_totp_len >= 10;
@@ -1039,7 +1070,7 @@ static void ptrace_before(hook_fargs4_t* args, void* udata) {
     if (enforce) {
       args->skip_origin = 1;
       args->ret = (uint64_t)(long)-1; /* -EPERM */
-      record(gk == 2 ? EV_MEM_BLK : EV_ZYG_BLK, cu, (uint32_t)pid, tc);
+      record(gk >= 2 ? EV_MEM_BLK : EV_ZYG_BLK, cu, (uint32_t)pid, tc);
       return;
     }
     record(EV_PTRACE, cu, (uint32_t)pid, tc);
