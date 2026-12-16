@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360">
+  <rect width="1280" height="360" fill="#0d1117"/>
+  <g opacity="0.18" stroke="#e0302a" stroke-width="2" fill="none">
+    <path d="M760 40 H900 L940 80 H1240"/><path d="M930 336 H1000 L1040 296 H1240"/>
+    <circle cx="1240" cy="80" r="6"/><circle cx="1240" cy="296" r="6"/>
+    
+  </g>
+  <g transform="translate(60,30) scale(0.586)"><defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23272e"/><stop offset="1" stop-color="#0e1013"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4a3d"/><stop offset="1" stop-color="#c81e1e"/>
+    </linearGradient>
+  </defs>
+  <!-- khiên -->
+  <path d="M256 34 L438 100 V246 C438 362 356 438 256 480 C156 438 74 362 74 246 V100 Z"
+        fill="url(#bg)" stroke="url(#red)" stroke-width="16" stroke-linejoin="round"/>
+  <!-- đường mạch quanh viền trong -->
+  <path d="M256 70 L404 124 V246 C404 344 338 408 256 444 C174 408 108 344 108 246 V124 Z"
+        fill="none" stroke="#3a3f48" stroke-width="3" stroke-dasharray="14 10"/>
+  <!-- ổ khoá (keyhole): đầu tròn + thân loe xuống -->
+  <circle cx="256" cy="200" r="50" fill="url(#red)"/>
+  <path d="M240 232 L272 232 L284 304 L228 304 Z" fill="url(#red)"/>
+  <!-- rễ (root) mọc từ đáy ổ khoá, toả ra như mạch điện -->
+  <g fill="none" stroke="#e0302a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 300 V386"/>
+    <path d="M240 300 C236 330 206 336 184 364"/>
+    <path d="M272 300 C276 330 306 336 328 364"/>
+    <path d="M214 336 C200 334 186 330 168 318"/>
+    <path d="M298 336 C312 334 326 330 344 318"/>
+  </g>
+  <g fill="#0e1013" stroke="#e0302a" stroke-width="6">
+    <circle cx="256" cy="394" r="10"/><circle cx="178" cy="371" r="10"/><circle cx="334" cy="371" r="10"/>
+    <circle cx="161" cy="313" r="8"/><circle cx="351" cy="313" r="8"/>
+  </g>
+</g>
+  <text x="400" y="168" font-family="DejaVu Sans" font-weight="bold" font-size="92" fill="#f0f3f6">Root <tspan fill="#ff4a3d">Guard</tspan></text>
+  <text x="404" y="222" font-family="DejaVu Sans" font-size="30" fill="#9aa4b2">Khiên bảo vệ nhân cho máy root bằng APatch</text>
+  <text x="404" y="262" font-family="DejaVu Sans" font-size="22" fill="#6b7280">Kernel-level guard for APatch-rooted Android</text>
+  <g font-family="DejaVu Sans Mono" font-size="19" fill="#c9d1d9">
+    <rect x="404" y="290" width="172" height="36" rx="18" fill="#1f2630" stroke="#30363d"/><text x="424" y="314">KPM · kernel</text>
+    <rect x="590" y="290" width="172" height="36" rx="18" fill="#1f2630" stroke="#30363d"/><text x="610" y="314">PIN · PBKDF2</text>
+    <rect x="776" y="290" width="118" height="36" rx="18" fill="#1f2630" stroke="#30363d"/><text x="796" y="314">GPL-3.0</text>
+  </g>
+</svg>

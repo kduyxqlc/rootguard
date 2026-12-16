@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.png" alt="Root Guard" width="100%"></p>
+
 # Root Guard
 
 Bộ công cụ bảo vệ máy Android đã root bằng **APatch**: một KPM chạy trong nhân (RootGuardK) và các module đi kèm.
@@ -71,6 +73,11 @@ Không hỗ trợ: giả mạo trạng thái khoá bootloader/attestation, keybo
 
 Issue và pull request đều được chào đón: báo lỗi trên máy/kernel khác (kèm `rguard kpm log` và phiên bản APatch),
 giảm việc chạy nền, chuyển thêm tính năng vào nhân, dịch README.
+
+## Logo
+
+Logo Root Guard (`assets/logo.svg`, `assets/banner.svg`) là thiết kế gốc của dự án: một chiếc khiên với ổ khoá,
+rễ cây toả ra như mạch điện – "root" được canh giữ. Dùng chung giấy phép GPL-3.0 với mã nguồn.
 
 ## Giấy phép
 
