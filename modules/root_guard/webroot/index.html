@@ -17,7 +17,7 @@
   .status { text-align:center; padding:14px; border-radius:16px; background:var(--card); border:1px solid var(--line); margin-bottom:14px; }
   .status .big { font-size:22px; font-weight:700; }
   .status .sub { color:var(--dim); font-size:13px; margin-top:4px; }
-  .on { color:var(--ok); } .off { color:var(--red); } .warn { color:var(--amb); }
+  .on { color:var(--ok); } .off { color:var(--red); } .warn, .status .sub.warn { color:var(--amb); }
   .step { color:var(--dim); font-size:14px; text-align:center; margin:4px 0 8px; }
   .step b { color:var(--txt); }
   .display { height:58px; display:flex; align-items:center; justify-content:center; gap:12px; background:#0b0f14; border:2px solid var(--red); border-radius:14px; margin-bottom:10px; }
@@ -200,7 +200,7 @@ async function refresh() {
   st.maint = +(((lines.find(l => l.startsWith("lock ")) || "").match(/maint_left=(\d+)/) || [])[1] || 0);
   st.loaded = !!kv.loaded; st.mode = kv.mode || "pin"; st.open = +kv.open_left || 0;
   st.hasPin = kv.pin && kv.pin !== "0"; st.hasTotp = kv.totp === "1";
-  st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1"; st.pinOk = +kv.pin_ok || 0;
+  st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1"; st.pinOk = +kv.pin_ok || 0; st.wait = +kv.cho || 0;
   st.pref = ((lines.find(l => l.startsWith("pref ")) || "").split(" ")[1] || "simple").trim();
   paintAll();
 }
@@ -214,7 +214,12 @@ function paintAll() {
   };
   draw(); if (st.open > 0) tick = setInterval(() => { st.open--; draw(); if (st.open <= 0) homeView(); }, 1000);
   const modeName = { pin: "Đơn giản · PIN", totp: "Mã dùng một lần", "pin+totp": "Bảo mật cao · PIN + mã Aegis" }[st.mode];
-  sub.textContent = st.hard ? "Sai 10 lần: khoá tới khi khởi động lại" : modeName + (st.sai ? " · đã sai " + st.sai + "/10" : "");
+  const subTxt = () => st.hard ? "Sai 10 lần: khoá tới khi khởi động lại"
+    : st.wait > 0 ? "Nhập sai 5 lần · tạm khoá, chờ " + Math.floor(st.wait / 60) + ":" + String(st.wait % 60).padStart(2, "0")
+    : modeName + (st.sai ? " · đã sai " + st.sai + "/10" : "");
+  sub.textContent = subTxt(); sub.className = "sub" + (st.wait > 0 || st.hard ? " warn" : "");
+  clearInterval(window.__waitT);
+  if (st.wait > 0) window.__waitT = setInterval(() => { if (--st.wait <= 0) { clearInterval(window.__waitT); refresh(); } sub.textContent = subTxt(); }, 1000);
   // cài đặt
   const on = st.maint > 0, low = on && st.maint < 180;
   $("maint-box").classList.toggle("hide", on); $("maint-ok").classList.toggle("hide", !on);
@@ -233,7 +238,8 @@ function homeView(keep) {
   show("home");
   const open = st.open > 0;
   $("home-open").classList.toggle("hide", !open);
-  $("home-entry").classList.toggle("hide", open || !st.loaded || st.hard || (!st.hasPin && !st.hasTotp));
+  $("home-entry").classList.toggle("hide", open || !st.loaded || st.hard || st.wait > 0 || (!st.hasPin && !st.hasTotp));
+  if (st.wait > 0) say("msg-home", "Đang tạm khoá do nhập sai nhiều lần – các lần thử lúc này không được kiểm tra", "err");
   if (st.loaded && !st.hasPin && !st.hasTotp) say("msg-home", "Chưa đặt PIN – bấm ⚙ để cài đặt");
   if (keep && input && view === "home") return;
   homeStage = (st.mode === "totp" || (st.mode === "pin+totp" && st.pinOk > 0)) ? "code" : "pin"; homePin = "";
@@ -251,6 +257,7 @@ function homeAsk() {
       say("msg-home", "Đang kiểm tra PIN…");
       const o = last(await execSecret("pincheck", v));
       if (o.startsWith("PINOK")) { st.pinOk = +o.split(" ")[1] || 120; homeStage = "code"; homeAsk(); say("msg-home", "PIN đúng ✓ Mở Aegis lấy mã rồi quay lại – trang có thể đóng, KPM nhớ 2 phút", "ok"); }
+      else if (o.startsWith("CHO")) say("msg-home", "Đang tạm khoá – chờ hết giờ rồi nhập lại", "err");
       else if (/ 1$/.test(o)) say("msg-home", "Sai 10 lần: cổng khoá tới khi khởi động lại", "err");
       else say("msg-home", "Sai PIN (" + (o.split(" ")[1] || "?") + "/10)", "err");
       refresh();
@@ -267,6 +274,7 @@ async function unlock(secret) {
   const r = await execSecret("unlock", secret + " " + mins);
   const o = last(r);
   if (o.startsWith("MO")) { say("msg-home", "Đã mở cổng " + mins + " phút", "ok"); toast("Root Guard: đã mở cổng root"); }
+  else if (o.startsWith("CHO")) say("msg-home", "Đang tạm khoá – chờ hết giờ rồi nhập lại", "err");
   else if (/^SAI .* 1$/.test(o)) say("msg-home", "Sai 10 lần: cổng khoá tới khi khởi động lại", "err");
   else if (o.startsWith("SAI")) say("msg-home", "Sai " + (st.mode === "pin+totp" ? "PIN hoặc mã" : "mã") + " (" + o.split(" ")[1] + "/10)", "err");
   else say("msg-home", o || r.err || "Không mở được", "err");

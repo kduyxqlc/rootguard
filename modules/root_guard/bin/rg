@@ -550,15 +550,17 @@ uids=${tu:+$tu,}2000"
     result)
       l=$(kpm_dump | grep '^sugate')
       ol=$(echo "$l" | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'); sai=$(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p')
-      if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
+      ch=$(echo "$l" | sed -n 's/.* cho=\([0-9]*\).*/\1/p')
+      if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; elif [ "${ch:-0}" -gt 0 ]; then echo "CHO $ch"; return 1; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
     close) ( : < /dev/.rgk_sgclose ) 2>/dev/null; echo DONG;;
     pincheck)
       # Bảo mật cao, giai đoạn 1: KPM chỉ kiểm tra PIN, đúng thì nhớ 2 phút để người dùng sang Aegis lấy mã
       secret_hex || { echo "LOI Thiếu PIN"; return 1; }
       ( : < "/dev/.rgk_sp_$SX" ) 2>/dev/null; SX=
       l=$(kpm_dump | grep '^sugate')
-      po=$(echo "$l" | sed -n 's/.*pin_ok=\([0-9]*\).*/\1/p')
+      po=$(echo "$l" | sed -n 's/.*pin_ok=\([0-9]*\).*/\1/p'); ch=$(echo "$l" | sed -n 's/.* cho=\([0-9]*\).*/\1/p')
       if [ "${po:-0}" -gt 0 ]; then echo "PINOK $po"
+      elif [ "${ch:-0}" -gt 0 ]; then echo "CHO $ch"; return 1
       else echo "SAI $(echo "$l" | sed -n 's/.* sai=\([0-9]*\).*/\1/p') $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
     # ----- các lệnh cho WebUI: in kết quả gọn, bí mật chỉ nhận qua biến RG_SECRET hoặc stdin -----
     info) d=$(kpm_dump); echo "$d" | grep -E '^(sugate|lock) '; echo "pref $(cat "$RG_DATA/mode_pref" 2>/dev/null || echo simple)";;

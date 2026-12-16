@@ -312,10 +312,11 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
-  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d\n", tag,
+  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d cho=%d\n", tag,
          sg_hooked, sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_has_totp,
          sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard,
-         (sg_pin_ok_until && ktime_sec_fn && sg_pin_ok_until > ktime_sec_fn()) ? (int)(sg_pin_ok_until - ktime_sec_fn()) : 0);
+         (sg_pin_ok_until && ktime_sec_fn && sg_pin_ok_until > ktime_sec_fn()) ? (int)(sg_pin_ok_until - ktime_sec_fn()) : 0,
+         (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
          "APATCH_MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
