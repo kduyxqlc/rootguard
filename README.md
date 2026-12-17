@@ -52,7 +52,11 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 ## Làm được gì
 
 * 🔐 **Cổng root có mật khẩu** cho Termux và `adb shell` (PIN, hoặc PIN + mã Aegis). Các app root khác không bị ảnh hưởng.
-* 🧠 **Bảo vệ bộ nhớ app** (Aegis, ngân hàng…), chặn cả từ app có root.
+* 🧠 **Bảo vệ bộ nhớ app** do bạn chọn (Aegis, ví, ngân hàng…, tối đa 16 app): khi app đang chạy, mã OTP, mật khẩu,
+  khoá đã giải mã nằm trong bộ nhớ. RootGuardK chặn **mọi tiến trình khác, kể cả app và module có root**, đọc hay sửa
+  vùng nhớ đó (`/proc/<pid>/mem`, `ptrace`, `process_vm_readv/writev`). Bật trong WebUI hoặc `rguard protect add <gói>`,
+  kiểm chứng bằng `rguard test protect`. Không che được tệp dữ liệu trên bộ nhớ trong và module Zygisk chạy *bên trong*
+  app ([chi tiết](docs/root-gate.md#bảo-vệ-bộ-nhớ-app)).
 * 🧱 **Khoá boot, KPM và APatch** ngoài giờ bảo trì; chặn giả danh APatch.
 * 🔍 **Quét module và script** trước khi cài/chạy (`rguard run` quét rồi mới chạy), cách ly module lạ.
 * 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
