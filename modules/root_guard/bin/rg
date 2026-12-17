@@ -261,7 +261,11 @@ snap_warn_all() { snap_a11y > "$RG_DATA/baseline/a11y"; snap_notif > "$RG_DATA/b
 # $1 tệp mốc, $2 nhãn, $3 danh sách hiện tại, $4 H|W mức khi có mục mới
 watch_list() {
   f="$RG_DATA/baseline/$1"; n=$(printf '%s\n' "$3" | grep -c .)
-  if [ ! -f "$f" ]; then printf '%s\n' "$3" | grep . > "$f"; add "[THÔNG TIN] Đã ghi mốc: $2 ($n)"; return 0; fi
+  if [ ! -f "$f" ]; then
+    if ( printf '%s\n' "$3" | grep . > "$f" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi mốc: $2 ($n)"
+    else rm -f "$f" 2>/dev/null; add "[THÔNG TIN] Chưa có mốc: $2 ($n) - mở bảo trì rồi chạy rguard baseline"; fi
+    return 0
+  fi
   nw=$(printf '%s\n' "$3" | grep . | grep -vxF -f "$f")
   [ -s "$f" ] || nw=$(printf '%s\n' "$3" | grep .)
   if [ -n "$nw" ]; then
@@ -274,7 +278,16 @@ $(echo "$nw" | head -n 8 | sed 's/^/  + /')
 
 su_allowed() { grep -v '^pkg,' "$ADB/ap/package_config" 2>/dev/null | while IFS=, read -r pk ex al rest; do [ "$al" = 1 ] && echo "$pk"; done | sort -u; }
 
+# Từ RootGuardK 0.12.0: mốc, danh sách đã duyệt, chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì (sau khi máy lên)
+need_maint() {
+  kpm_dump | grep -q '^lock KHOA' || return 0
+  say "Việc này cần mở bảo trì: APatch > KPModule > RootGuardK > Điều khiển > gõ maint (xong gõ seal)."
+  say "(RootGuardK khoá mốc và danh sách đã duyệt để tiến trình root khác không tự 'tẩy trắng' được.)"
+  return 1
+}
+
 cmd_baseline() {
+  need_maint || return 1
   # Chống "ghi mốc nhầm" (từ v2.10): đã có mốc mà máy đang có điều bất thường thì phải xem và xác nhận trước
   if [ -f "$RG_DATA/baseline/parts" ] && [ "$1" != -y ]; then
     RG_NO_SPLASH=1 cmd_check > "$RG_DATA/.bl" 2>&1
@@ -410,7 +423,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
     if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong APatch > Siêu người dùng. Nếu đúng là bạn: rguard baseline"
     else add "[OK] Danh sách app có root không đổi ($(echo "$sucur" | grep -c .) app)"; fi
-  else echo "$sucur" > "$RG_DATA/su_allowed"; add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi"; fi
+  elif ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi"
+  else add "[THÔNG TIN] Chưa ghi được danh sách app có root - mở bảo trì rồi chạy rguard baseline"; fi
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)"
   [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline"
   echo "== Root Guard: $HIGH nguy hiểm, $WARN chú ý =="
@@ -750,7 +764,7 @@ test_kpm() {
   b=$(kpm_dump)
   [ -z "$b" ] && { say "RootGuardK chưa nạp - nạp tay trong APatch > KPModule rồi chạy lại."; return 1; }
   echo "$b" | grep -q '^mode CHAN' || say "Lưu ý: RootGuardK không ở chế độ CHẶN - các phép thử sẽ chỉ được ghi lại."
-  echo "$b" | grep -q '^lock KHOA' || say "Lưu ý: khoá bảo trì không đóng (đang mở bảo trì hoặc bản cũ) - phép thử 5-8 sẽ TRƯỢT."
+  echo "$b" | grep -q '^lock KHOA' || say "Lưu ý: khoá bảo trì không đóng (đang mở bảo trì hoặc bản cũ) - phép thử 5-9 sẽ TRƯỢT."
   cnt() { v=$(echo "$1" | sed -n "s/.* $2=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
   res() { if [ "$1" = 0 ]; then echo "[TRƯỢT] $2"; else echo "[ĐẠT] $3"; fi; }
   # 1. giả danh APatch
@@ -783,6 +797,13 @@ test_kpm() {
   for d in boot_a boot_b boot; do [ -e /dev/block/by-name/$d ] && { bd=/dev/block/by-name/$d; break; }; done
   if [ -n "$bd" ]; then sh -c "exec 3<>$bd" 2>/dev/null; r=$?; [ $r = 0 ] && r=0 || r=1
     res $r "8. Mở được $bd để ghi" "8. Phân vùng $(basename $bd) được khoá"; fi
+  # 9. (0.12.0) tự "tẩy trắng": tiến trình root sửa mốc so sánh / danh sách module đã duyệt của Root Guard
+  if [ -d "$RG_DATA/baseline" ]; then
+    ( : >> "$RG_DATA/baseline/parts" ) 2>/dev/null; r1=$?
+    ( : > "$RG_DATA/approved/.rgk_test" ) 2>/dev/null; r2=$?; rm -f "$RG_DATA/approved/.rgk_test" 2>/dev/null
+    [ $r1 = 0 ] || [ $r2 = 0 ] && r=0 || r=1
+    res $r "9. Sửa được mốc / danh sách đã duyệt của Root Guard" "9. Mốc và danh sách đã duyệt của Root Guard được khoá"
+  fi
 }
 
 # Diễn tập kẻ tấn công đã có root: thử các đường vượt mặt Root Guard/RootGuardK. Vô hại: chỉ mở file
@@ -1115,7 +1136,7 @@ Lệnh trong Termux:
   rguard kpm log          Bộ đếm và các sự kiện gần nhất (chặn gì, ai làm)
   rguard kpm park         Cất KPM: lần khởi động sau KHÔNG tự nạp
   rguard kpm restore      Trả lại tự nạp (có hiệu lực lần khởi động sau)
-  rguard test kpm         Thử 7 đòn vô hại để kiểm tra các lớp chặn
+  rguard test kpm         Thử 8 đòn vô hại để kiểm tra các lớp chặn
   rguard test su          Thử root cho TẤT CẢ app được cấp root (đóng vai từng app)
   rguard test sugate      Diễn tập tấn công cổng root PIN + mã Aegis (8 đòn)
   rguard test protect     Thử đọc trộm bộ nhớ các app được bảo vệ (từ root và Termux)
@@ -1207,7 +1228,7 @@ case "$1" in
   scan) shift; cmd_scan "$1";;
   check) cmd_check;;
   status) cmd_status;;
-  approve) shift; if [ "$1" = all ]; then for p in $(ls "$RG_DATA/pending" | grep -v '\.'); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
+  approve) shift; need_maint || exit 1; if [ "$1" = all ]; then for p in $(ls "$RG_DATA/pending" | grep -v '\.'); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
   baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
   boot-ok) boot_ok;;
@@ -1216,7 +1237,7 @@ case "$1" in
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
   bl) shift; cmd_bl "$1";;
-  strict) shift; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" || say "Nghiêm ngặt: TẮT";; esac;;
+  strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" || say "Nghiêm ngặt: TẮT";; esac;;
   test) shift; cmd_test "$1";;
   help) shift; usage "$1";;
   *) usage;;

@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
+  root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (Duck "Native Root" 1,54 → 1,06).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (Aegis, ngân hàng…), chặn cả từ app có root.
@@ -15,6 +17,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.11**: `baseline`, `approve`, `strict` báo cần `maint` khi KPM đang khoá; `rguard test kpm` thêm phép thử 9.
 * **v2.10**: cảnh báo Gỡ lỗi không dây và Shizuku chạy bằng root; `rguard baseline` bắt xác nhận khi đang có cảnh báo
   (chống ghi mốc nhầm), cập nhật module không tự ghi mốc lại; nhắc nhập PIN trong WebUI thay vì Termux. CI thêm chứng
   thực nguồn gốc cho file phát hành.

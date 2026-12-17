@@ -7,6 +7,9 @@ không bị ảnh hưởng. Mọi thao tác nằm trong **WebUI**: APatch › AP
 
 Muốn đổi cài đặt thì mở bảo trì trước: APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint`. Làm xong gõ `seal`.
 
+> 🔒 **Khoá luôn app APatch** bằng tính năng khoá ứng dụng của máy (vân tay hoặc mật khẩu). App APatch lưu sẵn superkey,
+> nên ai mở được nó là vượt được cổng PIN.
+
 ## Hai chế độ (chọn lúc cài module bằng phím âm lượng)
 
 * **Đơn giản** (âm lượng +): mở cổng bằng PIN. Đủ để chống người cầm máy mở Termux gõ `su`.

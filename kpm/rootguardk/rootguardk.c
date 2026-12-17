@@ -608,6 +608,14 @@ static int data_path_protected(const char* p) {
     /* "bản cập nhật" giả của Root Guard sẽ được apd áp dụng lần khởi động sau -> cũng khoá */
     if (starts(p, "/adb/modules_update/root_guard/") || !strcmp(p, "/adb/modules_update/root_guard")) return 1;
     if (!strcmp(p, "/adb/post-fs-data.d/root_guard.sh")) return 1;
+    /* 0.12.0: mốc so sánh và danh sách đã duyệt của Root Guard. Không khoá thì tiến trình root có thể tự "tẩy trắng"
+     * thay đổi của nó (ghi mốc nhầm không cần người dùng). Ghi mốc/duyệt sau khi máy lên cần "maint".
+     * Mẫu thử của bài diễn tập (rg_test_*) được miễn. */
+    if (starts(p, "/adb/root_guard/approved/rg_test_")) return 0;
+    if (starts(p, "/adb/root_guard/baseline/") || !strcmp(p, "/adb/root_guard/baseline") ||
+        starts(p, "/adb/root_guard/approved/") || !strcmp(p, "/adb/root_guard/approved") ||
+        !strcmp(p, "/adb/root_guard/su_allowed") || !strcmp(p, "/adb/root_guard/strict"))
+      return 1;
     if (starts(p, "/adb/post-fs-data.d/") || starts(p, "/adb/service.d/") || starts(p, "/adb/post-mount.d/") ||
         starts(p, "/adb/boot-completed.d/"))
       return 1;
