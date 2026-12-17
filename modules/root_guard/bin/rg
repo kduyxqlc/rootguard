@@ -785,8 +785,14 @@ cmd_update() {
 
 # ---- Thông báo (v2.13): báo mọi cảnh báo MỚI so với lần báo trước, kể cả mức CHÚ Ý ----
 post_note() { # $1 tiêu đề, $2 nội dung
-  cmd notification post -S bigtext -t "$1" rg_alert "$2" >/dev/null 2>&1 \
-  || su 2000 -c "cmd notification post -S bigtext -t 'Root Guard canh bao' rg_alert 'Mo APatch > Root Guard de xem'" >/dev/null 2>&1
+  # Gửi bằng uid của Shell (2000): một số ROM (vd Nubia) lặng lẽ bỏ thông báo "cmd notification" gửi bằng root.
+  # Nội dung đi qua tệp tạm để không vướng dấu nháy.
+  d_=/data/local/tmp/.rg_note; mkdir -p "$d_" && chmod 755 "$d_"
+  printf '%s' "$1" > "$d_/t"; printf '%s' "$2" > "$d_/m"; chmod 644 "$d_/t" "$d_/m"
+  if ! su 2000 -c 'cmd notification post -S bigtext -t "$(cat /data/local/tmp/.rg_note/t)" rg_alert "$(cat /data/local/tmp/.rg_note/m)"' >/dev/null 2>&1; then
+    cmd notification post -S bigtext -t "$1" rg_alert "$2" >/dev/null 2>&1
+  fi
+  rm -rf "$d_"
 }
 notify_new() {
   f="$RG_DATA/last_check.txt"; [ -f "$f" ] || return 0
@@ -1273,6 +1279,7 @@ Cài module
   rguard scan <file.sh>     Quét một script trước khi chạy
   rguard run <file.sh> [...] Quét rồi mới chạy (nguy hiểm thì hỏi lại trước)
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
+  rguard notify test        Gửi một thông báo thử
   rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
@@ -1334,7 +1341,7 @@ case "$1" in
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$1";;
   watch) shift; cmd_watch "$@";;
-  notify) notify_new;;
+  notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
