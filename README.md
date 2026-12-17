@@ -39,9 +39,22 @@ Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã bi�
 * **Cổng sạc/máy tính độc khi Gỡ lỗi USB đang bật** và bạn đã bấm "Cho phép": chỉ chặn được root. Cài app, chụp màn
   hình, đọc `/sdcard` qua ADB thì không chặn. → Tắt Gỡ lỗi USB khi không dùng, sạc bằng cục sạc của mình.
 * **Thiết bị USB giả bàn phím (BadUSB), lỗi trong nhân, driver hay KernelPatch**: chỉ bản vá của hãng xử lý được.
+* **Script đã được cấp root làm việc "bình thường" của root**: đọc file dữ liệu app, xoá file, gửi dữ liệu lên
+  mạng. KPM chỉ khoá các vùng trọng yếu (xem bảng dưới). → Không chạy `sudo sh` hay cấp root cho script lạ.
 * **Mã độc đã có root chạy trước khi KPM được nạp.**
 * **Máy không có KPM** (Magisk, KernelSU): chỉ có các dòng không cần KPM ở bảng trên, tức là phát hiện chứ không chặn.
 * **Không hỗ trợ**: giả mạo trạng thái bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
+
+### Với mã độc dạng script (`.sh`)
+
+| Script… | Kết quả |
+|---|---|
+| nằm trong module (`service.sh`, `post-fs-data.sh`, `customize.sh`) | ✅ Quét trước khi cài, cách ly module mới hoặc bị đổi mã (bắt `curl … \| sh`, `base64 -d \| sh`, gửi file lên mạng, `dd` vào boot, xoá `/data`…) |
+| chạy với root, cố ghi boot/KPM/`apd`, đọc bộ nhớ app được bảo vệ, giả danh APatch | ✅ KPM chặn |
+| gọi `su` từ Termux / adb | ✅ Cổng PIN chặn |
+| app thường chạy `sh` (không root) | Chỉ có quyền của app đó |
+| chạy với root rồi đọc/xoá file, gửi dữ liệu đi | ❌ Không chặn |
+| che giấu nhiều lớp, tải phần độc về sau khi cài | ⚠️ Quét tĩnh có thể bỏ sót; KPM vẫn giữ các vùng trọng yếu |
 
 ## Ảnh demo
 
@@ -169,6 +182,6 @@ locks boot partitions and KernelPatch files outside a maintenance window; blocks
 foreign kernel modules. A companion module scans modules before install, quarantines changed ones, and ships harmless
 attack drills (`rguard test …`). **What it does not do:** protect against someone holding a bootloader-unlocked device,
 anyone who knows the superkey, low-level chip flashing modes (Qualcomm EDL, MediaTek BROM, Samsung Download, Unisoc…), recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
-BadUSB/kernel bugs, or root malware that runs before the KPM loads; without KPM (Magisk/KernelSU) it only detects. It
+BadUSB/kernel bugs, root malware that runs before the KPM loads, or root-granted scripts doing ordinary root things (reading/deleting files, uploading data); without KPM (Magisk/KernelSU) it only detects. It
 never spoofs bootloader/attestation state. Developed on a Red Magic 5G (kernel 4.19); docs mainly in Vietnamese. Ideas
 and on-device testing by kduyxqlc; most code written with Claude (Anthropic). Not independently audited. GPL-3.0.
