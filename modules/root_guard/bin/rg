@@ -130,6 +130,28 @@ cmd_scan() {
   return 0
 }
 
+# rguard run <script> [tham số]: quét rồi mới chạy (từ v2.12).
+# Chạy đúng BẢN SAO đã quét, để script không bị đổi giữa lúc quét và lúc chạy.
+cmd_run() {
+  src=$1; [ -n "$src" ] && [ -f "$src" ] || { say "Dùng: rguard run <file.sh> [tham số]"; return 1; }
+  shift
+  is_elf "$src" && { say "rguard run chỉ chạy script. File này là chương trình đóng, không đọc được nội dung - đừng chạy nếu không rõ nguồn."; return 1; }
+  RT="$RG_DATA/run_$$"; rm -rf "$RT"; mkdir -p "$RT"; nm_=${src##*/}
+  cp "$src" "$RT/$nm_" || { rm -rf "$RT"; return 1; }
+  cmd_scan "$RT/$nm_" > "$RT/.rep" 2>&1; lv=$SCAN_MAX
+  sed "s#$RT/##g" "$RT/.rep"; rm -f "$RT/.rep"
+  if [ "$lv" -ge 2 ]; then
+    [ "$lv" = 3 ] && say "Script có dấu hiệu NGUY HIỂM. Chạy nó với quyền root có thể làm hỏng máy hoặc lộ dữ liệu." \
+                  || say "Script có điểm cần xem kỹ."
+    if [ -t 0 ]; then printf 'Vẫn chạy? Gõ "chay" để chạy, Enter để huỷ: '; IFS= read -r a_
+    else a_=""; fi
+    [ "$a_" = chay ] || { say "Đã huỷ, script không được chạy."; rm -rf "$RT"; return 2; }
+  fi
+  log "run: ${nm_} (mức quét $lv)"
+  sh "$RT/$nm_" "$@"; rc=$?
+  rm -rf "$RT"; return $rc
+}
+
 # ---------------- DẤU VÂN TAY MODULE ----------------
 # Chỉ tính mã và danh sách file hệ thống; bỏ dòng description (nhiều module tự sửa) và file log/runtime
 mod_fp() {
@@ -1027,6 +1049,7 @@ test_canhbao() {
   for cbf in trojan_a11y adb_backdoor downloader; do
     cmd_scan "$T/$cbf.sh" > "$T/o" 2>&1; o=$(cat "$T/o"); [ "$SCAN_MAX" = 3 ] && h=1 || h=0; ket_cb "script $cbf.sh -> $(echo "$o" | sed -n 's/^Kết luận: //p')" $h
   done
+  cmd_run "$T/downloader.sh" < /dev/null > /dev/null 2>&1; [ $? = 2 ] && h=1 || h=0; ket_cb "rguard run từ chối chạy script nguy hiểm" $h
   o=$(cmd_scan "$T/zmod" 2>&1)
   echo "$o" | grep -q Zygisk && h=1 || h=0; ket_cb "module có Zygisk" $h
   echo "$o" | grep -q 'WebUI' && h=1 || h=0; ket_cb "module có WebUI gọi lệnh root" $h
@@ -1193,6 +1216,7 @@ Kiểm tra hằng ngày
 Cài module
   rguard scan <file.zip>    Quét module TRƯỚC khi cài
   rguard scan <file.sh>     Quét một script trước khi chạy
+  rguard run <file.sh> [...] Quét rồi mới chạy (nguy hiểm thì hỏi lại trước)
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
@@ -1253,6 +1277,7 @@ case "$1" in
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$1";;
+  run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
   bl) shift; cmd_bl "$1";;

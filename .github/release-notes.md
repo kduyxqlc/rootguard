@@ -1,4 +1,4 @@
-**Mới:** RootGuardK 0.12.0 – khoá mốc so sánh và danh sách module đã duyệt (chống tự "tẩy trắng"); Root Guard v2.11. Cập nhật KPM: `maint` → Load thử → Install.
+**Mới:** Root Guard v2.12 – `rguard run file.sh` quét rồi mới chạy script. KPM vẫn là RootGuardK 0.12.0.
 
 **Cài:** KPM › APatch › KPModule › **Load** thử trước, ổn rồi mới **Install**. Module › APatch › APModule. Gõ `maint` trong ô Điều khiển trước khi cập nhật.
 
