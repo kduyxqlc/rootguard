@@ -291,7 +291,8 @@ sig_pkgs() { echo com.beemdevelopment.aegis; for u in $(sed -n 's/^protect=//p' 
 snap_sig() { for p in $(sig_pkgs | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
 # v2.14: LSPosed (module + phạm vi), bàn phím, app quản trị thiết bị, VPN luôn bật / DNS riêng
 snap_lsposed() { f_=/data/adb/lspd/config/modules_config.db; [ -f "$f_" ] || return 0
-  tr -c 'a-zA-Z0-9._\n' '\n' < "$f_" | grep -E '^[a-z][a-z0-9_]*(\.[a-zA-Z0-9_]+)+$' | grep -vE '^(android|androidx|java|javax|kotlin|kotlinx|dalvik|org\.json)\.' | grep -vE '^base\.|\.(apk|so|dex|odex|vdex|oat|art|jar|db|xml)[a-zA-Z0-9_]?$' | awk 'length($0)>=5 && length($0)<100' | sort -u; }
+  tr -c 'a-zA-Z0-9._\n' '\n' < "$f_" | grep -E '^[a-z][a-z0-9_]*(\.[a-zA-Z0-9_]+)+$' | grep -vE '^(android|androidx|java|javax|kotlin|kotlinx|dalvik|org\.json)\.' | grep -vE '^base\.|\.(apk|so|dex|odex|vdex|oat|art|jar|db|xml)[a-zA-Z0-9_]?$' | awk 'length($0)>=5 && length($0)<100' \
+  | awk 'BEGIN{while(("pm list packages 2>/dev/null" | getline l)>0){sub(/^package:/,"",l);p[l]=1;n++}} n==0||p[$0]{print;next} p[substr($0,2)]{print substr($0,2)}' | sort -u; }
 snap_ime() { echo "mặc định: $(settings get secure default_input_method 2>/dev/null)"
   settings get secure enabled_input_methods 2>/dev/null | tr ':' '\n' | sed 's/;.*//' | grep -v '^null$' | grep . | sort -u; }
 snap_admin() { dumpsys device_policy 2>/dev/null | sed -n 's/.*ComponentInfo{\([^}]*\)}.*/\1/p' | sort -u; }
