@@ -135,7 +135,10 @@ rootguard/
 
 ## Ủng hộ tác giả
 
-Nếu thấy hữu ích, mời tác giả một ly cà phê qua VietQR:
+Root Guard là dự án cá nhân, làm trong thời gian rảnh và thử nghiệm trên chính máy của tác giả. Nếu dự án giúp ích
+cho bạn và bạn thấy thích, một khoản ủng hộ nhỏ qua VietQR sẽ giúp tác giả có thêm kinh phí duy trì, thử trên nhiều máy
+hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không sao: một ⭐ cho repo, một lời góp ý hay báo lỗi đã là
+động viên lớn rồi.
 
 <p align="center"><img src="assets/donate.png" width="220" alt="VietQR: NGUYEN KHUONG DUY"></p>
 
