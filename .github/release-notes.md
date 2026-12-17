@@ -1,3 +1,8 @@
+### Mới: Root Guard v2.9 – cảnh báo sớm (chỉ phát hiện)
+- `rguard check` báo khi có app MỚI được bật Trợ năng / đọc thông báo / vẽ lên app khác, máy tính mới được phép gỡ lỗi USB,
+  Gỡ lỗi USB đang bật, chứng chỉ CA lạ, module Zygisk mới, chữ ký Aegis hoặc app được bảo vệ bị đổi. Chạy `rguard baseline` sau khi cập nhật để ghi mốc.
+- `rguard scan file.sh` quét một script trước khi chạy; quét module đánh dấu Zygisk, WebUI gọi lệnh root, chứng chỉ CA.
+
 ### Mới trong v0.11.1
 - **Root Guard v2.8** thêm tính năng beta `rguard splash tao` (xem mục Beta bên dưới). KPM vẫn là 0.11.0, giống hệt bản v0.11.0.
 

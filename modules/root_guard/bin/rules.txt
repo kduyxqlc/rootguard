@@ -22,3 +22,8 @@
 2|\.kpm|kpatch|Nạp module kernel (KPM)
 1|https://|Có kết nối mạng
 1|resetprop|setprop[[:space:]]+persist\.|Sửa thuộc tính hệ thống
+3|enabled_accessibility_services|accessibility_enabled|Tự bật Trợ năng cho app (kiểu trojan ngân hàng)
+3|enabled_notification_listeners|Tự cấp quyền đọc thông báo (lấy mã OTP)
+3|adb_keys|Thêm máy tính được phép gỡ lỗi USB
+2|SYSTEM_ALERT_WINDOW|Cấp quyền vẽ lớp phủ lên app khác
+2|cacerts|Đụng tới kho chứng chỉ CA
