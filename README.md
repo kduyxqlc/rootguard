@@ -54,6 +54,7 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 <img src="assets/demo/test_kpm_su_protect_real.png" width="380" alt="rguard test kpm 8/8, su, protect">
 <img src="assets/demo/test_canhbao_real.png" width="380" alt="rguard test canhbao: 13/13">
 </p>
+<p align="center"><img src="assets/demo/notify_real.png" width="460" alt="Thông báo cảnh báo sớm của Root Guard sau khi khởi động"></p>
 
 ## Ủng hộ tác giả
 
