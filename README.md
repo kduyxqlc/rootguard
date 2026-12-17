@@ -188,6 +188,16 @@ python3 tools/bootanim/mk.py <bootanimation_gốc> <ra> ; python3 tools/bootanim
 ```
 GitHub Actions dựng lại KPM và module cho mỗi PR và tag `v*`. Bản dựng KPM tái lập được: mã SHA khớp với bản dựng tay.
 
+## Ủng hộ tác giả
+
+Root Guard miễn phí và mã nguồn mở. Nếu dự án giúp ích cho bạn, có thể ủng hộ tác giả một ly cà phê qua VietQR
+(mọi ngân hàng / ví hỗ trợ Napas 247):
+
+<p align="center"><img src="assets/donate.png" width="300" alt="VietQR ủng hộ: NGUYEN KHUONG DUY"></p>
+
+> Tác giả **không bao giờ** nhắn tin xin tiền riêng, đòi phí mở khoá, hay xin PIN/superkey/mã của bạn. Chỉ tin mã QR
+> nằm trong kho chính thức `github.com/kduyxqlc/rootguard`.
+
 ## Ghi công, đóng góp, giấy phép
 
 * **Ý tưởng, yêu cầu, thử nghiệm trên máy thật:** [kduyxqlc](https://github.com/kduyxqlc). **Mã và tài liệu:** phần lớn
@@ -211,4 +221,4 @@ attack drills (`rguard test …`). **What it does not do:** protect against some
 anyone who knows the superkey, low-level chip flashing modes (Qualcomm EDL, MediaTek BROM, Samsung Download, Unisoc…), recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
 BadUSB/kernel bugs, root malware that runs before the KPM loads, or malicious Zygisk modules (they run inside the app, bypassing memory protection), Accessibility/overlay/notification-listener trojans, fake APKs and social engineering, root-granted scripts doing ordinary root things (reading/deleting files, uploading data); without KPM (Magisk/KernelSU) it only detects. It
 never spoofs bootloader/attestation state. Developed on a Red Magic 5G (kernel 4.19); docs mainly in Vietnamese. Ideas
-and on-device testing by kduyxqlc; most code written with Claude (Anthropic). Not independently audited. GPL-3.0.
+and on-device testing by kduyxqlc; most code written with Claude (Anthropic). Not independently audited. GPL-3.0. Donations (Vietnam, VietQR): see the "Ủng hộ tác giả" section.
