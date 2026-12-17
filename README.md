@@ -1,9 +1,35 @@
-<p align="center"><img src="assets/banner.png" alt="Root Guard" width="100%"></p>
+<p align="center"><img src="assets/logo.png" alt="Root Guard" width="160"></p>
 
-# Root Guard
+<h1 align="center">Root Guard</h1>
 
-Bộ công cụ bảo vệ máy Android root bằng **APatch**, gồm **RootGuardK** (KPM chạy trong nhân) và module **Root Guard**.
-Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *English summary at the bottom.*
+<p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
+
+<p align="center">
+<a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
+<a href="docs/commands.md"><b>Lệnh điều khiển</b></a> ·
+<a href="THREAT_MODEL.md"><b>Mô hình bảo mật</b></a> ·
+<a href="docs/rescue.md"><b>Lối thoát</b></a>
+</p>
+
+<p align="center">
+<a href="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml"><img src="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml/badge.svg" alt="build"></a>
+<a href="https://github.com/kduyxqlc/rootguard/releases/latest"><img src="https://img.shields.io/github/v/release/kduyxqlc/rootguard?label=release" alt="release"></a>
+<img src="https://img.shields.io/badge/APatch-KPM-orange" alt="APatch KPM">
+<img src="https://img.shields.io/badge/Android-ARM64-3DDC84?logo=android&logoColor=white" alt="Android ARM64">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
+</p>
+
+<p align="center"><b>Tiếng Việt</b> · <a href="#english-summary">English</a></p>
+
+> **Vì sao có Root Guard?**
+>
+> Root mở cửa cho bạn, nhưng cũng mở cửa cho mọi script, module và app bạn lỡ tin. Một dòng lệnh "tối ưu pin" chạy bằng
+> root có thể đọc dữ liệu app ngân hàng, cài khoá ADB lạ hay sửa phân vùng boot mà bạn không hề hay biết.
+>
+> **Root Guard giúp bạn thấy và chặn những thay đổi đó**: khoá các vùng sống còn trong nhân, đặt mật khẩu cho cổng root,
+> và báo ngay khi máy có điều khác so với mốc bạn đã xác nhận. Bạn vẫn là người quyết định.
+
+Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước
@@ -47,6 +73,21 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
    **Termux** (`rguard check`…) › xong thì `dong` và `seal`. Termux nên tải từ
    [GitHub](https://github.com/termux/termux-app/releases) hoặc F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
 
+## Cấu trúc
+
+```text
+rootguard/
+├── kpm/rootguardk/        # RootGuardK: KPM chạy trong nhân (C)
+├── modules/root_guard/    # module: bin/rg (lệnh rguard), WebUI, script khởi động
+│   └── bin/rules.txt      # luật quét module và script
+├── tools/                 # công cụ phụ (tạo PIN, logo khởi động…)
+├── docs/                  # hướng dẫn chi tiết (tiếng Việt)
+├── update/                # thông tin cập nhật cho nút Cập nhật của APatch
+├── .github/workflows/     # GitHub Actions dựng KPM + module, kèm chứng thực nguồn gốc
+├── THREAT_MODEL.md        # làm được / không làm được, các mối đe doạ
+└── build.sh               # tự dựng trên Linux
+```
+
 ## Ảnh demo
 
 Ảnh chụp màn hình thật trên Red Magic 5G, RootGuardK 0.12.0 (đã che vài mã định danh của máy).
@@ -77,7 +118,7 @@ Nếu thấy hữu ích, mời tác giả một ly cà phê qua VietQR:
 
 ---
 
-**English summary:** Root Guard hardens APatch-rooted Android: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
+<a id="english-summary"></a>**English summary:** Root Guard hardens APatch-rooted Android: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
 protects chosen apps' memory even from root, locks boot/KernelPatch files outside a maintenance window; a module scans
 modules/scripts and warns about risky permission changes. It does not protect against superkey holders, physical access,
 authorized ADB, malicious Zygisk modules or non-root trojans. Docs are in Vietnamese ([docs/](docs/)). Not independently
