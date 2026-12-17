@@ -57,9 +57,22 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 ## Cách hoạt động
 
-* **Trong nhân (RootGuardK):** Termux muốn dùng `su` phải qua cổng PIN / mã Aegis. App và module có root bị chặn khi ghi
-  vào boot, KPM, APatch hay đọc trộm bộ nhớ app được bảo vệ.
-* **Ngoài nhân (module Root Guard):** so máy với mốc bạn đã xác nhận, quét module/script, có gì lạ thì 🔔 báo ngay.
+```text
+Termux / adb shell
+ └─ su ─▶ cổng PIN + mã Aegis
+
+App, module có root
+ └─▶ RootGuardK (trong nhân)
+      ├─ chặn ghi boot, KPM, APatch
+      ├─ chặn đọc trộm bộ nhớ
+      │  app được bảo vệ
+      └─ khoá mốc ngoài giờ bảo trì
+
+Root Guard (module)
+ ├─ quét module, script
+ └─ so máy với mốc
+      └─ có gì lạ ─▶ 🔔 báo ngay
+```
 
 ## KHÔNG làm được gì
 
@@ -84,15 +97,23 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 
 ```text
 rootguard/
-├── kpm/rootguardk/        # RootGuardK: KPM chạy trong nhân (C)
-├── modules/root_guard/    # module: bin/rg (lệnh rguard), WebUI, script khởi động
-│   └── bin/rules.txt      # luật quét module và script
-├── tools/                 # công cụ phụ (tạo PIN, logo khởi động…)
-├── docs/                  # hướng dẫn chi tiết (tiếng Việt)
-├── update/                # thông tin cập nhật cho nút Cập nhật của APatch
-├── .github/workflows/     # GitHub Actions dựng KPM + module, kèm chứng thực nguồn gốc
-├── THREAT_MODEL.md        # làm được / không làm được, các mối đe doạ
-└── build.sh               # tự dựng trên Linux
+├─ kpm/rootguardk/
+│    KPM chạy trong nhân (C)
+├─ modules/root_guard/
+│    lệnh rguard, WebUI,
+│    luật quét (bin/rules.txt)
+├─ tools/
+│    tạo PIN, logo khởi động
+├─ docs/
+│    hướng dẫn chi tiết
+├─ update/
+│    nút Cập nhật của APatch
+├─ .github/workflows/
+│    dựng tự động + chứng thực
+├─ THREAT_MODEL.md
+│    làm được / không làm được
+└─ build.sh
+     tự dựng trên Linux
 ```
 
 ## Ảnh demo
