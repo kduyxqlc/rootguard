@@ -29,7 +29,8 @@ che giấu hay giả mạo bất cứ thứ gì: bootloader mở khoá vẫn hi�
 
 Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã biết: [THREAT_MODEL.md](THREAT_MODEL.md).
 
-* **Người cầm máy có bootloader mở khoá** (`fastboot boot` một ảnh khác là qua hết), hoặc **người biết superkey**.
+* **Người cầm máy có bootloader mở khoá** (`fastboot boot` một ảnh khác là qua hết), hoặc **người, app biết superkey**. Superkey là
+  chìa khoá gốc: ai có nó đều gỡ được RootGuardK, gõ `maint`/`unlock`, cấp root tuỳ ý. → Chỉ nhập superkey vào app APatch.
   Khi đó chỉ còn mã hoá dữ liệu và mật khẩu màn hình khoá giữ dữ liệu.
 * **Chế độ nạp cấp thấp của chip** (Qualcomm EDL 9008, MediaTek BROM/Preloader, Samsung Download mode, Unisoc…) **và
   recovery/fastboot**: chạy trước nhân Linux, Root Guard không thấy. Người cầm máy
