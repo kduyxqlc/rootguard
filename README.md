@@ -32,7 +32,8 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 
 Người hoặc app **biết superkey**; người **cầm máy** (bootloader mở khoá, EDL/BROM, recovery); **ADB** đã được cho phép;
 **module Zygisk độc**; trojan **không cần root** (chỉ cảnh báo); máy **không có KPM** (chỉ quét và cảnh báo).
-Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md).
+Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riêng script `.sh`:
+[Mối đe doạ từ script](THREAT_MODEL.md#mối-đe-doạ-từ-script-sh).
 
 ## Cài đặt
 

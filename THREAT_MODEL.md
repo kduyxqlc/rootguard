@@ -136,8 +136,40 @@ chạy trước script `post-fs-data` của mọi module.
 
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 
-*Script `.sh`:* từ v2.12 nên chạy bằng `rguard run file.sh` thay cho `sudo sh file.sh`: script được quét và phải xác nhận
-nếu nguy hiểm. Vẫn không chặn được script che giấu kỹ hoặc tải phần độc về sau khi chạy.
+## Mối đe doạ từ script (`.sh`)
+
+Script là cách phổ biến nhất để mã độc vào máy đã root: một dòng lệnh "tối ưu pin", "mở khoá FPS", "fix lỗi" được chia
+sẻ trên Telegram, nhóm Facebook, rồi người dùng tự chạy bằng root.
+
+**Script đến từ đâu:**
+* Nằm trong **module** (`customize.sh`, `post-fs-data.sh`, `service.sh`, `action.sh`): chạy bằng root lúc cài và mỗi lần
+  khởi động.
+* **Tự chạy bằng root**: `sudo sh file.sh`, `su -c`, hoặc bấm "chạy bằng root" trong trình quản lý tệp (MT Manager…).
+* **Một dòng tải về rồi chạy ngay** (`curl … | sh`): nội dung thật không bao giờ được nhìn thấy.
+* **Thư mục script chạy ngầm** (`post-fs-data.d`, `service.d`…): script độc tự cài vào để sống qua các lần khởi động.
+* Script chạy trong **Termux** không có root: chỉ có quyền của Termux.
+
+**Root Guard chặn hoặc phát hiện được:**
+* Quét script trong module **trước khi cài** và mỗi lần khởi động; module mới hoặc bị đổi mã bị cách ly.
+* `rguard scan file.sh` quét một script; **`rguard run file.sh`** (v2.12) quét rồi mới chạy, chạy đúng bản đã quét,
+  nguy hiểm thì phải gõ `chay` mới chạy.
+* Luật quét bắt: tải mã rồi chạy, giải mã rồi chạy (`base64 -d | sh`, `eval`), mở cổng/shell từ xa, ghi phân vùng,
+  xoá `/data`, tắt SELinux, tắt Play Protect, tự bật Trợ năng/đọc thông báo, thêm khoá ADB, đọc dữ liệu tài khoản/tin nhắn.
+* Dù script đã có root, **KPM vẫn chặn**: ghi phân vùng boot, sửa KPM/`apd`/kptools, ghi vào thư mục script chạy ngầm,
+  sửa Root Guard và mốc so sánh, đọc bộ nhớ app được bảo vệ, giả danh APatch.
+* Termux gõ `su`/`sudo` khi cổng đóng: bị chặn.
+
+**Không chặn được:**
+* Script **bạn đã cho chạy bằng root** vẫn làm được mọi việc "bình thường" của root: đọc file dữ liệu app, xoá file,
+  gửi dữ liệu lên mạng, cài app, đổi cài đặt. Root Guard không phân biệt được ý định tốt hay xấu.
+* Script **che giấu nhiều lớp** (mã hoá lạ, ghép chuỗi, tải phần độc về **sau** khi đã chạy) có thể lọt qua quét tĩnh.
+* Script chạy qua **app root khác** (trình quản lý tệp, app tự động hoá) không đi qua `rguard run`.
+
+**Lời khuyên:**
+* Không chạy script không rõ nguồn. Thay `sudo sh file.sh` bằng `rguard run file.sh`.
+* Không bao giờ chạy kiểu `curl … | sh`: tải về, `rguard scan`, đọc qua, rồi mới chạy.
+* Mở cổng root ngắn nhất có thể, đóng ngay khi xong (`dong`).
+* Sau khi chạy script lạ: `rguard check`. Nếu có thay đổi lạ, **đừng** `rguard baseline`.
 
 ## Báo lỗi bảo mật
 
