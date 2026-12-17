@@ -278,7 +278,7 @@ cmd_baseline() {
   # Chống "ghi mốc nhầm" (từ v2.10): đã có mốc mà máy đang có điều bất thường thì phải xem và xác nhận trước
   if [ -f "$RG_DATA/baseline/parts" ] && [ "$1" != -y ]; then
     RG_NO_SPLASH=1 cmd_check > "$RG_DATA/.bl" 2>&1
-    awk '/^\[(NGUY HIỂM|CHÚ Ý)\]/{p=1; print; next} /^\[/{p=0} p' "$RG_DATA/.bl" > "$RG_DATA/.bl2"
+    awk '/^\[(NGUY HIỂM|CHÚ Ý)\]/ && /(MỚI|thay đổi|mới\/đổi|File mồi|chưa được kiểm tra)/{p=1; print; next} /^\[/{p=0} p' "$RG_DATA/.bl" > "$RG_DATA/.bl2"
     rm -f "$RG_DATA/.bl"
     if [ -s "$RG_DATA/.bl2" ]; then
       say "Ghi mốc sẽ coi MỌI điều dưới đây là bình thường và thôi cảnh báo:"; cat "$RG_DATA/.bl2"; rm -f "$RG_DATA/.bl2"
@@ -364,7 +364,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi không dây (ADB qua Wi-Fi) đang bật${wport:+ - cổng $wport}: máy cùng mạng đã ghép đôi dùng được ADB. Tắt khi không dùng"
   fi
   shz=""; for p_ in /proc/[0-9]*; do
-    case "$(tr '\0' ' ' < "$p_/cmdline" 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
+    case "$( (tr '\0' ' ' < "$p_/cmdline") 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
   done
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB"; }
   watch_list adbkeys "Máy tính được phép gỡ lỗi USB" "$(snap_adbkeys)" H
