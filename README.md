@@ -55,6 +55,27 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
   mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
 
+## Cách hoạt động
+
+```mermaid
+flowchart LR
+    subgraph U[Không gian người dùng]
+        T[Termux / adb shell]
+        A[App và module có root]
+        M[Module Root Guard<br/>rguard check · scan · run]
+    end
+    subgraph K[Nhân Linux]
+        G{{RootGuardK<br/>KPM}}
+        B[(boot · KPM · APatch<br/>mốc so sánh)]
+        P[(Bộ nhớ app<br/>được bảo vệ)]
+    end
+    T -- "su: cần PIN / mã Aegis" --> G
+    A -- "ghi, đọc trộm" --> G
+    G -. "chặn ngoài giờ bảo trì" .-> B
+    G -. "chặn" .-> P
+    M -- "so với mốc" --> N[🔔 Thông báo khi có thay đổi lạ]
+```
+
 ## KHÔNG làm được gì
 
 Người hoặc app **biết superkey**; người **cầm máy** (bootloader mở khoá, EDL/BROM, recovery); **ADB** đã được cho phép;
@@ -69,9 +90,13 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
-5. Dùng lệnh theo thứ tự: **`maint`** (ô Điều khiển của RootGuardK, khi cần thay đổi) › **mở cổng root** (WebUI) ›
-   **Termux** (`rguard check`…) › xong thì `dong` và `seal`. Termux nên tải từ
-   [GitHub](https://github.com/termux/termux-app/releases) hoặc F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
+5. Dùng lệnh theo thứ tự dưới đây. Termux nên tải từ [GitHub](https://github.com/termux/termux-app/releases) hoặc
+   F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
+
+```mermaid
+flowchart LR
+    A["🔧 maint<br/>(khi cần thay đổi)"] --> B["🔐 Mở cổng root<br/>(WebUI)"] --> C["⌨️ Termux<br/>rguard …"] --> D["🔒 dong + seal"]
+```
 
 ## Cấu trúc
 
@@ -96,11 +121,14 @@ rootguard/
 <img src="assets/demo/webui_closed.png" width="300" alt="WebUI: cổng root đóng, nhập PIN (bước 1/2)">
 <img src="assets/demo/webui_open.png" width="300" alt="WebUI: cổng root đang mở">
 </p>
+<p align="center"><sub>WebUI: nhập PIN mở cổng root · cổng đang mở</sub></p>
 <p align="center">
 <img src="assets/demo/test_kpm_su_protect_real.png" width="380" alt="rguard test kpm 8/8, su, protect">
 <img src="assets/demo/test_canhbao_real.png" width="380" alt="rguard test canhbao: 13/13">
 </p>
+<p align="center"><sub>Diễn tập: lớp chặn của KPM, cổng root, bảo vệ bộ nhớ · cảnh báo sớm</sub></p>
 <p align="center"><img src="assets/demo/notify_real.png" width="460" alt="Thông báo cảnh báo sớm của Root Guard sau khi khởi động"></p>
+<p align="center"><sub>Thông báo tự bật sau khi khởi động khi có cảnh báo mới</sub></p>
 
 ## Ủng hộ tác giả
 
