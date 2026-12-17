@@ -136,6 +136,10 @@ chạy trước script `post-fs-data` của mọi module.
 
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 
+*Từ v2.14, `rguard check` còn báo: module LSPosed hoặc app mới trong phạm vi LSPosed (LSPosed chạy bên trong app, vượt
+lớp bảo vệ bộ nhớ như Zygisk), bàn phím mới (có thể ghi lại mọi phím gõ), app quản trị thiết bị mới, VPN luôn bật hay
+DNS riêng bị đổi; bộ quét đánh dấu module thay app/tệp hệ thống hoặc `hosts`. Vẫn chỉ phát hiện, không chặn.*
+
 ## Mối đe doạ từ script (`.sh`)
 
 Script là cách phổ biến nhất để mã độc vào máy đã root: một dòng lệnh "tối ưu pin", "mở khoá FPS", "fix lỗi" được chia
