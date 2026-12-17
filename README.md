@@ -5,7 +5,8 @@
 Bộ công cụ bảo vệ máy Android root bằng **APatch**, gồm **RootGuardK** (KPM chạy trong nhân) và module **Root Guard**.
 Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *English summary at the bottom.*
 
-> ⚠️ Dự án cá nhân, chưa được kiểm định độc lập. Luôn **Load (nạp thử) KPM trước khi Install**, và đọc trước
+> ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
+> của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
 > 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể

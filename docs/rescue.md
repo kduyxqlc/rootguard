@@ -2,6 +2,10 @@
 
 [← Về trang chính](../README.md)
 
+> ⚠️ **Bạn tự chịu trách nhiệm với máy và dữ liệu của mình.** Root, KPM và module có thể làm máy treo khi khởi động
+> (bootloop). Phần mềm phát hành theo GPL-3.0, **không kèm bảo hành**. Hãy sao lưu dữ liệu quan trọng (ảnh, danh bạ,
+> Aegis, tài khoản ngân hàng/VNeID đăng nhập lại được) **trước khi cài**.
+
 1. Giữ **nút nguồn** tới khi màn hình sáng, rồi **thả ra**.
 2. **Sau đó** mới **bấm rồi thả** nút **giảm âm lượng** nhiều lần liên tiếp (không giữ), cho tới khi qua logo đầu tiên.
    Máy sẽ vào chế độ an toàn của APatch: KPM và module không được nạp.
@@ -38,4 +42,23 @@ trong ảnh boot.
 
 > ⚠️ **Không** chạy `fastboot erase`, `fastboot format` hay `fastboot -w`: các lệnh này xoá dữ liệu. Không flash ảnh
 > boot của máy hoặc bản ROM khác. Chỉ dùng EDL khi thật sự cần và có hướng dẫn đúng cho máy của bạn.
+
+## Hết cách: nạp lại ROM
+
+Khi cả chế độ an toàn lẫn fastboot đều không cứu được, cách cuối cùng là **nạp lại toàn bộ ROM gốc**. Việc này **thường
+xoá sạch dữ liệu**, nên chỉ làm khi đã chấp nhận mất dữ liệu.
+
+Mỗi hãng một cách, hãy tìm hướng dẫn **cho đúng mã máy của bạn**:
+* **Qualcomm** (Red Magic, nhiều máy Xiaomi, OnePlus…): chế độ **EDL (9008)** với công cụ của hãng hoặc QFIL và đúng tệp
+  firehose. Một số hãng khoá EDL, chỉ trung tâm bảo hành mới nạp được.
+* **MediaTek**: **SP Flash Tool** với ROM scatter của hãng.
+* **Samsung**: **Odin** với ROM chính hãng.
+* **Xiaomi**: **Mi Flash** với ROM fastboot.
+* **Pixel và nhiều máy khác**: ROM nạp bằng `fastboot` của hãng.
+
+Lưu ý quan trọng:
+* **Đừng khoá lại bootloader** khi máy còn ảnh boot đã vá hoặc ROM không chính hãng. Khoá lúc đó có thể làm máy **không
+  khởi động được nữa**. Chỉ khoá lại sau khi đã nạp đúng ROM gốc, nếu bạn thật sự cần.
+* Mở hay khoá bootloader đều **xoá sạch dữ liệu** trên hầu hết các máy.
+* Không chắc chắn thì mang máy ra trung tâm bảo hành. Đừng dùng công cụ hay tệp không rõ nguồn gốc.
 
