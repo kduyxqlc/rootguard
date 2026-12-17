@@ -136,20 +136,20 @@ cmd_run() {
   src=$1; [ -n "$src" ] && [ -f "$src" ] || { say "Dùng: rguard run <file.sh> [tham số]"; return 1; }
   shift
   is_elf "$src" && { say "rguard run chỉ chạy script. File này là chương trình đóng, không đọc được nội dung - đừng chạy nếu không rõ nguồn."; return 1; }
-  T="$RG_DATA/run_$$"; rm -rf "$T"; mkdir -p "$T"; nm_=${src##*/}
-  cp "$src" "$T/$nm_" || { rm -rf "$T"; return 1; }
-  cmd_scan "$T/$nm_" > "$T/.rep" 2>&1; lv=$SCAN_MAX
-  sed "s#$T/##g" "$T/.rep"; rm -f "$T/.rep"
+  RT="$RG_DATA/run_$$"; rm -rf "$RT"; mkdir -p "$RT"; nm_=${src##*/}
+  cp "$src" "$RT/$nm_" || { rm -rf "$RT"; return 1; }
+  cmd_scan "$RT/$nm_" > "$RT/.rep" 2>&1; lv=$SCAN_MAX
+  sed "s#$RT/##g" "$RT/.rep"; rm -f "$RT/.rep"
   if [ "$lv" -ge 2 ]; then
     [ "$lv" = 3 ] && say "Script có dấu hiệu NGUY HIỂM. Chạy nó với quyền root có thể làm hỏng máy hoặc lộ dữ liệu." \
                   || say "Script có điểm cần xem kỹ."
     if [ -t 0 ]; then printf 'Vẫn chạy? Gõ "chay" để chạy, Enter để huỷ: '; IFS= read -r a_
     else a_=""; fi
-    [ "$a_" = chay ] || { say "Đã huỷ, script không được chạy."; rm -rf "$T"; return 2; }
+    [ "$a_" = chay ] || { say "Đã huỷ, script không được chạy."; rm -rf "$RT"; return 2; }
   fi
   log "run: ${nm_} (mức quét $lv)"
-  sh "$T/$nm_" "$@"; rc=$?
-  rm -rf "$T"; return $rc
+  sh "$RT/$nm_" "$@"; rc=$?
+  rm -rf "$RT"; return $rc
 }
 
 # ---------------- DẤU VÂN TAY MODULE ----------------
