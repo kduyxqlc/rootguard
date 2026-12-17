@@ -290,13 +290,17 @@ snap_zygisk() { for d in "$MODS"/*/; do d=${d%/}; [ -f "$d/disable" ] && continu
 sig_pkgs() { echo com.beemdevelopment.aegis; for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; done; }
 snap_sig() { for p in $(sig_pkgs | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
 # v2.14: LSPosed (module + phạm vi), bàn phím, app quản trị thiết bị, VPN luôn bật / DNS riêng
+# CSDL LSPosed là tệp nhị phân: tên bị dính ký tự rác phía trước hoặc dính tên cài đặt phía sau
+# (vd jorg.x.ycondowngrade). Giữ tên không phải là "tên khác + đuôi dính liền" và không phải "1 ký tự rác + tên khác".
 snap_lsposed() { f_=/data/adb/lspd/config/modules_config.db; [ -f "$f_" ] || return 0
-  pf_="$RG_DATA/.pkgs_$$"; pm list packages 2>/dev/null | sed -n 's/^package://p' > "$pf_" 2>/dev/null
   tr -c 'a-zA-Z0-9._\n' '\n' < "$f_" | grep -E '^[a-z][a-z0-9_]*(\.[a-zA-Z0-9_]+)+$' \
-    | grep -vE '^(android|androidx|java|javax|kotlin|kotlinx|dalvik|org\.json)\.|^base\.|\.(apk|so|dex|odex|vdex|oat|art|jar|db|xml)[a-zA-Z0-9_]?$' \
-    | awk 'length($0)>=5 && length($0)<100' | sed 'p;s/^.//' \
-    | if [ -s "$pf_" ]; then grep -xF -f "$pf_"; else cat; fi | sort -u
-  rm -f "$pf_"; }
+    | grep -vE '^(android|androidx|java|javax|kotlin|kotlinx|dalvik|org\.json)\.|^base\.|^manager\.|\.(apk|so|dex|odex|vdex|oat|art|jar|db|xml)[a-zA-Z0-9_]?$' \
+    | awk 'length($0)>=5 && length($0)<100' | sort -u | head -n 500 \
+    | awk '{t[NR]=$0; h[$0]=1} END{for(i=1;i<=NR;i++){x=t[i]; bad=0
+        for(k=1;k<=NR && !bad;k++){y=t[k]; if(y==x) continue; ly=length(y)
+          if(length(x)>ly && substr(x,1,ly)==y && substr(x,ly+1,1)!=".") bad=1
+          z=substr(x,2); if(z==y || (length(z)>ly && substr(z,1,ly)==y && substr(z,ly+1,1)!=".")) bad=1 }
+        if(!bad) print x }}'; }
 snap_ime() { echo "mặc định: $(settings get secure default_input_method 2>/dev/null)"
   settings get secure enabled_input_methods 2>/dev/null | tr ':' '\n' | sed 's/;.*//' | grep -v '^null$' | grep . | sort -u; }
 snap_admin() { dumpsys device_policy 2>/dev/null | sed -n 's/.*ComponentInfo{\([^}]*\)}.*/\1/p' | sort -u; }
