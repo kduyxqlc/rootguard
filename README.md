@@ -25,7 +25,8 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 * 🧠 **Bảo vệ bộ nhớ app** (Aegis, ngân hàng…), chặn cả từ app có root.
 * 🧱 **Khoá boot, KPM và APatch** ngoài giờ bảo trì; chặn giả danh APatch.
 * 🔍 **Quét module và script** trước khi cài/chạy (`rguard run` quét rồi mới chạy), cách ly module lạ.
-* 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, khoá ADB mới, chứng chỉ CA lạ, Zygisk mới.
+* 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
+  mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
 
 ## KHÔNG làm được gì

@@ -17,6 +17,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.14**: cảnh báo module/phạm vi LSPosed mới, bàn phím mới, app quản trị thiết bị mới, VPN luôn bật / DNS riêng;
+  quét module đánh dấu thay app/tệp hệ thống, `hosts`.
 * **v2.13**: thông báo mọi cảnh báo mới (kể cả mức CHÚ Ý), không báo lại; `rguard watch on` kiểm tra lại khi mở
   màn hình (mặc định tắt).
 * **v2.12**: `rguard run file.sh` quét rồi mới chạy script, dừng lại hỏi khi có dấu hiệu nguy hiểm.
