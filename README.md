@@ -36,6 +36,9 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md).
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
 
+Máy khác cũng có thể cài (ARM64 + APatch), nhưng hãy **thử nghiệm trước** và báo kết quả:
+[Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
+
 ## Ảnh demo
 
 <p align="center"><img src="assets/demo/webui_open.png" width="320" alt="WebUI: cổng root đang mở"></p>

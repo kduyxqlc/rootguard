@@ -48,6 +48,24 @@ So kết quả với `SHA256SUMS.txt` của bản phát hành cùng phiên bản
 * **KPM** dựng lại được giống hệt từng byte, nên mã SHA phải **trùng**.
 * **File zip** có thể khác mã vì zip ghi cả thời gian tạo file. Muốn so thì giải nén ra rồi so từng tệp bên trong.
 
+## Dùng trên máy khác
+
+Root Guard **không chỉ dành cho Red Magic 5G**. Mã không gắn với máy nào: phân vùng được tự tìm (cả máy A/B), nhân 5.x có
+nhánh riêng, thiếu hàm nào thì phần đó tự tắt thay vì làm treo máy. Điều kiện là máy **ARM64** chạy **APatch**. Riêng
+logo trạng thái chỉ dành cho Red Magic 5G/5S.
+
+Vì mới chỉ thử trên một máy, hãy **thử nghiệm trước**:
+
+1. **Load** KPM (nạp tạm, khởi động lại là mất). Đừng Install ngay.
+2. Chạy `rguard test kpm`, `rguard test su`, rồi xem `rguard kpm log` có báo lỗi không.
+3. Ổn hết mới **Install**. Máy treo thì xem [Lối thoát](rescue.md).
+4. Báo kết quả, dù tốt hay xấu, ở [Issue #5](https://github.com/kduyxqlc/rootguard/issues/5), kèm tên máy, `uname -r`,
+   phiên bản APatch và KernelPatch.
+
+APatch của bạn dùng **KernelPatch khác 0.14.0**? Hãy tự dựng lại KPM cho khớp: ở cách 1, sửa `KP_TAG` trong
+`.github/workflows/release.yml` của bản fork; ở cách 2, đổi `--branch 0.14.0` thành phiên bản của bạn. Dựng được và thử
+đạt trên máy mới thì gửi pull request, để máy đó được ghi vào danh sách đã xác nhận.
+
 ## Ghi chú
 
 * Kho **không chứa ảnh logo của hãng**. Logo trạng thái lúc khởi động được tạo ngay trên máy bằng `rguard splash tao`
