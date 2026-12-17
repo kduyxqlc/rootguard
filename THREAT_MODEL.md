@@ -194,6 +194,10 @@ Cùng một kiểu lừa "tải về rồi chạy/cài cho nhanh", chỉ khác �
   Trợ năng, đọc thông báo (lấy OTP), vẽ đè, quản trị thiết bị, bàn phím, VPN. Root Guard **không quét APK**, nhưng
   báo khi có app **mới** được cấp các quyền đó và khi app nào xin root (cổng root). → Chỉ cài từ Play/nguồn chính hãng,
   để Play Protect bật.
+* **App ngân hàng giả dùng để lừa người khác** (màn hình "chuyển khoản thành công", biên lai, số dư giả chạy trên máy kẻ
+  lừa đảo): đây không phải mã độc trên máy bạn nên **không phần mềm nào trên máy bạn phát hiện được**, kể cả Root Guard.
+  → Khi bán hàng hay nhận tiền: chỉ tin **biến động số dư trong app ngân hàng thật của chính bạn** (hoặc tin nhắn từ ngân
+  hàng), không tin ảnh chụp, màn hình hay biên lai người khác đưa ra. Chưa thấy tiền về tài khoản thì chưa giao hàng.
 * **Lệnh dán từ trang web, nhóm chat, link chia sẻ tệp (`file.io`, trang `*.github.io`, link rút gọn…)**: trang có thể hiện
   một lệnh nhưng **chép vào bộ nhớ tạm lệnh khác** (pastejacking); link chia sẻ tệp thường tự xoá sau khi tải nên không ai
   kiểm chứng được. → Dán vào trình soạn thảo đọc trước, lưu thành tệp rồi `rguard run`, không dán thẳng vào Termux có `sudo`.
