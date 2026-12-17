@@ -1,4 +1,0 @@
-# Gói cần ẩn dấu vết (Android/data, Android/obb). Mỗi dòng một gói, # là chú thích.
-# Ví dụ:
-me.bmax.apatch
-com.termux

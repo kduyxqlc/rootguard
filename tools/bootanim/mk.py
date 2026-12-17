@@ -17,7 +17,6 @@ STEPS=[
  "Giải mã và gắn phân vùng dữ liệu",
  "APatch: chạy post-fs-data",
  "Root Guard: kiểm tra module",
- "NoMount: áp dụng luật ẩn",
  "Nạp các module",
  "Khởi động Zygote",
  "Khởi động System Server",

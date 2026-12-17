@@ -81,8 +81,6 @@ if [ -f "$KD/RootGuardK.kpm" ] || ls "$KD"/*.kpm >/dev/null 2>&1; then
 else
   info "Chưa cài RootGuardK.kpm - module vẫn chạy, nhưng thiếu lớp chặn trong nhân"
 fi
-NM=""; for n in /data/adb/modules/nomount /data/adb/ap/kpm/NoMount /data/adb/ap/kpm/nomount; do [ -e "$n" ] && NM=1; done
-[ -n "$NM" ] && ok "Có NoMount (Clean Root Traces dùng được)" || info "Không thấy NoMount (chỉ cần cho Clean Root Traces)"
 bar 70
 
 # ---------- 5. Chế độ mở cổng root ----------
