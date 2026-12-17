@@ -25,6 +25,8 @@ WebUI › ⚙ › **Đặt PIN** (6–64 số) › nhập lại › Lưu. PIN l�
 
 ## Thêm Aegis
 
+Chưa có Aegis? Xem [hướng dẫn cài và thiết lập Aegis](aegis.md) trước.
+
 1. Cài **Aegis Authenticator** (Beem Development, mã nguồn mở, tự chặn chụp màn hình), chỉ từ nguồn chính thức:
    [F-Droid](https://f-droid.org/packages/com.beemdevelopment.aegis/) ·
    [Google Play](https://play.google.com/store/apps/details?id=com.beemdevelopment.aegis) ·

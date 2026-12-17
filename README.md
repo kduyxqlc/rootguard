@@ -15,7 +15,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 
 ## Tài liệu
 
-🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root & Aegis](docs/root-gate.md) · ⌨️ [Lệnh](docs/commands.md) ·
+🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · 🔑 [Cài Aegis](docs/aegis.md) · ⌨️ [Lệnh](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
 🛠️ [Tự dựng](docs/build.md)
 
