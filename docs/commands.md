@@ -11,58 +11,74 @@ echo "alias rguard='sudo /system/bin/sh /data/adb/modules/root_guard/bin/rg'" >>
 Các lệnh chạy được khi cổng root đang mở. Gộp nhiều lệnh trên một dòng bằng dấu `;`, ví dụ
 `rguard baseline; rguard check`.
 
+Ghi chú phiên bản: *(v2.12)* = có từ Root Guard v2.12; *(KPM 0.12)* = cần RootGuardK 0.12.0. Lệnh không ghi gì có từ
+v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › Root Guard. Chi tiết từng bản: [Lịch sử vá](changelog.md).
+
 ## Hằng ngày
 
-* `rguard check`: kiểm tra toàn máy và cảnh báo sớm.
+* `rguard check`: kiểm tra toàn máy và cảnh báo sớm *(cảnh báo sớm từ v2.9, thêm mục ở v2.10, v2.14)*.
 * `rguard baseline`: ghi mốc mới. Chạy lần đầu, và sau mỗi lần bạn cập nhật APatch, cấp quyền hay cài app hợp lệ.
+  * Đang có cảnh báo thay đổi thì hỏi lại, gõ `dong y` mới ghi *(v2.10)*. `rguard baseline -y`: bỏ qua câu hỏi.
+  * Cần mở bảo trì (`maint`) trước *(v2.11, KPM 0.12)*.
 * `rguard status`: module bị cách ly và lý do.
-* `rguard kpm log`: RootGuardK đã chặn gì, ai làm.
+* `rguard kpm log`: RootGuardK đã chặn gì, ai làm. Cảnh báo chặn ghi kể luôn tên tệp *(v2.14.1)*.
 
 ## Cài module và chạy script
 
-* `rguard scan <file.zip>`: quét module trước khi cài.
-* `rguard scan <file.sh>`: quét một script trước khi chạy.
-* `rguard run <file.sh> [tham số]`: quét rồi mới chạy. Có dấu hiệu nguy hiểm thì dừng lại, phải gõ `chay` mới chạy. Luôn
-  chạy đúng bản đã quét. **Thay cho `sudo sh file.sh`.**
-* `rguard approve <id|all>`: duyệt module bị giữ lại.
-* `rguard strict on|off`: giữ lại mọi bản cập nhật module chờ bạn duyệt.
+* `rguard scan <file.zip>`: quét module trước khi cài *(đánh dấu Zygisk, WebUI, CA v2.9; app/tệp hệ thống v2.14;
+  init `.rc` v2.14.2)*.
+* `rguard scan <file.sh>`: quét một script trước khi chạy *(v2.9)*.
+* `rguard run <file.sh> [tham số]` *(v2.12)*: quét rồi mới chạy. Có dấu hiệu nguy hiểm thì dừng lại, phải gõ `chay` mới
+  chạy. Luôn chạy đúng bản đã quét. **Thay cho `sudo sh file.sh`.**
+  Từ chối chương trình đóng (ELF) và tệp không phải script shell: `.py`, `.js`, `.apk`, `.kpm`, `.img`… *(v2.14.2)*.
+* `rguard approve <id|all>`: duyệt module bị giữ lại *(cần `maint` từ v2.11)*.
+* `rguard strict on|off`: giữ lại mọi bản cập nhật module chờ bạn duyệt *(cần `maint` từ v2.11)*.
 
 ## Cổng root và bảo vệ bộ nhớ (cần `maint`)
 
-* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate mode pin|totp|pin+totp`: đổi chế độ.
-* `rguard protect`: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
+* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN.
+  `rguard sugate mode pin|totp|pin+totp` *(v2.6)*: đổi chế độ.
+* `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
 ## Diễn tập (vô hại)
 
-* `rguard test kpm`: các lớp chặn của KPM.
+* `rguard test kpm`: các lớp chặn của KPM *(phép thử 9, khoá mốc: v2.11)*.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
-* `rguard test sugate`: 8 đòn tấn công vào cổng root.
-* `rguard test protect`: đọc trộm bộ nhớ app được bảo vệ.
-* `rguard test canhbao`: cảnh báo sớm (chỉ đọc).
+* `rguard test sugate` *(v2.6)*: 8 đòn tấn công vào cổng root.
+* `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.
+* `rguard test redteam`: đóng vai kẻ tấn công đã có root (module độc, app được cấp su) thử vượt Root Guard.
+* `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 có 16 mục.
 
 ## Thông báo
 
-* Sau mỗi lần khởi động, Root Guard tự kiểm tra và **bật thông báo cho mọi cảnh báo mới** (kể cả mức CHÚ Ý). Cảnh báo
-  đã báo rồi thì không báo lại.
-* `rguard notify test`: gửi một thông báo thử. Không thấy gì thì vào Cài đặt › Ứng dụng › **Shell** › bật thông báo
-  (Root Guard gửi thông báo dưới tên app Shell).
-* `rguard watch on|off`: kiểm tra lại khi bạn **mở màn hình**, tối đa mỗi 3 giờ một lần (mặc định **tắt**). Chỉ chờ sự
-  kiện bật màn hình, không quét liên tục. `rguard watch every <giờ>` để đổi khoảng cách.
+* Sau mỗi lần khởi động, Root Guard tự kiểm tra và **bật thông báo cho mọi cảnh báo mới** (kể cả mức CHÚ Ý) *(v2.13)*.
+  Cảnh báo đã báo rồi thì không báo lại.
+* `rguard notify test` *(v2.13)*: gửi một thông báo thử. Không thấy gì thì vào Cài đặt › Ứng dụng › **Shell** › bật
+  thông báo (Root Guard gửi thông báo dưới tên app Shell).
+* `rguard watch on|off` *(v2.13)*: kiểm tra lại khi bạn **mở màn hình**, tối đa mỗi 3 giờ một lần (mặc định **tắt**).
+  Chỉ chờ sự kiện bật màn hình, không quét liên tục. `rguard watch every <giờ>` để đổi khoảng cách.
 
 ## Cập nhật
 
-* APatch hiện nút **Cập nhật** khi có bản mới. Không bao giờ tự cài; muốn cài thì `maint` trước.
-* `rguard update off|on`: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
+* APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
+* `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
 ## Logo trạng thái (beta, chỉ Red Magic 5G/5S)
 
-* `rguard splash tao`: tạo nền từ splash gốc của máy và bật.
+* `rguard splash tao` *(v2.8, beta)*: tạo nền từ splash gốc của máy và bật.
 * `rguard splash restore`: trả logo gốc và tắt tự cập nhật. `rguard splash off|on`: tắt/bật.
+* Không vẽ lại logo khi đang mở bảo trì *(v2.10)*.
+
+## KPM trong Termux
+
+* `rguard kpm`: trạng thái (tự nạp / đang bị cất / nạp tay).
+* `rguard kpm park`: cất KPM, lần khởi động sau **không** tự nạp. `rguard kpm restore`: trả lại tự nạp.
 
 ## Ô Điều khiển của RootGuardK (APatch › KPModule › RootGuardK)
 
-* `maint`: mở bảo trì 15 phút. `seal`: đóng bảo trì.
-* `su <PIN> [mã] [phút]`: mở cổng root. `dong`: đóng cổng.
-* `lock` / `unlock`: bật/tắt các lớp chặn. `reset`: đặt lại bộ đếm. Để trống: xem trạng thái.
+* `maint`: mở bảo trì 15 phút. `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
+* `su <PIN> [mã] [phút]`: mở cổng root (`[mã]` Aegis từ KPM 0.9). `dong`: đóng cổng.
+* `lock` / `unlock` (hoặc `monitor`): bật/tắt các lớp chặn. `reset`: đặt lại bộ đếm. Để trống: xem trạng thái.
+* Ô tham số khi **Load** bằng tay: bình thường để trống; `monitor` = chỉ ghi lại, `sealed` = khoá zygote ngay.
 
 Toàn bộ lệnh: `rguard help` và `rguard help kpm`.
