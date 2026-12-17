@@ -38,6 +38,11 @@ Các lệnh chạy được khi cổng root đang mở. Gộp nhiều lệnh tr�
 * `rguard test protect`: đọc trộm bộ nhớ app được bảo vệ.
 * `rguard test canhbao`: cảnh báo sớm (chỉ đọc).
 
+## Cập nhật
+
+* APatch hiện nút **Cập nhật** khi có bản mới. Không bao giờ tự cài; muốn cài thì `maint` trước.
+* `rguard update off|on`: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
+
 ## Logo trạng thái (beta, chỉ Red Magic 5G/5S)
 
 * `rguard splash tao`: tạo nền từ splash gốc của máy và bật.

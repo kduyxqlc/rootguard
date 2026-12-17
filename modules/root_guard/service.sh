@@ -17,6 +17,8 @@ if [ "$high" = 1 ] || [ -n "$pend" ]; then
   cmd notification post -S bigtext -t "Root Guard cảnh báo" root_guard "$msg" >/dev/null 2>&1 \
   || su 2000 -c "cmd notification post -S bigtext -t 'Root Guard canh bao' root_guard 'Mo APatch > Root Guard > Hanh dong de xem'" >/dev/null 2>&1
 fi
+# giữ lựa chọn tắt nhắc cập nhật (bản cập nhật mới mang lại dòng updateJson)
+[ -f "$R/update_off" ] && grep -q '^updateJson=' "$MODDIR/module.prop" && { np=$(grep -v '^updateJson=' "$MODDIR/module.prop") && printf '%s\n' "$np" > "$MODDIR/module.prop"; }
 # lệnh tắt rguard (APatch có thể dọn thư mục bin khi khởi động)
 if [ -d /data/adb/ap/bin ]; then
   rm -f /data/adb/ap/bin/rguard
