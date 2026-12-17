@@ -62,6 +62,15 @@ Vì mới chỉ thử trên một máy, hãy **thử nghiệm trước**:
 4. Báo kết quả, dù tốt hay xấu, ở [Issue #5](https://github.com/kduyxqlc/rootguard/issues/5), kèm tên máy, `uname -r`,
    phiên bản APatch và KernelPatch.
 
+**Trình root khác có hỗ trợ KPM** (SukiSU-Ultra, ReSukiSU…): chưa ai thử. Các trình này giữ phần nạp KPM nhưng bỏ hệ
+thống su của KernelPatch, mà cổng root của RootGuardK lại dùng hệ thống đó. Vì vậy bản hiện tại nhiều khả năng **bị từ
+chối nạp** (không gây hại gì). Bạn giúp được bằng cách Load thử rồi gửi kết quả cùng log
+`su -c 'dmesg | grep -i -E "rgk|kpm|symbol"'` vào Issue #5. Có log là biết chính xác cần sửa gì để làm bản riêng: giữ
+bảo vệ bộ nhớ và khoá boot, viết lại cổng root theo kiểu KernelSU.
+
+**Không có KPM** (Magisk, KernelSU gốc): module Root Guard vẫn cài được. Phần quét, cách ly module và cảnh báo sớm vẫn
+chạy, nhưng không có lớp chặn trong nhân (chưa thử nhiều trên các trình này, rất mong bạn báo lại).
+
 APatch của bạn dùng **KernelPatch khác 0.14.0**? Hãy tự dựng lại KPM cho khớp: ở cách 1, sửa `KP_TAG` trong
 `.github/workflows/release.yml` của bản fork; ở cách 2, đổi `--branch 0.14.0` thành phiên bản của bạn. Dựng được và thử
 đạt trên máy mới thì gửi pull request, để máy đó được ghi vào danh sách đã xác nhận.

@@ -8,8 +8,9 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập. Luôn **Load (nạp thử) KPM trước khi Install**, và đọc trước
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
-> 📱 **Không chỉ Red Magic:** máy ARM64 nào chạy APatch cũng có thể thử. Hãy **Load thử trước** và báo kết quả để mở
-> rộng danh sách máy chạy được → [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
+> 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
+> thử. Hãy **Load thử trước** và báo kết quả, mọi máy đều được chào đón →
+> [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
 
 ## Tài liệu
 
