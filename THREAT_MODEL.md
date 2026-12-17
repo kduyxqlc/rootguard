@@ -119,6 +119,21 @@ và người đóng góp biết nên tập trung vào đâu.
 18. **Sao lưu trên đám mây**: tài khoản Google bị chiếm thì lộ bản sao lưu Aegis (đã mã hoá bằng mật khẩu kho) và mọi
     tệp chưa mã hoá như mã khôi phục GitHub. Bật 2FA cho Google, đừng để tệp bí mật dạng chữ thường trên Drive.
 
+19. **Người cầm máy mở thẳng app APatch**: app APatch lưu sẵn superkey, nên ai mở được app (máy đang mở khoá) là gỡ được
+    RootGuardK, cấp root cho Termux, gõ `unlock`. Cổng PIN chỉ chặn đường Termux/adb. → **Khoá app APatch** bằng tính
+    năng khoá ứng dụng của máy (vân tay/mật khẩu) và đừng cho mượn máy đang mở khoá.
+20. **Tiến trình root tự sửa mốc so sánh** (không cần người dùng bấm `baseline`). *Đã vá ở RootGuardK 0.12.0:* sau khi
+    máy lên, `baseline/`, `approved/`, `su_allowed`, `strict` chỉ ghi được khi mở bảo trì; thư mục module Root Guard và
+    các thư mục script chạy ngầm vốn đã được khoá từ trước. Kiểm bằng `rguard test kpm` (phép thử 9).
+21. **Bắt PIN lúc WebUI mở cổng**: PIN và mã đi qua biến môi trường của một tiến trình root chạy trong vài mili giây; tiến
+    trình root khác theo dõi liên tục `/proc` có thể bắt được. Tác hại nhỏ (kẻ đó vốn đã có root) trừ khi PIN bị dùng
+    lại ở nơi khác.
+22. **Logo khởi động bị làm giả**: phân vùng `splash` không bị khoá (Root Guard cần ghi nó sau mỗi lần kiểm tra), nên mã
+    độc có root có thể vẽ logo "OK" giả. Hãy tin `rguard check` hơn logo.
+
+Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
+chạy trước script `post-fs-data` của mọi module.
+
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 
 ## Báo lỗi bảo mật
