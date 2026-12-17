@@ -416,6 +416,9 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   echo "== Root Guard: $HIGH nguy hiểm, $WARN chú ý =="
   echo "$r" | sed '1d'
   CHECK_HIGH=$HIGH; CHECK_WARN=$WARN
+  # Đang mở bảo trì (trạng thái tạm, tự đóng sau 15 phút/khởi động lại): không vẽ lên logo, kẻo lần khởi động sau
+  # vẫn hiện "đang mở bảo trì" dù khoá đã đóng
+  case "$lk" in MO\ [1-9]*) RG_NO_SPLASH=1;; esac
   if [ -z "$RG_NO_SPLASH" ] && [ ! -f "$RG_DATA/splash_off" ]; then
     splash_update >/dev/null 2>&1 && { echo "== $(date '+%d/%m %H:%M') Root Guard: $HIGH nguy hiểm, $WARN chú ý =="; echo "$r" | sed '1d'; } > "$RG_DATA/splash/why.txt" 2>/dev/null
   fi
