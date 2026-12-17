@@ -115,8 +115,9 @@ fi
 
 bar 85
 
-# thông báo: báo lại từ đầu sau khi cập nhật (bản cũ có thể đã gửi mà ROM bỏ mất)
-rm -f /data/adb/root_guard/notified 2>/dev/null
+# thông báo: chỉ báo lại từ đầu khi nâng cấp từ bản trước v2.13 (bản cũ gửi mà ROM bỏ mất)
+ovc=$(sed -n 's/^versionCode=//p' /data/adb/modules/root_guard/module.prop 2>/dev/null)
+[ -n "$ovc" ] && [ "$ovc" -lt 27 ] 2>/dev/null && rm -f /data/adb/root_guard/notified 2>/dev/null
 
 # ---------- 6. Mốc ban đầu ----------
 ui_print "▌ Ghi mốc và duyệt module hiện có"

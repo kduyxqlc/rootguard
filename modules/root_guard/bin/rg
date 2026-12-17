@@ -300,6 +300,8 @@ snap_warn_all() { snap_a11y > "$RG_DATA/baseline/a11y"; snap_notif > "$RG_DATA/b
 watch_list() {
   f="$RG_DATA/baseline/$1"; n=$(printf '%s\n' "$3" | grep -c .)
   if [ ! -f "$f" ]; then
+    # KPM đang khoá mốc: không thử ghi (tránh tự gây "CHẶN ... lần" lúc khởi động)
+    if [ "$RG_LOCKED" = 1 ]; then add "[THÔNG TIN] Chưa có mốc: $2 ($n) - mở bảo trì rồi chạy rguard baseline"; return 0; fi
     if ( printf '%s\n' "$3" | grep . > "$f" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi mốc: $2 ($n)"
     else rm -f "$f" 2>/dev/null; add "[THÔNG TIN] Chưa có mốc: $2 ($n) - mở bảo trì rồi chạy rguard baseline"; fi
     return 0
@@ -418,6 +420,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     case "$( (tr '\0' ' ' < "$p_/cmdline") 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
   done
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB"; }
+  RG_LOCKED=0; kpm_dump | grep -q '^lock KHOA' && RG_LOCKED=1
   watch_list adbkeys "Máy tính được phép gỡ lỗi USB" "$(snap_adbkeys)" H
   watch_list a11y "App được bật Trợ năng" "$(snap_a11y)" W
   watch_list notif "App được đọc thông báo" "$(snap_notif)" W
@@ -454,7 +457,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     if [ "${sus:-0}" -gt 0 ]; then HIGH=$((HIGH+1)); add "[NGUY HIỂM] RootGuardK ghi nhận: giả danh APatch $sus lần (lọt qua) - xem: rguard kpm log"
     elif [ "${sblk:-0}" -gt 0 ] || [ "${zblk:-0}" -gt 0 ]; then WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN: giả danh APatch ${sblk:-0} lần, can thiệp zygote ${zblk:-0} lần - xem: rguard kpm log"
     else add "[OK] RootGuardK $mtxt, chưa có gì đáng ngờ"; fi
-    [ "${lblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $lblk lần ghi vào kpm/bin/apd/phân vùng boot - nếu không phải bạn đang cập nhật APatch: rguard kpm log"; }
+    [ "${lblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); lp=$(echo "$kd" | grep ' LOCK_BLOCKED ' | sed 's/.* x=[0-9]* //' | sort -u | head -n 3 | tr '\n' ' '); add "[CHÚ Ý] RootGuardK đã CHẶN $lblk lần ghi vào vùng khoá (kpm/apd/boot/mốc Root Guard)${lp:+: $lp}- nếu không phải bạn đang cập nhật APatch: rguard kpm log"; }
     [ "${mblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $mblk lần đọc/ghi bộ nhớ app APatch (nơi giữ superkey) - xem: rguard kpm log"; }
     [ "${blk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Có $blk lần ghi phân vùng boot lúc đang mở bảo trì/mở khoá - bình thường nếu bạn vừa cập nhật APatch"; }
     case "$lk" in KHOA*) add "[OK] Khoá bảo trì: ĐÓNG (kpm/bin/apd/boot chỉ ghi được khi mở bảo trì)";; MO\ [1-9]*) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ, còn ${lk#MO }s";; MO*) add "[THÔNG TIN] Khoá bảo trì: không hoạt động (RootGuardK đang mở khoá)";; esac
@@ -465,7 +468,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
     if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong APatch > Siêu người dùng. Nếu đúng là bạn: rguard baseline"
     else add "[OK] Danh sách app có root không đổi ($(echo "$sucur" | grep -c .) app)"; fi
-  elif ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi"
+  elif [ "$RG_LOCKED" != 1 ] && ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi"
   else add "[THÔNG TIN] Chưa ghi được danh sách app có root - mở bảo trì rồi chạy rguard baseline"; fi
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)"
   [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline"

@@ -17,6 +17,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.14.1**: sửa báo nhầm "RootGuardK đã CHẶN … lần" sau khi khởi động (do chính Root Guard thử ghi mốc mới khi mốc đang khoá);
+  thông báo kể tên tệp bị chặn; cập nhật không còn báo lại các cảnh báo cũ.
 * **v2.14**: cảnh báo module/phạm vi LSPosed mới, bàn phím mới, app quản trị thiết bị mới, VPN luôn bật / DNS riêng;
   quét module đánh dấu thay app/tệp hệ thống, `hosts`.
 * **v2.13**: thông báo mọi cảnh báo mới (kể cả mức CHÚ Ý), không báo lại; `rguard watch on` kiểm tra lại khi mở
