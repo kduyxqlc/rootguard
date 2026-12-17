@@ -783,6 +783,67 @@ cmd_update() {
   esac
 }
 
+# ---- Thông báo (v2.13): báo mọi cảnh báo MỚI so với lần báo trước, kể cả mức CHÚ Ý ----
+post_note() { # $1 tiêu đề, $2 nội dung
+  # Gửi bằng uid của Shell (2000): một số ROM (vd Nubia) lặng lẽ bỏ thông báo "cmd notification" gửi bằng root.
+  # Nội dung đi qua tệp tạm để không vướng dấu nháy.
+  d_=/data/local/tmp/.rg_note; mkdir -p "$d_" && chmod 755 "$d_"
+  printf '%s' "$1" > "$d_/t"; printf '%s' "$2" > "$d_/m"; chmod 644 "$d_/t" "$d_/m"
+  if ! su 2000 -c 'cmd notification post -S bigtext -t "$(cat /data/local/tmp/.rg_note/t)" rg_alert "$(cat /data/local/tmp/.rg_note/m)"' >/dev/null 2>&1; then
+    cmd notification post -S bigtext -t "$1" rg_alert "$2" >/dev/null 2>&1
+  fi
+  rm -rf "$d_"
+}
+notify_new() {
+  f="$RG_DATA/last_check.txt"; [ -f "$f" ] || return 0
+  awk '/^\[(NGUY HIỂM|CHÚ Ý)\]/{h=$0; print h; next} /^  \+ /{print h " " $0}' "$f" | sort -u > "$RG_DATA/.alerts"
+  if [ -f "$RG_DATA/notified" ]; then nw=$(grep -vxF -f "$RG_DATA/notified" "$RG_DATA/.alerts")
+  else nw=$(cat "$RG_DATA/.alerts"); fi
+  mv "$RG_DATA/.alerts" "$RG_DATA/notified"
+  [ -n "$nw" ] || return 0
+  if echo "$nw" | grep -q '^\[NGUY HIỂM\]'; then t="Root Guard: phát hiện NGUY HIỂM"; else t="Root Guard: có thay đổi cần xem"; fi
+  # "[CHÚ Ý] App được bật Trợ năng - MỚI so với mốc:   + com.x" -> "• App được bật Trợ năng: com.x"
+  body=$(echo "$nw" | awk '/   \+ /{l=$0; sub(/^\[[^]]*\] /,"",l); split(l,a,/ - MỚI so với mốc: *\+ /); print "• " a[1] ": " a[2]; next}
+                           /MỚI so với mốc:$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | head -n 6 | cut -c1-320)
+  post_note "$t" "$body
+Xem đủ: rguard check"
+  log "thông báo: $(echo "$nw" | grep -c .) mục mới"
+}
+
+# ---- Kiểm tra khi mở màn hình (v2.13, TẮT mặc định): chờ sự kiện bật màn hình qua logcat (không quét liên tục),
+#      tối đa một lần mỗi 3 giờ (đổi: rguard watch every <giờ>) ----
+watch_loop() {
+  echo $$ > "$RG_DATA/watch.pid"
+  while [ -f "$RG_DATA/watch_on" ]; do
+    iv=$(cat "$RG_DATA/watch_hours" 2>/dev/null); case "$iv" in ''|*[!0-9]*) iv=3;; esac
+    since=$(date '+%m-%d %H:%M:%S.000'); t0=$(date +%s)
+    ev=$(logcat -b events -s screen_toggled -T "$since" -m 1 2>/dev/null)
+    [ $(( $(date +%s) - t0 )) -lt 2 ] && sleep 60   # logcat lỗi: đừng quay vòng
+    case "$ev" in *": 1"*) ;; *) continue;; esac
+    last=$(stat -c %Y "$RG_DATA/last_check.txt" 2>/dev/null); last=${last:-0}
+    [ $(( $(date +%s) - last )) -ge $(( iv * 3600 )) ] || continue
+    sleep 5
+    ( RG_NO_SPLASH=1 cmd_check ) > "$RG_DATA/last_check.txt" 2>&1
+    notify_new
+  done
+  rm -f "$RG_DATA/watch.pid"
+}
+cmd_watch() {
+  case "$1" in
+    on) touch "$RG_DATA/watch_on"
+        [ -f "$RG_DATA/watch.pid" ] && kill -0 "$(cat "$RG_DATA/watch.pid")" 2>/dev/null \
+          || nohup sh "$RG_MOD/bin/rg" watch run >/dev/null 2>&1 &
+        say "Đã bật: kiểm tra khi bạn mở màn hình, tối đa mỗi $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ một lần. Tắt: rguard watch off";;
+    off) rm -f "$RG_DATA/watch_on"; [ -f "$RG_DATA/watch.pid" ] && kill "$(cat "$RG_DATA/watch.pid")" 2>/dev/null
+         pkill -f "logcat -b events -s screen_toggled" 2>/dev/null; rm -f "$RG_DATA/watch.pid"; say "Đã tắt kiểm tra khi mở màn hình.";;
+    every) case "$2" in ''|*[!0-9]*|0) say "Dùng: rguard watch every <số giờ, 1-24>"; return 1;; esac
+           echo "$2" > "$RG_DATA/watch_hours"; say "Tối đa mỗi $2 giờ một lần.";;
+    run) watch_loop;;
+    *) if [ -f "$RG_DATA/watch_on" ]; then say "Kiểm tra khi mở màn hình: BẬT (mỗi tối đa $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ). Tắt: rguard watch off"
+       else say "Kiểm tra khi mở màn hình: TẮT (bật: rguard watch on). Bình thường chỉ kiểm tra sau mỗi lần khởi động."; fi;;
+  esac
+}
+
 cmd_status() {
   echo "== Module bị cách ly =="
   p=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.')
@@ -1218,6 +1279,8 @@ Cài module
   rguard scan <file.sh>     Quét một script trước khi chạy
   rguard run <file.sh> [...] Quét rồi mới chạy (nguy hiểm thì hỏi lại trước)
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
+  rguard notify test        Gửi một thông báo thử
+  rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
@@ -1277,6 +1340,8 @@ case "$1" in
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$1";;
+  watch) shift; cmd_watch "$@";;
+  notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;

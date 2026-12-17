@@ -115,6 +115,9 @@ fi
 
 bar 85
 
+# thông báo: báo lại từ đầu sau khi cập nhật (bản cũ có thể đã gửi mà ROM bỏ mất)
+rm -f /data/adb/root_guard/notified 2>/dev/null
+
 # ---------- 6. Mốc ban đầu ----------
 ui_print "▌ Ghi mốc và duyệt module hiện có"
 if [ -f /data/adb/root_guard/baseline/parts ]; then

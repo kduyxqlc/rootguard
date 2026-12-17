@@ -40,6 +40,15 @@ Các lệnh chạy được khi cổng root đang mở. Gộp nhiều lệnh tr�
 * `rguard test protect`: đọc trộm bộ nhớ app được bảo vệ.
 * `rguard test canhbao`: cảnh báo sớm (chỉ đọc).
 
+## Thông báo
+
+* Sau mỗi lần khởi động, Root Guard tự kiểm tra và **bật thông báo cho mọi cảnh báo mới** (kể cả mức CHÚ Ý). Cảnh báo
+  đã báo rồi thì không báo lại.
+* `rguard notify test`: gửi một thông báo thử. Không thấy gì thì vào Cài đặt › Ứng dụng › **Shell** › bật thông báo
+  (Root Guard gửi thông báo dưới tên app Shell).
+* `rguard watch on|off`: kiểm tra lại khi bạn **mở màn hình**, tối đa mỗi 3 giờ một lần (mặc định **tắt**). Chỉ chờ sự
+  kiện bật màn hình, không quét liên tục. `rguard watch every <giờ>` để đổi khoảng cách.
+
 ## Cập nhật
 
 * APatch hiện nút **Cập nhật** khi có bản mới. Không bao giờ tự cài; muốn cài thì `maint` trước.
