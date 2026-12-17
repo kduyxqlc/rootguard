@@ -6,9 +6,9 @@
 
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
-<a href="docs/commands.md"><b>Lệnh điều khiển</b></a> ·
-<a href="THREAT_MODEL.md"><b>Mô hình bảo mật</b></a> ·
-<a href="docs/rescue.md"><b>Lối thoát</b></a>
+<a href="#tài-liệu"><b>Tài liệu</b></a> ·
+<a href="#cài-đặt"><b>Cài đặt</b></a> ·
+<a href="#ủng-hộ-tác-giả"><b>Ủng hộ</b></a>
 </p>
 
 <p align="center">
