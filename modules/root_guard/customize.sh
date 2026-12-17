@@ -119,8 +119,13 @@ bar 85
 
 # ---------- 6. Mốc ban đầu ----------
 ui_print "▌ Ghi mốc và duyệt module hiện có"
-RG_MOD="$MODPATH" sh "$MODPATH/bin/rg" baseline 2>&1 | while read -r l; do ui_print "    $l"; done
-ok "Đã ghi mốc phân vùng, KPM, script ẩn"
+if [ -f /data/adb/root_guard/baseline/parts ]; then
+  # Cập nhật: giữ mốc cũ để không vô tình "tẩy trắng" thay đổi lạ (chống ghi mốc nhầm)
+  ok "Giữ mốc cũ. Sau khi khởi động: rguard check, rồi rguard baseline nếu mọi thay đổi là của bạn"
+else
+  RG_MOD="$MODPATH" sh "$MODPATH/bin/rg" baseline 2>&1 < /dev/null | while read -r l; do ui_print "    $l"; done
+  ok "Đã ghi mốc phân vùng, KPM, script ẩn"
+fi
 bar 100
 
 # ---------- Tóm tắt ----------

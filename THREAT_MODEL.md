@@ -103,6 +103,22 @@ và người đóng góp biết nên tập trung vào đâu.
    dùng của APatch có thể hiển thị Termux như chưa được cấp quyền – đó là trạng thái thật trong nhân.
 10. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
 
+11. **Nhân cũ, hết bản vá bảo mật** (Red Magic 5G dừng ở Android 11): lỗi nhân/driver đã công khai không được vá, app độc
+    có thể tự lấy root **không qua APatch** và vượt mọi lớp. Root Guard không sửa được; chỉ cài app từ nguồn tin cậy.
+12. **Shizuku chạy bằng root**: server chạy uid 0, app được Shizuku cho phép gọi API hệ thống mức root, không qua cổng
+    PIN. *Từ v2.10: `rguard check` cảnh báo.* Nên chạy Shizuku ở chế độ ADB và cho phép ít app.
+13. **Gỡ lỗi không dây** (Android 11+, cổng ngẫu nhiên) trước đây không bị phát hiện. *Từ v2.10: `rguard check` cảnh báo.*
+14. **Nhập PIN trong Termux** (`rguard test sugate`): Termux đã bị sửa (`.bashrc`, `sudo`) có thể ghi lại PIN. Bình
+    thường chỉ nhập PIN trong WebUI. *Từ v2.10: bài thử nhắc trước khi hỏi PIN.*
+15. **Ghi mốc nhầm**: chạy `rguard baseline` khi máy đã nhiễm sẽ biến thay đổi độc thành "bình thường". *Từ v2.10:
+    `baseline` liệt kê các cảnh báo đang có và bắt gõ xác nhận; cập nhật module không tự ghi mốc lại.*
+16. **App đã có root đọc được tệp cấu hình cổng** (khoá Aegis, mã băm PIN). PIN ngắn dò ngoại tuyến được trong vài giờ,
+    nên **không dùng lại PIN này** cho ngân hàng hay màn hình khoá. Ảnh hưởng tới cổng là nhỏ vì app đó vốn đã có root.
+17. **Chuỗi cung ứng**: tài khoản GitHub của tác giả bị chiếm có thể phát hành bản độc. Đã bật 2FA. *Từ v0.11.3: mỗi file
+    phát hành có chứng thực nguồn gốc, kiểm bằng `gh attestation verify` (xem docs/build.md).*
+18. **Sao lưu trên đám mây**: tài khoản Google bị chiếm thì lộ bản sao lưu Aegis (đã mã hoá bằng mật khẩu kho) và mọi
+    tệp chưa mã hoá như mã khôi phục GitHub. Bật 2FA cho Google, đừng để tệp bí mật dạng chữ thường trên Drive.
+
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 
 ## Báo lỗi bảo mật

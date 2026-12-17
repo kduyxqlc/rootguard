@@ -275,6 +275,19 @@ $(echo "$nw" | head -n 8 | sed 's/^/  + /')
 su_allowed() { grep -v '^pkg,' "$ADB/ap/package_config" 2>/dev/null | while IFS=, read -r pk ex al rest; do [ "$al" = 1 ] && echo "$pk"; done | sort -u; }
 
 cmd_baseline() {
+  # Chống "ghi mốc nhầm" (từ v2.10): đã có mốc mà máy đang có điều bất thường thì phải xem và xác nhận trước
+  if [ -f "$RG_DATA/baseline/parts" ] && [ "$1" != -y ]; then
+    RG_NO_SPLASH=1 cmd_check > "$RG_DATA/.bl" 2>&1
+    awk '/^\[(NGUY HIỂM|CHÚ Ý)\]/ && /(MỚI|thay đổi|mới\/đổi|File mồi|chưa được kiểm tra)/{p=1; print; next} /^\[/{p=0} p' "$RG_DATA/.bl" > "$RG_DATA/.bl2"
+    rm -f "$RG_DATA/.bl"
+    if [ -s "$RG_DATA/.bl2" ]; then
+      say "Ghi mốc sẽ coi MỌI điều dưới đây là bình thường và thôi cảnh báo:"; cat "$RG_DATA/.bl2"; rm -f "$RG_DATA/.bl2"
+      say "Nếu có mục bạn KHÔNG tự làm, đừng ghi mốc - xử lý mục đó trước."
+      if [ -t 0 ]; then printf 'Gõ "dong y" để ghi mốc: '; IFS= read -r ans; [ "$ans" = "dong y" ] || { say "Đã huỷ, mốc cũ giữ nguyên."; return 1; }
+      else say "Đã huỷ (không có bàn phím để xác nhận). Chắc chắn thì chạy: rguard baseline -y"; return 1; fi
+    fi
+    rm -f "$RG_DATA/.bl2"
+  fi
   su_allowed > "$RG_DATA/su_allowed"
   snap_parts > "$RG_DATA/baseline/parts"
   snap_scripts > "$RG_DATA/baseline/scripts"
@@ -346,6 +359,14 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   # 7. ADB qua mạng, Play Protect
   port=$(getprop service.adb.tcp.port); case "$port" in ''|0|-1) add "[OK] ADB qua mạng đang tắt";; *) WARN=$((WARN+1)); add "[CHÚ Ý] ADB qua mạng đang bật (cổng $port)";; esac
   [ "$(settings get global adb_enabled 2>/dev/null)" = 1 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi USB đang bật - cổng sạc/máy tính lạ có thể dùng ADB (chỉ root bị chặn). Tắt khi không dùng"; }
+  wport=$(getprop service.adb.tls.port 2>/dev/null)
+  if [ "$(settings get global adb_wifi_enabled 2>/dev/null)" = 1 ] || { [ -n "$wport" ] && [ "$wport" != 0 ]; }; then
+    WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi không dây (ADB qua Wi-Fi) đang bật${wport:+ - cổng $wport}: máy cùng mạng đã ghép đôi dùng được ADB. Tắt khi không dùng"
+  fi
+  shz=""; for p_ in /proc/[0-9]*; do
+    case "$( (tr '\0' ' ' < "$p_/cmdline") 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
+  done
+  [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB"; }
   watch_list adbkeys "Máy tính được phép gỡ lỗi USB" "$(snap_adbkeys)" H
   watch_list a11y "App được bật Trợ năng" "$(snap_a11y)" W
   watch_list notif "App được đọc thông báo" "$(snap_notif)" W
@@ -859,6 +880,7 @@ test_sugate() {
     else echo "[!!] 0. Không mở được Aegis (chưa cài?) - cài Aegis rồi chạy lại. Dừng bài thử."; return 1; fi
   fi
   AC=
+  echo "Lưu ý: nếu Termux có thể đã bị sửa (.bashrc, sudo), PIN gõ ở đây có thể bị ghi lại. Bình thường hãy mở cổng bằng WebUI."
   printf 'Nhập PIN của bạn (không hiện ra): '; rd; PIN=$REPLY
   [ -n "$PIN" ] || { say "Chưa nhập PIN."; return 1; }
   ok=0; bad=0
@@ -1133,7 +1155,7 @@ Cài module
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
-  rguard baseline           Ghi mốc mới (sau khi cập nhật APatch/boot hợp lệ)
+  rguard baseline [-y]      Ghi mốc mới (hỏi xác nhận nếu đang có cảnh báo) (sau khi cập nhật APatch/boot hợp lệ)
 
 Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate setup       Đặt PIN và bật (cần maint)
@@ -1183,7 +1205,7 @@ case "$1" in
   check) cmd_check;;
   status) cmd_status;;
   approve) shift; if [ "$1" = all ]; then for p in $(ls "$RG_DATA/pending" | grep -v '\.'); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
-  baseline) cmd_baseline;;
+  baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
   boot-ok) boot_ok;;
   kpm) shift; cmd_kpm "$1";;
