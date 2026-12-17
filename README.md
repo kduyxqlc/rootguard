@@ -8,6 +8,9 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập. Luôn **Load (nạp thử) KPM trước khi Install**, và đọc trước
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
+> 📱 **Không chỉ Red Magic:** máy ARM64 nào chạy APatch cũng có thể thử. Hãy **Load thử trước** và báo kết quả để mở
+> rộng danh sách máy chạy được → [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
+
 ## Tài liệu
 
 🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root & Aegis](docs/root-gate.md) · ⌨️ [Lệnh](docs/commands.md) ·
@@ -35,9 +38,6 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md).
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
-
-Máy khác cũng có thể cài (ARM64 + APatch), nhưng hãy **thử nghiệm trước** và báo kết quả:
-[Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
 
 ## Ảnh demo
 
