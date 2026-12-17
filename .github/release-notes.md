@@ -1,4 +1,4 @@
-**Mới:** Root Guard v2.9 – cảnh báo sớm (Trợ năng, thông báo, lớp phủ, khoá ADB, chứng chỉ CA, Zygisk, chữ ký app), quét script `.sh`, diễn tập `rguard test canhbao`. KPM vẫn là RootGuardK 0.11.0.
+**Mới:** Root Guard v2.10 – cảnh báo Gỡ lỗi không dây và Shizuku chạy bằng root, chống ghi mốc nhầm; file phát hành có chứng thực nguồn gốc (`gh attestation verify`). KPM vẫn là RootGuardK 0.11.0.
 
 **Cài:** KPM › APatch › KPModule › **Load** thử trước, ổn rồi mới **Install**. Module › APatch › APModule. Gõ `maint` trong ô Điều khiển trước khi cập nhật.
 

@@ -75,6 +75,18 @@ APatch của bạn dùng **KernelPatch khác 0.14.0**? Hãy tự dựng lại KP
 `.github/workflows/release.yml` của bản fork; ở cách 2, đổi `--branch 0.14.0` thành phiên bản của bạn. Dựng được và thử
 đạt trên máy mới thì gửi pull request, để máy đó được ghi vào danh sách đã xác nhận.
 
+## Kiểm chứng file tải về (từ v0.11.3)
+
+Mỗi file trong bản phát hành kèm **chứng thực nguồn gốc** của GitHub: bằng chứng file do chính GitHub Actions dựng từ mã
+nguồn của kho này, không ai sửa tay. Kiểm bằng [GitHub CLI](https://cli.github.com/) (chạy được cả trong Termux:
+`pkg install gh`):
+
+```sh
+gh attestation verify RootGuardK_0.11.0.kpm --repo kduyxqlc/rootguard
+```
+
+Thấy `Verification succeeded` là file đúng nguồn gốc.
+
 ## Ghi chú
 
 * Kho **không chứa ảnh logo của hãng**. Logo trạng thái lúc khởi động được tạo ngay trên máy bằng `rguard splash tao`

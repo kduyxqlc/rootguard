@@ -15,6 +15,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.10**: cảnh báo Gỡ lỗi không dây và Shizuku chạy bằng root; `rguard baseline` bắt xác nhận khi đang có cảnh báo
+  (chống ghi mốc nhầm), cập nhật module không tự ghi mốc lại; nhắc nhập PIN trong WebUI thay vì Termux. CI thêm chứng
+  thực nguồn gốc cho file phát hành.
 * **v2.9**: cảnh báo sớm (Trợ năng, đọc thông báo, lớp phủ, khoá ADB, chứng chỉ CA, Zygisk, chữ ký app), quét script
   `.sh`, bài diễn tập `rguard test canhbao`. Chỉ phát hiện, chưa chặn.
 * **v2.8** (beta): `rguard splash tao` tự tạo nền logo trạng thái từ splash gốc của máy.
