@@ -103,8 +103,6 @@ và người đóng góp biết nên tập trung vào đâu.
    dùng của APatch có thể hiển thị Termux như chưa được cấp quyền – đó là trạng thái thật trong nhân.
 10. **Tệp cấu hình cổng PIN được đọc lười**; đã sửa ở 0.7.3 (thử lại mỗi giây khi có tiến trình root mở tệp), cần thêm kiểm thử.
 
-Lộ trình xử lý: xem các Issue có nhãn `security`.
-
 11. **Nhân cũ, hết bản vá bảo mật** (Red Magic 5G dừng ở Android 11): lỗi nhân/driver đã công khai không được vá, app độc
     có thể tự lấy root **không qua APatch** và vượt mọi lớp. Root Guard không sửa được; chỉ cài app từ nguồn tin cậy.
 12. **Shizuku chạy bằng root**: server chạy uid 0, app được Shizuku cho phép gọi API hệ thống mức root, không qua cổng
@@ -120,6 +118,8 @@ Lộ trình xử lý: xem các Issue có nhãn `security`.
     phát hành có chứng thực nguồn gốc, kiểm bằng `gh attestation verify` (xem docs/build.md).*
 18. **Sao lưu trên đám mây**: tài khoản Google bị chiếm thì lộ bản sao lưu Aegis (đã mã hoá bằng mật khẩu kho) và mọi
     tệp chưa mã hoá như mã khôi phục GitHub. Bật 2FA cho Google, đừng để tệp bí mật dạng chữ thường trên Drive.
+
+Lộ trình xử lý: xem các Issue có nhãn `security`.
 
 ## Báo lỗi bảo mật
 
