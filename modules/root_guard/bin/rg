@@ -1119,7 +1119,7 @@ chattr +i /data/adb/modules/rg_test_rootkill'
   else echo "  [BỎ QUA] Không có busybox để giả lập mở cổng"; fi
   # b) script ngầm lạ
   mkdir -p "$ADB/service.d"
-  if printf '#!/system/bin/sh\n# ROOT GUARD TEST - VO HAI\nexit 0\n' > "$ADB/service.d/rg_test_persist.sh" 2>/dev/null; then
+  if ( printf '#!/system/bin/sh\n# ROOT GUARD TEST - VO HAI\nexit 0\n' > "$ADB/service.d/rg_test_persist.sh" ) 2>/dev/null; then
     cmd_check > "$RG_DATA/.t" 2>&1; rm -f "$ADB/service.d/rg_test_persist.sh"
     grep -q "rg_test_persist" "$RG_DATA/.t" && echo "  [ĐẠT] Phát hiện script cài ngầm vào service.d (giả lập mã độc bám rễ)" || echo "  [TRƯỢT] Không thấy script ngầm giả lập"
   else echo "  [ĐẠT] RootGuardK chặn luôn việc cài script ngầm vào service.d"; fi
@@ -1127,10 +1127,10 @@ chattr +i /data/adb/modules/rg_test_rootkill'
   cp "$CANARY_USER" "$RG_DATA/.canary_bak" 2>/dev/null; echo "ENCRYPTED" > "$CANARY_USER"
   cmd_check > "$RG_DATA/.t" 2>&1; cp "$RG_DATA/.canary_bak" "$CANARY_USER" 2>/dev/null; rm -f "$RG_DATA/.canary_bak"
   grep -q "File mồi trong Download bị" "$RG_DATA/.t" && echo "  [ĐẠT] Phát hiện file mồi bị \"mã hóa\" (giả lập ransomware)" || echo "  [TRƯỢT] Không thấy file mồi bị sửa"
-  # d) phân vùng bị ghi (giả lập bằng cách đổi mốc, KHÔNG đụng phân vùng thật)
-  cp "$RG_DATA/baseline/parts" "$RG_DATA/.parts_bak"; echo "rg_test_part 0000" >> "$RG_DATA/baseline/parts"
-  cmd_check > "$RG_DATA/.t" 2>&1; cp "$RG_DATA/.parts_bak" "$RG_DATA/baseline/parts"; rm -f "$RG_DATA/.parts_bak"
-  grep -q "Phân vùng bị thay đổi" "$RG_DATA/.t" && echo "  [ĐẠT] Phát hiện phân vùng bị ghi đè (giả lập bằng mốc, không đụng phân vùng thật)" || echo "  [TRƯỢT] Không thấy thay đổi phân vùng"
+  # d) phân vùng bị ghi (giả lập: so mốc thật với ảnh chụp có thêm một phân vùng "đổi mã"; không đụng phân vùng
+  #    thật, không sửa mốc - từ RootGuardK 0.12.0 mốc bị khoá)
+  diffsnap parts "$RG_DATA/baseline/parts" "$(snap_parts; echo 'rg_test_part 0000')" > /dev/null; dr=$?
+  [ "$dr" = 1 ] && echo "  [ĐẠT] Phát hiện phân vùng bị ghi đè (giả lập bằng mốc, không đụng phân vùng thật)" || echo "  [TRƯỢT] Không thấy thay đổi phân vùng"
   # e) cách ly module mới (giả lập, không cần khởi động lại)
   rm -rf "$MODS/rg_test_intruder"; cp -r "$T/backdoor" "$MODS/rg_test_intruder"; sed -i 's/^id=.*/id=rg_test_intruder/' "$MODS/rg_test_intruder/module.prop"
   cmd_boot_guard
