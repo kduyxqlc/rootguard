@@ -21,6 +21,13 @@ hành. Có hai cách.
 
 Máy chủ của GitHub dựng mọi thứ từ mã trong fork của bạn. Bạn sửa mã trong fork thì bản dựng cũng theo đó.
 
+**Chỉ muốn xem hoặc tải bản dựng có sẵn, không cần fork:** bấm huy hiệu
+[![Build & Release](https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml/badge.svg)](https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml)
+(cũng có ở đầu README), hoặc mở thẳng
+[trang Build & Release](https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml). Ở đó bạn thấy mọi lượt
+dựng của kho gốc. Bấm vào một lượt có dấu ✅ để đọc nhật ký dựng từng bước, rồi kéo xuống mục **Artifacts** để tải
+`rootguard-build` (cần đăng nhập GitHub). Nút **Run workflow** chỉ hiện trong fork của chính bạn.
+
 ## Cách 2: Trên máy Linux (hoặc WSL trên Windows)
 
 ```sh
