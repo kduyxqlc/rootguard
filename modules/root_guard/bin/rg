@@ -804,7 +804,7 @@ notify_new() {
   if echo "$nw" | grep -q '^\[NGUY HIỂM\]'; then t="Root Guard: phát hiện NGUY HIỂM"; else t="Root Guard: có thay đổi cần xem"; fi
   # "[CHÚ Ý] App được bật Trợ năng - MỚI so với mốc:   + com.x" -> "• App được bật Trợ năng: com.x"
   body=$(echo "$nw" | awk '/   \+ /{l=$0; sub(/^\[[^]]*\] /,"",l); split(l,a,/ - MỚI so với mốc: *\+ /); print "• " a[1] ": " a[2]; next}
-                           /MỚI so với mốc:$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | head -n 6 | cut -c1-170)
+                           /MỚI so với mốc:$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | head -n 6 | cut -c1-320)
   post_note "$t" "$body
 Xem đủ: rguard check"
   log "thông báo: $(echo "$nw" | grep -c .) mục mới"
