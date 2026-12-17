@@ -89,10 +89,10 @@ scan_dir() {
     [ "$SCAN_MAX" -lt 2 ] && SCAN_MAX=2; SCAN_HITS=$((SCAN_HITS + 1)); out="$out
   [CHÚ Ý] Có WebUI gọi lệnh root (ksu.exec) - lệnh chạy khi bạn mở giao diện module"
   fi
-  sysr=$(cd "$dir" 2>/dev/null && find system -type f \( -path 'system/app/*' -o -path 'system/priv-app/*' -o -path 'system/framework/*' -o -path 'system/bin/*' -o -path 'system/xbin/*' -o -path 'system/etc/hosts' -o -path 'system/product/app/*' -o -path 'system/product/priv-app/*' \) 2>/dev/null | head -n 4)
+  sysr=$(cd "$dir" 2>/dev/null && find system -type f \( -path 'system/app/*' -o -path 'system/priv-app/*' -o -path 'system/framework/*' -o -path 'system/bin/*' -o -path 'system/xbin/*' -o -path 'system/etc/hosts' -o -path 'system/product/app/*' -o -path 'system/product/priv-app/*' -o -path 'system/etc/init/*' -o -path 'system/vendor/etc/init/*' \) 2>/dev/null | head -n 4)
   if [ -n "$sysr" ]; then
     [ "$SCAN_MAX" -lt 2 ] && SCAN_MAX=2; SCAN_HITS=$((SCAN_HITS + 1)); out="$out
-  [CHÚ Ý] Thay/thêm app hoặc tệp hệ thống (app, framework, lệnh, hosts):
+  [CHÚ Ý] Thay/thêm app hoặc tệp hệ thống (app, framework, lệnh, hosts, dịch vụ init .rc):
         $(echo $sysr)"
   fi
   if find "$dir" -type f -path '*cacerts*' 2>/dev/null | grep -q .; then
@@ -142,6 +142,11 @@ cmd_run() {
   src=$1; [ -n "$src" ] && [ -f "$src" ] || { say "Dùng: rguard run <file.sh> [tham số]"; return 1; }
   shift
   is_elf "$src" && { say "rguard run chỉ chạy script. File này là chương trình đóng, không đọc được nội dung - đừng chạy nếu không rõ nguồn."; return 1; }
+  sb_=$(head -n 1 "$src" 2>/dev/null)
+  case "$sb_" in '#!'*python*|'#!'*node*|'#!'*perl*|'#!'*lua*|'#!'*ruby*|'#!'*php*)
+    say "rguard run chỉ quét và chạy script shell (.sh). File này viết bằng ngôn ngữ khác (${sb_#\#!}) - luật quét không đọc được, đừng chạy bằng root nếu không rõ nguồn."; return 1;; esac
+  case "$src" in *.py|*.js|*.pl|*.lua|*.rb|*.php|*.apk|*.dex|*.jar|*.so|*.kpm|*.img)
+    say "rguard run chỉ chạy script shell (.sh). Loại tệp này không quét được - xem THREAT_MODEL.md mục các loại tệp nguy hiểm."; return 1;; esac
   RT="$RG_DATA/run_$$"; rm -rf "$RT"; mkdir -p "$RT"; nm_=${src##*/}
   cp "$src" "$RT/$nm_" || { rm -rf "$RT"; return 1; }
   cmd_scan "$RT/$nm_" > "$RT/.rep" 2>&1; lv=$SCAN_MAX

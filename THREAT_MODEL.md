@@ -175,6 +175,33 @@ sẻ trên Telegram, nhóm Facebook, rồi người dùng tự chạy bằng roo
 * Mở cổng root ngắn nhất có thể, đóng ngay khi xong (`dong`).
 * Sau khi chạy script lạ: `rguard check`. Nếu có thay đổi lạ, **đừng** `rguard baseline`.
 
+## Các loại tệp và đường lây khác (tương tự `.sh`)
+
+Cùng một kiểu lừa "tải về rồi chạy/cài cho nhanh", chỉ khác định dạng. Mức nguy hiểm xếp từ cao xuống thấp.
+
+* **`.kpm` (module nhân APatch/SukiSU)**: chạy **trong nhân**, quyền cao hơn mọi thứ, kể cả RootGuardK.
+  Root Guard **không quét được** mã nhân. KPM chỉ nạp/thay được khi mở bảo trì, nhưng bạn tự nạp thì không có gì cản.
+  → Chỉ nạp KPM có mã nguồn và tự dựng hoặc đối chiếu SHA256 với bản dựng của GitHub Actions.
+* **`.img` (boot đã vá sẵn do người khác gửi), gói OTA/ROM "mod"**: thay cả nhân. Root Guard phát hiện phân vùng boot bị đổi
+  **sau khi** khởi động, không ngăn được việc bạn tự nạp bằng fastboot. → Luôn tự vá boot từ ROM gốc của chính máy mình.
+* **`.zip` module (APatch/Magisk/KSU)**: script chạy bằng root khi cài và mỗi lần khởi động. Được quét **trước khi cài**,
+  module mới/bị đổi bị cách ly; quét đánh dấu Zygisk, WebUI gọi lệnh root, chứng chỉ CA, thay app/tệp hệ thống,
+  dịch vụ init `.rc` (v2.14.2). → Bật `rguard strict on` để mọi bản cập nhật phải được bạn duyệt.
+* **Chương trình đóng (ELF, `.so`)**: không đọc được nội dung. `rguard run` từ chối chạy; module có `.so` Zygisk bị đánh dấu.
+* **Script ngôn ngữ khác (`.py`, `.js`, `.pl`, `.lua`… chạy bằng root qua Termux)**: luật quét chỉ viết cho shell.
+  `rguard run` từ chối các tệp này (v2.14.2) để bạn không tưởng là đã được quét.
+* **`.apk`, `.apks`, `.xapk` (app "mod", app ngân hàng/VNeID giả, "app hỗ trợ")**: không cần root vẫn hại được bằng cách xin
+  Trợ năng, đọc thông báo (lấy OTP), vẽ đè, quản trị thiết bị, bàn phím, VPN. Root Guard **không quét APK**, nhưng
+  báo khi có app **mới** được cấp các quyền đó và khi app nào xin root (cổng root). → Chỉ cài từ Play/nguồn chính hãng,
+  để Play Protect bật.
+* **Lệnh dán từ trang web, nhóm chat, link chia sẻ tệp (`file.io`, trang `*.github.io`, link rút gọn…)**: trang có thể hiện
+  một lệnh nhưng **chép vào bộ nhớ tạm lệnh khác** (pastejacking); link chia sẻ tệp thường tự xoá sau khi tải nên không ai
+  kiểm chứng được. → Dán vào trình soạn thảo đọc trước, lưu thành tệp rồi `rguard run`, không dán thẳng vào Termux có `sudo`.
+* **Gói cài trong Termux (`pip`, `npm`, `pkg` từ nguồn lạ)**: script cài đặt tự chạy. Không có root thì chỉ hại được dữ liệu
+  Termux; **đừng** chạy `sudo pip/npm install`.
+* **Tài liệu, ảnh, video (`.pdf`, `.docx`, `.webp`…) khai thác lỗi trình xem**: ngoài phạm vi Root Guard. → Cập nhật app và
+  bản vá bảo mật; đừng mở tệp lạ bằng app chạy root.
+
 ## Báo lỗi bảo mật
 
 Lỗi cho phép vượt lớp bảo vệ: xin báo riêng qua
