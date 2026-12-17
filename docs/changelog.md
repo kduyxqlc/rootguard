@@ -1,0 +1,31 @@
+# Lịch sử vá
+
+[← Về trang chính](../README.md)
+
+Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
+
+## RootGuardK (KPM)
+
+* **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
+  khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (Duck "Native Root" 1,54 → 1,06).
+* **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (Aegis, ngân hàng…), chặn cả từ app có root.
+* **0.9.x**: mở cổng bằng PIN + mã Aegis dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
+* **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
+* **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
+
+## Root Guard (module)
+
+* **v2.9**: cảnh báo sớm (Trợ năng, đọc thông báo, lớp phủ, khoá ADB, chứng chỉ CA, Zygisk, chữ ký app), quét script
+  `.sh`, bài diễn tập `rguard test canhbao`. Chỉ phát hiện, chưa chặn.
+* **v2.8** (beta): `rguard splash tao` tự tạo nền logo trạng thái từ splash gốc của máy.
+* **v2.7.1**: sửa lỗi nút ABC làm kẹt ô nhập PIN.
+* **v2.7**: WebUI chọn app cần bảo vệ bộ nhớ, nút "Mở Aegis", `rguard test protect`.
+* **v2.6**: WebUI từng bước, bàn phím số riêng, chọn chế độ lúc cài, `rguard test sugate`.
+* **v2.5**: hỗ trợ PIN PBKDF2.
+
+## Còn mở
+
+* [#2](https://github.com/kduyxqlc/rootguard/issues/2) Cảnh báo tức thì khi có app mới được cấp root.
+* [#3](https://github.com/kduyxqlc/rootguard/issues/3) Giới hạn số lần thử superkey.
+* [#4](https://github.com/kduyxqlc/rootguard/issues/4) Nhật ký chống sửa/xoá.
+* [#5](https://github.com/kduyxqlc/rootguard/issues/5) Thử trên máy khác, SukiSU-Ultra.

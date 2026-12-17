@@ -1,5 +1,7 @@
 # Mô hình mối đe dọa (Threat model)
 
+[← Về trang chính](README.md)
+
 Tài liệu này nói rõ Root Guard **bảo vệ được gì** và **không bảo vệ được gì**, để người dùng không tin nhầm
 và người đóng góp biết nên tập trung vào đâu.
 

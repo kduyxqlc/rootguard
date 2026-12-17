@@ -1,7 +1,16 @@
 # Tự dựng Root Guard
 
+[← Về trang chính](../README.md)
+
 Tự dựng giúp bạn **không phải tin file tải sẵn**: dựng từ chính mã nguồn bạn đọc được, rồi so mã SHA256 với bản phát
 hành. Có hai cách.
+
+## Cấu trúc kho
+
+* `kpm/rootguardk`: RootGuardK (C, dùng API của KernelPatch).
+* `modules/root_guard`: module Root Guard (lệnh `rguard`, WebUI, trình cài). `modules/clean_root_traces`,
+  `modules/rg_bootanim`: các module đi kèm.
+* `tools/`: `rgsplash`, `rgsut`, `rgpin` và các script dựng ảnh.
 
 ## Cách 1: Dùng GitHub Actions (không cần PC, làm được trên điện thoại)
 
