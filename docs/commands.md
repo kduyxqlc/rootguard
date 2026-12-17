@@ -2,13 +2,30 @@
 
 [← Về trang chính](../README.md)
 
+## Thứ tự dùng (quan trọng)
+
+1. **Mở bảo trì**: APatch › KPModule › RootGuardK › ô **Điều khiển** › gõ `maint`. Cần cho mọi việc **thay đổi**
+   (`baseline`, `approve`, `strict`, `protect`, `sugate setup`, cập nhật APatch/module). Chỉ xem (`check`, `kpm log`,
+   `test …`) thì bỏ qua bước này.
+2. **Mở cổng root**: chạm thẻ Root Guard trong APatch › APModule (WebUI), nhập PIN (và mã Aegis nếu dùng). Hoặc gõ
+   `su <PIN> [mã]` trong ô Điều khiển.
+3. **Dùng Termux**: gõ các lệnh `rguard …` bên dưới.
+4. **Xong thì đóng**: `dong` (đóng cổng root) và `seal` (đóng bảo trì) trong ô Điều khiển. Khởi động lại cũng tự đóng cả hai.
+
+## Chuẩn bị Termux (một lần)
+
+* Cài Termux từ [GitHub](https://github.com/termux/termux-app/releases) (bản tác giả dùng) hoặc F-Droid, theo khuyến
+  nghị của dự án Termux. Bản trên Google Play là bản dựng khác, không nên trộn với bản GitHub/F-Droid.
+* Cài lệnh `sudo` trong Termux bằng `pkg install` (gói `sudo` hoặc `tsu`), rồi cấp root cho Termux trong
+  APatch › Siêu người dùng.
+
 Tạo lệnh tắt trong Termux một lần (vì `sudo` của Termux không tìm thấy `rguard`):
 
 ```sh
 echo "alias rguard='sudo /system/bin/sh /data/adb/modules/root_guard/bin/rg'" >> ~/.bashrc && source ~/.bashrc
 ```
 
-Các lệnh chạy được khi cổng root đang mở. Gộp nhiều lệnh trên một dòng bằng dấu `;`, ví dụ
+Gộp nhiều lệnh trên một dòng bằng dấu `;`, ví dụ
 `rguard baseline; rguard check`.
 
 Ghi chú phiên bản: *(v2.12)* = có từ Root Guard v2.12; *(KPM 0.12)* = cần RootGuardK 0.12.0. Lệnh không ghi gì có từ

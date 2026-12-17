@@ -43,8 +43,9 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
-5. Điều khiển bằng lệnh: trong **Termux** (`rguard check`, `rguard baseline`…) và trong ô **Điều khiển** của RootGuardK
-   (`maint`, `seal`, `dong`…). Danh sách đầy đủ, kèm phiên bản có từ khi nào: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
+5. Dùng lệnh theo thứ tự: **`maint`** (ô Điều khiển của RootGuardK, khi cần thay đổi) › **mở cổng root** (WebUI) ›
+   **Termux** (`rguard check`…) › xong thì `dong` và `seal`. Termux nên tải từ
+   [GitHub](https://github.com/termux/termux-app/releases) hoặc F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
 
 ## Ảnh demo
 
