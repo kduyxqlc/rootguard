@@ -744,6 +744,23 @@ cmd_splash() {
   esac
 }
 
+# Nhắc cập nhật trong APatch (dòng updateJson trong module.prop). Tắt thì nhớ lựa chọn để giữ qua các lần cập nhật.
+UPD_URL="https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/root_guard.json"
+upd_apply() {
+  mp="$MODDIR_RG/module.prop"; [ -f "$mp" ] || return 1
+  body=$(grep -v '^updateJson=' "$mp")
+  if [ -f "$RG_DATA/update_off" ]; then printf '%s\n' "$body" > "$mp"
+  else printf '%s\nupdateJson=%s\n' "$body" "$UPD_URL" > "$mp"; fi
+}
+cmd_update() {
+  case "$1" in
+    off) touch "$RG_DATA/update_off"; upd_apply && say "Đã tắt nhắc cập nhật trong APatch (bật lại: rguard update on).";;
+    on) rm -f "$RG_DATA/update_off"; upd_apply && say "Đã bật nhắc cập nhật. APatch sẽ hiện nút Cập nhật khi có bản mới (nhớ maint trước khi bấm).";;
+    *) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật: BẬT (tắt: rguard update off)"
+       else say "Nhắc cập nhật: TẮT (bật: rguard update on)"; fi;;
+  esac
+}
+
 cmd_status() {
   echo "== Module bị cách ly =="
   p=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.')
@@ -1176,6 +1193,7 @@ Kiểm tra hằng ngày
 Cài module
   rguard scan <file.zip>    Quét module TRƯỚC khi cài
   rguard scan <file.sh>     Quét một script trước khi chạy
+  rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
@@ -1234,6 +1252,7 @@ case "$1" in
   boot-ok) boot_ok;;
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
+  update) shift; cmd_update "$1";;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
   bl) shift; cmd_bl "$1";;
