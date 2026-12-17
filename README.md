@@ -24,7 +24,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 * 🔐 **Cổng root có mật khẩu** cho Termux và `adb shell` (PIN, hoặc PIN + mã Aegis). Các app root khác không bị ảnh hưởng.
 * 🧠 **Bảo vệ bộ nhớ app** (Aegis, ngân hàng…), chặn cả từ app có root.
 * 🧱 **Khoá boot, KPM và APatch** ngoài giờ bảo trì; chặn giả danh APatch.
-* 🔍 **Quét module và script** trước khi cài/chạy, cách ly module lạ.
+* 🔍 **Quét module và script** trước khi cài/chạy (`rguard run` quét rồi mới chạy), cách ly module lạ.
 * 🚨 **Cảnh báo sớm** khi có quyền Trợ năng, thông báo, lớp phủ mới, khoá ADB mới, chứng chỉ CA lạ, Zygisk mới.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
 

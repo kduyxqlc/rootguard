@@ -22,6 +22,8 @@ Các lệnh chạy được khi cổng root đang mở. Gộp nhiều lệnh tr�
 
 * `rguard scan <file.zip>`: quét module trước khi cài.
 * `rguard scan <file.sh>`: quét một script trước khi chạy.
+* `rguard run <file.sh> [tham số]`: quét rồi mới chạy. Có dấu hiệu nguy hiểm thì dừng lại, phải gõ `chay` mới chạy. Luôn
+  chạy đúng bản đã quét. **Thay cho `sudo sh file.sh`.**
 * `rguard approve <id|all>`: duyệt module bị giữ lại.
 * `rguard strict on|off`: giữ lại mọi bản cập nhật module chờ bạn duyệt.
 

@@ -136,6 +136,9 @@ chạy trước script `post-fs-data` của mọi module.
 
 Lộ trình xử lý: xem các Issue có nhãn `security`.
 
+*Script `.sh`:* từ v2.12 nên chạy bằng `rguard run file.sh` thay cho `sudo sh file.sh`: script được quét và phải xác nhận
+nếu nguy hiểm. Vẫn không chặn được script che giấu kỹ hoặc tải phần độc về sau khi chạy.
+
 ## Báo lỗi bảo mật
 
 Lỗi cho phép vượt lớp bảo vệ: xin báo riêng qua
