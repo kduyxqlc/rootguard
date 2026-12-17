@@ -31,7 +31,8 @@ Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã bi�
 
 * **Người cầm máy có bootloader mở khoá** (`fastboot boot` một ảnh khác là qua hết), hoặc **người biết superkey**.
   Khi đó chỉ còn mã hoá dữ liệu và mật khẩu màn hình khoá giữ dữ liệu.
-* **Chế độ EDL (Qualcomm 9008) và recovery/fastboot**: chạy trước nhân Linux, Root Guard không thấy. Người cầm máy
+* **Chế độ nạp cấp thấp của chip** (Qualcomm EDL 9008, MediaTek BROM/Preloader, Samsung Download mode, Unisoc…) **và
+  recovery/fastboot**: chạy trước nhân Linux, Root Guard không thấy. Người cầm máy
   có PC đọc/ghi được mọi phân vùng, hoặc xoá sạch máy qua recovery. Dữ liệu vẫn được **mã hoá theo tệp** của
   Android → **mật khẩu màn hình khoá mạnh** là lớp phòng quyết định. Root Guard chỉ khoá *ghi* phân vùng từ trong
   Android.
@@ -167,7 +168,7 @@ shell behind a PIN or PIN + TOTP (Aegis); protects the memory of chosen apps (ba
 locks boot partitions and KernelPatch files outside a maintenance window; blocks APatch manager impersonation and
 foreign kernel modules. A companion module scans modules before install, quarantines changed ones, and ships harmless
 attack drills (`rguard test …`). **What it does not do:** protect against someone holding a bootloader-unlocked device,
-anyone who knows the superkey, EDL/recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
+anyone who knows the superkey, low-level chip flashing modes (Qualcomm EDL, MediaTek BROM, Samsung Download, Unisoc…), recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
 BadUSB/kernel bugs, or root malware that runs before the KPM loads; without KPM (Magisk/KernelSU) it only detects. It
 never spoofs bootloader/attestation state. Developed on a Red Magic 5G (kernel 4.19); docs mainly in Vietnamese. Ideas
 and on-device testing by kduyxqlc; most code written with Claude (Anthropic). Not independently audited. GPL-3.0.
