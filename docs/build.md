@@ -87,6 +87,13 @@ gh attestation verify RootGuardK_0.11.0.kpm --repo kduyxqlc/rootguard
 
 Thấy `Verification succeeded` là file đúng nguồn gốc.
 
+## Phát hành bản mới (cho người giữ kho)
+
+1. Tăng `version`/`versionCode` trong `module.prop`, `MYKPM_VERSION` trong Makefile của KPM nếu có đổi.
+2. Gộp vào `main`, tạo Release với tag `v…` trên web. GitHub Actions tự dựng và gắn file.
+3. Khi Release đã có file, sửa `update/root_guard.json` (và `clean_root_traces.json` nếu đổi): `version`,
+   `versionCode`, `zipUrl` trỏ tới file zip của Release đó. Từ lúc này APatch sẽ nhắc cập nhật cho người dùng.
+
 ## Ghi chú
 
 * Kho **không chứa ảnh logo của hãng**. Logo trạng thái lúc khởi động được tạo ngay trên máy bằng `rguard splash tao`

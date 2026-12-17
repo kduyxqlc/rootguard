@@ -4,3 +4,4 @@ version=v2.11
 versionCode=25
 author=kduyxqlc
 description=Bảo vệ máy root: quét module trước khi cài, cách ly module mới/đổi mã khi khởi động, kiểm tra boot/vbmeta, KPM, script ẩn, cổng mạng của root. Lệnh: rguard (trong Termux, ở dấu #).
+updateJson=https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/root_guard.json
