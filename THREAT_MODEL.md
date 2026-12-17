@@ -190,11 +190,11 @@ Cùng một kiểu lừa "tải về rồi chạy/cài cho nhanh", chỉ khác �
 * **Chương trình đóng (ELF, `.so`)**: không đọc được nội dung. `rguard run` từ chối chạy; module có `.so` Zygisk bị đánh dấu.
 * **Script ngôn ngữ khác (`.py`, `.js`, `.pl`, `.lua`… chạy bằng root qua Termux)**: luật quét chỉ viết cho shell.
   `rguard run` từ chối các tệp này (v2.14.2) để bạn không tưởng là đã được quét.
-* **`.apk`, `.apks`, `.xapk` (app "mod", app ngân hàng/VNeID giả, "app hỗ trợ")**: không cần root vẫn hại được bằng cách xin
+* **`.apk`, `.apks`, `.xapk` (app "mod", app giả mạo, "app hỗ trợ")**: không cần root vẫn hại được bằng cách xin
   Trợ năng, đọc thông báo (lấy OTP), vẽ đè, quản trị thiết bị, bàn phím, VPN. Root Guard **không quét APK**, nhưng
   báo khi có app **mới** được cấp các quyền đó và khi app nào xin root (cổng root). → Chỉ cài từ Play/nguồn chính hãng,
   để Play Protect bật.
-* **App ngân hàng giả dùng để lừa người khác** (màn hình "chuyển khoản thành công", biên lai, số dư giả chạy trên máy kẻ
+* **Màn hình chuyển khoản giả dùng để lừa người khác** ("chuyển khoản thành công", biên lai, số dư giả chạy trên máy kẻ
   lừa đảo): đây không phải mã độc trên máy bạn nên **không phần mềm nào trên máy bạn phát hiện được**, kể cả Root Guard.
   → Khi bán hàng hay nhận tiền: chỉ tin **biến động số dư trong app ngân hàng thật của chính bạn** (hoặc tin nhắn từ ngân
   hàng), không tin ảnh chụp, màn hình hay biên lai người khác đưa ra. Chưa thấy tiền về tài khoản thì chưa giao hàng.
