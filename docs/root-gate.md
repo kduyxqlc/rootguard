@@ -43,7 +43,7 @@ WebUI › nhập **PIN** › *Tiếp* › sang Aegis xem mã › mở lại th�
 
 ## Bảo vệ bộ nhớ app
 
-WebUI › ⚙ › **Bảo vệ bộ nhớ app** › bật cho Aegis, app ngân hàng, ví, VNeID… (cần bảo trì, tối đa 16 app). Mọi tiến
+WebUI › ⚙ › **Bảo vệ bộ nhớ app** › bật cho Aegis, app ngân hàng, ví… (cần bảo trì, tối đa 16 app). Mọi tiến
 trình khác, kể cả app có root, không đọc/ghi được bộ nhớ của các app này. Lưu ý: module Zygisk chạy *bên trong* app
 nên không bị lớp này chặn.
 

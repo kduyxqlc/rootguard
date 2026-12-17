@@ -8,8 +8,7 @@ hành. Có hai cách.
 ## Cấu trúc kho
 
 * `kpm/rootguardk`: RootGuardK (C, dùng API của KernelPatch).
-* `modules/root_guard`: module Root Guard (lệnh `rguard`, WebUI, trình cài). `modules/clean_root_traces`,
-  `modules/rg_bootanim`: các module đi kèm.
+* `modules/root_guard`: module Root Guard (lệnh `rguard`, WebUI, trình cài). `modules/rg_bootanim`: module đi kèm.
 * `tools/`: `rgsplash`, `rgsut`, `rgpin` và các script dựng ảnh.
 
 ## Cách 1: Dùng GitHub Actions (không cần PC, làm được trên điện thoại)
@@ -18,7 +17,7 @@ hành. Có hai cách.
 2. Trong bản fork của bạn: tab **Actions** › bấm *I understand… enable them* nếu GitHub hỏi.
 3. Chọn **Build & Release** › **Run workflow** › nhánh `main` › **Run workflow**.
 4. Chờ khoảng 3–5 phút cho tới khi hiện dấu ✅ › bấm vào lượt chạy › mục **Artifacts** › tải `rootguard-build`.
-5. Giải nén: bên trong có `RootGuardK_*.kpm`, `root_guard_*.zip`, `clean_root_traces_*.zip` và `SHA256SUMS.txt`.
+5. Giải nén: bên trong có `RootGuardK_*.kpm`, `root_guard_*.zip` và `SHA256SUMS.txt`.
 
 Máy chủ của GitHub dựng mọi thứ từ mã trong fork của bạn. Bạn sửa mã trong fork thì bản dựng cũng theo đó.
 
@@ -91,7 +90,7 @@ Thấy `Verification succeeded` là file đúng nguồn gốc.
 
 1. Tăng `version`/`versionCode` trong `module.prop`, `MYKPM_VERSION` trong Makefile của KPM nếu có đổi.
 2. Gộp vào `main`, tạo Release với tag `v…` trên web. GitHub Actions tự dựng và gắn file.
-3. Khi Release đã có file, sửa `update/root_guard.json` (và `clean_root_traces.json` nếu đổi): `version`,
+3. Khi Release đã có file, sửa `update/root_guard.json`: `version`,
    `versionCode`, `zipUrl` trỏ tới file zip của Release đó. Từ lúc này APatch sẽ nhắc cập nhật cho người dùng.
 
 ## Ghi chú

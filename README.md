@@ -55,8 +55,6 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 <img src="assets/demo/test_canhbao_real.png" width="380" alt="rguard test canhbao: 13/13">
 </p>
 
-Duck Detector "Native Root" dưới ngưỡng: [kết quả](assets/demo/duck_native_root.png) (dựng lại từ báo cáo của Duck).
-
 ## Ủng hộ tác giả
 
 Nếu thấy hữu ích, mời tác giả một ly cà phê qua VietQR:
