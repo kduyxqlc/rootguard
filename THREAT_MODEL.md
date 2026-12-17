@@ -29,6 +29,17 @@ và người đóng góp biết nên tập trung vào đâu.
 
 - **Kẻ có bootloader đã mở khoá và cầm máy vật lý**: có thể `fastboot boot` một ảnh tuỳ ý, bỏ qua toàn bộ KPM.
   Khi đó chỉ còn **mã hoá /data** và **mật khẩu màn hình khoá** giữ dữ liệu. Hãy đặt mật khẩu mạnh.
+- **Chế độ EDL (Qualcomm 9008)**: chạy từ ROM khởi động của chip, **trước cả bootloader và nhân**. Ai cầm máy, có PC
+  và một "firehose programmer" hợp lệ cho máy là đọc/ghi được **mọi phân vùng**: flash boot độc, xoá máy, sao chép
+  nguyên phân vùng dữ liệu. Root Guard không thấy và không chặn được. Thứ còn lại bảo vệ dữ liệu là **mã hoá theo
+  tệp (FBE)** của Android: vào EDL bắt buộc khởi động lại, khoá giải mã chỉ có sau khi bạn nhập mật khẩu màn hình
+  khoá, nên bản sao chỉ là dữ liệu đã mã hoá – **mật khẩu màn hình khoá mạnh là lớp phòng quyết định**.
+  Root Guard chỉ chặn được việc *ghi* phân vùng từ Android; lệnh `reboot edl` từ adb vẫn chạy được khi Gỡ lỗi USB
+  đang bật.
+- **Recovery**: recovery gốc chỉ cài được bản OTA có chữ ký của hãng, nhưng **cho phép xoá sạch máy** (factory reset)
+  không cần mật khẩu – kẻ trộm vẫn xoá được máy, chỉ không đọc được dữ liệu. Với bootloader mở khoá, kẻ cầm máy có thể
+  `fastboot flash recovery` một recovery tuỳ ý (như TWRP) – thuộc trường hợp đầu ở trên. Root Guard chỉ khoá ghi
+  phân vùng recovery từ trong Android ngoài giờ bảo trì.
 - **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
 - **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
 - **Tiến trình root đã chạy trước khi RootGuardK được nạp** (KPM nạp ở giai đoạn post-fs-data).
