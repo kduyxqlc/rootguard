@@ -57,24 +57,9 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 ## Cách hoạt động
 
-```mermaid
-flowchart LR
-    subgraph U[Không gian người dùng]
-        T[Termux / adb shell]
-        A[App và module có root]
-        M[Module Root Guard<br/>rguard check · scan · run]
-    end
-    subgraph K[Nhân Linux]
-        G{{RootGuardK<br/>KPM}}
-        B[(boot · KPM · APatch<br/>mốc so sánh)]
-        P[(Bộ nhớ app<br/>được bảo vệ)]
-    end
-    T -- "su: cần PIN / mã Aegis" --> G
-    A -- "ghi, đọc trộm" --> G
-    G -. "chặn ngoài giờ bảo trì" .-> B
-    G -. "chặn" .-> P
-    M -- "so với mốc" --> N[🔔 Thông báo khi có thay đổi lạ]
-```
+* **Trong nhân (RootGuardK):** Termux muốn dùng `su` phải qua cổng PIN / mã Aegis. App và module có root bị chặn khi ghi
+  vào boot, KPM, APatch hay đọc trộm bộ nhớ app được bảo vệ.
+* **Ngoài nhân (module Root Guard):** so máy với mốc bạn đã xác nhận, quét module/script, có gì lạ thì 🔔 báo ngay.
 
 ## KHÔNG làm được gì
 
@@ -93,10 +78,7 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 5. Dùng lệnh theo thứ tự dưới đây. Termux nên tải từ [GitHub](https://github.com/termux/termux-app/releases) hoặc
    F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
 
-```mermaid
-flowchart LR
-    A["🔧 maint<br/>(khi cần thay đổi)"] --> B["🔐 Mở cổng root<br/>(WebUI)"] --> C["⌨️ Termux<br/>rguard …"] --> D["🔒 dong + seal"]
-```
+   🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng root → ⌨️ Termux `rguard …` → 🔒 `dong` + `seal`
 
 ## Cấu trúc
 
