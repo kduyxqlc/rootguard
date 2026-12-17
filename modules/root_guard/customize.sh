@@ -125,7 +125,7 @@ bar 100
 
 # ---------- Tóm tắt ----------
 TIPS="Trước khi cập nhật APatch hoặc cài KPM: Control > maint, xong thì seal.
-Máy khởi động lỗi liên tục: bấm giảm âm lượng 3 lần khi logo vừa hiện.
+Máy treo khi khởi động: giữ nguồn tới khi màn hình sáng, THẢ RA, rồi mới bấm-thả giảm âm lượng nhiều lần (không giữ cùng nút nguồn - đó là fastboot).
 Quét module lạ TRƯỚC khi cài: rguard scan <file.zip>.
 Kiểm tra mọi app có root cùng lúc: rguard test su.
 Quên PIN cổng root: Control > unlock > maint > rguard sugate off.

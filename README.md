@@ -7,8 +7,23 @@ Bộ công cụ bảo vệ máy Android đã root bằng **APatch**, gồm **Roo
 **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307 / KernelPatch 0.14.0. *English summary at the bottom.*
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập. KPM chạy trong nhân nên lỗi có thể làm treo máy. Luôn **nạp thử
-> (Load) trước khi cài (Install)**, và nhớ lối thoát: bấm **giảm âm lượng 3 lần** lúc khởi động để vào chế độ an
-> toàn APatch.
+> (Load) trước khi cài (Install)**, và nhớ [lối thoát khi máy treo](#lối-thoát-khi-máy-không-khởi-động-được).
+
+## Lối thoát khi máy không khởi động được
+
+**Chế độ an toàn của APatch** tắt mọi module và KPM cho lần khởi động đó. Làm đúng thứ tự, **đừng bấm quá sớm**:
+
+1. Giữ **nút nguồn** tới khi màn hình sáng (hiện logo đầu tiên) → **thả nút nguồn ra**.
+2. **Sau đó** mới **bấm rồi thả** nút **giảm âm lượng** nhiều lần liên tiếp (bấm – thả, bấm – thả…, **không giữ**),
+   cho tới khi qua logo đầu tiên.
+3. Vào máy: APatch › KPModule › gỡ RootGuardK hoặc module gây lỗi, rồi khởi động lại bình thường.
+
+> ⚠️ **Đừng giữ giảm âm lượng cùng lúc với nút nguồn**, cũng đừng bấm khi màn hình chưa sáng: trên nhiều máy (kể cả
+> Red Magic) **Nguồn + Giảm âm lượng là vào fastboot**, không phải chế độ an toàn. Lỡ vào fastboot thì không hỏng gì:
+> giữ nút nguồn khoảng 10 giây (hoặc dùng phím âm lượng chọn *Start/Reboot* rồi bấm nguồn) để khởi động lại và làm lại.
+> Chế độ an toàn của **Android** (chữ "Safe mode" ở góc màn hình) là thứ khác – nó chỉ tắt app, không tắt module.
+
+Root Guard còn **tự cất KPM** sau 2 lần khởi động hỏng liên tiếp hoặc khi APatch đổi phiên bản.
 
 ## Root Guard làm được gì
 

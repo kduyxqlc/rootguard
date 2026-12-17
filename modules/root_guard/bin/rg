@@ -1112,7 +1112,9 @@ Lệnh trong Termux:
   sealed    Khoá zygote ngay từ lúc nạp
 
 Lối thoát khi khởi động lỗi liên tục:
-  Nhấn GIẢM ÂM LƯỢNG 3 lần khi logo vừa hiện -> chế độ an toàn, KPM không nạp.
+  Giữ NGUỒN tới khi màn hình sáng -> THẢ nút nguồn -> rồi mới bấm-thả GIẢM ÂM LƯỢNG nhiều lần
+  (không giữ) tới khi qua logo đầu -> chế độ an toàn APatch, KPM và module không nạp.
+  Đừng giữ giảm âm lượng cùng nút nguồn: trên nhiều máy đó là vào fastboot (giữ nguồn ~10s để thoát).
   (APatch sẽ tắt mọi module: vào máy rồi gỡ RootGuardK trong KPModule, bật lại module.)
   Root Guard cũng tự cất KPM sau 2 lần khởi động hỏng hoặc khi APatch đổi phiên bản.
 EOF
@@ -1170,7 +1172,7 @@ Việc cần nhớ
   * Cũng cần maint khi: tắt/gỡ/cập nhật Root Guard, cài module có đặt script vào
     post-fs-data.d/service.d, hoặc rguard kpm park
   * Gặp "Permission denied" lạ: rguard kpm log | grep LOCK
-  * Khởi động lỗi liên tục: nhấn giảm âm lượng 3 lần khi logo vừa hiện
+  * Khởi động lỗi liên tục: giữ nguồn tới khi sáng màn hình, thả ra, rồi bấm-thả giảm âm lượng nhiều lần (xem: rguard help kpm)
 EOF
   ;;
   esac

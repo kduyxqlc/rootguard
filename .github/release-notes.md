@@ -33,7 +33,7 @@ Thay đổi: xem lịch sử commit và các Issue đã đóng.
 
 ### Trước khi cài
 - **Nạp thử bằng Load trước** (mất sau khi khởi động lại), chạy `rguard test kpm` và `rguard test su`, ổn rồi mới Install.
-- Biết cách vào **chế độ an toàn APatch** (bấm giảm âm lượng 3 lần lúc khởi động) để tắt KPM nếu máy treo.
+- Biết cách vào **chế độ an toàn APatch** (giữ nguồn tới khi màn hình sáng, **thả ra**, rồi mới bấm-thả giảm âm lượng nhiều lần – giữ cùng lúc với nguồn là vào fastboot; xem README › Lối thoát) để tắt KPM nếu máy treo.
 - Gõ `maint` trong ô Control của RootGuardK trước khi cập nhật APatch, cài KPM hoặc cập nhật Root Guard.
 - Module không kèm ảnh logo hãng: tính năng logo khởi động hiện trạng thái cần tự dựng `splash_base.bmp` (xem README).
 
