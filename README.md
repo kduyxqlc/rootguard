@@ -44,11 +44,15 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 
 ## Ảnh demo
 
-<p align="center"><img src="assets/demo/webui_open.png" width="320" alt="WebUI: cổng root đang mở"></p>
-<p align="center"><img src="assets/demo/test_sugate.png" width="620" alt="rguard test sugate"></p>
+Ảnh chụp màn hình thật trên Red Magic 5G (đã che vài mã định danh của máy).
 
-[Xem thêm: test su/protect/kpm](assets/demo/test_su_protect_kpm.png) ·
-[Duck Detector "Native Root"](assets/demo/duck_native_root.png)
+<p align="center">
+<img src="assets/demo/webui_open.png" width="300" alt="WebUI: cổng root đang mở">
+<img src="assets/demo/test_canhbao_real.png" width="360" alt="rguard test canhbao: 13/13">
+</p>
+
+Kết quả khác (dựng lại từ chữ in ra trên máy): [test sugate](assets/demo/test_sugate.png) ·
+[test su/protect/kpm](assets/demo/test_su_protect_kpm.png) · [Duck Detector "Native Root"](assets/demo/duck_native_root.png)
 
 ## Ủng hộ tác giả
 
