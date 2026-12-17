@@ -15,7 +15,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307. *E
 
 ## Tài liệu
 
-🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · 📲 [Cài Aegis](docs/aegis.md) · ⌨️ [Lệnh](docs/commands.md) ·
+🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · 📲 [Cài Aegis](docs/aegis.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
 🛠️ [Tự dựng](docs/build.md)
 
@@ -43,6 +43,8 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
+5. Điều khiển bằng lệnh: trong **Termux** (`rguard check`, `rguard baseline`…) và trong ô **Điều khiển** của RootGuardK
+   (`maint`, `seal`, `dong`…). Danh sách đầy đủ, kèm phiên bản có từ khi nào: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
 
 ## Ảnh demo
 
