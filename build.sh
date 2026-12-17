@@ -7,7 +7,7 @@ CC="python3 -m ziglang cc -target aarch64-linux-musl -O2 -static -s"
 (cd tools/rgsplash && python3 gen.py && $CC -o "$ROOT/modules/root_guard/bin/rgsplash" rgsplash.c)
 $CC -o modules/root_guard/bin/rgsut tools/rgsut/rgsut.c
 $CC -o modules/root_guard/bin/rgpin tools/rgpin/rgpin.c
-for m in root_guard clean_root_traces; do
+for m in root_guard; do
   v=$(sed -n 's/^version=//p' modules/$m/module.prop)
   (cd modules/$m && rm -f "$OUT/${m}_$v.zip" && zip -qr9 "$OUT/${m}_$v.zip" .)
 done

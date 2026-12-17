@@ -9,7 +9,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
-  khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (Duck "Native Root" 1,54 → 1,06).
+  khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (Aegis, ngân hàng…), chặn cả từ app có root.
 * **0.9.x**: mở cổng bằng PIN + mã Aegis dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.

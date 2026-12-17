@@ -1,7 +1,0 @@
-id=clean_root_traces
-name=Clean Root Traces
-version=v2.1
-versionCode=6
-author=kduyxqlc
-description=Dùng NoMount ẩn thư mục Android/data, obb của app root khỏi mọi app khác (chỉ chính app đó còn thấy). Không xóa gì, không chạy nền. Nếu thiếu NoMount thì quay về cách xóa khi app ngân hàng/VNeID/Duck mở.
-updateJson=https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/clean_root_traces.json

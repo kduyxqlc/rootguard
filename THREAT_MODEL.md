@@ -97,7 +97,7 @@ và người đóng góp biết nên tập trung vào đâu.
    nên không đọc được mã), chèn mã lúc zygote tạo app (Zygisk/LSPosed – cố ý cho phép), hoặc nạp module nhân lạ
    (đã có lớp chặn riêng). Đây là lớp làm khó, không phải bảo đảm tuyệt đối trước kẻ đã có root.
 9. **Dấu vân tay thời gian** (sửa ở 0.11.0): bản 0.7–0.10 móc vào `is_su_allow_uid` – hàm KernelPatch gọi trên mỗi
-   `fstatat`/`faccessat` – làm `fstatat` chậm hơn `statx` đủ để Duck Detector báo "Native Root". Từ 0.11.0 cổng hoạt
+   `fstatat`/`faccessat` – làm `fstatat` chậm hơn `statx` đủ để công cụ đo thời gian nhận ra. Từ 0.11.0 cổng hoạt
    động bằng cách **rút uid bị chặn khỏi danh sách su** của KernelPatch khi cổng đóng và trả lại khi mở; chỉ móc
    `su_add_allow_uid` (hiếm khi chạy). Khi gỡ KPM, mọi uid đã rút được trả lại. Hệ quả: lúc cổng đóng, tab Siêu người
    dùng của APatch có thể hiển thị Termux như chưa được cấp quyền – đó là trạng thái thật trong nhân.
