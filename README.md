@@ -42,6 +42,13 @@ Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã bi�
 * **Thiết bị USB giả bàn phím (BadUSB), lỗi trong nhân, driver hay KernelPatch**: chỉ bản vá của hãng xử lý được.
 * **Script đã được cấp root làm việc "bình thường" của root**: đọc file dữ liệu app, xoá file, gửi dữ liệu lên
   mạng. KPM chỉ khoá các vùng trọng yếu (xem bảng dưới). → Không chạy `sudo sh` hay cấp root cho script lạ.
+* **Module Zygisk độc**: chèn mã vào *bên trong* app lúc app khởi động, nên **vượt cả lớp bảo vệ bộ nhớ app**.
+  **Module có WebUI** thì gọi được lệnh root khi bạn mở giao diện. → Chỉ cài từ nguồn chính thức.
+* **Trojan dùng Trợ năng, lớp phủ giả, quyền đọc thông báo** (kiểu phổ biến nhất của trojan ngân hàng): không cần
+  root, Root Guard không chặn. → Định kỳ kiểm tra Cài đặt › Trợ năng, quyền *Hiển thị trên app khác*, *Truy cập
+  thông báo*; tắt mọi app lạ.
+* **APK giả mạo** (APatch, Aegis, app mod tải từ nguồn lạ) và **lừa đảo xin PIN/superkey/mã**: Root Guard chỉ chặn
+  app khác giả danh UID của APatch, không kiểm tra nguồn tải APK.
 * **Mã độc đã có root chạy trước khi KPM được nạp.**
 * **Máy không có KPM** (Magisk, KernelSU): chỉ có các dòng không cần KPM ở bảng trên, tức là phát hiện chứ không chặn.
 * **Không hỗ trợ**: giả mạo trạng thái bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
@@ -183,6 +190,6 @@ locks boot partitions and KernelPatch files outside a maintenance window; blocks
 foreign kernel modules. A companion module scans modules before install, quarantines changed ones, and ships harmless
 attack drills (`rguard test …`). **What it does not do:** protect against someone holding a bootloader-unlocked device,
 anyone who knows the superkey, low-level chip flashing modes (Qualcomm EDL, MediaTek BROM, Samsung Download, Unisoc…), recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
-BadUSB/kernel bugs, root malware that runs before the KPM loads, or root-granted scripts doing ordinary root things (reading/deleting files, uploading data); without KPM (Magisk/KernelSU) it only detects. It
+BadUSB/kernel bugs, root malware that runs before the KPM loads, or malicious Zygisk modules (they run inside the app, bypassing memory protection), Accessibility/overlay/notification-listener trojans, fake APKs and social engineering, root-granted scripts doing ordinary root things (reading/deleting files, uploading data); without KPM (Magisk/KernelSU) it only detects. It
 never spoofs bootloader/attestation state. Developed on a Red Magic 5G (kernel 4.19); docs mainly in Vietnamese. Ideas
 and on-device testing by kduyxqlc; most code written with Claude (Anthropic). Not independently audited. GPL-3.0.

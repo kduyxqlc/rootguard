@@ -49,6 +49,15 @@ và người đóng góp biết nên tập trung vào đâu.
   không cần mật khẩu – kẻ trộm vẫn xoá được máy, chỉ không đọc được dữ liệu. Với bootloader mở khoá, kẻ cầm máy có thể
   `fastboot flash recovery` một recovery tuỳ ý (như TWRP) – thuộc trường hợp đầu ở trên. Root Guard chỉ khoá ghi
   phân vùng recovery từ trong Android ngoài giờ bảo trì.
+- **Module Zygisk** (Zygisk Next, NeoZygisk…): mã của module chạy **ngay trong tiến trình app** từ lúc app được tạo,
+  nên lớp bảo vệ bộ nhớ app (chặn đọc/ghi *từ bên ngoài*) không có tác dụng. Module có thư mục `webroot` (WebUI) gọi
+  được lệnh root qua `ksu.exec` khi người dùng mở giao diện. Cả hai chỉ được quét tĩnh như mọi module.
+- **Trojan không cần root**: lạm dụng Trợ năng (đọc màn hình, tự bấm), lớp phủ giả lên app ngân hàng, quyền đọc thông
+  báo để lấy OTP, chiếm clipboard. Đây là các quyền Android cấp theo lựa chọn của người dùng, Root Guard không can
+  thiệp.
+- **APK giả mạo và lừa đảo**: APatch/Aegis/app mod giả tải từ nguồn lạ; người tự xưng "hỗ trợ" xin PIN, superkey, mã
+  Aegis. Root Guard chỉ chặn đổi sang UID của trình quản lý APatch, không xác minh nguồn APK.
+- **Chứng chỉ CA hệ thống do module thêm vào** (nghe lén HTTPS): chỉ được quét tĩnh.
 - **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
 - **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
 - **Tiến trình root đã chạy trước khi RootGuardK được nạp** (KPM nạp ở giai đoạn post-fs-data).
