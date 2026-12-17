@@ -23,6 +23,7 @@ và người đóng góp biết nên tập trung vào đâu.
 | **A2. Module/KPM độc** người dùng lỡ cài | Chạy script root lúc khởi động | Quét trước khi cài, cách ly module mới/đổi mã; khoá ghi `kpm/`, `apd`, phân vùng boot ngoài cửa sổ bảo trì; chặn `init_module`/`finit_module` từ miền lạ |
 | **A3. Người cầm máy đang mở khoá** (người thân, mượn máy) dùng Termux/adb | Gõ `su` | **Cổng root bằng PIN** cho Termux và uid 2000; tự đóng sau thời hạn và khi khởi động lại |
 | **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey, đọc trộm bộ nhớ app khác (mã Aegis, phiên ngân hàng) | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch; **bảo vệ bộ nhớ app do người dùng chọn** (ptrace, `/proc/pid/mem`, `process_vm_*`, từ 0.10.0) |
+| **A5. Cổng sạc/máy tính độc qua USB** (sạc công cộng, máy lạ) | Mở `adb shell` nếu gỡ lỗi USB đang bật và máy đó đã được bấm "Cho phép" | **Chỉ chặn được root**: adb shell (uid 2000) nằm sau cổng PIN. Mọi việc ADB làm được *không cần root* thì Root Guard **không chặn** (xem Ngoài phạm vi) |
 
 ## Ngoài phạm vi (KHÔNG chống được)
 
@@ -31,6 +32,13 @@ và người đóng góp biết nên tập trung vào đâu.
 - **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
 - **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
 - **Tiến trình root đã chạy trước khi RootGuardK được nạp** (KPM nạp ở giai đoạn post-fs-data).
+- **Cổng USB độc, phần không cần root**: khi gỡ lỗi USB đang bật và máy tính đã được uỷ quyền, ADB vẫn cài/gỡ app,
+  chụp màn hình, đọc `/sdcard`, giả lập thao tác chạm và sao lưu dữ liệu app cho phép sao lưu – **không cần root, nên
+  cổng PIN không chặn**. Cách phòng: tắt *Gỡ lỗi USB* khi không dùng, *Thu hồi uỷ quyền gỡ lỗi USB*, bấm **Từ chối**
+  hộp thoại lạ, dùng cục sạc của mình hoặc cáp/đầu chặn dữ liệu.
+- **Thiết bị USB giả bàn phím/chuột (BadUSB) và lỗi driver USB trong nhân**: chạy ở tầng mà Root Guard không kiểm soát;
+  chỉ bản vá bảo mật của hãng mới xử lý được. Máy đã hết cập nhật (như NX659J) chịu rủi ro này lâu dài.
+- **Truyền tệp MTP**: do Android quyết định (cần máy đang mở khoá và bạn chọn "Truyền tệp"), Root Guard không can thiệp.
 - **Phần mềm quản lý thiết bị của bên thứ ba, attestation, trạng thái khoá bootloader** – dự án không làm giả hay vượt các cơ chế này.
 
 ## Điểm yếu đã biết

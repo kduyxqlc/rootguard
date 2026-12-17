@@ -169,6 +169,13 @@ Root Guard không che giấu (và không giả mạo) những dấu hiệu này.
 
 Chi tiết: [THREAT_MODEL.md](THREAT_MODEL.md).
 
+**Root Guard KHÔNG chống được** (nói thẳng để bạn tự phòng):
+* Người cầm máy có bootloader mở khoá (`fastboot boot` ảnh khác là qua hết), hoặc người biết superkey.
+* Cổng sạc / máy tính độc khi **Gỡ lỗi USB đang bật** và đã bấm "Cho phép": chỉ root bị chặn, còn cài app, chụp màn
+  hình, đọc `/sdcard` qua ADB thì không. → Tắt Gỡ lỗi USB khi không dùng, dùng cục sạc của mình.
+* Thiết bị USB giả bàn phím (BadUSB), lỗi trong nhân hay driver – chỉ bản vá của hãng xử lý được.
+* Mã độc đã có root chạy trước khi KPM được nạp. Máy **không có KPM** (Magisk, KernelSU) chỉ có lớp quét/cảnh báo,
+  không có lớp chặn.
 
 Mã nguồn công khai không làm yếu bảo vệ: bí mật nằm ở **superkey của APatch** và **mã PIN** (lưu dạng PBKDF2-SHA256
 có salt trong thư mục được khoá), không nằm ở mã. Dùng PIN dài, trộn chữ và số.
