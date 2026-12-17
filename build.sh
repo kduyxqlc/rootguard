@@ -12,4 +12,4 @@ for m in root_guard clean_root_traces; do
   (cd modules/$m && rm -f "$OUT/${m}_$v.zip" && zip -qr9 "$OUT/${m}_$v.zip" .)
 done
 echo "Xong: $OUT"
-echo "Ảnh nền splash (splash_base.bmp) và animation khởi động phải tự dựng từ file GỐC của máy bạn - xem README."
+echo "Logo trạng thái: chạy rguard splash tao trên máy (Red Magic 5G/5S). Xem BUILD.md."

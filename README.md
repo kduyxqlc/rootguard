@@ -136,7 +136,8 @@ Thư mục `kpm/rootguardk` chứa RootGuardK (C), `modules/` chứa các module
 cd kpm/rootguardk && make KP_DIR=/đường/dẫn/KernelPatch   # Arm GNU Toolchain 12.2 aarch64-none-elf
 ./build.sh                                                # module: python3, Pillow, zip, ziglang
 ```
-GitHub Actions dựng lại KPM và module cho mỗi PR và tag `v*`. Bản dựng KPM tái lập được.
+Hướng dẫn tự dựng đầy đủ, kể cả cách **không cần PC** (dùng GitHub Actions trên bản fork) và cách so mã SHA với
+bản phát hành: [BUILD.md](BUILD.md).
 
 ## Ủng hộ tác giả
 
