@@ -14,3 +14,28 @@
 * Chế độ an toàn của **Android** (chữ "Safe mode" ở góc màn hình) là thứ khác: nó chỉ tắt app, không tắt module.
 * Root Guard cũng **tự cất KPM** sau 2 lần khởi động hỏng liên tiếp, hoặc khi APatch đổi phiên bản.
 * Phòng trước: luôn **Load** (nạp thử) KPM trước khi Install. KPM nạp bằng Load sẽ mất khi khởi động lại.
+
+## Có máy tính (PC)
+
+Luôn thử chế độ an toàn ở trên trước. Dùng PC khi chế độ an toàn không cứu được, ví dụ boot bị hỏng hoặc KPM nằm sẵn
+trong ảnh boot.
+
+**Chuẩn bị từ trước** (khi máy còn chạy tốt):
+1. Cài [Platform-tools](https://developer.android.com/tools/releases/platform-tools) (`adb`, `fastboot`) trên PC.
+2. Sao lưu ảnh boot **đang chạy tốt** (đã vá APatch) rồi chép sang PC:
+   `su -c 'dd if=/dev/block/by-name/boot of=/sdcard/boot_tot.img'`. Máy A/B thì thay `boot` bằng `boot_a` hoặc `boot_b`.
+3. Giữ thêm **ảnh boot gốc** của đúng bản ROM đang dùng (lấy từ firmware của hãng).
+
+**Khi máy treo:**
+1. Tắt máy, giữ **Nguồn + Giảm âm lượng** để vào fastboot (lúc này thì đúng là cần fastboot). Cắm cáp vào PC.
+2. Kiểm tra máy đã nhận: `fastboot devices`. Máy A/B thì xem slot đang dùng: `fastboot getvar current-slot`.
+3. Chọn một trong ba cách, từ nhẹ đến nặng:
+   * `fastboot boot boot_tot.img`: khởi động **tạm** từ ảnh tốt, không ghi gì vào máy. Vào được thì gỡ KPM/module gây
+     lỗi rồi khởi động lại.
+   * `fastboot flash boot boot_tot.img`: ghi lại ảnh boot đang chạy tốt.
+   * `fastboot flash boot boot_goc.img`: trả boot gốc, **gỡ hẳn APatch**. Dữ liệu vẫn còn; vá lại APatch sau.
+4. `fastboot reboot`.
+
+> ⚠️ **Không** chạy `fastboot erase`, `fastboot format` hay `fastboot -w`: các lệnh này xoá dữ liệu. Không flash ảnh
+> boot của máy hoặc bản ROM khác. Chỉ dùng EDL khi thật sự cần và có hướng dẫn đúng cho máy của bạn.
+
