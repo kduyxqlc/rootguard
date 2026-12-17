@@ -80,6 +80,19 @@ scan_dir() {
     out="$out
   [NGUY HIỂM] sepolicy.rule mở toang quyền SELinux (permissive/allow *)"
   fi
+  # Dấu hiệu theo cấu trúc module (từ v2.9)
+  if find "$dir/zygisk" -type f -name '*.so' 2>/dev/null | grep -q .; then
+    [ "$SCAN_MAX" -lt 2 ] && SCAN_MAX=2; SCAN_HITS=$((SCAN_HITS + 1)); out="$out
+  [CHÚ Ý] Module Zygisk: chạy mã BÊN TRONG mọi app, vượt cả lớp bảo vệ bộ nhớ - chỉ cài nếu tin nguồn"
+  fi
+  if [ -d "$dir/webroot" ] && grep -rqE 'ksu\.exec|\.exec[[:space:]]*\(' "$dir/webroot" 2>/dev/null; then
+    [ "$SCAN_MAX" -lt 2 ] && SCAN_MAX=2; SCAN_HITS=$((SCAN_HITS + 1)); out="$out
+  [CHÚ Ý] Có WebUI gọi lệnh root (ksu.exec) - lệnh chạy khi bạn mở giao diện module"
+  fi
+  if find "$dir" -type f -path '*cacerts*' 2>/dev/null | grep -q .; then
+    SCAN_MAX=3; SCAN_HITS=$((SCAN_HITS + 1)); out="$out
+  [NGUY HIỂM] Thêm chứng chỉ CA hệ thống - có thể nghe lén mọi kết nối HTTPS"
+  fi
   if [ -n "$elfs" ]; then
     [ "$SCAN_MAX" -lt 2 ] && SCAN_MAX=2
     out="$out
@@ -96,19 +109,23 @@ verdict() { case "$1" in 3) echo "NGUY HIỂM - không nên cài";; 2) echo "C�
 cmd_scan() {
   target=$1
   [ -e "$target" ] || { say "Không thấy: $target"; return 1; }
-  tmp=""
+  tmp=""; single=""
   if [ -f "$target" ]; then
     tmp="$RG_DATA/tmp_scan_$$"; rm -rf "$tmp"; mkdir -p "$tmp"
-    bb unzip -o -q "$target" -d "$tmp" 2>/dev/null || { say "Không giải nén được $target"; rm -rf "$tmp"; return 1; }
+    if [ "$(head -c 2 "$target" 2>/dev/null)" = PK ]; then
+      bb unzip -o -q "$target" -d "$tmp" 2>/dev/null || { say "Không giải nén được $target"; rm -rf "$tmp"; return 1; }
+    else single=1; cp "$target" "$tmp/" || { rm -rf "$tmp"; return 1; }; fi
     dir=$tmp
   else dir=$target; fi
   name=$(sed -n 's/^name=//p' "$dir/module.prop" 2>/dev/null | head -n1)
   id=$(sed -n 's/^id=//p' "$dir/module.prop" 2>/dev/null | head -n1)
-  say "== Quét: ${name:-?} (id=${id:-?}) =="
-  [ -f "$dir/module.prop" ] || say "  [CHÚ Ý] Không có module.prop - có thể không phải module"
+  if [ -n "$single" ]; then say "== Quét file: ${target##*/} =="
+  else say "== Quét: ${name:-?} (id=${id:-?}) =="; fi
+  [ -f "$dir/module.prop" ] || [ -n "$single" ] || say "  [CHÚ Ý] Không có module.prop - có thể không phải module"
   scan_dir "$dir" > "$RG_DATA/.rep"
   [ -s "$RG_DATA/.rep" ] && cat "$RG_DATA/.rep"; rm -f "$RG_DATA/.rep"
-  say "Kết luận: $(verdict "$SCAN_MAX") ($SCAN_HITS dấu hiệu)"
+  v=$(verdict "$SCAN_MAX"); [ -n "$single" ] && v=$(echo "$v" | sed 's/không nên cài/không nên chạy/')
+  say "Kết luận: $v ($SCAN_HITS dấu hiệu)"
   [ -n "$tmp" ] && rm -rf "$tmp"
   return 0
 }
@@ -230,6 +247,31 @@ snap_kpm() { find "$ADB/ap/kpm" "$ADB/ap/bin" -type f 2>/dev/null | grep -v -e '
 CANARY_USER=${CANARY_USER:-/data/media/0/Download/.root_guard_canary.txt}
 CANARY_TEXT="Root Guard canary - file mồi. Nếu file này bị đổi/xóa, có thứ gì đó đang đụng vào dữ liệu của bạn."
 
+# ---- Cảnh báo sớm (từ v2.9): quyền mà trojan hay dùng, khoá ADB, chứng chỉ CA, Zygisk, chữ ký app nhạy cảm ----
+snap_a11y() { settings get secure enabled_accessibility_services 2>/dev/null | tr ':' '\n' | grep -v '^null$' | grep . | sort -u; }
+snap_notif() { settings get secure enabled_notification_listeners 2>/dev/null | tr ':' '\n' | grep -v '^null$' | grep . | sort -u; }
+snap_overlay() { cmd appops query-op --user 0 SYSTEM_ALERT_WINDOW allow 2>/dev/null | grep -E '^[A-Za-z0-9_.]+$' | sort -u; }
+snap_adbkeys() { [ -f /data/misc/adb/adb_keys ] || return 0; while read -r k c; do [ -n "$k" ] && echo "${c:-?} $(echo "$k" | sha256sum | cut -c1-12)"; done < /data/misc/adb/adb_keys | sort -u; }
+snap_ca() { for d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts /data/misc/user/0/cacerts-added; do [ -d "$d" ] && ls "$d" 2>/dev/null | sed "s#^#$d/#"; done | sort -u; }
+snap_zygisk() { for d in "$MODS"/*/; do d=${d%/}; [ -f "$d/disable" ] && continue; ls "$d"/zygisk/*.so >/dev/null 2>&1 && echo "${d##*/}"; done | sort; }
+sig_pkgs() { echo com.beemdevelopment.aegis; for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; done; }
+snap_sig() { for p in $(sig_pkgs | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
+snap_warn_all() { snap_a11y > "$RG_DATA/baseline/a11y"; snap_notif > "$RG_DATA/baseline/notif"; snap_overlay > "$RG_DATA/baseline/overlay"
+  snap_adbkeys > "$RG_DATA/baseline/adbkeys"; snap_ca > "$RG_DATA/baseline/ca"; snap_zygisk > "$RG_DATA/baseline/zygisk"; snap_sig > "$RG_DATA/baseline/sig"; }
+# $1 tệp mốc, $2 nhãn, $3 danh sách hiện tại, $4 H|W mức khi có mục mới
+watch_list() {
+  f="$RG_DATA/baseline/$1"; n=$(printf '%s\n' "$3" | grep -c .)
+  if [ ! -f "$f" ]; then printf '%s\n' "$3" | grep . > "$f"; add "[THÔNG TIN] Đã ghi mốc: $2 ($n)"; return 0; fi
+  nw=$(printf '%s\n' "$3" | grep . | grep -vxF -f "$f")
+  [ -s "$f" ] || nw=$(printf '%s\n' "$3" | grep .)
+  if [ -n "$nw" ]; then
+    if [ "$4" = H ]; then HIGH=$((HIGH+1)); lb="NGUY HIỂM"; else WARN=$((WARN+1)); lb="CHÚ Ý"; fi
+    add "[$lb] $2 - MỚI so với mốc:
+$(echo "$nw" | head -n 8 | sed 's/^/  + /')
+  Không phải bạn làm: gỡ/thu hồi ngay. Đúng là bạn: rguard baseline"
+  else add "[OK] $2: không đổi ($n)"; fi
+}
+
 su_allowed() { grep -v '^pkg,' "$ADB/ap/package_config" 2>/dev/null | while IFS=, read -r pk ex al rest; do [ "$al" = 1 ] && echo "$pk"; done | sort -u; }
 
 cmd_baseline() {
@@ -237,10 +279,11 @@ cmd_baseline() {
   snap_parts > "$RG_DATA/baseline/parts"
   snap_scripts > "$RG_DATA/baseline/scripts"
   snap_kpm > "$RG_DATA/baseline/kpm"
+  snap_warn_all
   echo "$CANARY_TEXT" > "$CANARY_USER" 2>/dev/null
   sha256sum "$CANARY_USER" 2>/dev/null | cut -d' ' -f1 > "$RG_DATA/baseline/canary"
   for d in "$MODS"/*/; do d=${d%/}; id=${d##*/}; [ "$id" = root_guard ] && continue; mod_fp "$d" > "$RG_DATA/approved/$id"; done
-  say "Đã ghi mốc: phân vùng ($PARTS), script ngầm, KPM, file mồi, và duyệt $(ls "$RG_DATA/approved" | wc -l) module hiện có."
+  say "Đã ghi mốc: phân vùng ($PARTS), script ngầm, KPM, quyền Trợ năng/thông báo/lớp phủ, khoá ADB, chứng chỉ CA, Zygisk, chữ ký app, file mồi, và duyệt $(ls "$RG_DATA/approved" | wc -l) module hiện có."
   log "ghi mốc mới"
 }
 
@@ -302,6 +345,14 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   if [ "$(getenforce 2>/dev/null)" = Enforcing ]; then add "[OK] SELinux: Enforcing"; else HIGH=$((HIGH+1)); add "[NGUY HIỂM] SELinux không ở chế độ Enforcing"; fi
   # 7. ADB qua mạng, Play Protect
   port=$(getprop service.adb.tcp.port); case "$port" in ''|0|-1) add "[OK] ADB qua mạng đang tắt";; *) WARN=$((WARN+1)); add "[CHÚ Ý] ADB qua mạng đang bật (cổng $port)";; esac
+  [ "$(settings get global adb_enabled 2>/dev/null)" = 1 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi USB đang bật - cổng sạc/máy tính lạ có thể dùng ADB (chỉ root bị chặn). Tắt khi không dùng"; }
+  watch_list adbkeys "Máy tính được phép gỡ lỗi USB" "$(snap_adbkeys)" H
+  watch_list a11y "App được bật Trợ năng" "$(snap_a11y)" W
+  watch_list notif "App được đọc thông báo" "$(snap_notif)" W
+  watch_list overlay "App được vẽ lên trên app khác" "$(snap_overlay)" W
+  watch_list ca "Chứng chỉ CA (hệ thống + người dùng)" "$(snap_ca)" H
+  watch_list zygisk "Module Zygisk (chạy trong mọi app)" "$(snap_zygisk)" W
+  watch_list sig "Chữ ký Aegis và app được bảo vệ" "$(snap_sig)" H
   pv=$(settings get global package_verifier_enable 2>/dev/null); [ "$pv" = 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Play Protect (xác minh app) đang bị tắt"; }
   # 8. file mồi
   if [ -f "$RG_DATA/baseline/canary" ]; then
@@ -1037,6 +1088,7 @@ Kiểm tra hằng ngày
 
 Cài module
   rguard scan <file.zip>    Quét module TRƯỚC khi cài
+  rguard scan <file.sh>     Quét một script trước khi chạy
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
   rguard baseline           Ghi mốc mới (sau khi cập nhật APatch/boot hợp lệ)

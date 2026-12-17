@@ -49,6 +49,7 @@ và người đóng góp biết nên tập trung vào đâu.
   không cần mật khẩu – kẻ trộm vẫn xoá được máy, chỉ không đọc được dữ liệu. Với bootloader mở khoá, kẻ cầm máy có thể
   `fastboot flash recovery` một recovery tuỳ ý (như TWRP) – thuộc trường hợp đầu ở trên. Root Guard chỉ khoá ghi
   phân vùng recovery từ trong Android ngoài giờ bảo trì.
+- *(Từ Root Guard v2.9 có **phát hiện**: quét đánh dấu Zygisk/WebUI/CA, `rguard check` so mốc quyền Trợ năng, đọc thông báo, lớp phủ, khoá ADB, chứng chỉ CA, module Zygisk và chữ ký app nhạy cảm. Vẫn chưa **chặn** các mục dưới.)*
 - **Module Zygisk** (Zygisk Next, NeoZygisk…): mã của module chạy **ngay trong tiến trình app** từ lúc app được tạo,
   nên lớp bảo vệ bộ nhớ app (chặn đọc/ghi *từ bên ngoài*) không có tác dụng. Module có thư mục `webroot` (WebUI) gọi
   được lệnh root qua `ksu.exec` khi người dùng mở giao diện. Cả hai chỉ được quét tĩnh như mọi module.

@@ -19,6 +19,7 @@ Bộ công cụ bảo vệ máy Android đã root bằng **APatch**, gồm **Roo
 | 🧱 | **Khoá hệ thống ngoài giờ bảo trì**: phân vùng boot/vbmeta/dtbo/recovery, thư mục KPM, `apd`, busybox, kptools; chặn nạp module nhân lạ. | ✅ |
 | 🎭 | **Chặn giả danh APatch**: không cho app khác đổi sang UID của trình quản lý APatch, ptrace hay ghi bộ nhớ zygote và APatch. | ✅ |
 | 🔍 | **Quét module trước khi cài**, cách ly module mới hoặc bị đổi mã, kiểm tra boot/vbmeta/KPM/script ẩn sau mỗi lần khởi động. | – |
+| 🚨 | **Cảnh báo sớm** (v2.9): `rguard check` báo khi có app mới được bật Trợ năng / đọc thông báo / vẽ lên app khác, máy tính mới được phép gỡ lỗi USB, Gỡ lỗi USB đang bật, chứng chỉ CA lạ, module Zygisk mới, chữ ký Aegis hoặc app được bảo vệ bị đổi (APK giả). Quét được cả file `.sh` đơn lẻ. *Chỉ phát hiện, không chặn.* | – |
 | 🧪 | **Tự kiểm chứng**: `rguard test kpm / su / sugate / protect` diễn tập tấn công vô hại để bạn tự thấy lớp nào chặn được. | – |
 | 🖼️ | **Logo khởi động hiện trạng thái thật** (Red Magic 5G/5S, 🧪 beta). | – |
 
@@ -39,16 +40,20 @@ Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã bi�
   Android.
 * **Cổng sạc/máy tính độc khi Gỡ lỗi USB đang bật** và bạn đã bấm "Cho phép": chỉ chặn được root. Cài app, chụp màn
   hình, đọc `/sdcard` qua ADB thì không chặn. → Tắt Gỡ lỗi USB khi không dùng, sạc bằng cục sạc của mình.
+  *Từ v2.9: cảnh báo khi Gỡ lỗi USB đang bật và khi có máy tính mới được cho phép.*
 * **Thiết bị USB giả bàn phím (BadUSB), lỗi trong nhân, driver hay KernelPatch**: chỉ bản vá của hãng xử lý được.
 * **Script đã được cấp root làm việc "bình thường" của root**: đọc file dữ liệu app, xoá file, gửi dữ liệu lên
   mạng. KPM chỉ khoá các vùng trọng yếu (xem bảng dưới). → Không chạy `sudo sh` hay cấp root cho script lạ.
+  *Từ v2.9: quét script trước khi chạy bằng `rguard scan file.sh`.*
 * **Module Zygisk độc**: chèn mã vào *bên trong* app lúc app khởi động, nên **vượt cả lớp bảo vệ bộ nhớ app**.
   **Module có WebUI** thì gọi được lệnh root khi bạn mở giao diện. → Chỉ cài từ nguồn chính thức.
+  *Từ v2.9: quét module đánh dấu Zygisk, WebUI gọi lệnh root, chứng chỉ CA; `rguard check` báo module Zygisk mới.*
 * **Trojan dùng Trợ năng, lớp phủ giả, quyền đọc thông báo** (kiểu phổ biến nhất của trojan ngân hàng): không cần
   root, Root Guard không chặn. → Định kỳ kiểm tra Cài đặt › Trợ năng, quyền *Hiển thị trên app khác*, *Truy cập
-  thông báo*; tắt mọi app lạ.
+  thông báo*; tắt mọi app lạ. *Từ v2.9: `rguard check` tự báo app MỚI có các quyền này.*
 * **APK giả mạo** (APatch, Aegis, app mod tải từ nguồn lạ) và **lừa đảo xin PIN/superkey/mã**: Root Guard chỉ chặn
-  app khác giả danh UID của APatch, không kiểm tra nguồn tải APK.
+  app khác giả danh UID của APatch, không kiểm tra nguồn tải APK. *Từ v2.9: báo khi chữ ký Aegis hoặc app được
+  bảo vệ bị đổi (dấu hiệu bị thay bằng bản giả).*
 * **Mã độc đã có root chạy trước khi KPM được nạp.**
 * **Máy không có KPM** (Magisk, KernelSU): chỉ có các dòng không cần KPM ở bảng trên, tức là phát hiện chứ không chặn.
 * **Không hỗ trợ**: giả mạo trạng thái bootloader/attestation, keybox rò rỉ, vượt phần mềm quản lý máy của người khác.
@@ -63,6 +68,19 @@ Nói thẳng để bạn tự phòng. Chi tiết và các điểm yếu đã bi�
 | app thường chạy `sh` (không root) | Chỉ có quyền của app đó |
 | chạy với root rồi đọc/xoá file, gửi dữ liệu đi | ❌ Không chặn |
 | che giấu nhiều lớp, tải phần độc về sau khi cài | ⚠️ Quét tĩnh có thể bỏ sót; KPM vẫn giữ các vùng trọng yếu |
+
+### Đã vá / đã thêm theo phiên bản
+
+| Phiên bản | Lỗ hổng / điểm yếu | Kết quả |
+|---|---|---|
+| RootGuardK 0.7.3 | Cổng root mở sau khi khởi động lại (cấu hình chưa nạp) | ✅ Đã vá |
+| RootGuardK 0.8.0 · Root Guard v2.5 | PIN lưu bằng `cksum` (dễ dò) | ✅ PBKDF2-SHA256 + khoá sau 5/10 lần sai |
+| RootGuardK 0.9.x · v2.6 | PIN lộ khi bị quay màn hình | ✅ PIN + mã Aegis dùng một lần, WebUI ẩn PIN |
+| RootGuardK 0.10.0 · v2.7 | App có root đọc trộm bộ nhớ Aegis/ngân hàng | ✅ Chặn từ bên ngoài (chưa chặn Zygisk) |
+| RootGuardK 0.11.0 | Dấu vân tay thời gian (Duck "Native Root" đỏ) | ✅ Đã vá (1,54 → 1,06) |
+| Root Guard v2.7.1 | Nút ABC làm kẹt ô nhập PIN | ✅ Đã vá |
+| Root Guard v2.9 | Trojan Trợ năng/thông báo/lớp phủ, cổng USB, CA giả, Zygisk, APK giả, script `.sh` | ⚠️ **Phát hiện và cảnh báo**, chưa chặn |
+| Chưa làm | Giới hạn số lần thử superkey (#3), nhật ký chống sửa (#4), cảnh báo tức thì khi có app mới được cấp root (#2) | ❌ Đang mở |
 
 ## Ảnh demo
 
@@ -187,7 +205,8 @@ GitHub Actions dựng lại KPM và module cho mỗi PR và tag `v*`. Bản dự
 Root Guard hardens **APatch**-rooted Android. **What it does:** a kernel module (KPM) that gates `su` for Termux/adb
 shell behind a PIN or PIN + TOTP (Aegis); protects the memory of chosen apps (banking, authenticator…) even from root;
 locks boot partitions and KernelPatch files outside a maintenance window; blocks APatch manager impersonation and
-foreign kernel modules. A companion module scans modules before install, quarantines changed ones, and ships harmless
+foreign kernel modules. Since v2.9 it also warns (detection only) about new Accessibility/notification/overlay grants,
+new USB-debugging hosts, unknown CA certificates, new Zygisk modules and changed signatures of protected apps. A companion module scans modules before install, quarantines changed ones, and ships harmless
 attack drills (`rguard test …`). **What it does not do:** protect against someone holding a bootloader-unlocked device,
 anyone who knows the superkey, low-level chip flashing modes (Qualcomm EDL, MediaTek BROM, Samsung Download, Unisoc…), recovery/fastboot access (only Android file-based encryption and a strong lock-screen password protect data there), malicious USB hosts when USB debugging is on and authorized (only root is blocked),
 BadUSB/kernel bugs, root malware that runs before the KPM loads, or malicious Zygisk modules (they run inside the app, bypassing memory protection), Accessibility/overlay/notification-listener trojans, fake APKs and social engineering, root-granted scripts doing ordinary root things (reading/deleting files, uploading data); without KPM (Magisk/KernelSU) it only detects. It
