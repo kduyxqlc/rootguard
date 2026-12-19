@@ -50,7 +50,12 @@ jobs:
         run: |
           cd android
           if [ -n "$RG_KS_B64" ]; then
-            echo "$RG_KS_B64" | base64 -d > "$RUNNER_TEMP/rg.jks"
+            # dán từ điện thoại hay dính dấu cách/xuống dòng: bỏ hết khoảng trắng; in độ dài + băm ngắn để đối chiếu
+            K=$(printf '%s' "$RG_KS_B64" | tr -d ' \r\n\t')
+            echo "RG_KS_B64: dai=${#K} bam=$(printf '%s' "$K" | sha256sum | cut -c1-12)"
+            printf '%s' "$K" | base64 -d > "$RUNNER_TEMP/rg.jks" || { echo "::error::RG_KS_B64 không giải mã được (chép thiếu/thừa?)"; exit 1; }
+            P=$(printf '%s' "$RG_KS_PASS" | tr -d '\r\n'); export RG_KS_PASS="$P"
+            keytool -list -v -keystore "$RUNNER_TEMP/rg.jks" -storepass "$RG_KS_PASS" | grep -m1 'SHA256:' || { echo "::error::Sai RG_KS_PASS hoặc tệp khoá hỏng"; exit 1; }
             export RG_KS_FILE="$RUNNER_TEMP/rg.jks" RG_KEY_ALIAS=rootguard
           else
             echo "::warning::Chưa có khoá ký (RG_KS_B64) - APK ký bằng khoá debug, chỉ để thử"
