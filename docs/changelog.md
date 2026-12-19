@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.14.0**: neo nhật ký (#4): giữ đầu chuỗi băm của `guard.log` trong nhân, in ra dmesg để pstore giữ qua lần khởi
+  động lại. Chặn gỡ cờ chỉ-ghi-thêm của `guard.log` và đổi tên/xoá thư mục Root Guard sau khi máy lên.
 * **0.13.0**: sự kiện `SU_GRANT` khi uid mới vào danh sách su sau khi máy lên (bỏ qua lúc khởi động và uid của cổng
   root); có hạn mức in dmesg riêng để không bị làm cạn bằng sự kiện rác.
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
@@ -19,6 +21,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.16.0**: nhật ký chống sửa/xoá (#4): `rguard log`, `rguard log verify`; `rguard check` báo nhật ký bị sửa trong
+  lần chạy này và lần trước (nếu máy có pstore). Diễn tập `test redteam` thêm 2 mục (11 mục).
 * **v2.15.0**: báo ngay app mới được cấp root (#2), `rguard suwatch on|off`. `rguard check` báo thêm uid được cấp root
   thẳng qua supercall (không có trong danh sách của APatch).
 * **v2.14.2**: quét module đánh dấu thêm dịch vụ init `.rc`; `rguard run` từ chối script không phải shell (`.py`, `.js`…) và tệp không quét được. Lọc LSPosed bỏ thêm tên tệp (`base.apku`) và tên lớp Java; bỏ tên bị dính rác trong CSDL.
@@ -45,5 +49,4 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 ## Còn mở
 
 * [#3](https://github.com/kduyxqlc/rootguard/issues/3) Giới hạn số lần thử superkey.
-* [#4](https://github.com/kduyxqlc/rootguard/issues/4) Nhật ký chống sửa/xoá.
 * [#5](https://github.com/kduyxqlc/rootguard/issues/5) Thử trên máy khác, SukiSU-Ultra.

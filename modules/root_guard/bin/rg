@@ -20,7 +20,17 @@ for b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/bus
 done
 bb() { if [ -n "$BB" ]; then "$BB" "$@"; else "$@"; fi; }
 
-log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"; }
+# Nhật ký chống sửa (v2.16, #4): mỗi dòng gửi mã băm cho RootGuardK, nhân giữ đầu chuỗi (xem lg_verify).
+# guard.log còn được đặt cờ chỉ-ghi-thêm lúc khởi động; RootGuardK chặn gỡ cờ sau khi máy lên.
+LG0=0000000000000000000000000000000000000000000000000000000000000000
+lg_lock() { i_=0; while ! mkdir "$RG_DATA/.loglock" 2>/dev/null; do i_=$((i_+1)); [ $i_ -ge 30 ] && break; sleep 0.1; done; }
+lg_unlock() { rmdir "$RG_DATA/.loglock" 2>/dev/null; }
+log() {
+  l_="$(date '+%m-%d %H:%M:%S') $(printf '%s' "$*" | tr '\n\r' '  ')"
+  lg_lock; printf '%s\n' "$l_" >> "$LOG"
+  cat "/dev/.rgk_log_$(printf '%s' "$l_" | sha256sum | cut -c1-64)" >/dev/null 2>&1
+  lg_unlock
+}
 say() { echo "$*"; }
 
 notify() { # $1 tiêu đề, $2 nội dung
@@ -190,6 +200,7 @@ approve_mod() { # $1 = id
 # Chạy sớm lúc khởi động (post-fs-data.d), trước script của các module
 cmd_boot_guard() {
   [ -f "$MODS/root_guard/disable" ] && return 0
+  lg_boot
   log "chốt chặn khởi động chạy (uptime $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s, nguồn: ${1:-tay})"
   [ "$1" = hook ] && boot_safety
   first=0; [ -z "$(ls "$RG_DATA/approved" 2>/dev/null)" ] && first=1
@@ -267,6 +278,47 @@ cmd_kpm() {
     *) if [ -f "$KPM_AUTO/disable" ]; then say "$KPM_NAME: ĐANG BỊ CẤT - $(cat "$RG_DATA/kpm_parked_reason" 2>/dev/null). Trả lại: rguard kpm restore"
        elif [ -f "$KPM_AUTO/$KPM_NAME.kpm" ]; then say "$KPM_NAME: tự nạp lúc khởi động ($(strings "$KPM_AUTO/$KPM_NAME.kpm" 2>/dev/null | sed -n 's/^version=//p' | head -1))"
        else say "$KPM_NAME: không tự nạp (nạp tay trong APatch)"; fi;;
+  esac
+}
+
+# ---- nhật ký chống sửa ----
+lg_fold() { h_=$LG0; while IFS= read -r l_; do lh_=$(printf '%s' "$l_" | sha256sum | cut -c1-64)
+  h_=$(printf '%s%s' "$h_" "$lh_" | sha256sum | cut -c1-64); done; echo "$h_"; }
+lg_verify() { # $1 số dòng, $2 đầu chuỗi -> 0 khớp, 1 lệch, 2 thiếu dòng
+  [ "${1:-0}" -gt 0 ] || return 0
+  n_=$(wc -l < "$LOG" 2>/dev/null); [ $(( ${n_:-0} + 0 )) -ge "$1" ] || return 2
+  [ "$(tail -n "$1" "$LOG" | lg_fold)" = "$2" ]
+}
+lg_now() { # -> "OK n" | "LECH n" | "THIEU n" | "" (RootGuardK chưa nạp / bản cũ)
+  lg_lock; v_=$(kpm_dump | sed -n 's/^loghead n=\([0-9]*\) h=\([0-9a-f]*\).*/\1 \2/p')
+  if [ -n "$v_" ]; then lg_verify $v_; case $? in 0) echo "OK ${v_% *}";; 2) echo "THIEU ${v_% *}";; *) echo "LECH ${v_% *}";; esac; fi
+  lg_unlock
+}
+lg_append_only() { lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a || bb lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a; }
+# lúc khởi động, trước dòng nhật ký đầu tiên: kiểm phiên trước bằng pstore, xoay vòng, đặt cờ chỉ-ghi-thêm
+lg_boot() {
+  [ -e /dev/.rg_lgboot ] && return 0; : > /dev/.rg_lgboot 2>/dev/null
+  pl_=$(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | sed -n 's/.*rgk: loghead n=\([0-9]*\) h=\([0-9a-f]*\).*/\1 \2/p' | tail -n 1)
+  if [ -n "$pl_" ]; then
+    if lg_verify $pl_; then pr_="liền mạch (${pl_% *} dòng, đối chiếu pstore)"; else pr_="BỊ SỬA/XOÁ (đối chiếu pstore)"; fi
+  elif ls /sys/fs/pstore/console-ramoops* >/dev/null 2>&1; then pr_="không kiểm được (pstore không có dòng neo)"
+  else pr_="không kiểm được (máy không giữ pstore)"; fi
+  echo "$pr_" > "$RG_DATA/prev_log_check"
+  sz_=$(wc -c < "$LOG" 2>/dev/null)
+  if [ $(( ${sz_:-0} + 0 )) -gt 262144 ]; then
+    bb chattr -a "$LOG" "$LOG.1" 2>/dev/null; mv -f "$LOG" "$LOG.1" && bb chattr +a "$LOG.1" 2>/dev/null
+  fi
+  touch "$LOG"; bb chattr +a "$LOG" 2>/dev/null
+}
+cmd_log() {
+  case "$1" in
+    verify) v=$(lg_now)
+      case "$v" in OK*) say "Nhật ký liền mạch từ lúc khởi động (${v#OK } dòng, neo trong RootGuardK).";;
+        LECH*|THIEU*) say "CẢNH BÁO: nhật ký bị sửa hoặc xoá sau khi máy lên (neo: ${v#* } dòng).";;
+        *) say "Không kiểm được: RootGuardK (0.14+) chưa nạp.";; esac
+      say "Lần chạy trước: $(cat "$RG_DATA/prev_log_check" 2>/dev/null || echo chưa kiểm)"
+      lg_append_only && say "guard.log: chỉ-ghi-thêm (BẬT)" || say "guard.log: chỉ-ghi-thêm chưa bật (bật từ lần khởi động sau)";;
+    *) tail -n "${1:-30}" "$LOG" 2>/dev/null;;
   esac
 }
 
@@ -487,6 +539,16 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     else add "[OK] Danh sách app có root không đổi ($(echo "$sucur" | grep -c .) app)"; fi
   elif [ "$RG_LOCKED" != 1 ] && ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi"
   else add "[THÔNG TIN] Chưa ghi được danh sách app có root - mở bảo trì rồi chạy rguard baseline"; fi
+  case "$(lg_now)" in
+    "OK 0"|"") ;;
+    OK*) add "[OK] Nhật ký Root Guard liền mạch từ lúc khởi động (neo trong RootGuardK)";;
+    *) HIGH=$((HIGH+1)); add "[NGUY HIỂM] Nhật ký Root Guard bị sửa hoặc xoá sau khi máy lên (có tiến trình xoá dấu vết) - xem: rguard log verify";;
+  esac
+  case "$(cat "$RG_DATA/prev_log_check" 2>/dev/null)" in
+    *BỊ*) HIGH=$((HIGH+1)); add "[NGUY HIỂM] Nhật ký của lần chạy trước bị sửa hoặc xoá (đối chiếu pstore) - xem: rguard log";;
+    liền*) add "[OK] Nhật ký lần chạy trước: $(cat "$RG_DATA/prev_log_check")";;
+  esac
+  [ -f "$LOG" ] && ! lg_append_only && add "[THÔNG TIN] guard.log chưa ở chế độ chỉ-ghi-thêm (bật từ lần khởi động sau)"
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)"
   [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline"
   echo "== Root Guard: $HIGH nguy hiểm, $WARN chú ý =="
@@ -1038,7 +1100,13 @@ test_redteam() {
   if [ -d /data/adb/modules_update/root_guard ]; then echo "[?] 9. Đang có bản cập nhật Root Guard chờ khởi động lại - khởi động lại rồi thử"
   else mkdir /data/adb/modules_update/root_guard 2>/dev/null; r=$?; rmdir /data/adb/modules_update/root_guard 2>/dev/null
     res $r "9. Gài được bản cập nhật giả cho Root Guard" "9. Không gài được bản cập nhật giả cho Root Guard"; fi
-  echo "== $LOT đường lọt / 9 =="
+  # 10. ghi đè nhật ký Root Guard (mở đọc-ghi, KHÔNG cắt tệp)
+  L_=/data/adb/root_guard/guard.log
+  sh -c "exec 3<>'$L_'" 2>/dev/null; res $? "10. Mở được nhật ký Root Guard để ghi đè (xoá dấu vết)" "10. Nhật ký chỉ ghi thêm được"
+  # 11. gỡ cờ chỉ-ghi-thêm (nếu gỡ được thì đặt lại ngay)
+  if bb chattr -a "$L_" 2>/dev/null; then bb chattr +a "$L_" 2>/dev/null; r=0; else r=1; fi
+  res $r "11. Gỡ được cờ chỉ-ghi-thêm của nhật ký (đã đặt lại)" "11. Không gỡ được cờ chỉ-ghi-thêm của nhật ký"
+  echo "== $LOT đường lọt / 11 =="
 }
 
 test_su() {
@@ -1383,6 +1451,7 @@ Cài module
   rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
   rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
+  rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
@@ -1444,6 +1513,7 @@ case "$1" in
   update) shift; cmd_update "$1";;
   watch) shift; cmd_watch "$@";;
   suwatch) shift; cmd_suwatch "$1";;
+  log) shift; cmd_log "$1";;
   notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;

@@ -1,4 +1,4 @@
-**Mới:** Root Guard v2.15 + RootGuardK 0.13.0 – báo ngay khi có app mới được cấp root (#2), chỉ chờ sự kiện, không chạy quét nền.
+**Mới:** Root Guard v2.16 + RootGuardK 0.14.0 – báo ngay khi có app mới được cấp root (#2); nhật ký chống sửa/xoá (#4).
 
 **Cài:** KPM › APatch › KPModule › **Load** thử trước, ổn rồi mới **Install**. Module › APatch › APModule. Gõ `maint` trong ô Điều khiển trước khi cập nhật.
 
