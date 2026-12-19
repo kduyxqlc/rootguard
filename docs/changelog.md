@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.15.0**: app Root Guard (uid trong dòng `app=`) gửi được PIN mở/đóng cổng; kết quả trả về bằng mã lỗi.
 * **0.14.0**: neo nhật ký (#4): giữ đầu chuỗi băm của `guard.log` trong nhân, in ra dmesg để pstore giữ qua lần khởi
   động lại. Chặn gỡ cờ chỉ-ghi-thêm của `guard.log` và đổi tên/xoá thư mục Root Guard sau khi máy lên.
 * **0.13.0**: sự kiện `SU_GRANT` khi uid mới vào danh sách su sau khi máy lên (bỏ qua lúc khởi động và uid của cổng
@@ -21,10 +22,13 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.2.0** (beta): giao diện mới theo logo, thanh điều hướng dưới (Trang chủ, Terminal, Module, Nhật ký), mở cổng
+  bằng PIN trong app, terminal có hàng lệnh nhanh và phím phụ 2 dòng, dấu nhắc sát hàng phím.
 * **0.1.0** (beta): trạng thái, thông báo, duyệt module, terminal thay Termux; root chỉ qua cổng root. Xem [app](app.md).
 
 ## Root Guard (module)
 
+* **v2.18.0**: `rguard app link` ghi `app=<uid>` vào cổng root; trạng thái cổng, nhật ký, sự kiện KPM gửi sang app.
 * **v2.17.0**: hỗ trợ app Root Guard: `rguard app [link|sync]`, gửi trạng thái và thông báo qua app.
 * **v2.16.0**: nhật ký chống sửa/xoá (#4): `rguard log`, `rguard log verify`; `rguard check` báo nhật ký bị sửa trong
   lần chạy này và lần trước (nếu máy có pstore). Diễn tập `test redteam` thêm 2 mục (11 mục).

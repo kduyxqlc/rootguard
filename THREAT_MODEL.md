@@ -141,7 +141,8 @@ và người đóng góp biết nên tập trung vào đâu.
 23. **App Root Guard** *(beta, từ v2.17)*: có root thì app là một đường vào root như Termux. `rguard app link` đưa app
     vào cổng root (chỉ có root khi mở cổng). Bộ nhận thông báo đòi quyền mà app thường không có, nên app khác không
     giả được thông báo; trạng thái được root chép vào thư mục riêng của app (app khác không đọc được). APK ký bằng khoá
-    riêng của dự án, kèm mã kiểm tra và attestation như KPM.
+    riêng của dự án, kèm mã kiểm tra và attestation như KPM. *Từ RootGuardK 0.15:* app gửi PIN mở cổng thẳng cho
+    nhân (chỉ uid trong dòng `app=`, vẫn giới hạn sai 5/10 lần); bản beta chưa chặn chụp màn hình lúc nhập PIN.
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.

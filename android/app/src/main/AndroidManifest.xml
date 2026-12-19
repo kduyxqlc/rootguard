@@ -4,7 +4,7 @@
     <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
     <application
         android:label="Root Guard"
-        android:icon="@drawable/ic_shield"
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity"

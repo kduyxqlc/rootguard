@@ -7,19 +7,27 @@ Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.c
 
 ## Cài lần đầu
 
-1. Cài module Root Guard **v2.17** trở lên và APK.
+1. Cài module Root Guard **v2.18** trở lên, nạp RootGuardK **0.15** trở lên, cài APK.
 2. APatch › Siêu người dùng › bật **Root Guard**.
-3. Mở bảo trì (Control: `maint`), mở cổng root, vào tab **Terminal** của app, gõ `rguard app link`, rồi `seal` + `dong`.
-   App được thêm vào cổng root: **chỉ có root khi bạn mở cổng**, như Termux.
+3. Mở bảo trì (Control: `maint`), mở cổng root (lần cuối bằng WebUI), vào tab **Terminal** của app, gõ
+   `rguard app link`, rồi `seal` + `dong`. App vào cổng root: **chỉ có root khi bạn mở cổng**, như Termux.
+4. Từ giờ mở cổng ngay trong app: **Trang chủ › Mở bằng PIN**.
 
-## Ba tab
+## Bốn tab (thanh dưới)
 
-* **Trạng thái**: kết quả `rguard check` mới nhất, phiên bản, cổng root đang mở/đóng. Nút nhanh: kiểm tra, nhật ký KPM,
-  kiểm nhật ký, diễn tập, báo app có root, đóng cổng. Mỗi nút gõ lệnh vào terminal.
-* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0), hàng phím ESC/TAB/CTRL/ALT/mũi tên.
-  Cổng mở thì vào thẳng shell root (có sẵn lệnh `rguard`); cổng đóng thì vào shell thường và báo lý do. Mở cổng xong
-  bấm **Phiên root mới**. Chụm/xoè hai ngón để đổi cỡ chữ.
+* **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
+  danh sách cần chú ý, báo cáo đầy đủ. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
+* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Dấu nhắc nằm sát hàng phím. Hàng lệnh
+  nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
+  cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ.
 * **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
+* **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
+
+## Mở cổng bằng PIN trong app
+
+App gửi PIN tới RootGuardK như WebUI; nhân chỉ nhận từ đúng uid của app đã `link` (dòng `app=` trong cấu hình cổng)
+và vẫn giới hạn 5/10 lần sai. Kết quả trả về bằng mã lỗi, app không đọc được dmesg hay tệp cấu hình cổng. Bản beta
+**chưa chặn chụp/quay màn hình** để tiện góp ý giao diện.
 
 ## Thông báo
 

@@ -127,6 +127,8 @@ static unsigned char sg_salt[16], sg_hash[32];
 #define SG_SET() (sg_pin || sg_v2 || sg_has_totp)
 static int64_t sg_next_try;
 static uint32_t sg_pin;
+/* uid của app Root Guard (dòng app= trong sugate): được gửi PIN mở cổng, nhận kết quả qua mã lỗi */
+static uint32_t sg_app_uid;
 static int sg_open_left(void);
 static void sg_load(void);
 static void prot_parts_setup(void);
@@ -355,11 +357,11 @@ static void dump_events(const char* tag) {
     for (int i = 0; i < pa_n && pos < 110; i++) pos += sprintf(pl + pos, i ? ",%u" : "%u", pa_app[i]);
     printk("rgk-dump%s protect n=%d apps=%s\n", tag, pa_n, pa_n ? pl : "-");
   }
-  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d cho=%d\n", tag,
+  printk("rgk-dump%s sugate hooked=%d loaded=%d err=%d uids=%d pin=%s totp=%d mode=%s open_left=%d sai=%d khoa_cung=%d pin_ok=%d cho=%d app=%u\n", tag,
          sg_hooked, sg_loaded, sg_lerr, sg_n, sg_v2 ? "pbkdf2" : (sg_pin ? "cksum" : "0"), sg_has_totp,
          sg_mode == 2 ? "pin+totp" : sg_mode == 1 ? "totp" : "pin", sg_open_left(), sg_total_fail, sg_hard,
          (sg_pin_ok_until && ktime_sec_fn && sg_pin_ok_until > ktime_sec_fn()) ? (int)(sg_pin_ok_until - ktime_sec_fn()) : 0,
-         (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0);
+         (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0, sg_app_uid);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
          "MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u SU_GRANT=%u\n",
@@ -444,18 +446,29 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
     if (!lock_active() || !file_off_ok) record(EV_BLKWRITE, current_uid(), 1, p);
     return;
   }
-  if (p[1] == 'd' && starts(p, "/dev/.rgk_su_") && current_uid() == 0) {
-    /* kênh mở cổng cho tiến trình root (WebUI của Root Guard): /dev/.rgk_su_<hex của "bí mật [phút]"> */
+  if (p[1] == 'd' && starts(p, "/dev/.rgk_su_") &&
+      (current_uid() == 0 || (sg_app_uid && current_uid() == sg_app_uid))) {
+    /* kênh mở cổng cho tiến trình root (WebUI) và app Root Guard: /dev/.rgk_su_<hex của "bí mật [phút]"> */
+    int is_app = current_uid() != 0;
     char arg[160];
     const char* q = p + 13;
     int n = rg_unhex(&q, (unsigned char*)arg, sizeof(arg) - 1);
     arg[n] = 0;
     char m[96];
     if (!sg_loaded) sg_load();
-    sg_unlock(arg, m, sizeof(m));
+    int rc = sg_unlock(arg, m, sizeof(m));
     for (int i = 0; i < n; i++) {
       arg[i] = 0;
       asm volatile("" ::: "memory");
+    }
+    if (is_app) {
+      /* app không đọc được dmesg: trả kết quả bằng mã lỗi của lệnh open */
+      int64_t now = ktime_sec_fn ? ktime_sec_fn() : 0;
+      long e = rc == 0 ? -17 /* EEXIST: đã mở */ : !SG_SET() ? -19 /* ENODEV: chưa cài */
+               : sg_hard ? -1 /* EPERM: khoá tới khi khởi động lại */
+               : (sg_lock_until && now < sg_lock_until) ? -16 /* EBUSY: đang khoá tạm */ : -13 /* EACCES: sai */;
+      args->skip_origin = 1;
+      args->ret = (uint64_t)e;
     }
     return;
   }
@@ -490,7 +503,8 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
     }
     return;
   }
-  if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgclose") && current_uid() == 0) {
+  if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgclose") &&
+      (current_uid() == 0 || (sg_app_uid && current_uid() == sg_app_uid))) {
     sg_pin_ok_until = 0;
     sg_until = 0;
     sg_apply();
@@ -936,6 +950,7 @@ static void sg_load(void) {
   sg_v2 = 0;
   sg_has_totp = 0;
   sg_mode = -1;
+  sg_app_uid = 0;
   pa_n = 0;
   for (const char* p = buf; *p;) {
     if (starts(p, "protect=")) {
@@ -949,6 +964,10 @@ static void sg_load(void) {
       p += 5;
       sg_totp_len = rg_unhex(&p, sg_totp_key, 32);
       sg_has_totp = sg_totp_len >= 10;
+    } else if (starts(p, "app=")) {
+      p += 4;
+      uint32_t au = parse_u32(&p);
+      if (au >= 10000) sg_app_uid = au;
     } else if (starts(p, "mode=")) {
       p += 5;
       sg_mode = starts(p, "pin+totp") ? 2 : starts(p, "totp") ? 1 : starts(p, "pin") ? 0 : -1;

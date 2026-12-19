@@ -1022,6 +1022,18 @@ app_sync() {
   for id in $(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.'); do
     printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id" 2>/dev/null)"; done > "$o_/pending.txt"
   kd_=$(kpm_dump)
+  # máy đọc: trạng thái cổng cho màn nhập PIN của app
+  sl_=$(echo "$kd_" | grep '^sugate ')
+  gv_() { echo "$sl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
+  { if [ -z "$sl_" ] || [ "$(gv_ uids)" = 0 ]; then echo "state=off"; elif [ "$(gv_ open_left)" -gt 0 ] 2>/dev/null; then echo "state=open"; else echo "state=closed"; fi
+    echo "left=$(gv_ open_left)"; echo "mode=$(gv_ mode)"; echo "wait=$(gv_ cho)"; echo "hard=$(gv_ khoa_cung)"
+    [ "$(gv_ app)" = "$u_" ] && echo "linked=1" || echo "linked=0"
+    echo "kpm=$(echo "$kd_" | sed -n 's/^begin RootGuardK //p')"
+    echo "maint=$(echo "$kd_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
+    echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
+  } > "$o_/gate.txt"
+  tail -n 300 "$LOG" > "$o_/log.txt" 2>/dev/null
+  echo "$kd_" | grep -v '^begin\|^end' > "$o_/kpm.txt"
   { echo "Root Guard $(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
     v_=$(echo "$kd_" | sed -n 's/^begin RootGuardK /RootGuardK /p'); echo "${v_:-RootGuardK: chưa nạp}"
     sg_=$(echo "$kd_" | sed -n 's/^sugate .* uids=\([0-9]*\) .* open_left=\([0-9]*\) .*/\1 \2/p')
@@ -1038,12 +1050,13 @@ cmd_app() {
     link)
       [ -d "$d_" ] || { say "Chưa cài app Root Guard ($APP_PKG)."; return 1; }
       u_=$(stat -c %u "$d_")
-      if [ -f "$SGF" ] && ! sg_has_uid "$u_"; then
-        nu_=$(sed -n 's/^uids=//p' "$SGF"); nf_=$(grep -v '^uids=' "$SGF"; echo "uids=${nu_:+$nu_,}$u_")
+      if [ -f "$SGF" ] && { ! sg_has_uid "$u_" || ! grep -qx "app=$u_" "$SGF"; }; then
+        nu_=$(sed -n 's/^uids=//p' "$SGF"); sg_has_uid "$u_" || nu_="${nu_:+$nu_,}$u_"
+        nf_=$(grep -v '^uids=\|^app=' "$SGF"; echo "uids=$nu_"; echo "app=$u_")
         if ! ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then
           say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Control: maint), rồi chạy lại."; return 1; fi
         cat /dev/.rgk_sgreload >/dev/null 2>&1
-        say "Đã thêm app Root Guard (uid $u_) vào cổng root: app chỉ có root khi bạn mở cổng."
+        say "Đã thêm app Root Guard (uid $u_) vào cổng root: app chỉ có root khi bạn mở cổng, và mở cổng được bằng PIN ngay trong app (RootGuardK 0.15+)."
       elif [ -f "$SGF" ]; then say "App Root Guard (uid $u_) đã nằm trong cổng root."
       else say "CHÚ Ý: chưa bật cổng root - app sẽ có root mọi lúc nếu bạn cấp. Nên bật: rguard sugate setup"; fi
       su_allowed | grep -qx "$APP_PKG" || say "Cấp root cho app: APatch > Siêu người dùng > bật Root Guard."

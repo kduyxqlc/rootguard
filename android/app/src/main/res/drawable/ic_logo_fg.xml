@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Root Guard (assets/logo.svg) cho icon thích ứng: thu nhỏ vào vùng an toàn 66/108 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.66" android:scaleY="0.66" android:pivotX="256" android:pivotY="256">
+        <path android:pathData="M256,34 L438,100 V246 C438,362 356,438 256,480 C156,438 74,362 74,246 V100 Z"
+            android:strokeWidth="16" android:strokeLineJoin="round">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="34" android:endX="0" android:endY="480"
+                    android:startColor="#FF23272E" android:endColor="#FF0E1013"/>
+            </aapt:attr>
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="34" android:endX="0" android:endY="480"
+                    android:startColor="#FFFF4A3D" android:endColor="#FFC81E1E"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M256,70 L404,124 V246 C404,344 338,408 256,444 C174,408 108,344 108,246 V124 Z"
+            android:strokeColor="#FF3A3F48" android:strokeWidth="3"/>
+        <path android:pathData="M206,200 a50,50 0 1,0 100,0 a50,50 0 1,0 -100,0 Z M240,232 L272,232 L284,304 L228,304 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="150" android:endX="0" android:endY="304"
+                    android:startColor="#FFFF4A3D" android:endColor="#FFC81E1E"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M256,300 V386 M240,300 C236,330 206,336 184,364 M272,300 C276,330 306,336 328,364 M214,336 C200,334 186,330 168,318 M298,336 C312,334 326,330 344,318"
+            android:strokeColor="#FFE0302A" android:strokeWidth="10" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+        <path android:fillColor="#FF0E1013" android:strokeColor="#FFE0302A" android:strokeWidth="6"
+            android:pathData="M246,394 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z M168,371 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z M324,371 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z M153,313 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z M343,313 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z"/>
+    </group>
+</vector>
