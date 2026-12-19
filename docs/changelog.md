@@ -26,7 +26,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   màn hình (mặc định tắt).
 * **v2.12**: `rguard run file.sh` quét rồi mới chạy script, dừng lại hỏi khi có dấu hiệu nguy hiểm.
 * **v2.11**: APatch tự nhắc khi có bản Root Guard mới (`updateJson`), tắt được bằng `rguard update off`.
-   `baseline`, `approve`, `strict` báo cần `maint` khi KPM đang khoá; `rguard test kpm` thêm phép thử 9.
+  `baseline`, `approve`, `strict` báo cần `maint` khi KPM đang khoá; `rguard test kpm` thêm phép thử 9.
 * **v2.10**: cảnh báo Gỡ lỗi không dây và Shizuku chạy bằng root; `rguard baseline` bắt xác nhận khi đang có cảnh báo
   (chống ghi mốc nhầm), cập nhật module không tự ghi mốc lại; nhắc nhập PIN trong WebUI thay vì Termux. CI thêm chứng
   thực nguồn gốc cho file phát hành.
