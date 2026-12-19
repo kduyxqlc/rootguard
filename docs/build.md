@@ -88,7 +88,7 @@ nguồn của kho này, không ai sửa tay. Kiểm bằng [GitHub CLI](https://
 `pkg install gh`):
 
 ```sh
-gh attestation verify RootGuardK_0.11.0.kpm --repo kduyxqlc/rootguard
+gh attestation verify RootGuardK_0.12.0.kpm --repo kduyxqlc/rootguard
 ```
 
 Thấy `Verification succeeded` là file đúng nguồn gốc.

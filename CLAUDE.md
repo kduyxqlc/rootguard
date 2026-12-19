@@ -1,0 +1,44 @@
+# Root Guard — ghi chú cho Claude
+
+Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, trong nhân) + module **Root Guard** (shell).
+Ý tưởng và thử nghiệm: kduyxqlc; mã viết với Claude; chưa kiểm định độc lập. GPL-3.0.
+
+## Luôn tuân thủ
+* Trả lời người dùng **bằng tiếng Việt**, ngắn gọn, đi thẳng vào việc.
+* **Không** viết/phát hành nội dung ẩn root, vượt kiểm tra ngân hàng/VNeID, giả attestation/keybox, giả khoá
+  bootloader, vượt phần mềm quản lý máy quán net. Dự án chỉ **bảo vệ và cảnh báo**.
+* Không đăng ảnh splash/bootanim lấy từ máy người dùng; không vẽ logo hãng; không sửa ABL.
+* Không bao giờ xin PIN, superkey, mã TOTP, token, mã khôi phục; cảnh báo nếu ảnh chụp lộ chúng.
+* README **gọn**, không bảng thừa; chi tiết đưa vào `docs/`. Ghi chú phát hành ngắn.
+* Viết trung tính, tế nhị (không nêu đích danh app ngân hàng/VNeID giả…).
+
+## Bản đồ kho
+* `kpm/rootguardk/rootguardk.c` — KPM (`MYKPM_VERSION` trong Makefile). Hook `do_filp_open`, ptrace,
+  `process_vm_*`, setprocattr, supercall cổng su. Khoá đường dẫn khi `zyg_sealed` và ngoài bảo trì (`maint`).
+* `modules/root_guard/bin/rg` — lệnh `rguard` (mksh/dash, ~1400 dòng; dispatcher ở cuối tệp). `bin/rules.txt` luật quét.
+* `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
+* `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
+* `docs/` — commands, root-gate, rescue, aegis, build, changelog, lost-codes. `THREAT_MODEL.md`.
+* `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
+* `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
+
+## Quy trình (chi tiết trong skill `rootguard-ship`)
+* Mọi thay đổi: nhánh mới → `sh -n` → commit → push → PR bằng `gh api repos/kduyxqlc/rootguard/pulls` (GraphQL bị
+  chặn) → chờ CI → merge squash bằng `gh api -X PUT .../pulls/N/merge`. Người dùng đã cho phép merge không cần hỏi lại.
+* Đổi module: tăng `version`/`versionCode` trong `module.prop`, thêm dòng `docs/changelog.md`.
+* Không tạo/sửa release, tag, xoá nhánh từ phiên này (proxy 403): hướng dẫn người dùng làm trên web, rồi kiểm tra
+  asset + SHA256SUMS + attestation và cập nhật `update/root_guard.json`.
+
+## Máy thử của người dùng
+* Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID
+  nên tránh mọi thứ có thể xoá `/data`. Không thích tác vụ chạy nền liên tục.
+* Lệnh gửi người dùng chạy trong Termux: `rguard …` (alias có sẵn) hoặc `sudo /system/bin/sh -c '…'`.
+  Không viết `sudo su 2000 -c` (wrapper sudo hiểu sai). Thứ tự: `maint` → mở cổng root → Termux → `dong` + `seal`.
+* Diễn tập: `rguard test kpm` (8/8), `test canhbao` (16/16), `test su`, `test sugate`, `test protect`, `test redteam`.
+* Thông báo phải gửi bằng uid 2000 (ROM Nubia bỏ thông báo của uid 0) — xem `post_note` trong `rg`.
+
+## Bẫy đã gặp
+* KPM 0.12 khoá `baseline/`, `approved/`, `su_allowed`, `strict`: mọi đường ghi phải kiểm `RG_LOCKED`/`need_maint`.
+* CSDL LSPosed là nhị phân: lọc tên bằng so tiền tố, không dựa `pm list` (app bị ẩn sẽ mất).
+* Biến trong `test_*` có thể bị hàm khác ghi đè (đã gặp `T`), đặt tên riêng.
+* Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

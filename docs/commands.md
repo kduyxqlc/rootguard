@@ -53,7 +53,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Cổng root và bảo vệ bộ nhớ (cần `maint`)
 
-* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN.
+* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate totp`: bật mã dùng một lần (Aegis).
+  `rguard sugate off`: tắt cổng.
   `rguard sugate mode pin|totp|pin+totp` *(v2.6)*: đổi chế độ.
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
@@ -64,7 +65,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard test sugate` *(v2.6)*: 8 đòn tấn công vào cổng root.
 * `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.
 * `rguard test redteam`: đóng vai kẻ tấn công đã có root (module độc, app được cấp su) thử vượt Root Guard.
-* `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 có 16 mục.
+* `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 khoảng 16 mục (tuỳ máy có mục để thử).
+* `rguard test boot` rồi `rguard test boot-result`: diễn tập qua một lần khởi động thật. `rguard test clean`: dọn mẫu thử.
 
 ## Thông báo
 
@@ -84,6 +86,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 * `rguard splash tao` *(v2.8, beta)*: tạo nền từ splash gốc của máy và bật.
 * `rguard splash restore`: trả logo gốc và tắt tự cập nhật. `rguard splash off|on`: tắt/bật.
+* `rguard splash`: vẽ lại ngay. `rguard splash show`: xem trước. `rguard splash why`: kết quả kiểm tra đã tạo ra logo.
+* `rguard bl`: trạng thái đồng bộ độ sáng hoạt ảnh tắt máy/khởi động. `rguard bl off|on`: tắt/bật.
 * Không vẽ lại logo khi đang mở bảo trì *(v2.10)*.
 
 ## KPM trong Termux

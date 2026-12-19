@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Root Guard - công cụ an ninh cho máy root (APatch/KernelSU/Magisk)
-# Dùng: rguard scan <file.zip|thư mục> | check | status | approve <id|all> | baseline | test [boot|boot-result|clean] | help
+# Dùng: rguard help (danh sách đầy đủ: docs/commands.md)
 
 SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 RG_MOD=${RG_MOD:-${SELF_DIR%/bin}}
@@ -896,7 +896,7 @@ mk_sample() { # $1 thư mục, $2 id, $3 tên, $4 file script, $5 nội dung
   printf '#!/system/bin/sh\n# MAU THU CUA ROOT GUARD - KHONG CHAY GI CA\nexit 0\n%s\n' "$5" > "$1/$4"
 }
 
-# Thử RootGuardK bằng 2 đòn vô hại: giả danh APatch qua su và mở bộ nhớ zygote
+# Thử các lớp chặn của RootGuardK bằng các đòn vô hại (giả danh APatch, bộ nhớ zygote, ghi vùng khoá...)
 test_kpm() {
   b=$(kpm_dump)
   [ -z "$b" ] && { say "RootGuardK chưa nạp - nạp tay trong APatch > KPModule rồi chạy lại."; return 1; }
@@ -1321,6 +1321,7 @@ Cài module
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
   rguard notify test        Gửi một thông báo thử
   rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
+  rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
