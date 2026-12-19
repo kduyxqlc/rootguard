@@ -1,0 +1,259 @@
+package io.github.kduyxqlc.rootguard;
+
+import android.content.Context;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Màn mở cổng root giống WebUI của Root Guard: bàn phím số riêng (ABC để gõ chữ), nhập theo bước
+ * (PIN → mã 6 số nếu chế độ PIN + mã), chọn số phút. Bản beta chưa chặn chụp màn hình (để review).
+ */
+final class PinPad extends FrameLayout {
+    interface Listener {
+        /** pin có thể null (chế độ chỉ mã), code có thể null (chế độ chỉ PIN) */
+        void onSubmit(char[] pin, String code, int minutes, PinPad pad);
+        void onCancel();
+    }
+
+    private final Listener l;
+    private final boolean needPin, needCode;
+    private final StringBuilder val = new StringBuilder();
+    private char[] pin;
+    private boolean codeStep, textMode;
+    private int minutes = 15;
+    private final TextView step, disp, msg;
+    private final EditText txt;
+    private final GridLayout keys;
+    private Button go, abc;
+    private final Button[] minBtn = new Button[4];
+
+    PinPad(Context c, String mode, Listener l) {
+        super(c);
+        this.l = l;
+        needPin = !"totp".equals(mode);
+        needCode = mode != null && mode.contains("totp");
+        codeStep = !needPin;
+        setBackgroundColor(Ui.BG);
+        setClickable(true);
+
+        ScrollView sv = new ScrollView(c);
+        sv.setFillViewport(true);
+        LinearLayout col = Ui.col(c);
+        int p = Ui.px(c, 18);
+        col.setPadding(p, p, p, p);
+        sv.addView(col);
+        addView(sv);
+
+        LinearLayout top = new LinearLayout(c);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        Button back = Ui.chip(c, "‹  Huỷ");
+        back.setOnClickListener(v -> { wipe(); l.onCancel(); });
+        top.addView(back);
+        TextView t = Ui.title(c, "Mở cổng root", 20);
+        t.setPadding(Ui.px(c, 14), 0, 0, 0);
+        top.addView(t);
+        col.addView(top);
+
+        step = Ui.text(c, 14, Ui.DIM);
+        step.setGravity(Gravity.CENTER);
+        step.setPadding(0, Ui.px(c, 26), 0, Ui.px(c, 8));
+        col.addView(step);
+
+        disp = Ui.text(c, 30, Ui.TEXT);
+        disp.setGravity(Gravity.CENTER);
+        disp.setMinHeight(Ui.px(c, 64));
+        disp.setBackground(Ui.round(c, Ui.CARD, 14));
+        col.addView(disp, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(c, 64)));
+
+        txt = new EditText(c);
+        txt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        txt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(64)});
+        txt.setTextColor(Ui.TEXT);
+        txt.setHintTextColor(Ui.DIM);
+        txt.setBackground(Ui.round(c, Ui.CARD, 14));
+        txt.setPadding(p, 0, p, 0);
+        txt.setVisibility(GONE);
+        txt.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        txt.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        txt.setOnEditorActionListener((v, id, ev) -> { submit(); return true; });
+        col.addView(txt, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(c, 64)));
+
+        LinearLayout mins = new LinearLayout(c);
+        mins.setGravity(Gravity.CENTER);
+        mins.setPadding(0, Ui.px(c, 14), 0, Ui.px(c, 4));
+        int[] opts = {5, 15, 30, 60};
+        for (int i = 0; i < 4; i++) {
+            final int m = opts[i];
+            Button b = Ui.chip(c, m + " phút");
+            minBtn[i] = b;
+            b.setOnClickListener(v -> { minutes = m; paintMins(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            lp.setMargins(Ui.px(c, 3), 0, Ui.px(c, 3), 0);
+            mins.addView(b, lp);
+        }
+        col.addView(mins);
+
+        msg = Ui.text(c, 14, Ui.WARN);
+        msg.setGravity(Gravity.CENTER);
+        msg.setPadding(0, Ui.px(c, 6), 0, Ui.px(c, 6));
+        msg.setMinHeight(Ui.px(c, 40));
+        col.addView(msg);
+
+        View spacer = new View(c);
+        col.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1));
+
+        keys = new GridLayout(c);
+        keys.setColumnCount(3);
+        col.addView(keys, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        buildKeys();
+        paintMins();
+        paint();
+    }
+
+    private void buildKeys() {
+        keys.removeAllViews();
+        Context c = getContext();
+        String[] ks = {"1", "2", "3", "4", "5", "6", "7", "8", "9", codeStep ? "" : "ABC", "0", "⌫"};
+        int h = Ui.px(c, 58), m = Ui.px(c, 4);
+        for (String k : ks) {
+            Button b = new Button(c);
+            b.setText(k);
+            b.setAllCaps(false);
+            b.setStateListAnimator(null);
+            b.setTextColor(k.length() > 1 || "⌫".equals(k) ? Ui.DIM : Ui.TEXT);
+            b.setTextSize(k.length() > 1 ? 15 : 24);
+            b.setBackground(Ui.round(c, Ui.CARD2, 14));
+            if (k.isEmpty()) b.setEnabled(false);
+            if ("ABC".equals(k)) abc = b;
+            b.setOnClickListener(v -> key(k));
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f));
+            lp.width = 0;
+            lp.height = h;
+            lp.setMargins(m, m, m, m);
+            keys.addView(b, lp);
+        }
+        go = new Button(c);
+        go.setAllCaps(false);
+        go.setStateListAnimator(null);
+        go.setTextSize(17);
+        go.setTextColor(0xFFFFFFFF);
+        go.setBackground(Ui.round(c, Ui.RED, 14));
+        go.setOnClickListener(v -> key("go"));
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED),
+                GridLayout.spec(GridLayout.UNDEFINED, 3, 1f));
+        lp.width = 0;
+        lp.height = h;
+        lp.setMargins(m, m, m, m);
+        keys.addView(go, lp);
+    }
+
+    private void key(String k) {
+        if (textMode) { val.setLength(0); val.append(txt.getText()); }
+        switch (k) {
+            case "": return;
+            case "⌫": if (val.length() > 0) val.setLength(val.length() - 1); break;
+            case "ABC": setText(!textMode); return;
+            case "go": submit(); return;
+            default:
+                if (val.length() < (codeStep ? 6 : 64)) val.append(k);
+                if (codeStep && val.length() == 6) { paint(); submit(); return; }
+        }
+        if (textMode) txt.setText(val);
+        paint();
+    }
+
+    private void setText(boolean on) {
+        textMode = on;
+        InputMethodManager imm = getContext().getSystemService(InputMethodManager.class);
+        if (on) {
+            disp.setVisibility(GONE);
+            txt.setVisibility(VISIBLE);
+            txt.setText(val);
+            txt.setSelection(txt.length());
+            txt.requestFocus();
+            if (imm != null) imm.showSoftInput(txt, 0);
+        } else {
+            val.setLength(0);
+            val.append(txt.getText());
+            if (imm != null) imm.hideSoftInputFromWindow(txt.getWindowToken(), 0);
+            txt.setVisibility(GONE);
+            disp.setVisibility(VISIBLE);
+        }
+        if (abc != null) abc.setText(on ? "123" : "ABC");
+        paint();
+    }
+
+    private void paint() {
+        step.setText(codeStep ? (needPin ? "Bước 2/2 · Mã 6 số trong Aegis" : "Mã 6 số trong Aegis")
+                : (needCode ? "Bước 1/2 · Nhập PIN" : "Nhập PIN"));
+        txt.setHint("PIN (chữ và số)");
+        if (val.length() == 0) { disp.setTextColor(Ui.DIM); disp.setText(codeStep ? "······" : "PIN"); }
+        else if (codeStep) { disp.setTextColor(Ui.TEXT); StringBuilder s = new StringBuilder(val); while (s.length() < 6) s.append('·'); disp.setText(s); }
+        else { disp.setTextColor(Ui.TEXT); StringBuilder s = new StringBuilder(); for (int i = 0; i < Math.min(val.length(), 14); i++) s.append("● "); disp.setText(s.toString().trim()); }
+        go.setText(!codeStep && needCode ? "Tiếp" : "Mở cổng");
+        go.setEnabled(codeStep ? val.length() == 6 : val.length() > 0);
+        go.setAlpha(go.isEnabled() ? 1f : 0.4f);
+    }
+
+    private void paintMins() {
+        int[] opts = {5, 15, 30, 60};
+        for (int i = 0; i < 4; i++) minBtn[i].setTextColor(opts[i] == minutes ? Ui.RED : Ui.TEXT);
+    }
+
+    private void submit() {
+        if (textMode) { val.setLength(0); val.append(txt.getText()); setText(false); }
+        if (!codeStep) {
+            for (int i = 0; i < val.length(); i++) if (val.charAt(i) == ' ') { msg.setText("PIN không được có dấu cách."); return; }
+            pin = new char[val.length()];
+            val.getChars(0, val.length(), pin, 0);
+            clearVal();
+            if (needCode) { codeStep = true; msg.setText(""); buildKeys(); paint(); return; }
+            send(null);
+        } else {
+            String code = val.toString();
+            clearVal();
+            send(code);
+        }
+    }
+
+    private void send(String code) {
+        msg.setTextColor(Ui.DIM);
+        msg.setText("Đang kiểm…");
+        go.setEnabled(false);
+        l.onSubmit(pin, code, minutes, this);
+    }
+
+    /** gọi từ luồng giao diện sau khi có kết quả sai: quay lại bước đầu */
+    void showError(String s) {
+        wipe();
+        codeStep = !needPin;
+        msg.setTextColor(Ui.WARN);
+        msg.setText(s);
+        buildKeys();
+        paint();
+    }
+
+    private void clearVal() {
+        for (int i = 0; i < val.length(); i++) val.setCharAt(i, '\0');
+        val.setLength(0);
+        txt.setText("");
+    }
+
+    void wipe() {
+        clearVal();
+        if (pin != null) java.util.Arrays.fill(pin, '\0');
+        pin = null;
+    }
+}

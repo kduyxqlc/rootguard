@@ -10,7 +10,17 @@ import java.nio.charset.StandardCharsets;
 final class RgFiles {
     private RgFiles() {}
 
-    static File dir(Context c) { return new File(c.getFilesDir(), "rg"); }
+    /** thư mục rg.<giờ>.<ngẫu nhiên> mới nhất do rguard đưa vào (chống symlink, xem app_sync trong rg) */
+    static File dir(Context c) {
+        File best = null;
+        File[] fs = c.getFilesDir().listFiles();
+        if (fs != null) for (File f : fs) {
+            String n = f.getName();
+            if (!n.startsWith("rg.") || !f.isDirectory()) continue;
+            if (best == null || n.compareTo(best.getName()) > 0) best = f;
+        }
+        return best != null ? best : new File(c.getFilesDir(), "rg");
+    }
 
     static String read(Context c, String name) {
         File f = new File(dir(c), name);
