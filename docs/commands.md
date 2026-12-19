@@ -76,6 +76,9 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   thông báo (Root Guard gửi thông báo dưới tên app Shell).
 * `rguard watch on|off` *(v2.13)*: kiểm tra lại khi bạn **mở màn hình**, tối đa mỗi 3 giờ một lần (mặc định **tắt**).
   Chỉ chờ sự kiện bật màn hình, không quét liên tục. `rguard watch every <giờ>` để đổi khoảng cách.
+* `rguard suwatch on|off` *(v2.15)*: **báo ngay** khi có app mới được cấp root (mặc định **bật**). Chỉ chờ sự kiện:
+  APatch ghi danh sách su, hoặc RootGuardK *(KPM 0.13)* thấy uid mới vào danh sách su. Không có KPM thì chỉ có cách
+  thứ nhất. `rguard suwatch` xem trạng thái.
 
 ## Cập nhật
 

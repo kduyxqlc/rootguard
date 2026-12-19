@@ -478,6 +478,9 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     [ "${scon:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có tiến trình root tự đổi miền SELinux $scon lần - xem: rguard kpm log"; }
   fi
   sucur=$(su_allowed)
+  echo "$sucur" > "$RG_DATA/.su_cur" 2>/dev/null; cat "$RG_DATA/su_allowed" >> "$RG_DATA/.su_cur" 2>/dev/null
+  sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && uid_name "$u_"; done | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
+  [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của APatch: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT"; }
   if [ -f "$RG_DATA/su_allowed" ]; then
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
     if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong APatch > Siêu người dùng. Nếu đúng là bạn: rguard baseline"
@@ -881,6 +884,63 @@ cmd_watch() {
   esac
 }
 
+# ---- Báo NGAY app mới được cấp root (v2.15, #2): chỉ CHỜ sự kiện, không quét định kỳ ----
+#  * inotifyd (busybox) chờ apd/APatch ghi /data/adb/ap/package_config
+#  * dmesg -w chờ dòng "rgk: SU_GRANT" của RootGuardK 0.13+ (bắt cả cấp root thẳng qua supercall, không qua tệp)
+SU_ST="$RG_DATA/su_watch"
+uid_name() { a_=$(( $1 % 100000 )); u_=$(( $1 / 100000 ))
+  p_=$(awk -v u="$a_" '$2==u{printf "%s%s", s, $1; s=","}' /data/system/packages.list 2>/dev/null)
+  [ -n "$p_" ] || p_="uid $1"; [ "$u_" -gt 0 ] && p_="$p_ (người dùng $u_)"; echo "$p_"; }
+# "seq uid" của các lần RootGuardK thấy uid mới vào danh sách su sau khi máy lên
+su_kpm_grants() { kpm_dump | sed -n 's/^#\([0-9]*\) SU_GRANT .* uid=\([0-9]*\) x=.*/\1 \2/p'; }
+su_scan() {
+  mkdir -p "$SU_ST"; b_=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+  [ "$(cat "$SU_ST/boot" 2>/dev/null)" = "$b_" ] || { echo "$b_" > "$SU_ST/boot"; echo 0 > "$SU_ST/seq"; : > "$SU_ST/seen"; }
+  base_="$RG_DATA/su_allowed"; [ -f "$base_" ] || return 0   # chưa có mốc: rguard check sẽ ghi
+  cur_=$(su_allowed); ls_=$(cat "$SU_ST/seq" 2>/dev/null); case "$ls_" in ''|*[!0-9]*) ls_=0;; esac
+  kg_=$(su_kpm_grants)
+  kp_=$(echo "$kg_" | while read -r s_ u_; do [ -n "$u_" ] && [ "$s_" -gt "$ls_" ] && uid_name "$u_"; done)
+  hi_=$(echo "$kg_" | awk -v m="$ls_" '$1+0>m{m=$1+0} END{print m}')
+  # app đã báo nhưng nay bị thu hồi thì bỏ khỏi danh sách đã báo (cấp lại sẽ báo lại)
+  echo "$cur_" | grep -xF -f "$SU_ST/seen" > "$SU_ST/seen.k" 2>/dev/null
+  new_=$(printf '%s\n%s\n' "$cur_" "$kp_" | grep . | sort -u | grep -vxF -f "$base_" | grep -vxF -f "$SU_ST/seen.k")
+  { cat "$SU_ST/seen.k"; echo "$new_"; } | grep . | sort -u > "$SU_ST/seen"; rm -f "$SU_ST/seen.k"
+  echo "${hi_:-$ls_}" > "$SU_ST/seq"
+  [ -n "$new_" ] || return 0
+  log "app mới được cấp root: $(echo $new_)"
+  post_note "Root Guard: app MỚI được cấp root" "$(echo "$new_" | head -n 5 | sed 's/^/• /')
+Không phải bạn cấp: thu hồi ngay trong APatch > Siêu người dùng. Đúng là bạn: mở bảo trì rồi rguard baseline"
+}
+# gom các sự kiện sát nhau (apd vừa ghi tệp vừa gọi su_add) thành một lần quét
+su_kick() { : > "$SU_ST/again"; mkdir "$SU_ST/lock" 2>/dev/null || return 0
+  while [ -f "$SU_ST/again" ]; do rm -f "$SU_ST/again"; sleep 2; ( su_scan ); done; rmdir "$SU_ST/lock" 2>/dev/null; }
+su_watch() {
+  [ -f "$RG_DATA/suwatch_off" ] && return 0
+  mkdir -p "$SU_ST"; rmdir "$SU_ST/lock" 2>/dev/null; echo $$ > "$SU_ST/pid"
+  su_kick   # các lần cấp root từ lúc máy lên tới giờ
+  if [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd; then
+    ( "$BB" inotifyd - "$ADB/ap:wmn" 2>/dev/null | while read -r ev_ d_ f_; do [ "$f_" = package_config ] && su_kick; done ) &
+  fi
+  if [ -n "$(kpm_dump)" ]; then
+    ( dmesg -w 2>/dev/null | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; esac; done ) &
+  fi
+  wait; rm -f "$SU_ST/pid"
+}
+su_watch_stop() { [ -f "$SU_ST/pid" ] && kill "$(cat "$SU_ST/pid")" 2>/dev/null
+  pkill -f "inotifyd - $ADB/ap:wmn" 2>/dev/null; rm -f "$SU_ST/pid"; }
+cmd_suwatch() {
+  case "$1" in
+    on) rm -f "$RG_DATA/suwatch_off"; [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null \
+          || nohup sh "$RG_MOD/bin/rg" suwatch run >/dev/null 2>&1 &
+        say "Đã bật: báo ngay khi có app mới được cấp root.";;
+    off) touch "$RG_DATA/suwatch_off"; su_watch_stop; say "Đã tắt báo ngay app mới có root (rguard check sau khởi động vẫn báo).";;
+    run) su_watch;;
+    *) if [ -f "$RG_DATA/suwatch_off" ]; then say "Báo ngay app mới có root: TẮT (bật: rguard suwatch on)"
+       elif [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null; then say "Báo ngay app mới có root: BẬT, đang chờ sự kiện. Tắt: rguard suwatch off"
+       else say "Báo ngay app mới có root: BẬT nhưng chưa chạy (chạy lại: rguard suwatch on)"; fi;;
+  esac
+}
+
 cmd_status() {
   echo "== Module bị cách ly =="
   p=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.')
@@ -967,7 +1027,7 @@ test_redteam() {
   res $r "5. Được phép nạp kernel module (kernel chỉ từ chối vì file rác: ${m##*: })" "5. Nạp kernel module bị chặn"
   # 6. tự cấp quyền su cho app lạ
   try_w /data/adb/ap/package_config; r=$?
-  [ $r = 0 ] && { echo "[LỌT*] 6. Sửa được danh sách cấp quyền su (app APatch cũng cần ghi file này nên không khoá được) - rguard check sẽ BÁO app mới được cấp root"; LOT=$((LOT+1)); } || echo "[CHẶN] 6. Danh sách cấp quyền su được khoá"
+  [ $r = 0 ] && { echo "[LỌT*] 6. Sửa được danh sách cấp quyền su (app APatch cũng cần ghi file này nên không khoá được) - Root Guard BÁO NGAY khi có app mới được cấp root (xem: rguard suwatch)"; LOT=$((LOT+1)); } || echo "[CHẶN] 6. Danh sách cấp quyền su được khoá"
   # 7. tắt SELinux
   try_w /sys/fs/selinux/enforce; res $? "7. Mở được công tắc SELinux để ghi (setenforce 0)" "7. Công tắc SELinux được khoá"
   # 8. thêm script chạy ngầm mỗi lần khởi động
@@ -1322,6 +1382,7 @@ Cài module
   rguard notify test        Gửi một thông báo thử
   rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
   rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
+  rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
@@ -1382,6 +1443,7 @@ case "$1" in
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$1";;
   watch) shift; cmd_watch "$@";;
+  suwatch) shift; cmd_suwatch "$1";;
   notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;
