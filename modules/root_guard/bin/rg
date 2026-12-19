@@ -194,7 +194,7 @@ approve_mod() { # $1 = id
     [ -f "$RG_DATA/pending/$1.disabled_by_rg" ] && { rm -f "$d/disable" "$RG_DATA/pending/$1.disabled_by_rg"; say "Đã bật lại $1 (có hiệu lực sau khi khởi động lại)"; }
     rm -f "$RG_DATA/pending/$1.report"
   fi
-  log "duyệt $1"; say "Đã duyệt: $1"
+  log "duyệt $1"; say "Đã duyệt: $1"; app_sync
 }
 
 # Chạy sớm lúc khởi động (post-fs-data.d), trước script của các module
@@ -554,6 +554,9 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   echo "== Root Guard: $HIGH nguy hiểm, $WARN chú ý =="
   echo "$r" | sed '1d'
   CHECK_HIGH=$HIGH; CHECK_WARN=$WARN
+  # bản cho app Root Guard (mọi lần check, kể cả gõ tay)
+  { echo "== $(date '+%d/%m %H:%M') Root Guard: $HIGH nguy hiểm, $WARN chú ý =="; echo "$r" | sed '1d'; } > "$RG_DATA/check_app.txt" 2>/dev/null
+  app_sync
   # Đang mở bảo trì (trạng thái tạm, tự đóng sau 15 phút/khởi động lại): không vẽ lên logo, kẻo lần khởi động sau
   # vẫn hiện "đang mở bảo trì" dù khoá đã đóng
   case "$lk" in MO\ [1-9]*) RG_NO_SPLASH=1;; esac
@@ -887,6 +890,9 @@ cmd_update() {
 
 # ---- Thông báo (v2.13): báo mọi cảnh báo MỚI so với lần báo trước, kể cả mức CHÚ Ý ----
 post_note() { # $1 tiêu đề, $2 nội dung
+  # Có app Root Guard (v2.17): gửi qua app, thông báo hiện dưới tên app (không vướng ROM bỏ thông báo của root)
+  if [ -d "/data/user/0/$APP_PKG" ] && am broadcast -a "$APP_PKG.NOTE" -n "$APP_PKG/.NoteReceiver" -f 0x10000020 \
+       --es t "$1" --es m "$2" >/dev/null 2>&1; then return 0; fi
   # Gửi bằng uid của Shell (2000): một số ROM (vd Nubia) lặng lẽ bỏ thông báo "cmd notification" gửi bằng root.
   # Nội dung đi qua tệp tạm để không vướng dấu nháy.
   d_=/data/local/tmp/.rg_note; mkdir -p "$d_" && chmod 755 "$d_"
@@ -1000,6 +1006,53 @@ cmd_suwatch() {
     *) if [ -f "$RG_DATA/suwatch_off" ]; then say "Báo ngay app mới có root: TẮT (bật: rguard suwatch on)"
        elif [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null; then say "Báo ngay app mới có root: BẬT, đang chờ sự kiện. Tắt: rguard suwatch off"
        else say "Báo ngay app mới có root: BẬT nhưng chưa chạy (chạy lại: rguard suwatch on)"; fi;;
+  esac
+}
+
+# ---- App Root Guard (v2.17): đẩy trạng thái vào thư mục riêng của app (app không cần root để đọc) ----
+APP_PKG=io.github.kduyxqlc.rootguard
+sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx "$1"; }
+app_sync() {
+  d_=/data/user/0/$APP_PKG; [ -d "$d_" ] || return 0
+  u_=$(stat -c %u "$d_" 2>/dev/null); c_=$(stat -c %C "$d_" 2>/dev/null); [ -n "$u_" ] || return 0
+  [ -n "$c_" ] || c_=$(ls -Zd "$d_" 2>/dev/null | awk '{print $1}')
+  if [ ! -d "$d_/files" ]; then mkdir "$d_/files" && chown "$u_:$u_" "$d_/files" && chmod 771 "$d_/files"; [ -n "$c_" ] && chcon "$c_" "$d_/files" 2>/dev/null; fi
+  o_="$d_/files/rg"; mkdir -p "$o_" 2>/dev/null || return 0
+  if [ -f "$RG_DATA/check_app.txt" ]; then cp "$RG_DATA/check_app.txt" "$o_/status.txt"; else cp "$RG_DATA/last_check.txt" "$o_/status.txt" 2>/dev/null; fi
+  for id in $(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.'); do
+    printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id" 2>/dev/null)"; done > "$o_/pending.txt"
+  kd_=$(kpm_dump)
+  { echo "Root Guard $(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
+    v_=$(echo "$kd_" | sed -n 's/^begin RootGuardK /RootGuardK /p'); echo "${v_:-RootGuardK: chưa nạp}"
+    sg_=$(echo "$kd_" | sed -n 's/^sugate .* uids=\([0-9]*\) .* open_left=\([0-9]*\) .*/\1 \2/p')
+    case "$sg_" in ''|"0 "*) echo "Cổng root: tắt";; *" 0") echo "Cổng root: ĐÓNG";; *) echo "Cổng root: MỞ (còn ${sg_#* }s)";; esac
+  } > "$o_/info.txt"
+  chown -R "$u_:$u_" "$o_"; chmod 700 "$o_"; chmod 600 "$o_"/* 2>/dev/null
+  [ -n "$c_" ] && chcon -R "$c_" "$o_" 2>/dev/null
+  return 0
+}
+cmd_app() {
+  d_=/data/user/0/$APP_PKG
+  case "$1" in
+    sync) app_sync; say "Đã gửi trạng thái cho app.";;
+    link)
+      [ -d "$d_" ] || { say "Chưa cài app Root Guard ($APP_PKG)."; return 1; }
+      u_=$(stat -c %u "$d_")
+      if [ -f "$SGF" ] && ! sg_has_uid "$u_"; then
+        nu_=$(sed -n 's/^uids=//p' "$SGF"); nf_=$(grep -v '^uids=' "$SGF"; echo "uids=${nu_:+$nu_,}$u_")
+        if ! ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then
+          say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Control: maint), rồi chạy lại."; return 1; fi
+        cat /dev/.rgk_sgreload >/dev/null 2>&1
+        say "Đã thêm app Root Guard (uid $u_) vào cổng root: app chỉ có root khi bạn mở cổng."
+      elif [ -f "$SGF" ]; then say "App Root Guard (uid $u_) đã nằm trong cổng root."
+      else say "CHÚ Ý: chưa bật cổng root - app sẽ có root mọi lúc nếu bạn cấp. Nên bật: rguard sugate setup"; fi
+      su_allowed | grep -qx "$APP_PKG" || say "Cấp root cho app: APatch > Siêu người dùng > bật Root Guard."
+      app_sync; say "Đã gửi trạng thái cho app.";;
+    *) if [ -d "$d_" ]; then u_=$(stat -c %u "$d_")
+         say "App Root Guard: đã cài (uid $u_)"
+         su_allowed | grep -qx "$APP_PKG" && say "  root: đã cấp trong APatch" || say "  root: chưa cấp"
+         sg_has_uid "$u_" && say "  cổng root: có (cần mở cổng mới có root)" || say "  cổng root: CHƯA - chạy: rguard app link"
+       else say "Chưa cài app Root Guard. Tải APK ở trang Releases."; fi;;
   esac
 }
 
@@ -1452,6 +1505,7 @@ Cài module
   rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
+  rguard app [link|sync]    App Root Guard: đưa vào cổng root, gửi trạng thái cho app
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
@@ -1514,6 +1568,7 @@ case "$1" in
   watch) shift; cmd_watch "$@";;
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
+  app) shift; cmd_app "$1";;
   notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;

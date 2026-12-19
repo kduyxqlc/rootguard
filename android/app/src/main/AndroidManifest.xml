@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
+    <application
+        android:label="Root Guard"
+        android:icon="@drawable/ic_shield"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
+             còn uid 0 luôn qua kiểm tra, nên app khác không giả được thông báo. -->
+        <receiver android:name=".NoteReceiver"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL">
+            <intent-filter>
+                <action android:name="io.github.kduyxqlc.rootguard.NOTE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

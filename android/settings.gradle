@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google(); mavenCentral()
+        // chỉ lấy thư viện terminal của Termux (Apache-2.0) từ JitPack
+        exclusiveContent {
+            forRepository { maven { url 'https://jitpack.io' } }
+            filter { includeGroup 'com.github.termux.termux-app' }
+        }
+    }
+}
+rootProject.name = 'RootGuardApp'
+include ':app'
