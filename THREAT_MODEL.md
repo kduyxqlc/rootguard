@@ -86,7 +86,11 @@ và người đóng góp biết nên tập trung vào đâu.
    supercall). Chỉ chờ sự kiện (`inotifyd`, `dmesg -w`), không quét định kỳ. **Còn lại:** tiến trình root có thể giết
    bộ chờ trước rồi mới tự cấp root – khi đó vẫn chỉ bị phát hiện ở lần `rguard check` sau; chưa chặn su cho uid mới.
 3. **Không giới hạn số lần thử superkey** qua supercall.
-4. **Nhật ký sự kiện có thể bị tiến trình root xoá/sửa** mà không để lại dấu.
+4. ~~Nhật ký sự kiện có thể bị tiến trình root xoá/sửa~~ – **đã sửa ở RootGuardK 0.14.0 / Root Guard v2.16** (#4):
+   đầu chuỗi băm của `guard.log` nằm trong nhân, `guard.log` chỉ ghi thêm được, KPM chặn gỡ cờ và đổi tên thư mục.
+   Bộ đếm và vòng sự kiện trong nhân vốn chỉ xoá được bằng `reset` (cần superkey). **Còn lại:** tiến trình root vẫn
+   *thêm* được dòng giả (không xoá được dòng thật); nhật ký lần chạy trước chỉ kiểm được khi máy có pstore
+   (console-ramoops); sửa trước khi RootGuardK nạp lúc khởi động thì chỉ pstore phát hiện.
 5. **Offset cấu trúc nhân** chỉ được kiểm tra trên kernel 4.19 (NX659J); máy khác có thể sai.
 6. **Kênh mở cổng cho tiến trình root** (`/dev/.rgk_su_<hex>`, dùng cho WebUI, từ RootGuardK 0.9.0): mọi tiến trình
    uid 0 đều thử mở cổng được qua kênh này. Vì đã là root, chúng không cần cổng; rủi ro chính là **cố ý nhập sai

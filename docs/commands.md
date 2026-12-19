@@ -39,6 +39,10 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   * Cần mở bảo trì (`maint`) trước *(v2.11, KPM 0.12)*.
 * `rguard status`: module bị cách ly và lý do.
 * `rguard kpm log`: RootGuardK đã chặn gì, ai làm. Cảnh báo chặn ghi kể luôn tên tệp *(v2.14.1)*.
+* `rguard log [số dòng]` *(v2.16)*: xem nhật ký Root Guard. `rguard log verify`: kiểm nhật ký có bị sửa/xoá không.
+  Mỗi dòng gửi mã băm cho RootGuardK *(KPM 0.14)*, nhân giữ đầu chuỗi nên tiến trình root không xoá dấu vết được mà
+  không lộ. `guard.log` chỉ ghi thêm được (cờ `chattr +a`, đặt lúc khởi động; KPM chặn gỡ cờ). Máy có pstore thì kiểm
+  được cả nhật ký lần chạy trước. `rguard check` tự kiểm.
 
 ## Cài module và chạy script
 

@@ -97,6 +97,16 @@ static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
 static int zyg_sealed;
 static int lock_active(void);
 #include "rg_pbkdf2.h"
+/* #4 neo nhật ký: Root Guard gửi mã băm từng dòng guard.log; nhân giữ đầu chuỗi
+ * h = sha256(hex(h) || hex(băm dòng)) và số dòng. Tiến trình root thêm được dòng nhưng không lùi/xoá được. */
+static char lg_head[65] = "0000000000000000000000000000000000000000000000000000000000000000";
+static uint32_t lg_n;
+static int lg_print_budget = 1000;
+static void rg_tohex(const unsigned char* b, int n, char* o) {
+  static const char hx[] = "0123456789abcdef";
+  for (int i = 0; i < n; i++) { o[2 * i] = hx[b[i] >> 4]; o[2 * i + 1] = hx[b[i] & 15]; }
+  o[2 * n] = 0;
+}
 static int64_t (*ktime_sec_fn)(void);
 static int64_t sg_until, sg_lock_until;
 static int sg_n, sg_loaded, sg_hooked, sg_fail, sg_busy, sg_lerr, sg_v2, sg_slen, sg_total_fail, sg_hard;
@@ -336,6 +346,7 @@ static void dump_events(const char* tag) {
          (find_task_fn && rcu_lock_fn) ? 1 : 0, setprocattr_fn ? 1 : 0, vmw_hooked, vmr_hooked);
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
+  printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
   {
     char pl[128];
@@ -458,6 +469,24 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
     for (int i = 0; i < n; i++) {
       arg[i] = 0;
       asm volatile("" ::: "memory");
+    }
+    return;
+  }
+  if (p[1] == 'd' && starts(p, "/dev/.rgk_log_") && current_uid() == 0) {
+    const char* q = p + 14;
+    unsigned char lh[32], d[32];
+    if (rg_unhex(&q, lh, 32) == 32 && !*q) {
+      char buf[129];
+      for (int i = 0; i < 64; i++) buf[i] = lg_head[i];
+      rg_tohex(lh, 32, buf + 64);
+      rg_sha256 c;
+      rg_sha256_init(&c);
+      rg_sha256_update(&c, (const unsigned char*)buf, 128);
+      rg_sha256_final(&c, d);
+      rg_tohex(d, 32, lg_head);
+      lg_n++;
+      /* in ra dmesg để console-ramoops (pstore) giữ đầu chuỗi qua lần khởi động lại */
+      if (lg_print_budget > 0) { lg_print_budget--; logk("loghead n=%u h=%s\n", lg_n, lg_head); }
     }
     return;
   }
@@ -620,6 +649,7 @@ static int data_path_protected(const char* p) {
      * thay đổi của nó (ghi mốc nhầm không cần người dùng). Ghi mốc/duyệt sau khi máy lên cần "maint".
      * Mẫu thử của bài diễn tập (rg_test_*) được miễn. */
     if (starts(p, "/adb/root_guard/approved/rg_test_")) return 0;
+    if (!strcmp(p, "/adb/root_guard")) return 1; /* #4: không đổi tên/xoá cả thư mục để thay nhật ký giả */
     if (starts(p, "/adb/root_guard/baseline/") || !strcmp(p, "/adb/root_guard/baseline") ||
         starts(p, "/adb/root_guard/approved/") || !strcmp(p, "/adb/root_guard/approved") ||
         !strcmp(p, "/adb/root_guard/su_allowed") || !strcmp(p, "/adb/root_guard/strict"))
@@ -660,7 +690,7 @@ static void lock_check(void* fargs, void* d, uint32_t op) {
   a->ret = (uint64_t)(long)-13; /* -EACCES */
   record(EV_LOCK_BLK, current_uid(), op, pth);
 }
-/* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate */
+/* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate, 11 gỡ cờ chỉ-ghi-thêm */
 static void ino_create_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 2); }
 static void ino_link_b(hook_fargs4_t* a, void* u) {
   lock_check(a, (void*)a->arg0, 3); /* liên kết cứng TỪ file được khoá rồi ghi qua tên khác */
@@ -691,6 +721,19 @@ static void ino_setattr_b(hook_fargs4_t* a, void* u) {
   lock_check(a, (void*)a->arg0, 10);
 }
 
+/* #4: guard.log được đặt cờ chỉ-ghi-thêm (chattr +a) lúc khởi động; sau khi máy lên không ai gỡ cờ được */
+static void file_ioctl_b(hook_fargs4_t* a, void* u) {
+  uint32_t cmd = (uint32_t)a->arg1;
+  if (cmd != 0x40086602u && cmd != 0x40046602u && cmd != 0x401c5820u) return; /* FS_IOC(32)_SETFLAGS, FS_IOC_FSSETXATTR */
+  if (!zyg_sealed || !lock_active() || !file_off_ok || !dentry_path_raw_fn || !a->arg0) return;
+  char buf[128];
+  char* r = dentry_path_raw_fn(F_DENTRY((void*)a->arg0), buf, sizeof(buf));
+  if (!r || IS_ERRP(r) || !starts(r, "/adb/root_guard/guard.log")) return;
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)-13;
+  record(EV_LOCK_BLK, current_uid(), 11, r);
+}
+
 struct lockhook {
   const char* sym;
   int nargs;
@@ -703,6 +746,7 @@ static struct lockhook lhooks[] = {
   { "security_inode_mkdir", 3, ino_mkdir_b, 0 },     { "security_inode_rmdir", 2, ino_rmdir_b, 0 },
   { "security_inode_mknod", 4, ino_mknod_b, 0 },     { "security_inode_rename", 5, ino_rename_b, 0 },
   { "security_inode_setattr", 2, ino_setattr_b, 0 },
+  { "security_file_ioctl", 3, file_ioctl_b, 0 },
 };
 #define NLH ((int)(sizeof(lhooks) / sizeof(lhooks[0])))
 
