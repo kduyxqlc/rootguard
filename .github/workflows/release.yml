@@ -38,6 +38,28 @@ jobs:
       - name: Dựng module
         run: ./build.sh
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Dựng app Root Guard (APK)
+        env:
+          RG_KS_B64: ${{ secrets.RG_KS_B64 }}
+          RG_KS_PASS: ${{ secrets.RG_KS_PASS }}
+        run: |
+          cd android
+          if [ -n "$RG_KS_B64" ]; then
+            echo "$RG_KS_B64" | base64 -d > "$RUNNER_TEMP/rg.jks"
+            export RG_KS_FILE="$RUNNER_TEMP/rg.jks" RG_KEY_ALIAS=rootguard
+          else
+            echo "::warning::Chưa có khoá ký (RG_KS_B64) - APK ký bằng khoá debug, chỉ để thử"
+          fi
+          ./gradlew -q --no-daemon assembleRelease
+          V=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
+          mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk "../out/RootGuard_app_$V.apk"
+          rm -f "$RUNNER_TEMP/rg.jks"
+
       - name: Mã kiểm tra
         run: cd out && sha256sum * | tee SHA256SUMS.txt
 

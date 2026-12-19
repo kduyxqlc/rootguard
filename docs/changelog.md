@@ -19,8 +19,13 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
 * **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
 
+## App Root Guard
+
+* **0.1.0** (beta): trạng thái, thông báo, duyệt module, terminal thay Termux; root chỉ qua cổng root. Xem [app](app.md).
+
 ## Root Guard (module)
 
+* **v2.17.0**: hỗ trợ app Root Guard: `rguard app [link|sync]`, gửi trạng thái và thông báo qua app.
 * **v2.16.0**: nhật ký chống sửa/xoá (#4): `rguard log`, `rguard log verify`; `rguard check` báo nhật ký bị sửa trong
   lần chạy này và lần trước (nếu máy có pstore). Diễn tập `test redteam` thêm 2 mục (11 mục).
 * **v2.15.0**: báo ngay app mới được cấp root (#2), `rguard suwatch on|off`. `rguard check` báo thêm uid được cấp root

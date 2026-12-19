@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+// Khoá ký lấy từ biến môi trường (GitHub Secrets). Không có thì ký bằng khoá debug (chỉ để thử).
+def ksFile = System.getenv('RG_KS_FILE')
+android {
+    namespace 'io.github.kduyxqlc.rootguard'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.kduyxqlc.rootguard'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword System.getenv('RG_KS_PASS')
+                keyAlias System.getenv('RG_KEY_ALIAS')
+                keyPassword System.getenv('RG_KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packagingOptions { jniLibs { useLegacyPackaging true } }
+}
+dependencies {
+    implementation 'com.github.termux.termux-app:terminal-view:v0.118.1'
+}
