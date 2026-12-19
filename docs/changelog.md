@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.13.0**: sự kiện `SU_GRANT` khi uid mới vào danh sách su sau khi máy lên (bỏ qua lúc khởi động và uid của cổng
+  root); có hạn mức in dmesg riêng để không bị làm cạn bằng sự kiện rác.
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
@@ -17,6 +19,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.15.0**: báo ngay app mới được cấp root (#2), `rguard suwatch on|off`. `rguard check` báo thêm uid được cấp root
+  thẳng qua supercall (không có trong danh sách của APatch).
 * **v2.14.2**: quét module đánh dấu thêm dịch vụ init `.rc`; `rguard run` từ chối script không phải shell (`.py`, `.js`…) và tệp không quét được. Lọc LSPosed bỏ thêm tên tệp (`base.apku`) và tên lớp Java; bỏ tên bị dính rác trong CSDL.
 * **v2.14.1**: sửa báo nhầm "RootGuardK đã CHẶN … lần" sau khi khởi động (do chính Root Guard thử ghi mốc mới khi mốc đang khoá);
   thông báo kể tên tệp bị chặn; cập nhật không còn báo lại các cảnh báo cũ.
@@ -40,7 +44,6 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Còn mở
 
-* [#2](https://github.com/kduyxqlc/rootguard/issues/2) Cảnh báo tức thì khi có app mới được cấp root.
 * [#3](https://github.com/kduyxqlc/rootguard/issues/3) Giới hạn số lần thử superkey.
 * [#4](https://github.com/kduyxqlc/rootguard/issues/4) Nhật ký chống sửa/xoá.
 * [#5](https://github.com/kduyxqlc/rootguard/issues/5) Thử trên máy khác, SukiSU-Ultra.

@@ -1,4 +1,4 @@
-**Mới:** Root Guard v2.14 – thông báo cảnh báo mới; theo dõi thêm LSPosed, bàn phím, quản trị thiết bị, VPN/DNS; quét module thay app/tệp hệ thống. KPM vẫn là RootGuardK 0.12.0.
+**Mới:** Root Guard v2.15 + RootGuardK 0.13.0 – báo ngay khi có app mới được cấp root (#2), chỉ chờ sự kiện, không chạy quét nền.
 
 **Cài:** KPM › APatch › KPModule › **Load** thử trước, ổn rồi mới **Install**. Module › APatch › APModule. Gõ `maint` trong ô Điều khiển trước khi cập nhật.
 

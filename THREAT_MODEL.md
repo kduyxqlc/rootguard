@@ -81,7 +81,10 @@ và người đóng góp biết nên tập trung vào đâu.
    làm chậm việc dò; nếu ai đọc được tệp `sugate`, PIN ngắn vẫn dò được offline – hãy dùng PIN dài, trộn chữ và số.
    Tệp `sugate` có dòng `pin2=` hỏng (ví dụ số vòng ngoài 1000–500000) sẽ bị bỏ qua, tức là cổng **tắt** – tệp nằm
    trong thư mục bị khoá nên chỉ sửa được khi mở bảo trì.
-2. **App mới được cấp root chỉ bị phát hiện ở lần `rguard check`** (sau khởi động), không tức thì.
+2. ~~App mới được cấp root chỉ bị phát hiện ở lần `rguard check`~~ – **đã sửa ở RootGuardK 0.13.0 / Root Guard v2.15**
+   (#2): báo ngay khi apd ghi danh sách su hoặc khi RootGuardK thấy uid mới vào danh sách su (cả cấp thẳng qua
+   supercall). Chỉ chờ sự kiện (`inotifyd`, `dmesg -w`), không quét định kỳ. **Còn lại:** tiến trình root có thể giết
+   bộ chờ trước rồi mới tự cấp root – khi đó vẫn chỉ bị phát hiện ở lần `rguard check` sau; chưa chặn su cho uid mới.
 3. **Không giới hạn số lần thử superkey** qua supercall.
 4. **Nhật ký sự kiện có thể bị tiến trình root xoá/sửa** mà không để lại dấu.
 5. **Offset cấu trúc nhân** chỉ được kiểm tra trên kernel 4.19 (NX659J); máy khác có thể sai.

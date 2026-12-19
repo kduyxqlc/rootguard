@@ -61,13 +61,14 @@ enum {
   EV_MEM_BLK,        /* đã chặn đọc/ghi bộ nhớ app APatch (nơi giữ superkey) */
   EV_KMOD_BLK,       /* đã chặn nạp kernel module từ tiến trình không phải hệ thống */
   EV_SU_GATED,       /* app trong danh sách cần mật khẩu xin root khi cổng đang đóng */
+  EV_SU_GRANT,       /* uid MỚI được thêm vào danh sách su sau khi máy lên (APatch cấp root / supercall) */
   EV_MAX
 };
 static const char *ev_name[EV_MAX] = { "?", "setuid_apatch_ok", "SETUID_APATCH_SUS", "apatch_data", "ap_write",
                                        "BLOCK_WRITE", "proc_mem", "ptrace",
                                        "SETUID_BLOCKED", "ZYGOTE_BLOCKED", "SETCON",
                                        "SETCON_BLOCKED", "VMWRITE_BLOCKED", "LOCK_BLOCKED",
-                                       "MEM_BLOCKED", "KMOD_BLOCKED", "SU_GATED" };
+                                       "MEM_BLOCKED", "KMOD_BLOCKED", "SU_GATED", "SU_GRANT" };
 
 struct rgk_ev {
   uint32_t seq;
@@ -84,8 +85,11 @@ static struct rgk_ev ring[RING];
 static uint32_t seq;
 static uint32_t counts[EV_MAX];
 static int printk_budget = 300; /* tránh ngập dmesg */
+/* SU_GRANT có hạn mức riêng: Root Guard chờ dòng này trong dmesg để báo ngay, kẻ tấn công không được
+ * làm cạn hạn mức chung bằng sự kiện rác rồi mới tự cấp root */
+static int su_grant_budget = 64;
 /* chỉ in ngay ra dmesg những sự kiện đáng ngờ; còn lại xem bằng bản kết xuất */
-static const uint8_t ev_loud[EV_MAX] = { 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+static const uint8_t ev_loud[EV_MAX] = { 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
 /* Zygisk (zygiskd) phải chèn mã vào zygote ngay khi zygote vừa chạy. Cho phép can thiệp zygote
@@ -267,8 +271,12 @@ static void record(uint8_t kind, uint32_t uid, uint32_t extra, const char* path)
   if (path)
     for (; i < (int)sizeof(e->path) - 1 && path[i]; i++) e->path[i] = path[i];
   e->path[i] = 0;
-  if (ev_loud[kind] && printk_budget > 0) {
-    printk_budget--;
+  int pr = 0;
+  if (ev_loud[kind]) {
+    if (printk_budget > 0) { printk_budget--; pr = 1; }
+    else if (kind == EV_SU_GRANT && su_grant_budget > 0) { su_grant_budget--; pr = 1; }
+  }
+  if (pr) {
     logk("%s pid=%d comm=%s uid=%u extra=%u %s\n", ev_name[kind], e->pid, e->comm, uid, extra, e->path);
   }
 }
@@ -343,9 +351,9 @@ static void dump_events(const char* tag) {
          (sg_lock_until && ktime_sec_fn && sg_lock_until > ktime_sec_fn()) ? (int)(sg_lock_until - ktime_sec_fn()) : 0);
   printk("rgk-dump%s counts setuid_ok=%u SETUID_SUS=%u apatch_data=%u ap_write=%u BLOCK_WRITE=%u proc_mem=%u ptrace=%u "
          "SETUID_BLOCKED=%u ZYGOTE_BLOCKED=%u SETCON=%u SETCON_BLOCKED=%u VMWRITE_BLOCKED=%u LOCK_BLOCKED=%u "
-         "MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u\n",
+         "MEM_BLOCKED=%u KMOD_BLOCKED=%u SU_GATED=%u SU_GRANT=%u\n",
          tag, counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9],
-         counts[10], counts[11], counts[12], counts[13], counts[14], counts[15], counts[16]);
+         counts[10], counts[11], counts[12], counts[13], counts[14], counts[15], counts[16], counts[17]);
   uint32_t last = seq;
   uint32_t first = last > RING ? last - RING + 1 : 1;
   for (uint32_t n = first; n && n <= last; n++) {
@@ -985,6 +993,10 @@ static void su_add_before(hook_fargs3_t* a, void* u) {
   if (sg_in_apply) return;
   uint32_t uid = (uint32_t)a->arg0;
   int i = sg_idx(uid);
+  /* #2: báo ngay app mới được cấp root. Bỏ qua lúc khởi động (apd nạp lại cả danh sách trước khi
+   * system_server chạy), uid đã có sẵn (apd ghi lại cấu hình) và uid của cổng root (đã được bạn chọn). */
+  if (zyg_sealed && i < 0 && !is_su_allow_uid(uid))
+    record(EV_SU_GRANT, uid, (uint32_t)a->arg1, a->arg2 ? (const char*)a->arg2 : "");
   if (i < 0 || !sg_should_block()) return;
   sg_save(i, uid, (uint32_t)a->arg1, (const char*)a->arg2);
   a->skip_origin = 1;
