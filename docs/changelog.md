@@ -73,7 +73,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 * **v2.33.0** (CI 21/12: tải mã băm theo địa chỉ mới của abuse.ch): **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
   + Yara-Rules Android) + danh sách mã băm APK độc (MalwareBazaar, khi có khoá abuse.ch) do CI `av.yml` dựng, phát hành
-  `av-v*` (pre-release), cập nhật mã băm hằng tuần; máy tải về, kiểm SHA256 rồi quét APK (mã băm + YARA trên classes.dex).
+  `av-v*` (pre-release), cộng dồn mã băm hằng ngày; máy tải về, kiểm SHA256 rồi quét APK (mã băm + YARA trên classes.dex).
 * **v2.32.0**: **mức giám sát** `rguard alerts level relaxed|balanced|strict` (camera/micro, báo dùng root khi cổng mở, mức
   thông báo, kiểm tra khi mở màn hình, nghiêm ngặt); `rguard alerts root allow <gói>`; mọi mức không báo trình quản lý root máy đang dùng (APatch/KernelSU/Magisk) dùng
   root; Cài đặt › Danh sách bỏ qua thông báo. Sửa: giám sát camera/micro chết khi khởi động (logd chưa sẵn sàng) - nay chờ máy lên và tự

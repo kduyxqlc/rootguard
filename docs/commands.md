@@ -139,7 +139,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   kiểm SHA256. `rguard av scan` (app người dùng cài) | `scan all` (cả app hệ thống) | `scan <tệp>`. Dòng cuối:
   `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Luật `RG_SUSPECT_*` chỉ là nghi vấn (app thật cũng có thể làm vậy).
 * Người bảo trì: tạo tag `av-v1` (pre-release). Muốn có danh sách mã băm: tạo tài khoản miễn phí ở abuse.ch, dán Auth-Key
-  vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cập nhật mã băm hằng tuần vào release `av-v*` mới nhất.
+  vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cộng dồn mã băm hằng ngày vào release `av-v*` mới nhất.
 
 ## Camera và micro
 

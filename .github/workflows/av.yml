@@ -1,6 +1,6 @@
 # Bộ quét virus (rguard av): YARA aarch64 + luật + danh sách mã băm APK độc (nếu có secret ABUSECH_AUTH_KEY).
 # Tag av-v* -> dựng, chứng thực, đưa vào Release (pre-release, KHÔNG latest).
-# Hằng tuần: dựng lại và thay tệp của release av-v* mới nhất (cập nhật mã băm, không cần tag mới).
+# Hằng ngày: dựng lại, CỘNG DỒN mã băm với release av-v* mới nhất rồi thay tệp (không cần tag mới).
 name: Bộ quét virus
 on:
   push:
@@ -8,7 +8,7 @@ on:
   pull_request:
     paths: ['tools/av/**', '.github/workflows/av.yml']
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,12 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq automake autoconf libtool pkg-config flex bison
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
           echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
+      - name: Lấy danh sách mã băm cũ (cộng dồn)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=$(gh release list -L 50 --json tagName -q '.[].tagName' | grep -E '^av-v[0-9]+$' | sort -V | tail -n1 || true)
+          if [ -n "$T" ] && gh release download "$T" -p hashes.txt.gz -D /tmp/prev 2>/dev/null; then echo "PREV_HASHES=/tmp/prev/hashes.txt.gz" >> "$GITHUB_ENV"; fi
       - name: Dựng
         env:
           ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
