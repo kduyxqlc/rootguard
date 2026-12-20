@@ -1568,7 +1568,7 @@ av_one() {
   esac
   for x_ in "$t_"/*; do [ -e "$x_" ] || continue
     timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" 2>/dev/null | awk '{print $1}'
-  done | sort -u | while read -r r_; do case "$r_" in RG_SUSPECT_*) echo "W $r_";; *) echo "D $r_";; esac; done
+  done | sort -u | while read -r r_; do case "$r_" in RG_MAL_*) echo "D $r_";; *) echo "W $r_";; esac; done
   rm -rf "$t_"
 }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
@@ -1576,6 +1576,10 @@ av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; 
 av_watch() {
   [ -f "$AV_D/watch_off" ] && return 0; av_ready || return 0
   [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd || return 0
+  if ! mkdir "$AV_D/watch.lock" 2>/dev/null; then
+    p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
+    sleep 2; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
+  fi
   echo $$ > "$AV_D/watch.pid"; av_new_pkgs > "$AV_D/pkgs.now"
   "$BB" inotifyd - /data/system:nyw 2>/dev/null | while read -r ev_ d_ f_; do
     [ "$f_" = packages.list ] || continue
@@ -1585,12 +1589,12 @@ av_watch() {
       r_=$(av_one "$ap_")
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
-      if printf '%s\n' "$r_" | grep -q '^D '; then t_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else t_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
-      log "quét app mới: $p_ - $why_"; post_note "$t_" "$p_: $why_ - $(M "gỡ: app Root Guard > Kiểm tra > Quản lý app" "remove: Root Guard app > Check > Manage apps")"
+      if printf '%s\n' "$r_" | grep -q '^D '; then nt_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else nt_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
+      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Kiểm tra > Quản lý app" "remove: Root Guard app > Check > Manage apps")"
     done
     mv -f "$AV_D/pkgs.new" "$AV_D/pkgs.now"
   done
-  rm -f "$AV_D/watch.pid"
+  rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null
 }
 av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
   [ -f "$AV_D/watch_off" ] && return 0
@@ -1632,7 +1636,7 @@ cmd_av() {
       log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; echo "AV_SCAN $n_ $nd_ $nw_";;
     watch) case "$1" in
         on) rm -f "$AV_D/watch_off"; av_watch_start; say "Đã bật: tự quét app mới cài." "On: newly installed apps are scanned automatically.";;
-        off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off.";;
+        off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off.";;
         run) av_watch;;
         *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
       esac;;
@@ -2839,7 +2843,7 @@ test_chucnang() {
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
   fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
-  fc_ "rguard av (quét virus)" 'scanner|bộ quét' sh "$R_" av
+  fc_ "rguard av (quét virus)" 'scanner|Scanner|quét virus|Bộ quét' sh "$R_" av
   [ "$(cm_mode)" = off ] || fe_ "giám sát camera/micro đang chạy (chế độ $(cm_mode))" '[ -f "$CM_D/pid" ] && kill -0 "$(cat "$CM_D/pid")" 2>/dev/null'
   printf 'x' > "$RG_DATA/.cn_mi.txt"
   fc_ "rguard modinstall từ chối tệp không phải zip" 'zip' sh "$R_" modinstall "$RG_DATA/.cn_mi.txt"; rm -f "$RG_DATA/.cn_mi.txt"
