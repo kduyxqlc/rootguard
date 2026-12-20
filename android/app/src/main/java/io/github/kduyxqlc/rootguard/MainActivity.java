@@ -1855,10 +1855,9 @@ public class MainActivity extends Activity implements TermClient.Host {
             show(PAGE_FILES);
             android.widget.Toast.makeText(this, S(R.string.scan_file_hint), android.widget.Toast.LENGTH_LONG).show();
         });
-        final android.content.Intent apps = new android.content.Intent(APPS_ACTION).setPackage(getPackageName());
-        boolean hasApps = apps.resolveActivity(getPackageManager()) != null;
+        boolean hasApps = true;   // quản lý app có sẵn trong bản này
         Button app = Ui.secondary(this, S(R.string.scan_apps));
-        app.setOnClickListener(v -> launch(apps));
+        app.setOnClickListener(v -> new AppManager(this, this::refreshAll).open());
         app.setEnabled(hasApps);
         app.setAlpha(hasApps ? 1f : 0.5f);
         qc.addView(row2(file, app, 8));
