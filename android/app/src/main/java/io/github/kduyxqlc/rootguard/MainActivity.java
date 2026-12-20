@@ -60,6 +60,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private boolean destroyed;
     // phiên terminal có root không (kiểm sau khi mở phiên); có thì theo dõi để đóng khi cổng đóng
     private boolean sessionRoot;
+    private long sessionStart;
     private final java.util.ArrayList<String> pendingCmds = new java.util.ArrayList<>();
     // trạng thái cổng do chính app vừa đổi (mới hơn gate.txt): "open"/"closed", lúc nào, mở tới khi nào
     private String localGate;
@@ -189,6 +190,31 @@ public class MainActivity extends Activity implements TermClient.Host {
         b2.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
         actions.addView(drill, b2);
         page.addView(actions);
+        if ("diag".equals(BuildConfig.FLAVOR)) {
+            // bản test: chạy mọi bài kiểm + xuất log để gửi
+            LinearLayout d = new LinearLayout(this);
+            d.setPadding(p, 0, p, Ui.px(this, 8));
+            Button all = Ui.primary(this, "Test toàn bộ");
+            all.setOnClickListener(v -> runInTerm("rguard selftest"));
+            Button copy = Ui.secondary(this, "Sao chép log");
+            copy.setOnClickListener(v -> {
+                String t = RgFiles.read(this, "selftest.txt");
+                if (t == null || t.isEmpty()) {
+                    android.widget.Toast.makeText(this, "Chưa có log: bấm Test toàn bộ (cần cổng root đang mở)", android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
+                android.widget.Toast.makeText(this, "Đã sao chép log (" + t.length() + " ký tự). Dán vào chat gửi Claude.", android.widget.Toast.LENGTH_LONG).show();
+            });
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.px(this, 48), 1);
+            l1.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
+            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 48), 1);
+            l2.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
+            d.addView(all, l1);
+            d.addView(copy, l2);
+            page.addView(d);
+        }
         return page;
     }
 
@@ -509,18 +535,33 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (ctrlKey != null) paintModifiers();
         if (session != null) endSession(session);
         String home = getFilesDir().getAbsolutePath();
+        // Bộ công cụ đi kèm (bash, nano, curl…): symlink files/bin -> nativeLibraryDir, giải nén terminfo… lần đầu.
+        Tools.setup(this);
+        Tools.dotfiles(this);
+        java.util.List<String> envl = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "TERM=xterm-256color", "TMPDIR=" + getCacheDir().getAbsolutePath(), "LANG=C.UTF-8",
+                "ANDROID_DATA=/data", "ANDROID_ROOT=/system"));
+        envl.addAll(Tools.env(this));   // PATH=files/bin:/data/adb/ap/bin:/system/bin…, HOME, TERMINFO, GIT_*…
+        String bash = Tools.hasBash(this) ? new File(Tools.bin(this), "bash").getAbsolutePath() : null;
+        String shell = bash != null ? sq(bash) + " -i" : "/system/bin/sh";
+        // Shell root: KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc… app ghi được, mã độc cùng uid
+        // có thể cài sẵn). rguard (tệp của root trong module) dựng môi trường sạch từ nativeLibraryDir + base.apk.
+        // Xoá môi trường của app ngay khi vào su, gọi bằng đường tuyệt đối.
+        String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
+        // su cũng được gọi với môi trường sạch: chính su/sh của su không thấy PATH/HOME của app
+        String rootCmd = clean + " /system/bin/su -c " + (moduleAtLeast(2, 20)
+                ? sq("exec " + clean + " /system/bin/sh /data/adb/modules/root_guard/bin/rg term "
+                        + sq(getApplicationInfo().nativeLibraryDir))
+                : sq("exec " + clean + " HOME=/ /system/bin/sh -i"));
         // Dòng trống đầu phiên đẩy dấu nhắc xuống sát hàng phím. Có root (cổng mở) thì vào shell root.
         String script =
                 "i=0; while [ $i -lt 120 ]; do echo; i=$((i+1)); done\n" +
-                "if /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec /system/bin/su; fi\n" +
+                "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
                 "echo 'Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),'\n" +
                 "echo 'hoặc Root Guard chưa được cấp root trong APatch.'\n" +
-                "exec /system/bin/sh";
-        String[] env = {
-                "TERM=xterm-256color", "HOME=" + home, "TMPDIR=" + getCacheDir().getAbsolutePath(),
-                "PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin", "LANG=C.UTF-8",
-                "ANDROID_DATA=/data", "ANDROID_ROOT=/system",
-        };
+                "exec " + shell;
+        String[] env = envl.toArray(new String[0]);
+        sessionStart = System.currentTimeMillis();
         final TerminalSession ns = new TerminalSession("/system/bin/sh", home, new String[]{"sh", "-c", script}, env, 3000, termClient);
         session = ns;
         termView.attachSession(ns);
@@ -535,6 +576,16 @@ public class MainActivity extends Activity implements TermClient.Host {
         });
     }
 
+    /** module Root Guard (theo gate.txt do rguard gửi) có phiên bản >= maj.min không */
+    private boolean moduleAtLeast(int maj, int min) {
+        String v = RgFiles.kv(this, "gate.txt").get("rg");
+        if (v == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("v?(\\d+)\\.(\\d+)").matcher(v);
+        if (!m.find()) return false;
+        int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
+        return a > maj || (a == maj && b >= min);
+    }
+
     private void flushCmds() {
         if (session == null || session.getEmulator() == null) return;
         for (String c : pendingCmds) {
@@ -543,6 +594,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         pendingCmds.clear();
     }
+
+    /** đặt chuỗi trong nháy đơn cho sh */
+    private static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
     /** Gõ lệnh vào terminal (như người dùng tự gõ) rồi chuyển sang tab Terminal. */
     private void runInTerm(String cmd) {
@@ -558,6 +612,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (destroyed || s != session) return;
         sessionRoot = false;
         ui.removeCallbacks(rootWatch);
+        // phiên chết ngay sau khi mở (lỗi khởi động): không tự mở lại, tránh vòng lặp
+        if (System.currentTimeMillis() - sessionStart < 3000) return;
         ui.post(() -> { if (!destroyed && s == session && current == 1) newSession(); });
     }
 

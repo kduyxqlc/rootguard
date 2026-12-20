@@ -21,6 +21,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `docs/` — commands, root-gate, rescue, aegis, build, changelog, lost-codes. `THREAT_MODEL.md`.
 * `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
+* `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +
+  `out/assets`; workflow `tools.yml`. App nhúng làm `lib<tên>.so`; shell root do `rguard term` dựng.
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -46,4 +48,6 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `cmd_sugate` viết lại tệp `sugate` bằng cách chọn dòng giữ lại: thêm khoá mới (như `app=`) vào MỌI regex giữ dòng.
 * Root ghi vào thư mục app (`app_sync`) phải chống symlink: dựng trong `$RG_DATA`, đổi tên vào app với tên ngẫu nhiên.
 * Shell root trong terminal của app sống lâu hơn cổng: app tự kiểm `su` định kỳ và đóng phiên khi cổng đóng.
+* Shell root KHÔNG được dùng gì trong thư mục app (PATH, HOME, rc, TMPDIR): app ghi được → mã độc cùng uid cài sẵn.
+  Mọi `su -c` từ app phải `env -i` và gọi bằng đường tuyệt đối.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

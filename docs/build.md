@@ -93,6 +93,11 @@ gh attestation verify RootGuardK_0.12.0.kpm --repo kduyxqlc/rootguard
 
 Thấy `Verification succeeded` là file đúng nguồn gốc.
 
+## Bộ công cụ cho app (bash, nano, curl…)
+
+Dựng bằng NDK từ mã nguồn upstream: `tools/android/build.sh` (xem `tools/android/README.md`).
+APK tự kèm công cụ nếu có `tools/android/out/`; CI dựng ở `.github/workflows/tools.yml` (có cache).
+
 ## Phát hành bản mới (cho người giữ kho)
 
 1. Tăng `version`/`versionCode` trong `module.prop`, `MYKPM_VERSION` trong Makefile của KPM nếu có đổi.

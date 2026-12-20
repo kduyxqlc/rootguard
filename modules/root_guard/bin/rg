@@ -1064,6 +1064,7 @@ app_sync_() {
     echo "time=$(date +%s)"
   } > "$at_/gate.txt"
   tail -n 300 "$LOG" > "$at_/log.txt"
+  [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   printf '%s\n' "$ak_" | grep -v '^begin\|^end' > "$at_/kpm.txt"
   chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
   [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
@@ -1105,6 +1106,116 @@ cmd_app() {
          sg_has_uid "$u_" && say "  cổng root: có (cần mở cổng mới có root)" || say "  cổng root: CHƯA - chạy: rguard app link"
        else say "Chưa cài app Root Guard. Tải APK ở trang Releases."; fi;;
   esac
+}
+
+# ---- Shell root cho terminal của app (v2.20): môi trường do ROOT dựng, không tin gì trong thư mục app ----
+# App gọi: su -c "sh /data/adb/modules/root_guard/bin/rg term <nativeLibraryDir>". Công cụ lấy thẳng từ nativeLibraryDir
+# và tệp dữ liệu giải nén thẳng từ base.apk (cả hai do hệ thống sở hữu), dựng trong $RG_DATA/term (root, 0700).
+# HOME, PATH, rc, lịch sử, cấu hình git/vim/nano/less/curl đều trỏ vào đó: mã chạy dưới uid app không cài sẵn được gì.
+TERM_BB_DENY=" sh ash hush su sudo login init linuxrc reboot halt poweroff mount umount losetup swapon swapoff chroot switch_root pivot_root insmod rmmod modprobe mdev setenforce getenforce vi less busybox nsenter unshare setpriv devmem "
+cmd_term() {
+  L_="$1"; R_="$RG_DATA/term"
+  fb_() { echo "Root Guard: $1 - dùng shell root tối giản."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
+      PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin /system/bin/sh -i; }
+  case "$L_" in /data/app/*/"$APP_PKG"-*/lib/arm64|/data/app/"$APP_PKG"-*/lib/arm64) ;; *) fb_ "đường thư viện lạ";; esac
+  case "$L_" in *..*) fb_ "đường thư viện lạ";; esac
+  [ "$(cd "$L_" 2>/dev/null && pwd -P)" = "$L_" ] || fb_ "đường thư viện lạ"
+  A_="${L_%/lib/*}/base.apk"
+  [ -f "$L_/libbash.so" ] && [ -f "$A_" ] || fb_ "bản app không kèm công cụ"
+  for f_ in "$L_" "$L_/libbash.so" "$A_"; do [ "$(stat -c %u "$f_")" = 1000 ] || fb_ "tệp công cụ không do hệ thống sở hữu"; done
+  [ -L "$R_" ] && rm -f "$R_"
+  mkdir -p "$R_" && chmod 700 "$R_" && mkdir -p "$R_/home" "$R_/tmp" || fb_ "không tạo được thư mục"
+  st_="$A_ $(stat -c '%s %Y' "$A_")"
+  # hai phiên mở cùng lúc: chờ phiên kia dựng xong (tối đa ~10 giây)
+  i_=0; while ! mkdir "$R_/.lock" 2>/dev/null; do i_=$((i_+1)); [ $i_ -ge 50 ] && { rmdir "$R_/.lock" 2>/dev/null; i_=0; }; sleep 0.2; done
+  if [ "$(cat "$R_/stamp" 2>/dev/null)" != "$st_" ]; then
+    rm -rf "$R_/usr" "$R_/x" "$R_/bin"; mkdir -p "$R_/x" "$R_/bin"
+    ( cd "$R_/x" && { /system/bin/unzip -q -o "$A_" 'assets/usr/*' 2>/dev/null || "$L_/libbusybox.so" unzip -q -o "$A_" 'assets/usr/*'; } ) >/dev/null 2>&1
+    [ -d "$R_/x/assets/usr" ] && mv "$R_/x/assets/usr" "$R_/usr"; rm -rf "$R_/x"; mkdir -p "$R_/usr/libexec/git-core" "$R_/usr/share/git-core/templates"
+    for t_ in bash curl jq htop git busybox; do [ -f "$L_/lib$t_.so" ] && ln -s "$L_/lib$t_.so" "$R_/bin/$t_"; done
+    # nano/vim/less qua tệp bọc: chỉ đọc cấu hình của root (đường dịch sẵn trỏ vào thư mục app)
+    printf '#!/system/bin/sh\nexec %s --rcfile=%s "$@"\n' "$L_/libnano.so" "$R_/nanorc" > "$R_/bin/nano"
+    printf '#!/system/bin/sh\nexec %s -u %s "$@"\n' "$L_/libvim.so" "$R_/vimrc" > "$R_/bin/vim"
+    printf '#!/system/bin/sh\nLESSKEY_SYSTEM=/dev/null LESSKEYIN_SYSTEM=/dev/null LESSOPEN= LESSCLOSE= exec %s "$@"\n' "$L_/libless.so" > "$R_/bin/less"
+    chmod 700 "$R_/bin/nano" "$R_/bin/vim" "$R_/bin/less"
+    for n_ in git git-upload-pack git-receive-pack git-upload-archive; do ln -s "$L_/libgit.so" "$R_/usr/libexec/git-core/$n_"; done
+    for n_ in git-remote-http git-remote-https git-remote-ftp git-remote-ftps; do [ -f "$L_/libgit-remote-http.so" ] && ln -s "$L_/libgit-remote-http.so" "$R_/usr/libexec/git-core/$n_"; done
+    for a_ in $("$L_/libbusybox.so" --list 2>/dev/null); do
+      case "$a_" in *[!A-Za-z0-9_.-]*|'') continue;; esac
+      case "$TERM_BB_DENY" in *" $a_ "*) continue;; esac
+      [ -e "$R_/bin/$a_" ] && continue
+      sk_=0; for d_ in /system/bin /system/xbin /vendor/bin /product/bin /system_ext/bin /data/adb/ap/bin; do [ -e "$d_/$a_" ] && { sk_=1; break; }; done
+      [ $sk_ = 0 ] && ln -s "$L_/libbusybox.so" "$R_/bin/$a_"
+    done
+    { for f_ in "$R_"/usr/share/nano/*.nanorc; do [ -f "$f_" ] && echo "include \"$f_\""; done; echo "set historylog"; } > "$R_/nanorc"
+    printf 'set nocompatible\nsyntax on\nset backspace=indent,eol,start\nset viminfo+=n%s/home/.viminfo\n' "$R_" > "$R_/vimrc"
+    cat > "$R_/bashrc" <<'RC'
+PS1='\[\e[1;31m\]root\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]# '
+HISTSIZE=2000
+alias ls='ls --color=auto' ll='ls -l'
+RC
+    : > "$R_/inputrc"; : > "$R_/home/.gitconfig"
+    chmod -R go-rwx "$R_"
+    # chỉ ghi dấu khi giải nén đủ (thiếu thì lần sau thử lại, không rơi về đường dịch sẵn trong thư mục app)
+    if [ -f "$R_/usr/share/terminfo/x/xterm-256color" ] && [ -f "$R_/usr/share/vim/defaults.vim" ]; then echo "$st_" > "$R_/stamp"
+    else rm -f "$R_/stamp"; echo "Root Guard: chưa giải nén được dữ liệu công cụ từ APK (terminfo/vim) - thử lại ở phiên sau."; fi
+  fi
+  rmdir "$R_/.lock" 2>/dev/null
+  ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
+  cd "$R_/home" || cd /
+  exec env -i HOME="$R_/home" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR="$R_/tmp" \
+    PATH="/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin:$R_/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
+    TERMINFO="$R_/usr/share/terminfo" VIM="$R_/usr/share/vim" VIMRUNTIME="$R_/usr/share/vim" \
+    GIT_EXEC_PATH="$R_/usr/libexec/git-core" GIT_TEMPLATE_DIR="$R_/usr/share/git-core/templates" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
+    GIT_CONFIG_GLOBAL="$R_/home/.gitconfig" GIT_SSL_CAPATH="$ca_" CURL_HOME="$R_/home" INPUTRC="$R_/inputrc" \
+    LESSKEY_SYSTEM=/dev/null LESSKEYIN_SYSTEM=/dev/null HISTFILE="$R_/home/.bash_history" EDITOR="$R_/bin/nano" PAGER="$R_/bin/less" \
+    "$L_/libbash.so" --noprofile --rcfile "$R_/bashrc" -i
+}
+
+# ---- Tự kiểm toàn bộ (v2.20, cho bản app "test"): chạy mọi bài diễn tập + kiểm môi trường, ghi một tệp log để gửi ----
+# Không in bí mật: lọc dòng pin/totp/superkey/hash khỏi log.
+cmd_selftest() {
+  ts_=$(date +%Y%m%d_%H%M%S); out_="/sdcard/Download/RootGuard_test_$ts_.txt"; tmp_="$RG_DATA/selftest.txt"
+  sec_() { sed -E 's/(pin2?|totp|superkey|key|secret|h)=[^ ]{12,}/\1=<ẩn>/g'; }
+  sect_() { echo; echo "### $*"; }
+  say "Đang tự kiểm (vài phút, sẽ có nhiều thông báo thử)…"
+  {
+    echo "== Root Guard selftest $(date '+%d/%m/%Y %H:%M:%S') =="
+    echo "máy: $(getprop ro.product.model) · Android $(getprop ro.build.version.release) · nhân $(uname -r)"
+    echo "module: $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · uid: $(id -u) · selinux: $(getenforce 2>/dev/null)"
+    echo "KPM: $(kpm_dump | sed -n 's/^begin //p')"
+    for t_ in kpm canhbao su sugate protect redteam; do
+      sect_ "rguard test $t_"
+      timeout 240 sh "$RG_MOD/bin/rg" test "$t_" </dev/null 2>&1 | tail -n 80; echo "(mã thoát $?)"
+    done
+    sect_ "rguard log verify"; timeout 60 sh "$RG_MOD/bin/rg" log verify 2>&1
+    sect_ "rguard suwatch / app"; sh "$RG_MOD/bin/rg" suwatch 2>&1; sh "$RG_MOD/bin/rg" app 2>&1
+    sect_ "môi trường"
+    timeout 2 dmesg -w >/dev/null 2>&1; r_=$?; echo "dmesg -w: $( [ $r_ = 124 ] && echo 'chạy được (chờ sự kiện)' || echo "KHÔNG dùng được (mã $r_)")"
+    echo "pstore: $(ls /sys/fs/pstore 2>/dev/null | tr '\n' ' ')"
+    echo "lsattr guard.log: $(lsattr "$LOG" 2>/dev/null || bb lsattr "$LOG" 2>/dev/null)"
+    echo "busybox APatch: ${BB:-không có} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo có || echo không)"
+    echo "awk: $(command -v awk) · unzip: $(command -v unzip) · timeout: $(command -v timeout)"
+    sect_ "bộ công cụ (shell root của app)"
+    T_="$RG_DATA/term/bin"
+    if [ -d "$T_" ]; then
+      for x_ in bash nano less curl jq git vim htop busybox; do
+        [ -e "$T_/$x_" ] || { echo "$x_: THIẾU"; continue; }
+        case $x_ in busybox) v_=$("$T_/$x_" 2>&1 | head -n 1);; *) v_=$("$T_/$x_" --version 2>&1 | head -n 1);; esac
+        echo "$x_: $v_"
+      done
+      echo "terminfo: $(ls "$RG_DATA/term/usr/share/terminfo/x" 2>/dev/null | tr '\n' ' ')"
+      echo "curl https: $(timeout 20 "$T_/curl" -sSI --max-time 15 https://example.com 2>&1 | head -n 1)"
+      echo "git https: $(GIT_EXEC_PATH="$RG_DATA/term/usr/libexec/git-core" GIT_CONFIG_NOSYSTEM=1 HOME="$RG_DATA/term/home" timeout 30 "$T_/git" ls-remote https://github.com/kduyxqlc/rootguard HEAD 2>&1 | head -n 1 | cut -c1-60)"
+      echo "nhị phân chạy từ: $(readlink "$T_/bash")"
+    else echo "chưa có (mở terminal của app khi cổng đang mở để rguard dựng)"; fi
+    sect_ "rguard check"; timeout 180 sh "$RG_MOD/bin/rg" check 2>&1 | tail -n 70
+    sect_ "nhật ký 40 dòng cuối"; tail -n 40 "$LOG"
+    echo; echo "== hết =="
+  } 2>&1 | sec_ > "$tmp_"
+  mkdir -p /sdcard/Download 2>/dev/null; cp "$tmp_" "$out_" 2>/dev/null && say "Đã ghi log: $out_" || say "Không ghi được vào /sdcard/Download."
+  app_sync
+  say "Bản app test: Trang chủ › Sao chép log, rồi dán gửi cho Claude."
 }
 
 cmd_status() {
@@ -1620,6 +1731,8 @@ case "$1" in
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$1";;
+  term) shift; cmd_term "$1";;
+  selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "Thông báo hoạt động bình thường."; say "Đã gửi thông báo thử - xem thanh thông báo.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
   sugate) shift; cmd_sugate "$@";;

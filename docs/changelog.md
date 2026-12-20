@@ -24,6 +24,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.4.0** (beta): bản test riêng (`_test.apk`: Test toàn bộ + Sao chép log). Kèm bộ công cụ dựng từ mã nguồn (bash, nano, less, curl, jq, git, vim, htop, busybox), không cần
+  Termux. Shell root do `rguard term` dựng (thư mục của root), không dùng gì trong thư mục app. Mạng (curl/git) chỉ dùng
+  được trong shell root, vì app không xin quyền Internet.
 * **0.3.0** (beta): màn mở cổng giống WebUI (bàn phím số riêng, ABC để gõ chữ, nhập theo bước, 5/15/30/60 phút);
   hàng phím terminal: Dừng (Ctrl+C), CTRL, TAB, mũi tên, Dán, Enter. Shell root trong terminal tự đóng khi cổng đóng;
   trạng thái cổng ở Trang chủ tính theo thời gian thực; không mở lại terminal sau khi thoát app.
@@ -33,6 +36,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.20.0**: `rguard selftest` (tự kiểm toàn bộ, ghi log để gửi). `rguard term` dựng shell root sạch cho terminal của app: công cụ lấy từ thư viện của APK và base.apk
+  (hệ thống sở hữu), HOME/PATH/cấu hình nằm trong `/data/adb/root_guard/term` (root, 0700).
 * **v2.19.0**: sửa lỗi do rà soát: đổi PIN/TOTP không còn làm mất liên kết app; `app_sync` chống symlink (dựng trong
   thư mục của root, đổi tên vào app với tên ngẫu nhiên); `suwatch off` tắt hẳn; kiểm nhật ký lần trước không báo giả;
   `rguard app unlink`.
