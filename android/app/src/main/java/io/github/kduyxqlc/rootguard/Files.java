@@ -1050,9 +1050,8 @@ final class Files {
     }
 
     static String installCmd(String p, String ask, String fail) {
-        String q = Fs.sq(p);
-        return "rguard scan " + q + " && printf '%s' " + Fs.sq(ask) + " && IFS= read -r rg_a && case \"$rg_a\" in cai|yes) "
-                + "/data/adb/apd module install " + q + " || echo " + Fs.sq(fail) + ";; esac";
+        // rguard modinstall chép tệp vào thư mục chỉ root đọc, quét và cài ĐÚNG bản chép (chống tráo tệp lúc chờ hỏi)
+        return "rguard modinstall " + Fs.sq(p);
     }
 
     // ---------- mở bằng app khác / chia sẻ ----------

@@ -183,6 +183,32 @@ cmd_scan() {
 
 # rguard run <script> [tham số]: quét rồi mới chạy (từ v2.12).
 # Chạy đúng BẢN SAO đã quét, để script không bị đổi giữa lúc quét và lúc chạy.
+# Cài module zip an toàn: chép vào thư mục chỉ root đọc, quét BẢN CHÉP, hỏi, cài đúng BẢN CHÉP đó.
+# (Trước đây app quét tệp ở /sdcard rồi chờ người dùng gõ đồng ý mới cài từ /sdcard: app khác có quyền bộ nhớ
+#  tráo được tệp trong lúc chờ -> cài module chưa quét.)
+cmd_modinstall() {
+  src=$1; [ -n "$src" ] && [ -f "$src" ] || { say "Dùng: rguard modinstall <module.zip>" "Usage: rguard modinstall <module.zip>"; return 1; }
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  case "$src" in *.zip|*.ZIP) ;; *) say "Chỉ cài được tệp .zip." "Only .zip files can be installed."; return 1;; esac
+  MI="$RG_DATA/.inst.$$"; rm -rf "$MI"; mkdir -m 700 "$MI" || return 1
+  cp "$src" "$MI/m.zip" 2>/dev/null && chmod 600 "$MI/m.zip" || { say "Không chép được tệp." "Could not copy the file."; rm -rf "$MI"; return 1; }
+  h_=$(sha256sum "$MI/m.zip" | cut -c1-16)
+  cmd_scan "$MI/m.zip" || { rm -rf "$MI"; return 1; }
+  lv_=$SCAN_MAX
+  say "(đã chép và khoá bản đang cài: sha256 $h_..., tệp gốc có bị đổi sau lúc này cũng không ảnh hưởng)" "(copied and locked the file being installed: sha256 $h_..., later changes to the original have no effect)"
+  if [ "${lv_:-0}" -ge 3 ]; then
+    say "NGUY HIỂM - không nên cài. Vẫn cài thì gõ đúng: cai nguy hiem  (Enter để huỷ)" "DANGER - do not install. To install anyway type exactly: install anyway  (Enter to cancel)"
+    IFS= read -r a_ || a_=; case "$a_" in 'cai nguy hiem'|'install anyway') ;; *) say "Đã huỷ." "Cancelled."; rm -rf "$MI"; return 1;; esac
+  else
+    say "Cài module này? Gõ cai (hoặc yes) rồi Enter; Enter để huỷ" "Install this module? Type yes (or cai) then Enter; Enter to cancel"
+    IFS= read -r a_ || a_=; case "$a_" in cai|yes) ;; *) say "Đã huỷ." "Cancelled."; rm -rf "$MI"; return 1;; esac
+  fi
+  [ "$(sha256sum "$MI/m.zip" | cut -c1-16)" = "$h_" ] || { say "Bản chép bị đổi - không cài." "The copy changed - not installing."; rm -rf "$MI"; return 1; }
+  if /data/adb/apd module install "$MI/m.zip"; then log "cài module (quét mức $lv_, sha256 $h_): ${src##*/}"; say "Đã cài. Khởi động lại để dùng." "Installed. Reboot to use it."; r_=0
+  else say "Cài không thành công." "Install failed."; r_=1; fi
+  rm -rf "$MI"; return $r_
+}
+
 cmd_run() {
   src=$1; [ -n "$src" ] && [ -f "$src" ] || { say "Dùng: rguard run <file.sh> [tham số]" "Usage: rguard run <file.sh> [args]"; return 1; }
   shift
@@ -3175,6 +3201,7 @@ case "$1" in
   term) shift; cmd_term "$@";;
   pkg) shift; cmd_pkg "$@";;
   rules) shift; cmd_rules "$@";;
+  modinstall) shift; cmd_modinstall "$@";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
