@@ -71,7 +71,7 @@
     <string name="scan_title">Kiểm tra an toàn</string>
     <string name="scan_sub">Soát cấu hình máy và tệp/module theo luật dấu hiệu nguy hiểm. Root Guard KHÔNG phải phần mềm diệt virus.</string>
     <string name="scan_device">Kiểm tra cấu hình máy</string>
-    <string name="scan_file">Soát tệp trước khi cài</string>
+    <string name="scan_file">Soát tệp</string>
     <string name="scan_file_hint">Chạm vào tệp .zip hoặc .sh › Soát</string>
     <string name="scan_apps">Quản lý app</string>
     <string name="scan_need_module">Cần module Root Guard và cổng root đang mở.</string>
