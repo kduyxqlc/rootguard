@@ -27,6 +27,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.2**: nút Cài module (tab Tệp, trình duyệt) dùng `rguard modinstall` (chống tráo tệp sau khi quét).
 * **0.9.1**: nút **Cập nhật phương thức bảo mật** ở tab Quét (chạy `rguard rules update`) kèm dòng cho biết đang dùng
   bản luật nào.
 * **0.9.0**: giao diện mới + trang **Cài đặt** (bật/tắt quét thụ động); tab **Quét**; **quản lý app** (buộc dừng, gỡ, cách ly,
@@ -61,6 +62,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.28.0**: vá bảo mật - `rguard modinstall <zip>`: chép module vào thư mục chỉ root đọc, quét và cài ĐÚNG bản
+  chép (trước đây quét tệp ở bộ nhớ chung rồi chờ người dùng gõ đồng ý mới cài từ đó: app khác tráo được tệp trong
+  lúc chờ). Module bị đánh giá NGUY HIỂM phải gõ đúng câu xác nhận mới cài.
 * **v2.27.0**: `rguard rules [check|update]` - **phương thức bảo mật** tải từ release `rules-v*` (CI `rules.yml`,
   có chứng thực), kiểm SHA256 + dạng từng luật + regex dịch được bằng grep của máy; luật tải về chỉ **cộng thêm**
   vào luật gốc của module (sửa/xoá tệp tải về không làm yếu luật gốc). `check` báo bản luật đang dùng.
