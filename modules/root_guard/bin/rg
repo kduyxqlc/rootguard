@@ -1773,7 +1773,6 @@ term_motd() {
     "  ${c_}rguard test chucnang -v$z_  $(M 'tự kiểm' 'self-test')" \
     "  ${c_}rguard update$z_            $(M 'cập nhật' 'update')" \
     "  ${c_}rguard pkg list|install$z_  $(M 'gói thêm' 'extra packages')" \
-    "  ${c_}rguard rules update$z_  $(M 'cập nhật phương thức bảo mật' 'update security methods')" \
     "  ${c_}x pack sha scan fm$z_       $(M 'tiện ích tệp' 'file helpers')" \
     "  ${c_}rguard help$z_              $(M 'mọi lệnh' 'all commands')" "" \
     "$(M 'Tài liệu' 'Docs'): https://github.com/kduyxqlc/rootguard" \
