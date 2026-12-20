@@ -7,7 +7,7 @@
 1. **Mở bảo trì**: APatch › KPModule › RootGuardK › ô **Điều khiển** › gõ `maint`. Cần cho mọi việc **thay đổi**
    (`baseline`, `approve`, `strict`, `protect`, `sugate setup`, cập nhật APatch/module). Chỉ xem (`check`, `kpm log`,
    `test …`) thì bỏ qua bước này.
-2. **Mở cổng root**: chạm thẻ Root Guard trong APatch › APModule (WebUI), nhập PIN (và mã Aegis nếu dùng). Hoặc gõ
+2. **Mở cổng root**: chạm thẻ Root Guard trong APatch › APModule (WebUI), nhập PIN (và mã 6 số từ app xác thực nếu dùng). Hoặc gõ
    `su <PIN> [mã]` trong ô Điều khiển.
 3. **Dùng Termux**: gõ các lệnh `rguard …` bên dưới.
 4. **Xong thì đóng**: `dong` (đóng cổng root) và `seal` (đóng bảo trì) trong ô Điều khiển. Khởi động lại cũng tự đóng cả hai.
@@ -59,7 +59,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Cổng root và bảo vệ bộ nhớ (cần `maint`)
 
-* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate totp`: bật mã dùng một lần (Aegis).
+* `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate totp`: bật mã dùng một lần (app xác thực TOTP).
   `rguard sugate off`: tắt cổng.
   `rguard sugate mode pin|totp|pin+totp` *(v2.6)*: đổi chế độ.
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
@@ -68,7 +68,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 * `rguard test kpm`: các lớp chặn của KPM *(phép thử 9, khoá mốc: v2.11)*.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
-* `rguard test sugate` *(v2.6)*: 8 đòn tấn công vào cổng root.
+* `rguard test sugate` *(v2.6)*: diễn tập tấn công vào cổng root PIN + mã.
 * `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.
 * `rguard test redteam`: đóng vai kẻ tấn công đã có root (module độc, app được cấp su) thử vượt Root Guard.
 * `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 khoảng 16 mục (tuỳ máy có mục để thử).
@@ -88,6 +88,13 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Cập nhật
 
+* App › **Kiểm tra cập nhật**, hoặc `rguard update` *(v2.24)*: so module, RootGuardK và app với Release mới nhất trên
+  GitHub (cần mạng; dùng `curl` của app). Dòng cuối cho máy đọc: `UPDATE_AVAILABLE module=… kpm=… app=…`
+  (`-` = không có bản mới) hoặc `UPDATE_NONE`.
+* `rguard update install [all|module|kpm|app]` *(v2.24)*: tải về `/data/adb/root_guard/update`, đối chiếu **mọi** tệp
+  với `SHA256SUMS.txt` rồi mới cài. Module (qua `apd`) và KPM (thay tệp tự nạp) cần `maint`; đang khoá thì chỉ cài
+  app và chỉ chỗ cài tay. App cài bằng `pm install` (Android buộc cùng chữ ký); app tự đóng và mở lại.
+  Không bao giờ tự khởi động lại: module và KPM mới có hiệu lực sau lần khởi động sau.
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
@@ -107,7 +114,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 ## Ô Điều khiển của RootGuardK (APatch › KPModule › RootGuardK)
 
 * `maint`: mở bảo trì 15 phút. `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
-* `su <PIN> [mã] [phút]`: mở cổng root (`[mã]` Aegis từ KPM 0.9). `dong`: đóng cổng.
+* `su <PIN> [mã] [phút]`: mở cổng root (`[mã]` 6 số từ app xác thực, KPM 0.9). `dong`: đóng cổng.
 * `lock` / `unlock` (hoặc `monitor`): bật/tắt các lớp chặn. `reset`: đặt lại bộ đếm. Để trống: xem trạng thái.
 * Ô tham số khi **Load** bằng tay: bình thường để trống; `monitor` = chỉ ghi lại, `sealed` = khoá zygote ngay.
 

@@ -1,10 +1,10 @@
-# Khi mất mã: quên PIN, mất Aegis, mất dữ liệu
+# Khi mất mã: quên PIN, mất app xác thực, mất dữ liệu
 
 [← Về trang chính](../README.md)
 
 > **Không ai lấy lại mật khẩu giúp bạn được, kể cả tác giả.** Root Guard không có mật khẩu chủ, không có cửa sau, không
 > gửi gì lên mạng. **Đừng đưa PIN, mã hay superkey cho ai** tự xưng là "hỗ trợ". Mọi trường hợp dưới đây bạn đều tự làm
-> được, vì ô **Điều khiển** của APatch luôn mở được cổng mà không cần PIN hay Aegis.
+> được, vì ô **Điều khiển** của APatch luôn mở được cổng mà không cần PIN hay mã 6 số.
 
 ## Quên PIN
 
@@ -13,10 +13,10 @@
 3. WebUI › ⚙ › **Đổi PIN**: đặt PIN mới, không cần PIN cũ.
 4. Gõ `seal`.
 
-## Mất Aegis (gỡ app, reset máy, đổi điện thoại)
+## Mất app xác thực (gỡ app, reset máy, đổi điện thoại)
 
-* **Có file sao lưu Aegis**: cài lại Aegis › **Nhập** file › nhập mật khẩu kho. Mã Root Guard trở lại như cũ.
-* **Không có sao lưu**: `maint` › WebUI › ⚙ › **Tạo khoá** mới và thêm vào Aegis (hoặc tạm chọn chế độ *Đơn giản*) ›
+* **Có file sao lưu**: cài lại app xác thực › nhập file sao lưu › nhập mật khẩu kho. Mã Root Guard trở lại như cũ.
+* **Không có sao lưu**: `maint` › WebUI › ⚙ › **Tạo khoá** mới và thêm vào app xác thực (hoặc tạm chọn chế độ *Đơn giản*) ›
   `seal`.
 
 ## Mất toàn bộ dữ liệu (khôi phục cài đặt gốc)
@@ -26,5 +26,5 @@ vẫn còn: cài lại app APatch, nhập superkey, rồi cài lại KPM (Load t
 
 ## Thứ duy nhất không ai cứu được: superkey
 
-Ghi superkey ra giấy, cất cùng mật khẩu kho Aegis. Có hai thứ đó, cộng với tài khoản Google giữ bản sao lưu Aegis, là
+Ghi superkey ra giấy, cất cùng mật khẩu kho của app xác thực. Có hai thứ đó, cộng với bản sao lưu của app xác thực, là
 khôi phục được mọi thứ còn lại.

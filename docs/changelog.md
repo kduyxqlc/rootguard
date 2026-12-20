@@ -19,8 +19,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
-* **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (Aegis, ngân hàng…), chặn cả từ app có root.
-* **0.9.x**: mở cổng bằng PIN + mã Aegis dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
+* **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (app xác thực, ngân hàng…), chặn cả từ app có root.
+* **0.9.x**: mở cổng bằng PIN + mã TOTP dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
 * **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
 
@@ -46,6 +46,11 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.24.0**: `rguard update` kiểm tra bản mới của module, RootGuardK và app trên GitHub; `rguard update install` tải,
+  đối chiếu SHA256SUMS rồi cài (module/KPM cần `maint`, app cài đè, không tự khởi động lại); cập nhật giữ ảnh nền logo
+  khởi động của bản đang cài; bỏ phụ thuộc vào một app xác thực cụ thể (mọi app TOTP đều dùng được; mục mốc đổi tên
+  "Chữ ký app được bảo vệ"); `rguard app link` bảo vệ luôn bộ nhớ app Root Guard; `test chucnang` thêm bảo vệ bộ nhớ,
+  link app, thông báo, kết nối cập nhật; `test protect` không còn báo lỗi khi chưa có app nào được bảo vệ.
 * **v2.23.1** (app 0.6.4): sửa ngôn ngữ không đổi trong terminal (rguard tin biến RG_LANG thừa hưởng từ shell cũ); app và
   module đồng bộ ngôn ngữ theo bên đổi sau (langat); `rguard test chucnang -v` in chi tiết; app hiện ngay dòng lỗi của lần test
   gần nhất trên Trang chủ; sửa bài thử `kpm log` báo trượt nhầm.
@@ -90,7 +95,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   `.sh`, bài diễn tập `rguard test canhbao`. Chỉ phát hiện, chưa chặn.
 * **v2.8** (beta): `rguard splash tao` tự tạo nền logo trạng thái từ splash gốc của máy.
 * **v2.7.1**: sửa lỗi nút ABC làm kẹt ô nhập PIN.
-* **v2.7**: WebUI chọn app cần bảo vệ bộ nhớ, nút "Mở Aegis", `rguard test protect`.
+* **v2.7**: WebUI chọn app cần bảo vệ bộ nhớ, nút mở app xác thực, `rguard test protect`.
 * **v2.6**: WebUI từng bước, bàn phím số riêng, chọn chế độ lúc cài, `rguard test sugate`.
 * **v2.5**: hỗ trợ PIN PBKDF2.
 

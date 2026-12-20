@@ -22,7 +22,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `modules/root_guard/bin/rg` — lệnh `rguard` (mksh/dash, ~1400 dòng; dispatcher ở cuối tệp). `bin/rules.txt` luật quét.
 * `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
 * `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
-* `docs/` — commands, root-gate, rescue, aegis, build, changelog, lost-codes. `THREAT_MODEL.md`.
+* `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
 * `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
 * `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +

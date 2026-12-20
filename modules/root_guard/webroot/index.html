@@ -91,7 +91,7 @@
   <div class="list">
     <button id="b-mode"><span data-en="Mode&lt;br&gt;&lt;small id=&quot;mode-txt&quot;&gt;…&lt;/small&gt;">Chế độ<br><small id="mode-txt">…</small></span><span>›</span></button>
     <button id="b-pin"><span id="pin-label" data-en="Change PIN">Đổi PIN</span><span>›</span></button>
-    <button id="b-totp"><span data-en="One-time code (Aegis)&lt;br&gt;&lt;small id=&quot;totp-txt&quot;&gt;…&lt;/small&gt;">Mã dùng một lần (Aegis)<br><small id="totp-txt">…</small></span><span>›</span></button>
+    <button id="b-totp"><span data-en="One-time code (authenticator)&lt;br&gt;&lt;small id=&quot;totp-txt&quot;&gt;…&lt;/small&gt;">Mã dùng một lần (app xác thực)<br><small id="totp-txt">…</small></span><span>›</span></button>
     <button id="b-prot"><span data-en="App memory protection&lt;br&gt;&lt;small id=&quot;prot-txt&quot;&gt;…&lt;/small&gt;">Bảo vệ bộ nhớ app<br><small id="prot-txt">…</small></span><span>›</span></button>
   </div>
   <div class="msg" id="msg-set"></div>
@@ -101,20 +101,20 @@
 <section id="v-mode" class="hide">
   <div class="list">
     <button data-v="pin"><span data-en="Simple&lt;br&gt;&lt;small&gt;PIN only&lt;/small&gt;">Đơn giản<br><small>Chỉ cần PIN</small></span><span id="m-pin"></span></button>
-    <button data-v="pin+totp"><span data-en="High security&lt;br&gt;&lt;small&gt;PIN + 6-digit code from Aegis · safe even if the screen is recorded&lt;/small&gt;">Bảo mật cao<br><small>PIN + mã 6 số từ Aegis · an toàn cả khi bị quay màn hình</small></span><span id="m-strong"></span></button>
+    <button data-v="pin+totp"><span data-en="High security&lt;br&gt;&lt;small&gt;PIN + 6-digit code from an authenticator app · safe even if the screen is recorded&lt;/small&gt;">Bảo mật cao<br><small>PIN + mã 6 số từ app xác thực · an toàn cả khi bị quay màn hình</small></span><span id="m-strong"></span></button>
   </div>
   <div class="msg" id="msg-mode"></div>
 </section>
 
 <!-- ======= BẢO VỆ BỘ NHỚ APP ======= -->
 <section id="v-prot" class="hide">
-  <div class="box" style="color:var(--dim);border-color:var(--line);background:var(--card)" data-en="No other process – not even an app with root – can read or write the memory of an enabled app. Recommended for &lt;b&gt;Aegis&lt;/b&gt;, banking and wallet apps. Toggling needs &lt;b&gt;maintenance&lt;/b&gt;.">Không tiến trình nào khác – kể cả app có root – đọc hay ghi được bộ nhớ của app được bật. Nên bật cho <b>Aegis</b>, app ngân hàng, ví. Bật/tắt cần <b>bảo trì</b>.</div>
-  <input class="search" id="p-search" placeholder="Tìm tên gói… (vd: aegis)" data-en-ph="Search package… (e.g. aegis)" autocomplete="off" autocapitalize="off">
+  <div class="box" style="color:var(--dim);border-color:var(--line);background:var(--card)" data-en="No other process – not even an app with root – can read or write the memory of an enabled app. Recommended for the Root Guard app, your authenticator, banking and wallet apps. Toggling needs &lt;b&gt;maintenance&lt;/b&gt;.">Không tiến trình nào khác – kể cả app có root – đọc hay ghi được bộ nhớ của app được bật. Nên bật cho app Root Guard, app xác thực, ngân hàng, ví. Bật/tắt cần <b>bảo trì</b>.</div>
+  <input class="search" id="p-search" placeholder="Tìm tên gói…" data-en-ph="Search package…" autocomplete="off" autocapitalize="off">
   <div id="p-list"></div>
   <div class="msg" id="msg-prot"></div>
 </section>
 
-<!-- ======= TRÌNH HƯỚNG DẪN (đổi PIN / Aegis) ======= -->
+<!-- ======= TRÌNH HƯỚNG DẪN (đổi PIN / mã TOTP) ======= -->
 <section id="v-wiz" class="hide">
   <div id="wiz-pre"></div>
   <div class="step" id="w-step"></div>
@@ -250,7 +250,7 @@ function paintAll() {
     else { big.textContent = t("Cổng root ĐÓNG", "Root gate CLOSED"); big.className = "big off"; clearInterval(tick); }
   };
   draw(); if (st.open > 0) tick = setInterval(() => { st.open--; draw(); if (st.open <= 0) homeView(); }, 1000);
-  const modeName = { pin: t("Đơn giản · PIN", "Simple · PIN"), totp: t("Mã dùng một lần", "One-time code"), "pin+totp": t("Bảo mật cao · PIN + mã Aegis", "High security · PIN + Aegis code") }[st.mode];
+  const modeName = { pin: t("Đơn giản · PIN", "Simple · PIN"), totp: t("Mã dùng một lần", "One-time code"), "pin+totp": t("Bảo mật cao · PIN + mã 6 số", "High security · PIN + 6-digit code") }[st.mode];
   const subTxt = () => st.hard ? t("Sai 10 lần: khoá tới khi khởi động lại", "10 wrong tries: locked until reboot")
     : st.wait > 0 ? t("Nhập sai 5 lần · tạm khoá, chờ ", "5 wrong tries · temporarily locked, wait ") + Math.floor(st.wait / 60) + ":" + String(st.wait % 60).padStart(2, "0")
     : modeName + (st.sai ? t(" · đã sai ", " · wrong ") + st.sai + "/10" : "");
@@ -264,7 +264,7 @@ function paintAll() {
   $("maint-txt").className = low ? "warn" : "on";
   $("mode-txt").textContent = modeName;
   $("pin-label").textContent = st.hasPin ? t("Đổi PIN", "Change PIN") : t("Đặt PIN", "Set PIN");
-  $("totp-txt").textContent = st.mode === "pin+totp" ? t("Đang dùng · tạo khoá mới nếu đổi máy/mất Aegis", "In use · create a new key if you change phone/lose Aegis") : t("Chưa bật", "Off");
+  $("totp-txt").textContent = st.mode === "pin+totp" ? t("Đang dùng · tạo khoá mới nếu đổi máy/mất app xác thực", "In use · create a new key if you change phone/lose the authenticator") : t("Chưa bật", "Off");
   $("prot-txt").textContent = st.prot.length ? t("Đang bảo vệ ", "Protecting ") + st.prot.length + " app" : t("Chưa bật", "Off");
   $("m-pin").textContent = st.mode === "pin" ? "✓" : ""; $("m-strong").textContent = st.mode !== "pin" ? "✓" : "";
   if (view === "home") homeView(true);
@@ -291,20 +291,18 @@ function homeAsk() {
     startInput({ kind: "pin", hint: "PIN", min: 1, goText: two ? t("Tiếp", "Next") : t("Mở cổng", "Open gate"), onDone: async v => {
       if (!v) return;
       if (!two) return unlock(v);
-      // giai đoạn 1: KPM kiểm tra PIN và nhớ 2 phút -> có thể rời trang để sang Aegis
+      // giai đoạn 1: KPM kiểm tra PIN và nhớ 2 phút -> có thể rời trang để sang app xác thực
       say("msg-home", t("Đang kiểm tra PIN…", "Checking PIN…"));
       const o = last(await execSecret("pincheck", v));
-      if (o.startsWith("PINOK")) { st.pinOk = +o.split(" ")[1] || 120; homeStage = "code"; homeAsk(); say("msg-home", t("PIN đúng ✓ Mở Aegis lấy mã rồi quay lại – trang có thể đóng, KPM nhớ 2 phút", "PIN correct ✓ Open Aegis for the code and come back – this page may close, the KPM remembers for 2 minutes"), "ok"); }
+      if (o.startsWith("PINOK")) { st.pinOk = +o.split(" ")[1] || 120; homeStage = "code"; homeAsk(); say("msg-home", t("PIN đúng ✓ Mở app xác thực lấy mã rồi quay lại – trang có thể đóng, KPM nhớ 2 phút", "PIN correct ✓ Open your authenticator for the code and come back – this page may close, the KPM remembers for 2 minutes"), "ok"); }
       else if (o.startsWith("CHO")) say("msg-home", t("Đang tạm khoá – chờ hết giờ rồi nhập lại", "Temporarily locked – wait, then try again"), "err");
       else if (/ 1$/.test(o)) say("msg-home", t("Sai 10 lần: cổng khoá tới khi khởi động lại", "10 wrong tries: the gate is locked until reboot"), "err");
       else say("msg-home", t("Sai PIN (", "Wrong PIN (") + (o.split(" ")[1] || "?") + "/10)", "err");
       refresh();
     } });
   } else {
-    $("h-step").innerHTML = (two ? t("Bước 2/2 · PIN đã đúng · ", "Step 2/2 · PIN correct · ") : "") + t("Nhập <b>mã 6 số</b> trong Aegis", "Enter the <b>6-digit code</b> from Aegis");
+    $("h-step").innerHTML = (two ? t("Bước 2/2 · PIN đã đúng · ", "Step 2/2 · PIN correct · ") : "") + t("Nhập <b>mã 6 số</b> trong app xác thực", "Enter the <b>6-digit code</b> from your authenticator");
     if (two && st.pinOk > 0 && !$("msg-home").textContent) say("msg-home", t("PIN đã xác nhận – còn ", "PIN confirmed – ") + st.pinOk + t(" giây để nhập mã", " seconds left to enter the code"), "ok");
-    $("h-step").innerHTML += t(' · <a href="#" id="go-aegis" style="color:var(--red)">Mở Aegis ↗</a>', ' · <a href="#" id="go-aegis" style="color:var(--red)">Open Aegis ↗</a>');
-    $("go-aegis").onclick = async e => { e.preventDefault(); const r = await exec("monkey -p com.beemdevelopment.aegis -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 && echo OK"); if (last(r) !== "OK") say("msg-home", t("Không mở được Aegis (chưa cài?)", "Could not open Aegis (not installed?)"), "err"); };
     startInput({ kind: "code", hint: "— — — — — —", goText: t("Mở cổng", "Open gate"), onDone: v => unlock(v) });
   }
 }
@@ -380,7 +378,7 @@ $("b-prot").onclick = async () => {
   // uid còn trong danh sách bảo vệ mà không còn gói nào (app đã gỡ): hiện để tắt được (protect del <uid>)
   const all = new Set(((await exec("cut -d' ' -f2 /data/system/packages.list")).out || "").split("\n").map(s => s.trim()).filter(Boolean));
   if (all.size) st.prot.filter(u => !all.has(u)).forEach(u => pkgs.push({ p: t("(đã gỡ) uid ", "(uninstalled) uid ") + u, u, id: u }));
-  const top = ["com.beemdevelopment.aegis", "com.vnid"];
+  const top = ["io.github.kduyxqlc.rootguard", "com.vnid"];
   pkgs.sort((a, b) => (st.prot.includes(b.u) - st.prot.includes(a.u)) || (top.includes(b.p) - top.includes(a.p)) || a.p.localeCompare(b.p));
   say("msg-prot", st.maint > 0 ? "" : t("Đang xem – mở bảo trì (maint) để bật/tắt", "View only – open maintenance (maint) to toggle"), st.maint > 0 ? "" : "err");
   drawProt();
@@ -403,30 +401,30 @@ function drawProt() {
 }
 $("p-search").oninput = drawProt;
 
-/* ---------- Aegis ---------- */
+/* ---------- mã TOTP (app xác thực) ---------- */
 $("b-totp").onclick = () => startTotp();
 async function startTotp() {
   if (needMaint(view === "mode" ? "msg-mode" : "msg-set")) return;
   if (!st.hasPin && !confirm(t("Chưa có PIN: Bảo mật cao sẽ chỉ dùng mã 6 số. Tiếp tục?", "No PIN yet: High security will use only the 6-digit code. Continue?"))) return;
   wiz(t("Mã dùng một lần", "One-time code"));
   $("w-step").innerHTML = ""; $("pad").classList.add("hide"); input = null;
-  $("wiz-pre").innerHTML = t('<div class="box">Cài app <b>Aegis Authenticator</b> trước (CH Play / F-Droid).<br>Bước tiếp theo sẽ hiện khoá bí mật – <b>đừng chụp hay quay màn hình</b>.</div><button class="btn primary" id="w-gen">Tạo khoá</button>', '<div class="box">Install <b>Aegis Authenticator</b> first (Play Store / F-Droid).<br>The next step shows the secret key – <b>do not screenshot or record the screen</b>.</div><button class="btn primary" id="w-gen">Create key</button>');
+  $("wiz-pre").innerHTML = t('<div class="box">Cài một <b>app xác thực</b> (TOTP) trước – nên chọn app mã nguồn mở, tự chặn chụp màn hình, kho mã hoá bằng mật khẩu.<br>Bước tiếp theo sẽ hiện khoá bí mật – <b>đừng chụp hay quay màn hình</b>.</div><button class="btn primary" id="w-gen">Tạo khoá</button>', '<div class="box">Install an <b>authenticator app</b> (TOTP) first – prefer an open-source one that blocks screenshots and encrypts its vault with a password.<br>The next step shows the secret key – <b>do not screenshot or record the screen</b>.</div><button class="btn primary" id="w-gen">Create key</button>');
   $("w-gen").onclick = async () => {
     const o = last(await exec(RG + " sugate totp-new"));
     if (!o.startsWith("B32 ")) return say("msg-wiz", o === "KHOA" ? t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first") : t("Không tạo được khoá", "Could not create a key"), "err");
     const k = o.slice(4);
-    $("wiz-pre").innerHTML = t('<div class="step">Bước 1/2 · Thêm khoá vào Aegis</div><div class="key32" id="w-key"></div>', '<div class="step">Step 1/2 · Add the key to Aegis</div><div class="key32" id="w-key"></div>') +
-      t('<div class="row2"><button class="btn" id="w-open">Mở Aegis</button><button class="btn" id="w-copy">Sao chép</button></div>', '<div class="row2"><button class="btn" id="w-open">Open Aegis</button><button class="btn" id="w-copy">Copy</button></div>') +
-      t('<div class="step" style="margin-top:10px">Mở Aegis → điền sẵn → bấm <b>Lưu</b>. Hoặc Sao chép → Aegis <b>+</b> › Nhập thủ công › dán vào ô <b>Bí mật</b>.</div>', '<div class="step" style="margin-top:10px">Open Aegis → prefilled → tap <b>Save</b>. Or Copy → Aegis <b>+</b> › Enter manually › paste into <b>Secret</b>.</div>');
+    $("wiz-pre").innerHTML = t('<div class="step">Bước 1/2 · Thêm khoá vào app xác thực</div><div class="key32" id="w-key"></div>', '<div class="step">Step 1/2 · Add the key to your authenticator</div><div class="key32" id="w-key"></div>') +
+      t('<div class="row2"><button class="btn" id="w-open">Mở app xác thực</button><button class="btn" id="w-copy">Sao chép</button></div>', '<div class="row2"><button class="btn" id="w-open">Open authenticator</button><button class="btn" id="w-copy">Copy</button></div>') +
+      t('<div class="step" style="margin-top:10px">Mở app xác thực → điền sẵn → bấm <b>Lưu</b>. Hoặc Sao chép → trong app chọn thêm mục › Nhập thủ công › dán vào ô <b>Bí mật</b>.</div>', '<div class="step" style="margin-top:10px">Open the authenticator → prefilled → tap <b>Save</b>. Or Copy → add entry › Enter manually › paste into <b>Secret</b>.</div>');
     $("w-key").textContent = k.replace(/(.{4})/g, "$1 ").trim();
-    $("w-open").onclick = async () => { const r = last(await exec(RG + " sugate totp-open")); say("msg-wiz", r === "OK" ? t("Bấm Lưu trong Aegis rồi quay lại đây", "Tap Save in Aegis, then come back here") : t("Không mở được Aegis – dùng Sao chép", "Could not open Aegis – use Copy"), r === "OK" ? "ok" : "err"); };
+    $("w-open").onclick = async () => { const r = last(await exec(RG + " sugate totp-open")); say("msg-wiz", r === "OK" ? t("Bấm Lưu trong app xác thực rồi quay lại đây", "Tap Save in the authenticator, then come back here") : t("Không mở được app xác thực – dùng Sao chép", "Could not open an authenticator – use Copy"), r === "OK" ? "ok" : "err"); };
     $("w-copy").onclick = async () => {
       try { await navigator.clipboard.writeText(k); toast(t("Đã sao chép khoá", "Key copied")); return; } catch (e) {}
       const rg = document.createRange(); rg.selectNodeContents($("w-key")); const s = getSelection(); s.removeAllRanges(); s.addRange(rg);
       try { document.execCommand("copy"); toast(t("Đã sao chép khoá", "Key copied")); } catch (e) { say("msg-wiz", t("Nhấn giữ vào khoá để sao chép", "Long-press the key to copy it")); }
     };
     $("pad").classList.remove("hide");
-    $("w-step").innerHTML = t("Bước 2/2 · Nhập <b>mã 6 số</b> Aegis đang hiện", "Step 2/2 · Enter the <b>6-digit code</b> Aegis shows");
+    $("w-step").innerHTML = t("Bước 2/2 · Nhập <b>mã 6 số</b> app xác thực đang hiện", "Step 2/2 · Enter the <b>6-digit code</b> the authenticator shows");
     startInput({ kind: "code", hint: "— — — — — —", goText: t("Xác nhận", "Confirm"), onDone: async v => {
       say("msg-wiz", t("Đang kiểm tra…", "Checking…"));
       const r = last(await execSecret("totp-confirm", v));

@@ -24,7 +24,7 @@ và người đóng góp biết nên tập trung vào đâu.
 | **A1. App độc không có root** | Chạy như app thường, có thể khai thác lỗi để giả danh UID khác | Chặn đổi sang UID app APatch ngoài zygote/installd; chặn ptrace / `/proc/pid/mem` / `process_vm_*` vào zygote và app APatch; chặn tự chuyển ngữ cảnh SELinux sang zygote/init |
 | **A2. Module/KPM độc** người dùng lỡ cài | Chạy script root lúc khởi động | Quét trước khi cài, cách ly module mới/đổi mã; khoá ghi `kpm/`, `apd`, phân vùng boot ngoài cửa sổ bảo trì; chặn `init_module`/`finit_module` từ miền lạ |
 | **A3. Người cầm máy đang mở khoá** (người thân, mượn máy) dùng Termux/adb | Gõ `su` | **Cổng root bằng PIN** cho Termux và uid 2000; tự đóng sau thời hạn và khi khởi động lại |
-| **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey, đọc trộm bộ nhớ app khác (mã Aegis, phiên ngân hàng) | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch; **bảo vệ bộ nhớ app do người dùng chọn** (ptrace, `/proc/pid/mem`, `process_vm_*`, từ 0.10.0) |
+| **A4. Tiến trình đã có root nhưng không phải trình quản lý** | Ghi phân vùng, sửa KPM, đọc superkey, đọc trộm bộ nhớ app khác (mã OTP, phiên ngân hàng) | Khoá bảo trì (`maint`/`seal` chỉ qua superkey); chặn mở dữ liệu và bộ nhớ app APatch; **bảo vệ bộ nhớ app do người dùng chọn** (ptrace, `/proc/pid/mem`, `process_vm_*`, từ 0.10.0) |
 | **A5. Cổng sạc/máy tính độc qua USB** (sạc công cộng, máy lạ) | Mở `adb shell` nếu gỡ lỗi USB đang bật và máy đó đã được bấm "Cho phép" | **Chỉ chặn được root**: adb shell (uid 2000) nằm sau cổng PIN. Mọi việc ADB làm được *không cần root* thì Root Guard **không chặn** (xem Ngoài phạm vi) |
 
 ## Ngoài phạm vi (KHÔNG chống được)
@@ -58,8 +58,8 @@ và người đóng góp biết nên tập trung vào đâu.
 - **Trojan không cần root**: lạm dụng Trợ năng (đọc màn hình, tự bấm), lớp phủ giả lên app ngân hàng, quyền đọc thông
   báo để lấy OTP, chiếm clipboard. Đây là các quyền Android cấp theo lựa chọn của người dùng, Root Guard không can
   thiệp.
-- **APK giả mạo và lừa đảo**: APatch/Aegis/app mod giả tải từ nguồn lạ; người tự xưng "hỗ trợ" xin PIN, superkey, mã
-  Aegis. Root Guard chỉ chặn đổi sang UID của trình quản lý APatch, không xác minh nguồn APK.
+- **APK giả mạo và lừa đảo**: APatch/app xác thực/app mod giả tải từ nguồn lạ; người tự xưng "hỗ trợ" xin PIN, superkey, mã
+  OTP. Root Guard chỉ chặn đổi sang UID của trình quản lý APatch, không xác minh nguồn APK.
 - **Chứng chỉ CA hệ thống do module thêm vào** (nghe lén HTTPS): chỉ được quét tĩnh.
 - **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
 - **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
@@ -98,10 +98,10 @@ và người đóng góp biết nên tập trung vào đâu.
 7. **Quay màn hình khi nhập PIN**: ô Control của APatch hiện rõ chữ. WebUI của Root Guard hiện PIN thành chấm và dùng
    bàn phím riêng (không phóng to phím), nhưng video vẫn thấy vị trí chạm. Cách khắc phục: chế độ **mã dùng một lần
    (TOTP, RFC 6238)** – mã đổi sau 30 giây và KPM không nhận lại mã đã dùng. WebUI mở cổng theo 2 giai đoạn
-   (từ 0.9.1): PIN đúng thì KPM nhớ **trạng thái "PIN đã đúng" 120 giây** (không lưu PIN) để người dùng sang Aegis
-   lấy mã; trong khoảng đó tiến trình root chỉ cần mã 6 số đúng – vẫn phải có mã từ Aegis.
-8. **Bảo vệ bộ nhớ app không chặn mọi đường**: tiến trình root vẫn có thể đọc tệp dữ liệu của app (kho Aegis đã mã hoá
-   nên không đọc được mã), chèn mã lúc zygote tạo app (Zygisk/LSPosed – cố ý cho phép), hoặc nạp module nhân lạ
+   (từ 0.9.1): PIN đúng thì KPM nhớ **trạng thái "PIN đã đúng" 120 giây** (không lưu PIN) để người dùng sang app
+   xác thực lấy mã; trong khoảng đó tiến trình root chỉ cần mã 6 số đúng – vẫn phải có mã từ app xác thực.
+8. **Bảo vệ bộ nhớ app không chặn mọi đường**: tiến trình root vẫn có thể đọc tệp dữ liệu của app (kho của app xác
+   thực đã mã hoá thì không đọc được mã), chèn mã lúc zygote tạo app (Zygisk/LSPosed – cố ý cho phép), hoặc nạp module nhân lạ
    (đã có lớp chặn riêng). Đây là lớp làm khó, không phải bảo đảm tuyệt đối trước kẻ đã có root.
 9. **Dấu vân tay thời gian** (sửa ở 0.11.0): bản 0.7–0.10 móc vào `is_su_allow_uid` – hàm KernelPatch gọi trên mỗi
    `fstatat`/`faccessat` – làm `fstatat` chậm hơn `statx` đủ để công cụ đo thời gian nhận ra. Từ 0.11.0 cổng hoạt
@@ -119,11 +119,11 @@ và người đóng góp biết nên tập trung vào đâu.
     thường chỉ nhập PIN trong WebUI. *Từ v2.10: bài thử nhắc trước khi hỏi PIN.*
 15. **Ghi mốc nhầm**: chạy `rguard baseline` khi máy đã nhiễm sẽ biến thay đổi độc thành "bình thường". *Từ v2.10:
     `baseline` liệt kê các cảnh báo đang có và bắt gõ xác nhận; cập nhật module không tự ghi mốc lại.*
-16. **App đã có root đọc được tệp cấu hình cổng** (khoá Aegis, mã băm PIN). PIN ngắn dò ngoại tuyến được trong vài giờ,
+16. **App đã có root đọc được tệp cấu hình cổng** (khoá TOTP, mã băm PIN). PIN ngắn dò ngoại tuyến được trong vài giờ,
     nên **không dùng lại PIN này** cho ngân hàng hay màn hình khoá. Ảnh hưởng tới cổng là nhỏ vì app đó vốn đã có root.
 17. **Chuỗi cung ứng**: tài khoản GitHub của tác giả bị chiếm có thể phát hành bản độc. Đã bật 2FA. *Từ v0.11.3: mỗi file
     phát hành có chứng thực nguồn gốc, kiểm bằng `gh attestation verify` (xem docs/build.md).*
-18. **Sao lưu trên đám mây**: tài khoản Google bị chiếm thì lộ bản sao lưu Aegis (đã mã hoá bằng mật khẩu kho) và mọi
+18. **Sao lưu trên đám mây**: tài khoản Google bị chiếm thì lộ bản sao lưu app xác thực (đã mã hoá bằng mật khẩu kho) và mọi
     tệp chưa mã hoá như mã khôi phục GitHub. Bật 2FA cho Google, đừng để tệp bí mật dạng chữ thường trên Drive.
 
 19. **Người cầm máy mở thẳng app APatch**: app APatch lưu sẵn superkey, nên ai mở được app (máy đang mở khoá) là gỡ được
@@ -145,6 +145,12 @@ và người đóng góp biết nên tập trung vào đâu.
     nhân (chỉ uid trong dòng `app=`, vẫn giới hạn sai 5/10 lần); bản beta chưa chặn chụp màn hình lúc nhập PIN.
     *Từ app 0.4 / v2.20:* shell root của terminal do `rguard term` dựng (thư mục của root, công cụ lấy từ APK), không dùng
     PATH/HOME/rc trong thư mục app – khác Termux, nơi `.bashrc` bị sửa là chạy được mã khi lên root (mục 14).
+    *Từ v2.24:* `rguard app link` bật luôn bảo vệ bộ nhớ cho app, nên tiến trình khác không đọc được PIN đang gõ.
+24. **Cập nhật trong app** *(v2.24)*: `rguard update install` chỉ tải từ trang Releases của kho, dùng `curl` do hệ thống
+    sở hữu (không dùng công cụ trong thư mục app/Termux) và đối chiếu mọi tệp với `SHA256SUMS.txt`. Mã kiểm tra tải cùng
+    nguồn nên chỉ chống tệp hỏng/bị tráo trên đường truyền, **không** chống tài khoản GitHub bị chiếm; máy không tự kiểm
+    attestation (kiểm tay bằng `gh attestation verify`). APK còn được Android buộc cùng chữ ký; module/KPM mới chỉ cài
+    được khi mở bảo trì.
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.
