@@ -86,6 +86,7 @@ public class UiShotTest {
         for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
         android.widget.LinearLayout[] nav = (android.widget.LinearLayout[]) field(a, "navItems");
         for (int i = 0; i < nav.length; i++) {
+            if (nav[i] == null) continue;   // trang Nhật ký không có mục trên thanh dưới
             int c = i == idx ? Ui.RED : Ui.DIM;
             ((android.widget.ImageView) nav[i].getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(c));
             ((TextView) nav[i].getChildAt(1)).setTextColor(c);
