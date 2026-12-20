@@ -120,4 +120,20 @@
     <string name="apm_pick_title">Choose an app to protect</string>
     <string name="apm_search">Search package name</string>
     <string name="apm_busy">Saving…</string>
+    <string name="bio_toggle">Unlock gate with fingerprint</string>
+    <string name="bio_state_saved">PIN saved (encrypted, only your fingerprint can unlock it). Adding a new fingerprint to the phone erases the saved PIN.</string>
+    <string name="bio_state_wait">Next time you open the gate with your PIN, the app will ask for your fingerprint to save the PIN (encrypted on the phone).</string>
+    <string name="bio_enrol_title">Confirm fingerprint to save PIN</string>
+    <string name="bio_unlock_title">Open root gate with fingerprint</string>
+    <string name="bio_use_pin">Enter PIN</string>
+    <string name="bio_saved">PIN saved: next time open the gate with your fingerprint.</string>
+    <string name="bio_changed">Fingerprints on this phone changed, so the saved PIN was erased. Enter your PIN (the app will save it again).</string>
+    <string name="bio_err">Fingerprint not available (%s). Enter your PIN.</string>
+    <string name="err_bio_wrong">The saved PIN is no longer correct (PIN changed?) and was erased. Enter the new PIN.</string>
+    <string name="pp_finger">Fingerprint</string>
+    <string name="pp_bio_ok">PIN filled by fingerprint. Enter the 6-digit code.</string>
+    <string name="term_starting">Starting terminal… the command runs when it is ready.</string>
+    <string name="btn_update_check">Check for updates</string>
+    <string name="btn_update_install">Install update</string>
+    <string name="upd_found">An update is available.</string>
 </resources>

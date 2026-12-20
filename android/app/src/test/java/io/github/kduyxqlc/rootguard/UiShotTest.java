@@ -31,6 +31,7 @@ import org.robolectric.shadows.ShadowLooper;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, qualifiers = "w393dp-h851dp-port-night-440dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@SuppressWarnings("unchecked")
 public class UiShotTest {
     private File rg;
     private final StringBuilder problems = new StringBuilder();
@@ -300,5 +301,55 @@ public class UiShotTest {
         page(a, 1);
         shot(a, "terminal");
         report();
+    }
+
+    /** vân tay (bật), có bản cập nhật, dải trạng thái terminal; vi + en */
+    @Test
+    public void bioAndUpdate() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            android.content.Context c = RuntimeEnvironment.getApplication();
+            android.hardware.biometrics.BiometricManager bm = c.getSystemService(android.hardware.biometrics.BiometricManager.class);
+            org.robolectric.shadows.ShadowBiometricManager sb = org.robolectric.shadow.api.Shadow.extract(bm);
+            sb.setCanAuthenticate(true);
+            sb.setAuthenticatorType(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG);
+            c.getSharedPreferences("rg_bio", 0).edit().putBoolean("on", true).commit();
+            put("gate.txt", gate("open", "pin"));
+            put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+            put("selftest.txt", ReportTest.LOG);
+            MainActivity a = start();
+            assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
+            shot(a, l + "-bio-home");
+            java.lang.reflect.Field f = MainActivity.class.getDeclaredField("updAvail");
+            f.setAccessible(true);
+            f.set(a, true);
+            call(a, "fillHome", new Class<?>[]{});
+            android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv.scrollTo(0, 100000);
+            shot(a, l + "-update-diag");
+            ((java.util.List<String>) field(a, "pendingCmds")).add("rguard selftest");
+            call(a, "paintTermBar", new Class<?>[]{});
+            page(a, 1);
+            shot(a, l + "-term-starting");
+            ((java.util.List<String>) field(a, "pendingCmds")).clear();
+            call(a, "paintTermBar", new Class<?>[]{});
+            shot(a, l + "-term-update");
+            c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
+        }
+        report();
+        assertTrue(problems.toString(), problems.length() == 0);
+    }
+
+    @Test
+    public void termHelpers() {
+        assertTrue(TermClient.looksLikePrompt("root:~# "));
+        assertTrue(TermClient.looksLikePrompt("bash-5.2$"));
+        assertTrue(!TermClient.looksLikePrompt(""));
+        assertTrue(!TermClient.looksLikePrompt("hoặc Root Guard chưa được cấp root trong APatch."));
+        assertTrue(!TermClient.looksLikePrompt("Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),"));
+        assertTrue(TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2.30 (đang v2.29)\nroot:~#"));
+        assertTrue(!TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2\nroot:~# rguard update\nĐã mới nhất\nroot:~#"));
+        assertTrue(!TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2\nroot:~# rguard update install\nOK\n"));
+        assertTrue(!TermClient.updateAvailable(null));
     }
 }

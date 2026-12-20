@@ -25,15 +25,22 @@ trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng
   danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
 * **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Dấu nhắc nằm sát hàng phím. Hàng lệnh
   nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
-  cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ.
+  cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
+  lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
 * **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
 * **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
 ## Mở cổng bằng PIN trong app
 
 App gửi PIN tới RootGuardK như WebUI; nhân chỉ nhận từ đúng uid của app đã `link` (dòng `app=` trong cấu hình cổng)
-và vẫn giới hạn 5/10 lần sai. Kết quả trả về bằng mã lỗi, app không đọc được dmesg hay tệp cấu hình cổng. Bản beta
-**chưa chặn chụp/quay màn hình** để tiện góp ý giao diện.
+và vẫn giới hạn 5/10 lần sai. Kết quả trả về bằng mã lỗi, app không đọc được dmesg hay tệp cấu hình cổng.
+Từ app 0.7 **mọi màn hình của app chặn chụp/quay màn hình** (cả ảnh xem trước ở Gần đây): muốn gửi log, dùng
+**Sao chép log**.
+
+**Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong thẻ cổng root, lần tới mở bằng PIN app hỏi
+vân tay để lưu PIN. PIN được mã hoá bằng khoá trong AndroidKeyStore, khoá chỉ mở được bằng vân tay cho từng lần và tự
+huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Chế độ PIN + mã: vân tay chỉ
+điền PIN, mã 6 số vẫn gõ tay. Tắt công tắc là xoá PIN đã lưu.
 
 ## Bộ công cụ trong terminal
 
@@ -52,6 +59,8 @@ Thẻ cuối **Trang chủ**, có trong mọi bản:
 
 * **Test toàn bộ**: chạy `rguard selftest` (mọi bài diễn tập, môi trường, bộ công cụ, `rguard check`, hiệu năng /
   ổn định; cần cổng root đang mở, vài phút). Log ở `/sdcard/Download/RootGuard_test_<giờ>.txt`, đã lọc dòng PIN/mã/khoá.
+* **Kiểm tra cập nhật**: chạy `rguard update` trong terminal; có bản mới thì hiện nút **Cài cập nhật**
+  (`rguard update install`).
 * **Sao chép log**: chép log (kèm thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
 * **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
   (cần tài khoản GitHub; app không có quyền Internet nên không tự gửi). Nội dung chỉ gồm tên máy, phiên bản Android/

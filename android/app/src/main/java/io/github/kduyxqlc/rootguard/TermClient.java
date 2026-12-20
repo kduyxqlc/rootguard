@@ -13,7 +13,7 @@ import com.termux.view.TerminalViewClient;
 
 /** Nối TerminalView/TerminalSession của Termux với màn hình của app. */
 final class TermClient implements TerminalSessionClient, TerminalViewClient {
-    interface Host { void onSessionEnded(TerminalSession s); }
+    interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); }
 
     private final Context ctx;
     private final Host host;
@@ -25,7 +25,7 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     TermClient(Context ctx, Host host, int textSize) { this.ctx = ctx; this.host = host; this.textSize = textSize; }
 
     // ---- TerminalSessionClient ----
-    @Override public void onTextChanged(TerminalSession s) { if (view != null) view.onScreenUpdated(); }
+    @Override public void onTextChanged(TerminalSession s) { if (view != null) view.onScreenUpdated(); host.onOutput(s); }
     @Override public void onTitleChanged(TerminalSession s) {}
     @Override public void onSessionFinished(TerminalSession s) { host.onSessionEnded(s); }
     @Override public void onCopyTextToClipboard(TerminalSession s, String text) {
@@ -79,6 +79,28 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     }
     Runnable onEmulatorReady;
     @Override public void onEmulatorSet() { if (onEmulatorReady != null) onEmulatorReady.run(); }
+
+    /** dòng con trỏ trông như dấu nhắc shell (root:~# , $ , % , >): shell đã sẵn sàng nhận lệnh */
+    static boolean looksLikePrompt(String line) {
+        if (line == null) return false;
+        String t = line.trim();
+        if (t.isEmpty()) return false;
+        char c = t.charAt(t.length() - 1);
+        return c == '#' || c == '$' || c == '%' || c == '>';
+    }
+
+    /** có dòng bắt đầu bằng UPDATE_AVAILABLE sau lần gõ "rguard update" cuối (không tính dòng lệnh install) */
+    static boolean updateAvailable(String transcript) {
+        if (transcript == null) return false;
+        String[] ls = transcript.split("\n");
+        int from = 0;
+        for (int i = 0; i < ls.length; i++) {
+            String t = ls[i].trim();   // dòng lệnh gõ vào (dấu nhắc + lệnh), không phải dòng kết quả
+            if ((t.endsWith("rguard update") || t.endsWith("rguard update install")) && !t.startsWith("UPDATE_")) from = i + 1;
+        }
+        for (int i = from; i < ls.length; i++) if (ls[i].startsWith("UPDATE_AVAILABLE")) return true;
+        return false;
+    }
 
     // ---- nhật ký (bỏ qua) ----
     @Override public void logError(String tag, String m) {}

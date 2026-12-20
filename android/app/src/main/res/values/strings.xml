@@ -121,4 +121,20 @@
     <string name="apm_pick_title">Chọn app để bảo vệ</string>
     <string name="apm_search">Tìm tên gói</string>
     <string name="apm_busy">Đang lưu…</string>
+    <string name="bio_toggle">Mở cổng bằng vân tay</string>
+    <string name="bio_state_saved">Đã lưu PIN (mã hoá, chỉ vân tay của bạn mở được). Thêm vân tay mới vào máy sẽ xoá PIN đã lưu.</string>
+    <string name="bio_state_wait">Lần tới mở cổng bằng PIN, app sẽ hỏi vân tay để lưu PIN (mã hoá trong máy).</string>
+    <string name="bio_enrol_title">Xác nhận vân tay để lưu PIN</string>
+    <string name="bio_unlock_title">Mở cổng root bằng vân tay</string>
+    <string name="bio_use_pin">Nhập PIN</string>
+    <string name="bio_saved">Đã lưu PIN: lần sau mở cổng bằng vân tay.</string>
+    <string name="bio_changed">Vân tay trên máy đã thay đổi nên PIN đã lưu bị xoá. Hãy nhập PIN (app sẽ lưu lại).</string>
+    <string name="bio_err">Không dùng được vân tay (%s). Hãy nhập PIN.</string>
+    <string name="err_bio_wrong">PIN đã lưu không còn đúng (đã đổi PIN?) nên đã bị xoá. Hãy nhập PIN mới.</string>
+    <string name="pp_finger">Vân tay</string>
+    <string name="pp_bio_ok">Đã điền PIN bằng vân tay. Nhập mã 6 số.</string>
+    <string name="term_starting">Đang khởi động terminal… lệnh sẽ chạy khi sẵn sàng.</string>
+    <string name="btn_update_check">Kiểm tra cập nhật</string>
+    <string name="btn_update_install">Cài cập nhật</string>
+    <string name="upd_found">Có bản cập nhật mới.</string>
 </resources>
