@@ -71,7 +71,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **v2.33.0**: **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
+* **v2.33.0** (CI 21/12: tải mã băm theo địa chỉ mới của abuse.ch): **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
   + Yara-Rules Android) + danh sách mã băm APK độc (MalwareBazaar, khi có khoá abuse.ch) do CI `av.yml` dựng, phát hành
   `av-v*` (pre-release), cập nhật mã băm hằng tuần; máy tải về, kiểm SHA256 rồi quét APK (mã băm + YARA trên classes.dex).
 * **v2.32.0**: **mức giám sát** `rguard alerts level relaxed|balanced|strict` (camera/micro, báo dùng root khi cổng mở, mức

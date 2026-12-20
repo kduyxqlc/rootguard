@@ -26,8 +26,16 @@ n_rules=$(grep -hcE '^\s*(private\s+)?rule\s' "$W"/rules/*.yar | awk '{s+=$1} EN
 # danh sách mã băm APK độc (MalwareBazaar, abuse.ch - dữ liệu CC0) nếu có khoá
 n_hash=0
 if [ -n "${ABUSECH_AUTH_KEY:-}" ]; then
-  if curl -fsSL -H "Auth-Key: $ABUSECH_AUTH_KEY" -o "$W/full.zip" https://bazaar.abuse.ch/export/csv/full/; then
-    ( cd "$W" && unzip -q -o full.zip )
+  # abuse.ch (2025+): khoá nằm trong đường dẫn; địa chỉ cũ /export/csv/full/ trả 410. Thử bản đầy đủ rồi tới bản 48 giờ.
+  got=
+  for u in "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv.zip" \
+           "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv" \
+           "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/recent.csv"; do
+    rm -f "$W/dl"; curl -fsSL --max-time 900 -o "$W/dl" "$u" 2>/dev/null || continue
+    if [ "$(head -c 2 "$W/dl")" = PK ]; then ( cd "$W" && unzip -q -o dl ) && got=1; else mv "$W/dl" "$W/mb.csv"; got=1; fi
+    [ -n "$got" ] && { echo "mã băm: tải được ($(basename "$u"))"; break; }
+  done
+  if [ -n "$got" ]; then
     python3 - "$W" "$OUT/hashes.txt" <<'PY'
 import csv, glob, sys, re
 w, out = sys.argv[1], sys.argv[2]; hs = set()
