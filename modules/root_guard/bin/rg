@@ -1163,7 +1163,7 @@ rg_yn() { # $1 câu hỏi vi, $2 en -> 0 nếu y; chỉ hỏi khi có terminal t
   printf '%s [y/n] ' "$(M "$1" "$2")"; IFS= read -r a_ || return 1
   case "$a_" in y|Y|yes|co|có|c|C) return 0;; *) return 1;; esac
 }
-rg_reboot() { log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot 2>/dev/null || /system/bin/reboot; }
+rg_reboot() { log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot >/dev/null 2>&1; sleep 5; /system/bin/reboot; }
 upd_install() {
   w_=${1:-all}; case "$w_" in all|module|kpm|app) ;; *) say "Dùng: rguard update install [all|module|kpm|app]" "Usage: rguard update install [all|module|kpm|app]"; return 1;; esac
   say "Đang hỏi GitHub..." "Asking GitHub..."
@@ -1227,7 +1227,8 @@ upd_install() {
     say "  Cài app $U_APP_V... app sẽ tự đóng rồi mở lại; kết quả ghi vào nhật ký và gửi thông báo." "  Installing app $U_APP_V... the app will close and reopen; the result goes to the log and a notification."
     echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"; rm -f "$UPD_DIR/status"
     [ $rb_ = 1 ] && say "  Sau khi cài app xong máy sẽ tự khởi động lại." "  The phone will reboot after the app is installed."
-    sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 &
+    if command -v setsid >/dev/null 2>&1; then setsid sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 &
+    else nohup sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 & fi
     wait $! 2>/dev/null
     return 0
   fi
@@ -1235,7 +1236,9 @@ upd_install() {
   [ $rb_ = 1 ] && { say "Khởi động lại sau 3 giây..." "Rebooting in 3 seconds..."; sleep 3; rg_reboot; }
   return 0
 }
-upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản - chạy tách khỏi nhóm tiến trình của app
+upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động lại sau khi cài - chạy tách khỏi nhóm tiến trình của app
+  # cài đè app thì Android đóng terminal -> tiến trình này nhận SIGHUP/SIGTERM; bỏ qua để còn khởi động lại được
+  trap '' HUP INT TERM PIPE
   [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
   ru_=0; [ -n "$(pidof "$APP_PKG" 2>/dev/null)" ] && ru_=1
   sz_=$(wc -c < "$1" | tr -d ' ')
