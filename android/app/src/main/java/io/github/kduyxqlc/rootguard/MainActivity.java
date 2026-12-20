@@ -1933,6 +1933,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
+        Button av = Ui.secondary(this, S(R.string.av_btn));
+        av.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title).setMessage(R.string.av_hint)
+                .setPositiveButton(R.string.av_user, (x, y) -> runInTerm("rguard av scan"))
+                .setNeutralButton(R.string.av_all, (x, y) -> runInTerm("rguard av scan all"))
+                .setNegativeButton(R.string.av_update, (x, y) -> runInTerm("rguard av update")).show());
+        qc.addView(av, fullLp(8));
         Button cm = Ui.secondary(this, S(R.string.cm_btn));
         cm.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
         qc.addView(cm, fullLp(8));

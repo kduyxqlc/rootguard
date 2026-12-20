@@ -265,4 +265,10 @@
     <string name="ign_remove">Remove</string>
     <string name="ign_add">Add app</string>
     <string name="ign_empty">No apps yet.</string>
+    <string name="av_btn">Virus scan (experimental)</string>
+    <string name="av_title">Virus scan (experimental)</string>
+    <string name="av_hint">Uses YARA rules and public malware hash lists, downloaded from Root Guard\'s GitHub (first run downloads automatically). Not a replacement for a dedicated antivirus. Needs the root gate open.</string>
+    <string name="av_user">Scan apps I installed</string>
+    <string name="av_all">Scan system apps too (slower)</string>
+    <string name="av_update">Update the scanner</string>
 </resources>

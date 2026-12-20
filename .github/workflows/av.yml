@@ -1,0 +1,59 @@
+# Bộ quét virus (rguard av): YARA aarch64 + luật + danh sách mã băm APK độc (nếu có secret ABUSECH_AUTH_KEY).
+# Tag av-v* -> dựng, chứng thực, đưa vào Release (pre-release, KHÔNG latest).
+# Hằng tuần: dựng lại và thay tệp của release av-v* mới nhất (cập nhật mã băm, không cần tag mới).
+name: Bộ quét virus
+on:
+  push:
+    tags: ['av-v*']
+  pull_request:
+    paths: ['tools/av/**', '.github/workflows/av.yml']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  av:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VER: '26.3.11579264'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài NDK + autotools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq automake autoconf libtool pkg-config flex bison
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
+      - name: Dựng
+        env:
+          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+        run: bash tools/av/build.sh
+      - name: Kiểm
+        run: |
+          cd tools/av/out
+          file yara-aarch64 | grep -q 'ARM aarch64.*interpreter /system/bin/linker64'
+          bad=$(readelf -d yara-aarch64 | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | grep -Ev '^lib(c|m|dl)\.so$' || true); [ -z "$bad" ]
+          printf 'dex\n035\0x com/metasploit/stage y' > /tmp/f.dex
+          ../work/yara-host/yara -C rules.yarc /tmp/f.dex | grep -q RG_MAL_metasploit_stager
+          sha256sum -c SHA256SUMS.txt
+      - name: Chứng thực nguồn gốc
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'tools/av/out/*'
+      - name: Đưa vào Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd tools/av/out
+          if [[ "$GITHUB_REF" == refs/tags/av-v* ]]; then TAG="$GITHUB_REF_NAME"
+          else TAG=$(gh release list -L 50 --json tagName -q '.[].tagName' | grep -E '^av-v[0-9]+$' | sort -V | tail -n1); fi
+          [ -n "$TAG" ] || { echo "Chưa có release av-v* - tạo tag av-v1 trước"; exit 0; }
+          gh release view "$TAG" >/dev/null 2>&1 && gh release edit "$TAG" --prerelease \
+            || gh release create "$TAG" --prerelease --title "Bộ quét virus $TAG" --notes "Cho rguard av (app > Kiểm tra > Quét virus). YARA + luật + mã băm APK độc. Kiểm: gh attestation verify <tệp> -R ${{ github.repository }}"
+          gh release upload "$TAG" yara-aarch64 rules.yarc hashes.txt.gz LICENSES.txt index.txt SHA256SUMS.txt --clobber

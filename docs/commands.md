@@ -133,6 +133,14 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
+## Quét virus (thử nghiệm)
+
+* `rguard av`: trạng thái bộ quét. `rguard av update`: tải bộ quét từ release `av-v*` (YARA aarch64, luật, mã băm APK độc),
+  kiểm SHA256. `rguard av scan` (app người dùng cài) | `scan all` (cả app hệ thống) | `scan <tệp>`. Dòng cuối:
+  `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Luật `RG_SUSPECT_*` chỉ là nghi vấn (app thật cũng có thể làm vậy).
+* Người bảo trì: tạo tag `av-v1` (pre-release). Muốn có danh sách mã băm: tạo tài khoản miễn phí ở abuse.ch, dán Auth-Key
+  vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cập nhật mã băm hằng tuần vào release `av-v*` mới nhất.
+
 ## Camera và micro
 
 * `rguard privacy`: app có quyền camera/micro, lần dùng gần nhất. `rguard privacy revoke <gói>`: thu hồi cả hai và buộc

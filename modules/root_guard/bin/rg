@@ -1520,6 +1520,87 @@ RG_APP_SIG=89773662
 app_sig_now() { dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1; }
 unk_src_apps() { cmd appops query-op REQUEST_INSTALL_PACKAGES allow 2>/dev/null | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u; }
 
+# ---- Quét virus (rguard av, v2.33, thử nghiệm) ----
+# Bộ quét do CI của kho dựng (av.yml, release av-v*): YARA aarch64 + luật đã biên dịch + mã băm APK độc (MalwareBazaar).
+# Quét: SHA-256 của APK so với danh sách mã băm; YARA trên classes*.dex giải nén từ APK. Luật RG_SUSPECT_* = NGHI VẤN.
+AV_D="$RG_DATA/av"
+av_ready() { [ -x "$AV_D/yara" ] && [ -s "$AV_D/rules.yarc" ]; }
+av_val() { sed -n "s/^$1=//p" "$AV_D/index.txt" 2>/dev/null | head -n 1; }
+av_update() {
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; echo "AV_ERROR root"; return 1; }
+  upd_client; [ -n "$UPC" ] || { UERR=noclient; upd_err_text; echo "AV_ERROR noclient"; return 1; }
+  [ -L "$AV_D" ] && rm -f "$AV_D"; mkdir -p "$AV_D/.dl" && chmod 700 "$AV_D"; rm -f "$AV_D"/.dl/*
+  say "Đang hỏi GitHub..." "Asking GitHub..."
+  upd_get "$PKG_API" "$AV_D/.dl/rel.json" 30 || { UERR=net; upd_err_text; echo "AV_ERROR net"; return 1; }
+  tg_=
+  for u_ in $(tr ',{}[]' '\n\n\n\n\n' < "$AV_D/.dl/rel.json" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p'); do
+    case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
+    r_=${u_#"$UPD_PFX"}; t_=${r_%%/*}; [ "$r_" = "$t_/rules.yarc" ] || continue
+    case "$t_" in av-v[0-9]*) pk_ok "$t_" || continue;; *) continue;; esac
+    { [ -z "$tg_" ] || ver_gt "${t_#av-}" "${tg_#av-}"; } && tg_=$t_
+  done
+  [ -n "$tg_" ] || { say "Chưa có bộ quét virus (release av-v*) trên GitHub." "No virus scanner release (av-v*) on GitHub yet."; echo "AV_NONE"; return 0; }
+  say "Tải bộ quét $tg_..." "Downloading scanner $tg_..."
+  for f_ in SHA256SUMS.txt yara-aarch64 rules.yarc hashes.txt.gz index.txt; do
+    upd_get "$UPD_PFX$tg_/$f_" "$AV_D/.dl/$f_" 300 || { UERR=net; upd_err_text; echo "AV_ERROR net"; return 1; }; done
+  ( cd "$AV_D/.dl" && for f_ in yara-aarch64 rules.yarc hashes.txt.gz index.txt; do
+      e_=$(awk -v n="$f_" '{f=$2; sub(/^\*/,"",f)} f==n {print $1; exit}' SHA256SUMS.txt); [ -n "$e_" ] && [ "$(sha256sum "$f_" | cut -d' ' -f1)" = "$e_" ] || exit 1; done ) \
+    || { say "[NGUY HIỂM] Mã băm bộ quét KHÔNG khớp - không cài." "[DANGER] Scanner checksum does NOT match - not installed."; rm -f "$AV_D"/.dl/*; echo "AV_ERROR sha"; return 1; }
+  [ "$(head -c 4 "$AV_D/.dl/yara-aarch64" | tail -c 3)" = ELF ] || { echo "AV_ERROR elf"; return 1; }
+  chmod 700 "$AV_D/.dl/yara-aarch64"; chmod 600 "$AV_D"/.dl/rules.yarc "$AV_D"/.dl/hashes.txt.gz
+  mv -f "$AV_D/.dl/yara-aarch64" "$AV_D/yara"; mv -f "$AV_D/.dl/rules.yarc" "$AV_D/rules.yarc"
+  mv -f "$AV_D/.dl/hashes.txt.gz" "$AV_D/hashes.txt.gz"; mv -f "$AV_D/.dl/index.txt" "$AV_D/index.txt"; echo "$tg_" > "$AV_D/tag"
+  rm -f "$AV_D"/.dl/*
+  "$AV_D/yara" -v >/dev/null 2>&1 || { say "Bộ quét không chạy được trên máy này." "The scanner does not run on this device."; echo "AV_ERROR run"; return 1; }
+  log "bộ quét virus: cài $tg_ ($(av_val rules) luật, $(av_val hashes) mã băm)"
+  say "Đã cài bộ quét $tg_: $(av_val rules) luật, $(av_val hashes) mã băm APK độc." "Installed scanner $tg_: $(av_val rules) rules, $(av_val hashes) malicious APK hashes."
+  echo "AV_DONE $tg_"; app_sync
+}
+# quét một tệp: in "D <lý do>" (nguy hiểm) / "W <luật>" (nghi vấn)
+av_one() {
+  f_=$1; h_=$(sha256sum "$f_" 2>/dev/null | cut -c1-64)
+  [ -n "$h_" ] && [ -s "$AV_D/hashes.txt.gz" ] && gzip -dc "$AV_D/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"
+  t_="$AV_D/.t.$$"; rm -rf "$t_"; mkdir -p "$t_"
+  case "$(head -c 2 "$f_" 2>/dev/null)" in
+    PK) ( cd "$t_" && unzip -qo "$f_" 'classes*.dex' 2>/dev/null ) ;;
+    *) ln -s "$f_" "$t_/x.bin" ;;
+  esac
+  for x_ in "$t_"/*; do [ -e "$x_" ] || continue
+    timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" 2>/dev/null | awk '{print $1}'
+  done | sort -u | while read -r r_; do case "$r_" in RG_SUSPECT_*) echo "W $r_";; *) echo "D $r_";; esac; done
+  rm -rf "$t_"
+}
+cmd_av() {
+  a_=$1; [ $# -gt 0 ] && shift
+  case "$a_" in
+    update|capnhat) av_update; return;;
+    ''|status)
+      if av_ready; then say "Bộ quét virus: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) luật, $(av_val hashes) mã băm (dựng $(av_val built))" "Virus scanner: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) rules, $(av_val hashes) hashes (built $(av_val built))"
+      else say "Chưa có bộ quét virus. Tải: rguard av update (hoặc app > Kiểm tra > Quét virus)" "No virus scanner yet. Get it: rguard av update (or app > Check > Virus scan)"; fi
+      say "Quét: rguard av scan [user|all|<tệp>]  (thử nghiệm: luật + mã băm công khai, không thay phần mềm diệt virus chuyên dụng)" "Scan: rguard av scan [user|all|<file>]  (experimental: public rules + hashes, not a replacement for a dedicated antivirus)";;
+    scan|quet)
+      [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+      av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
+      w_=${1:-user}; nd_=0; nw_=0; n_=0
+      if [ -f "$w_" ]; then lst_="$(basename "$w_")|$w_"
+      else case "$w_" in all) lst_=$(pm list packages -f 2>/dev/null);; *) lst_=$(pm list packages -f -3 2>/dev/null);; esac
+        lst_=$(printf '%s\n' "$lst_" | sed -n 's/^package:\(.*\.apk\)=\(.*\)$/\2|\1/p'); fi
+      say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
+      for e_ in $lst_; do
+        nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
+        r_=$(av_one "$ap_"); [ -n "$r_" ] || continue
+        why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
+        if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
+        else nw_=$((nw_+1)); say "[CHÚ Ý] $nm_ (nghi vấn): $why_" "[WARN] $nm_ (suspicious): $why_"; fi
+      done
+      say "== Đã quét $n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $n_ items: $nd_ dangerous, $nw_ suspicious =="
+      [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Kiểm tra > Quản lý app (hoặc rguard app uninstall <gói>)" "Remove dangerous apps: app > Check > Manage apps (or rguard app uninstall <pkg>)"
+      [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
+      log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; echo "AV_SCAN $n_ $nd_ $nw_";;
+    *) say "Dùng: rguard av [status] | update | scan [user|all|<tệp>]" "Usage: rguard av [status] | update | scan [user|all|<file>]"; return 1;;
+  esac
+}
+
 # ---- Mức giám sát (v2.32): một lựa chọn cho người không rành, chỉnh từng mục cho người rành ----
 #  relaxed  Thoải mái : camera/micro báo LẦN ĐẦU, không báo dùng root khi cổng mở, thông báo chỉ khi NGUY HIỂM
 #  balanced Cân bằng  : camera/micro báo MỖI LẦN, báo app dùng root (bỏ qua APatch), thông báo mọi thay đổi (mặc định)
@@ -2716,6 +2797,7 @@ test_chucnang() {
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
   fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
+  fc_ "rguard av (quét virus)" 'scanner|bộ quét' sh "$R_" av
   [ "$(cm_mode)" = off ] || fe_ "giám sát camera/micro đang chạy (chế độ $(cm_mode))" '[ -f "$CM_D/pid" ] && kill -0 "$(cat "$CM_D/pid")" 2>/dev/null'
   printf 'x' > "$RG_DATA/.cn_mi.txt"
   fc_ "rguard modinstall từ chối tệp không phải zip" 'zip' sh "$R_" modinstall "$RG_DATA/.cn_mi.txt"; rm -f "$RG_DATA/.cn_mi.txt"
@@ -3211,6 +3293,7 @@ Cài module
   rguard rules [check|update] Phương thức bảo mật: xem / cập nhật luật quét (release rules-v*)
   rguard privacy [mode now|change|off|allow|revoke <gói>] Giám sát camera/micro
   rguard alerts [level relaxed|balanced|strict] Mức giám sát (thông báo)
+  rguard av [update|scan [user|all|<tệp>]] Quét virus (thử nghiệm)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
@@ -3336,6 +3419,7 @@ Installing modules
   rguard rules [check|update] Security methods: show / update scan rules (rules-v* releases)
   rguard privacy [mode now|change|off|allow|revoke <pkg>] Camera/mic monitor
   rguard alerts [level relaxed|balanced|strict] Monitoring level (alerts)
+  rguard av [update|scan [user|all|<file>]] Virus scan (experimental)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
@@ -3419,6 +3503,7 @@ case "$1" in
   modinstall) shift; cmd_modinstall "$@";;
   privacy) shift; cmd_privacy "$@";;
   alerts) shift; cmd_alerts "$@";;
+  av) shift; cmd_av "$@";;
   gatewatch) cmd_gatewatch >/dev/null 2>&1;;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;

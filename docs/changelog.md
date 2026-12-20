@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.7**: tab Kiểm tra › **Quét virus (thử nghiệm)**; Cài đặt › Mức giám sát › **Danh sách bỏ qua thông báo**.
 * **0.9.6**: Cài đặt › **Mức giám sát** (Thoải mái / Cân bằng / Nghiêm ngặt). Đổi tên cho khỏi hiểu nhầm là diệt virus: tab
   **Kiểm tra**, "Kiểm tra cấu hình máy", "Soát tệp trước khi cài", "Quản lý app". Trình duyệt: trang chủ Google (đổi
   DuckDuckGo/Bing trong Menu › Trang chủ & tìm kiếm), chạm thanh địa chỉ là chọn hết chữ, trang giới thiệu chuyển vào Menu.
@@ -70,6 +71,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.33.0**: **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
+  + Yara-Rules Android) + danh sách mã băm APK độc (MalwareBazaar, khi có khoá abuse.ch) do CI `av.yml` dựng, phát hành
+  `av-v*` (pre-release), cập nhật mã băm hằng tuần; máy tải về, kiểm SHA256 rồi quét APK (mã băm + YARA trên classes.dex).
 * **v2.32.0**: **mức giám sát** `rguard alerts level relaxed|balanced|strict` (camera/micro, báo dùng root khi cổng mở, mức
   thông báo, kiểm tra khi mở màn hình, nghiêm ngặt); `rguard alerts root allow <gói>`; mọi mức không báo trình quản lý root máy đang dùng (APatch/KernelSU/Magisk) dùng
   root; Cài đặt › Danh sách bỏ qua thông báo. Sửa: giám sát camera/micro chết khi khởi động (logd chưa sẵn sàng) - nay chờ máy lên và tự
