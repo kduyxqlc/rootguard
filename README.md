@@ -157,7 +157,7 @@ rootguard/
 <img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 </p>
 <p align="center">
-<img src="docs/screenshots/apps.jpg" width="250" alt="Quản lý ứng dụng">
+<img src="docs/screenshots/browser.jpg" width="250" alt="Trình duyệt an toàn: tìm, tải và quét module">
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
