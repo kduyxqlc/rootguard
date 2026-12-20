@@ -150,6 +150,10 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
     static void secure(android.view.Window w) {
         if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        // Android 12+: ẩn lớp phủ của app khác trên cửa sổ Root Guard (chống lừa bấm)
+        if (w != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            try { w.getClass().getMethod("setHideOverlayWindows", boolean.class).invoke(w, true); } catch (Throwable ignored) { }
+        }
     }
 
     private AlertDialog secure(AlertDialog d) {
@@ -1007,8 +1011,26 @@ public class MainActivity extends Activity implements TermClient.Host {
     // ---------- màn nhập PIN (giống WebUI; cửa sổ FLAG_SECURE: không chụp/quay được) ----------
     private PinPad pad;
 
+    /** Trợ năng đang bật (app đọc/bấm thay người dùng được) -> hỏi trước khi cho nhập PIN */
+    private boolean a11yOk;
     private void pinDialog(String mode) {
         if (pad != null) return;
+        String svc = android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (!a11yOk && svc != null && !svc.trim().isEmpty()) {
+            String key = Integer.toHexString(svc.hashCode());
+            android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
+            if (!key.equals(sp.getString("a11y_ok", ""))) {
+                StringBuilder names = new StringBuilder();
+                for (String x : svc.split(":")) if (!x.isEmpty()) names.append("• ").append(x.split("/")[0]).append('\n');
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.a11y_title)
+                        .setMessage(getString(R.string.a11y_msg, names.toString()))
+                        .setPositiveButton(R.string.a11y_continue, (x, y) -> { a11yOk = true; pinDialog(mode); a11yOk = false; })
+                        .setNeutralButton(R.string.a11y_trust, (x, y) -> { sp.edit().putString("a11y_ok", key).apply(); pinDialog(mode); })
+                        .setNegativeButton(android.R.string.cancel, null).show();
+                return;
+            }
+        }
         padMode = mode == null ? "pin" : mode;
         autoTried = false;
         pad = new PinPad(this, mode, new PinPad.Listener() {
@@ -1025,6 +1047,8 @@ public class MainActivity extends Activity implements TermClient.Host {
                     Gate.Result r = Gate.unlock(pc, code, minutes);
                     if (pc != null) java.util.Arrays.fill(pc, '\0');
                     final boolean synced = r == Gate.Result.OPENED && Gate.syncAsRoot();
+                    // báo app nào dùng root trong lúc cổng mở (tự dừng khi cổng đóng)
+                    if (synced) Gate.runRoot(Gate.CLEAN + " /system/bin/nohup " + Gate.RG + " gatewatch </dev/null >/dev/null 2>&1 &", 256);
                     // đổi ngôn ngữ trong app lúc chưa có root: giờ có root thì đẩy sang module (rguard viết lại báo cáo)
                     if (synced) Lang.pushIfPending(getApplicationContext(), RgFiles.kv(MainActivity.this, "gate.txt"));
                     ui.post(() -> {

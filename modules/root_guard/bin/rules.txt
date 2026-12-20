@@ -27,3 +27,12 @@
 3|adb_keys|Thêm máy tính được phép gỡ lỗi USB ~~ Adds a computer allowed for USB debugging
 2|SYSTEM_ALERT_WINDOW|Cấp quyền vẽ lớp phủ lên app khác ~~ Grants draw-over-other-apps permission
 2|cacerts|Đụng tới kho chứng chỉ CA ~~ Touches the CA certificate store
+3|(base64[[:space:]]+(-d|--decode)|xxd[[:space:]]+-r|openssl[[:space:]]+enc[^#]*-d)[^#]*\|[[:space:]]*(sh|bash|su|eval)|Giải mã rồi chạy ngay (cách giấu mã độc) ~~ Decodes then runs immediately (a way to hide malware)
+3|(sh|bash|su)[[:space:]]+-c[[:space:]]*["']?\$\((curl|wget)|Tải mã từ mạng rồi chạy (dạng sh -c "$(curl ...)") ~~ Downloads code and runs it (sh -c "$(curl ...)" style)
+3|REQUEST_INSTALL_PACKAGES|install_non_market_apps|Tự cho phép cài app từ nguồn ngoài ~~ Allows installing apps from outside sources
+3|pm[[:space:]]+grant[^#]*(READ_SMS|RECEIVE_SMS|RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|READ_CONTACTS|READ_CALL_LOG)|Tự cấp quyền nhạy cảm (tin nhắn, micro, camera, vị trí, danh bạ) ~~ Grants sensitive permissions (SMS, mic, camera, location, contacts)
+3|appops[[:space:]]+set[^#]*(RECORD_AUDIO|CAMERA|READ_SMS|SYSTEM_ALERT_WINDOW|PROJECT_MEDIA)[[:space:]]+allow|Tự mở quyền nhạy cảm bằng appops ~~ Opens sensitive permissions via appops
+3|dumpsys[[:space:]]+clipboard|cmd[[:space:]]+clipboard|notification[[:space:]]+--noredact|Đọc trộm bộ nhớ tạm hoặc nội dung thông báo ~~ Snoops on the clipboard or notification content
+2|app_webview/[^[:space:]]*Cookies|/Cookies([[:space:]]|"|$)|Login Data|Đọc cookie/phiên đăng nhập của trình duyệt ~~ Reads browser cookies/login sessions
+2|settings[[:space:]]+put[[:space:]]+global[[:space:]]+(adb_enabled|development_settings_enabled|adb_wifi_enabled)[[:space:]]+1|Tự bật gỡ lỗi USB / tuỳ chọn nhà phát triển ~~ Turns on USB debugging / developer options
+1|while[[:space:]]+(true|:)|Vòng lặp chạy mãi (thường là chờ máy lên, đôi khi là tiến trình nằm vùng) ~~ Endless loop (usually waiting for boot, sometimes a lurking process)

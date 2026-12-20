@@ -240,4 +240,9 @@
     <string name="cm_unallow">Unapprove</string>
     <string name="cm_empty">No data yet - tap Details (root gate must be open).</string>
     <string name="cm_details">Details</string>
+    <string name="pin_obscured">Another app is drawing over the screen - Root Guard ignored this touch to prevent tapjacking. Turn off overlays/chat bubbles and try again.</string>
+    <string name="a11y_title">Accessibility is on</string>
+    <string name="a11y_msg">These apps have Accessibility access (can read the screen and tap for you):\n%1$s\nMalware often abuses this to steal PINs. If you do not recognise one, do not enter your PIN - turn it off in Settings > Accessibility first.</string>
+    <string name="a11y_continue">Continue</string>
+    <string name="a11y_trust">Trust these apps</string>
 </resources>

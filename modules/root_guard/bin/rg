@@ -663,6 +663,19 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     ok\ *|liền*) add "[OK] Nhật ký lần chạy trước: $(plc_text)" "[OK] Log of the previous run: $(plc_text)";;
   esac
   [ -f "$LOG" ] && ! lg_append_only && add "[THÔNG TIN] guard.log chưa ở chế độ chỉ-ghi-thêm (bật từ lần khởi động sau)" "[INFO] guard.log is not append-only yet (enabled from next boot)"
+  as_=$(app_sig_now)
+  if [ -n "$as_" ]; then
+    if [ "$as_" = "$RG_APP_SIG" ]; then add "[OK] App Root Guard: chữ ký đúng bản phát hành chính thức" "[OK] Root Guard app: signature matches the official release"
+    else WARN=$((WARN+1)); add "[CHÚ Ý] App Root Guard có chữ ký KHÁC bản chính thức ($as_) - nếu không tự dựng app thì gỡ và cài lại từ trang Releases" "[WARN] The Root Guard app has a DIFFERENT signature from the official release ($as_) - unless you built it yourself, uninstall and reinstall from the Releases page"; fi
+  fi
+  unk_src_apps > "$RG_DATA/.us_now" 2>/dev/null
+  if [ -s "$RG_DATA/.us_now" ] || [ -f "$RG_DATA/unknown_src" ]; then
+    nu_=$(grep -c . "$RG_DATA/.us_now")
+    nw_=""; [ -f "$RG_DATA/unknown_src" ] && nw_=$(comm -13 "$RG_DATA/unknown_src" "$RG_DATA/.us_now" 2>/dev/null | head -n 5 | tr '\n' ' ')
+    if [ -n "$nw_" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được phép cài app khác: $nw_- không phải bạn bật thì tắt: Cài đặt > Ứng dụng > Truy cập đặc biệt > Cài ứng dụng không rõ nguồn" "[WARN] Apps NEWLY allowed to install other apps: $nw_- if not you, turn it off: Settings > Apps > Special access > Install unknown apps"
+    else add "[THÔNG TIN] App được phép cài app khác: $nu_ (xem: Cài đặt > Ứng dụng > Truy cập đặc biệt)" "[INFO] Apps allowed to install other apps: $nu_ (see: Settings > Apps > Special access)"; fi
+  fi
+  mv -f "$RG_DATA/.us_now" "$RG_DATA/unknown_src" 2>/dev/null
   cm_granted 2>/dev/null | cut -f1 | sort -u > "$RG_DATA/.cm_now" 2>/dev/null
   if [ -f "$RG_DATA/cammic_granted" ]; then
     nw_=$(comm -13 "$RG_DATA/cammic_granted" "$RG_DATA/.cm_now" 2>/dev/null | head -n 5 | tr '\n' ' ')
@@ -1450,6 +1463,42 @@ cmd_privacy() {
     *) say "Dùng: rguard privacy [list] | mode now|change|off | allow|unallow <gói> | revoke <gói> | probe" "Usage: rguard privacy [list] | mode now|change|off | allow|unallow <pkg> | revoke <pkg> | probe"; return 1;;
   esac
 }
+
+# ---- Báo app dùng root trong lúc cổng mở (v2.30) ----
+# App Root Guard gọi "rguard gatewatch" ngay sau khi mở cổng. Chỉ chạy khi cổng đang mở (tối đa 30 phút), rồi tự dừng.
+# Mỗi 2 giây: tiến trình root (uid 0) có cha là app (uid >= 10000) = app vừa gọi su -> báo một lần mỗi app.
+GW_D="$RG_DATA/gatewatch"
+gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p' | head -n 1; }
+cmd_gatewatch() {
+  [ "$(id -u)" = 0 ] || return 1
+  mkdir -p "$GW_D"
+  if ! mkdir "$GW_D/lock" 2>/dev/null; then
+    o_=$(cat "$GW_D/lock/pid" 2>/dev/null); [ -n "$o_" ] && kill -0 "$o_" 2>/dev/null && return 0
+    rm -rf "$GW_D/lock"; mkdir "$GW_D/lock" || return 1
+  fi
+  echo $$ > "$GW_D/lock/pid"; : > "$GW_D/seen"
+  t0_=$(date +%s)
+  while :; do
+    l_=$(gw_left); [ "${l_:-0}" -gt 0 ] 2>/dev/null || break
+    [ $(( $(date +%s) - t0_ )) -lt 1800 ] || break
+    ps -A -o PID,PPID,UID 2>/dev/null | awk 'NR>1 {u[$1]=$3; pp[$1]=$2} END {for (p in u) if (u[p]==0 && (pp[p] in u) && u[pp[p]]>=10000) print u[pp[p]]}' | sort -u |
+      while read -r au_; do
+        grep -qx "$au_" "$GW_D/seen" && continue; echo "$au_" >> "$GW_D/seen"
+        ap_=$(cm_uid2pkg "$au_"); ap_=${ap_:-uid$au_}
+        [ "$ap_" = "$APP_PKG" ] && continue
+        log "cổng mở: $ap_ dùng root"
+        post_note "$(M "$ap_ vừa dùng root" "$ap_ just used root")" "$(M "Cổng root đang mở và $ap_ vừa chạy lệnh bằng root. Không phải bạn? Đóng cổng ngay trong app Root Guard." "The root gate is open and $ap_ just ran a command as root. Not you? Close the gate now in the Root Guard app.")"
+      done
+    sleep 2
+  done
+  rm -rf "$GW_D/lock"
+}
+
+# ---- Tự kiểm app Root Guard + quyền cài app ngoài (v2.30) ----
+# Chữ ký bản phát hành chính thức: hashCode của chứng chỉ (dạng dumpsys package hiện), chứng chỉ SHA-256 71826ea1...
+RG_APP_SIG=89773662
+app_sig_now() { dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1; }
+unk_src_apps() { cmd appops query-op REQUEST_INSTALL_PACKAGES allow 2>/dev/null | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u; }
 
 # ---- Rà quét thụ động (v2.26): bật/tắt từng mục nếu máy giật/lỗi. Cờ = tệp trong $RG_DATA (app đọc passive.txt) ----
 #  boot    kiểm tra sau mỗi lần khởi động (service.sh)        cờ boot_check_off
@@ -2610,6 +2659,7 @@ test_chucnang() {
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
   fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
+  fe_ "chữ ký app Root Guard = bản chính thức ($(app_sig_now))" '[ "$(app_sig_now)" = "$RG_APP_SIG" ]'
   m_t=$(rl_merged); fe_ "luật quét gộp (gốc + tải thêm) đủ" "[ \$(grep -c '^[123]|' '$m_t') -ge \$(grep -c '^[123]|' '$RULES') ]"; [ "$m_t" = "$RULES" ] || rm -f "$m_t"
   fe_ "WebUI (webroot/index.html)" "[ -s '$RG_MOD/webroot/index.html' ]"
   fe_ "thư mục dữ liệu ghi được" "( : > '$RG_DATA/.cn_w' ) 2>/dev/null && rm -f '$RG_DATA/.cn_w'"
@@ -3304,6 +3354,7 @@ case "$1" in
   rules) shift; cmd_rules "$@";;
   modinstall) shift; cmd_modinstall "$@";;
   privacy) shift; cmd_privacy "$@";;
+  gatewatch) cmd_gatewatch >/dev/null 2>&1;;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;

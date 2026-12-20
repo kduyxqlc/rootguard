@@ -241,4 +241,9 @@
     <string name="cm_unallow">Bỏ duyệt</string>
     <string name="cm_empty">Chưa có dữ liệu - bấm Chi tiết (cần mở cổng root).</string>
     <string name="cm_details">Chi tiết</string>
+    <string name="pin_obscured">Có app khác đang phủ lên màn hình - Root Guard bỏ qua lần chạm này để chống lừa bấm. Tắt lớp phủ/bong bóng chat rồi nhập lại.</string>
+    <string name="a11y_title">Trợ năng đang bật</string>
+    <string name="a11y_msg">Các app sau đang có quyền Trợ năng (đọc màn hình, bấm thay bạn):\n%1$s\nMã độc hay mượn quyền này để lấy PIN. Nếu không nhận ra app nào, đừng nhập PIN - tắt nó trong Cài đặt > Trợ năng trước.</string>
+    <string name="a11y_continue">Vẫn nhập</string>
+    <string name="a11y_trust">Tin các app này</string>
 </resources>

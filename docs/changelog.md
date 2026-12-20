@@ -27,6 +27,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.4**: chống lừa bấm khi nhập PIN (bỏ chạm khi bị lớp phủ che, cảnh báo app Trợ năng, Android 12+ ẩn lớp phủ); mở cổng xong tự bật báo app dùng root.
 * **0.9.3**: tab Quét › **Camera & micro**: chọn chế độ báo (Mỗi lần / Lần đầu / Tắt), thu hồi, duyệt app.
 * **0.9.2**: nút Cài module (tab Tệp, trình duyệt) dùng `rguard modinstall` (chống tráo tệp sau khi quét).
 * **0.9.1**: nút **Cập nhật phương thức bảo mật** ở tab Quét (chạy `rguard rules update`) kèm dòng cho biết đang dùng
@@ -63,6 +64,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.30.0**: `rguard gatewatch` (app gọi khi mở cổng): báo app nào dùng root trong lúc cổng mở. `check`: chữ ký
+  app Root Guard so với bản chính thức; app MỚI được phép cài app khác. Luật quét thêm 9 dấu hiệu (giải mã rồi
+  chạy, `sh -c "$(curl…)"`, tự cấp quyền nhạy cảm, đọc trộm bộ nhớ tạm/cookie…) - cũng phát hành qua `rules-v2`.
 * **v2.29.0**: **giám sát camera/micro** - `rguard privacy`: danh sách app có quyền + lần dùng gần nhất, `revoke`,
   `allow` (không báo app đó), `mode now|change|off` (mặc định báo MỖI LẦN app bật camera/micro; chờ dòng log,
   không hỏi vòng). `rguard check` báo app MỚI được cấp camera/micro. Báo micro là thử nghiệm (`rguard privacy probe`).

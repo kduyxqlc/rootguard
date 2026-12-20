@@ -13,6 +13,7 @@
     <!-- Internet (từ 0.9): CHỈ cho trình duyệt trong app (tiến trình riêng :web) và trình tải xuống của hệ thống.
          Tiến trình chính (PIN, khoá TOTP) tắt WebView hẳn và không mở kết nối mạng. Chỉ https (network_security_config). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- tường lửa: hiện tên + biểu tượng của app có biểu tượng ngoài màn hình chính (Android 11+ ẩn app khác) -->
     <queries>
         <intent>

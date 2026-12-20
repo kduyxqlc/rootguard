@@ -258,6 +258,25 @@ Cùng một kiểu lừa "tải về rồi chạy/cài cho nhanh", chỉ khác �
 * **Tài liệu, ảnh, video (`.pdf`, `.docx`, `.webp`…) khai thác lỗi trình xem**: ngoài phạm vi Root Guard. → Cập nhật app và
   bản vá bảo mật; đừng mở tệp lạ bằng app chạy root.
 
+## Tấn công tự động hàng loạt và hậu lượng tử (12/2026)
+
+Giả định: mã độc được tự động hoá (kể cả có AI hỗ trợ) quét và tấn công hàng loạt thiết bị cá nhân "dễ ăn". Đường vào
+chính vẫn là: lừa người dùng (nhập PIN, cấp quyền), module/app độc, bản cập nhật giả (chuỗi cung ứng). Lớp chống:
+
+* Lừa bấm khi nhập PIN: bàn phím PIN bỏ chạm khi bị lớp phủ che (tapjacking); cảnh báo khi có app Trợ năng trước khi
+  nhập PIN; Android 12+ ẩn lớp phủ của app khác trên cửa sổ Root Guard. Cửa sổ có FLAG_SECURE (chặn chụp/quay).
+* "Ăn ké" cửa sổ root: trong lúc cổng mở, `rguard gatewatch` báo app nào chạy lệnh bằng root.
+* App Root Guard bị thay bản đóng gói lại: `rguard check` so chữ ký với bản phát hành chính thức.
+* Đường lây qua cài app: `check` báo app MỚI được phép cài app khác; giám sát camera/micro (`rguard privacy`).
+* Chuỗi cung ứng: mọi tệp tải về kiểm SHA256SUMS + chứng thực GitHub; cài module quét và cài đúng bản chép riêng.
+  Điểm yếu còn lại: mã băm và tệp cùng nằm trên một release - tài khoản GitHub bị chiếm thì thay được cả hai
+  (giảm rủi ro: xác thực 2 bước, bảo vệ nhánh `main`).
+
+Hậu lượng tử: SHA-256 (mã băm, chuỗi nhật ký), AES-256-GCM (khoá TOTP, sao lưu `.rgbak`) và PBKDF2-HMAC-SHA256 vẫn
+được coi là đủ an toàn trước máy tính lượng tử ở cỡ khoá này. Phần CHƯA an toàn về lâu dài là chữ ký số dùng đường
+cong elliptic/RSA: khoá ký APK, chứng thực GitHub (Sigstore), chữ ký của Android/APatch. Root Guard không tự thay
+được các phần này; sẽ chuyển sang chữ ký hậu lượng tử khi Android và GitHub hỗ trợ.
+
 ## Báo lỗi bảo mật
 
 Lỗi cho phép vượt lớp bảo vệ: xin báo riêng qua
