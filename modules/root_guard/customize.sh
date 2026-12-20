@@ -48,6 +48,11 @@ set_perm_recursive "$MODPATH" 0 0 0755 0644
 for b in rg rgsplash rgsut rgpin; do [ -f "$MODPATH/bin/$b" ] && set_perm "$MODPATH/bin/$b" 0 0 0755; done
 for s in service.sh action.sh uninstall.sh post-fs-data.sh; do set_perm "$MODPATH/$s" 0 0 0755; done
 ok "$(M "Lệnh rguard, rgpin, rgsut, rgsplash" "Commands rguard, rgpin, rgsut, rgsplash")"
+# Bản phát hành công khai không kèm ảnh nền logo (ảnh riêng của từng máy): giữ ảnh của bản đang cài khi cập nhật
+OB=/data/adb/modules/root_guard/bin/splash_base.bmp
+if [ ! -f "$MODPATH/bin/splash_base.bmp" ] && [ -f "$OB" ] && [ ! -L "$OB" ] && cp "$OB" "$MODPATH/bin/splash_base.bmp" 2>/dev/null; then
+  set_perm "$MODPATH/bin/splash_base.bmp" 0 0 0644; info "$(M "Giữ ảnh nền logo của bản đang cài" "Kept the boot logo background of the installed version")"
+fi
 if [ -f "$MODPATH/bin/splash_base.bmp" ] || [ -f /data/adb/root_guard/splash/base.bmp ]; then ok "$(M "Ảnh nền logo khởi động" "Boot logo background")"
 else info "$(M "Logo khởi động hiện trạng thái (Red Magic 5G/5S): bật bằng lệnh rguard splash tao (beta)" "Status boot logo (Red Magic 5G/5S): enable with rguard splash tao (beta)")"; fi
 bar 40
@@ -110,7 +115,7 @@ else
   ui_print "$(M "    Âm lượng +  =  ĐƠN GIẢN (khuyên dùng)" "    Volume +  =  SIMPLE (recommended)")"
   ui_print "$(M "                   chỉ cần PIN, nhập trên WebUI" "                   PIN only, entered in the WebUI")"
   ui_print "$(M "    Âm lượng -  =  BẢO MẬT CAO" "    Volume -  =  HIGH SECURITY")"
-  ui_print "$(M "                   PIN + mã 6 số từ app Aegis," "                   PIN + 6-digit code from Aegis,")"
+  ui_print "$(M "                   PIN + mã 6 số từ app xác thực," "                   PIN + 6-digit authenticator code,")"
   ui_print "$(M "                   an toàn cả khi bị quay màn hình" "                   safe even if the screen is recorded")"
   ui_print "$(M "    (không bấm gì trong 15 giây = Đơn giản)" "    (no key within 15 seconds = Simple)")"
   vol_key; k=$?

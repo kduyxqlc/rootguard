@@ -45,14 +45,14 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 ## Tài liệu
 
-🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · 📲 [Cài Aegis](docs/aegis.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
+🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
 🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md)
 
 ## Làm được gì
 
-* 🔐 **Cổng root có mật khẩu** cho Termux và `adb shell` (PIN, hoặc PIN + mã Aegis). Các app root khác không bị ảnh hưởng.
-* 🧠 **Bảo vệ bộ nhớ app** do bạn chọn (Aegis, ví, ngân hàng…, tối đa 16 app): khi app đang chạy, mã OTP, mật khẩu,
+* 🔐 **Cổng root có mật khẩu** cho Termux và `adb shell` (PIN, hoặc PIN + mã 6 số từ app xác thực). Các app root khác không bị ảnh hưởng.
+* 🧠 **Bảo vệ bộ nhớ app** do bạn chọn (app xác thực, ví, ngân hàng…, tối đa 16 app): khi app đang chạy, mã OTP, mật khẩu,
   khoá đã giải mã nằm trong bộ nhớ. RootGuardK chặn **mọi tiến trình khác, kể cả app và module có root**, đọc hay sửa
   vùng nhớ đó (`/proc/<pid>/mem`, `ptrace`, `process_vm_readv/writev`). Bật trong WebUI hoặc `rguard protect add <gói>`,
   kiểm chứng bằng `rguard test protect`. Không che được tệp dữ liệu trên bộ nhớ trong và module Zygisk chạy *bên trong*
@@ -62,13 +62,15 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 * 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
   mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
+* 🔄 **Cập nhật trong app**: kiểm tra và cài bản mới của module, RootGuardK và app (đối chiếu SHA256, không tự
+  khởi động lại).
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động
 
 ```text
 Termux / adb shell
- └─ su ─▶ cổng PIN + mã Aegis
+ └─ su ─▶ cổng PIN + mã 6 số
 
 App, module có root
  └─▶ RootGuardK (trong nhân)
