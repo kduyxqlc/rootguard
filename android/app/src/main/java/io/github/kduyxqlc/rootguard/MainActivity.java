@@ -62,7 +62,22 @@ public class MainActivity extends Activity implements TermClient.Host {
     // phiên terminal có root không (kiểm sau khi mở phiên); có thì theo dõi để đóng khi cổng đóng
     private boolean sessionRoot;
     private long sessionStart;
-    private final java.util.ArrayList<String> pendingCmds = new java.util.ArrayList<>();
+    private java.util.ArrayList<String> pendingCmds = new java.util.ArrayList<>();
+    // shell đã in dấu nhắc (rguard term dựng môi trường xong): lệnh xếp hàng chỉ gửi khi sẵn sàng
+    private boolean termReady;
+    private static final long READY_TIMEOUT_MS = 15000;
+    private final Runnable readyCheck = this::checkReady;
+    private final Runnable readyTimeout = () -> { if (!destroyed && !termReady) markReady(); };
+    private LinearLayout termBar;
+    private TextView termBarText;
+    private Button termBarBtn;
+    // kiểm tra cập nhật: dò dòng UPDATE_AVAILABLE trong terminal sau "rguard update"
+    private boolean updWatch, updAvail;
+    private long updWatchUntil;
+    private final Runnable updScan = this::scanUpdate;
+    // đổi ngôn ngữ (recreate): giữ phiên terminal đang chạy cho activity mới
+    private boolean keepSession;
+    private android.os.CancellationSignal bioCancel;
     // trạng thái cổng do chính app vừa đổi (mới hơn gate.txt): "open"/"closed", lúc nào, mở tới khi nào
     private String localGate;
     private long localGateAt, localOpenUntil;
@@ -94,11 +109,45 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private String S(int id, Object... a) { return a.length == 0 ? getString(id) : getString(id, a); }
 
+    /** trạng thái chuyển sang activity mới khi recreate (đổi ngôn ngữ) để lệnh đang chạy không bị ngắt */
+    private static final class Keep {
+        TerminalSession session;
+        boolean sessionRoot, termReady, updWatch, updAvail;
+        long sessionStart, localGateAt, localOpenUntil, updWatchUntil;
+        String localGate;
+        java.util.ArrayList<String> pending;
+        int page;
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        if (session == null || !session.isRunning()) return null;
+        Keep k = new Keep();
+        k.session = session; k.sessionRoot = sessionRoot; k.termReady = termReady; k.sessionStart = sessionStart;
+        k.localGate = localGate; k.localGateAt = localGateAt; k.localOpenUntil = localOpenUntil;
+        k.pending = pendingCmds; k.page = current;
+        k.updWatch = updWatch; k.updAvail = updAvail; k.updWatchUntil = updWatchUntil;
+        keepSession = true;
+        return k;
+    }
+
+    /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
+    static void secure(android.view.Window w) {
+        if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    private AlertDialog secure(AlertDialog d) {
+        secure(d.getWindow());
+        return d;
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         final long createAt = android.os.SystemClock.uptimeMillis();
         super.onCreate(b);
         App.installCrashHandler(this);
+        secure(getWindow());
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
         NoteReceiver.ensureChannel(this);
@@ -136,7 +185,22 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         root.addView(nav);
         setContentView(root);
-        show(0);
+        Object last = getLastNonConfigurationInstance();
+        if (last instanceof Keep && ((Keep) last).session != null && ((Keep) last).session.isRunning()) {
+            Keep k = (Keep) last;
+            session = k.session;
+            session.updateTerminalSessionClient(termClient);
+            termView.attachSession(session);
+            sessionRoot = k.sessionRoot; termReady = k.termReady; sessionStart = k.sessionStart;
+            localGate = k.localGate; localGateAt = k.localGateAt; localOpenUntil = k.localOpenUntil;
+            if (k.pending != null) pendingCmds = k.pending;
+            updWatch = k.updWatch; updAvail = k.updAvail; updWatchUntil = k.updWatchUntil;
+            if (sessionRoot) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
+            if (!termReady) ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
+            if (updWatch) ui.postDelayed(updScan, 400);
+            show(k.page >= 0 ? k.page : 0);
+            paintTermBar();
+        } else show(0);
         // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
         root.post(() -> App.recordStartup(this, createAt));
     }
@@ -151,10 +215,11 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onDestroy() {
         destroyed = true;
         ui.removeCallbacksAndMessages(null);
+        if (bioCancel != null) bioCancel.cancel();
         TerminalSession s = session;
         session = null;
         sessionRoot = false;
-        endSession(s);
+        if (!keepSession) endSession(s);   // recreate: activity mới nhận phiên (lệnh đang chạy tiếp tục)
         bg.shutdownNow();
         super.onDestroy();
     }
@@ -344,6 +409,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             gb.addView(off);
         }
         gc.addView(gb);
+        if (!"off".equals(state) && !"totp".equals(mode)) addBioToggle(gc);
         homeCol.addView(gc, Ui.cardLp(this));
         addKpmCard(g, "open".equals(state));
 
@@ -370,8 +436,8 @@ public class MainActivity extends Activity implements TermClient.Host {
                 wc.addView(t);
             }
             Button full = Ui.secondary(this, S(R.string.btn_full_report));
-            full.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(S(R.string.report_title)).setMessage(st)
-                    .setPositiveButton(S(R.string.btn_close), null).show());
+            full.setOnClickListener(v -> secure(new AlertDialog.Builder(this).setTitle(S(R.string.report_title)).setMessage(st)
+                    .setPositiveButton(S(R.string.btn_close), null).create()).show());
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
             fl.setMargins(0, Ui.px(this, 12), 0, 0);
             wc.addView(full, fl);
@@ -539,6 +605,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         col.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 380)));
         final AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.apm_pick_title)).setView(col)
                 .setNegativeButton(S(R.string.btn_cancel), null).create();
+        secure(d);
         q.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -590,7 +657,85 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
         l3.setMargins(0, Ui.px(this, 8), 0, 0);
         c.addView(gh, l3);
+        // cập nhật: rguard update kiểm (và tự cập nhật cả trình kiểm); có bản mới thì hiện nút Cài
+        Button up = Ui.secondary(this, S(R.string.btn_update_check));
+        up.setOnClickListener(v -> checkUpdate());
+        LinearLayout.LayoutParams l4 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
+        l4.setMargins(0, Ui.px(this, 8), 0, 0);
+        c.addView(up, l4);
+        if (updAvail) {
+            Button ins = Ui.primary(this, S(R.string.btn_update_install));
+            ins.setOnClickListener(v -> installUpdate());
+            LinearLayout.LayoutParams l5 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
+            l5.setMargins(0, Ui.px(this, 8), 0, 0);
+            c.addView(ins, l5);
+        }
         homeCol.addView(c, Ui.cardLp(this));
+    }
+
+    private void checkUpdate() {
+        updAvail = false;
+        updWatch = true;
+        updWatchUntil = System.currentTimeMillis() + 180000;
+        runInTerm("rguard update");
+    }
+
+    private void installUpdate() {
+        updAvail = false;
+        updWatch = false;
+        paintTermBar();
+        runInTerm("rguard update install");
+    }
+
+    /** dò kết quả "rguard update" trong terminal (chỉ khi vừa bấm Kiểm tra, tối đa 3 phút) */
+    private void scanUpdate() {
+        if (destroyed || !updWatch || session == null || session.getEmulator() == null) return;
+        if (System.currentTimeMillis() > updWatchUntil) { updWatch = false; return; }
+        if (TermClient.updateAvailable(session.getEmulator().getScreen().getTranscriptText())) {
+            updWatch = false;
+            updAvail = true;
+            paintTermBar();
+            fillHome();
+        }
+    }
+
+    // ---------- mở cổng bằng vân tay (tuỳ chọn, mặc định tắt) ----------
+    private void addBioToggle(LinearLayout card) {
+        if (!Bio.available(this)) return;
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setText(S(R.string.bio_toggle));
+        sw.setTextColor(Ui.TEXT);
+        sw.setTextSize(14);
+        sw.setMinHeight(Ui.px(this, 48));
+        sw.setChecked(Bio.wanted(this));
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new ColorStateList(st, new int[]{Ui.RED, Ui.DIM}));
+        sw.setTrackTintList(new ColorStateList(st, new int[]{0x80E53935, 0x40FFFFFF}));
+        sw.setOnCheckedChangeListener((v, on) -> {
+            Bio.setWanted(this, on);
+            if (on) android.widget.Toast.makeText(this, S(R.string.bio_state_wait), android.widget.Toast.LENGTH_LONG).show();
+            fillHome();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, Ui.px(this, 10), 0, 0);
+        card.addView(sw, lp);
+        if (Bio.wanted(this)) {
+            TextView t = Ui.text(this, 13, Ui.DIM);
+            t.setText(S(Bio.enrolled(this) ? R.string.bio_state_saved : R.string.bio_state_wait));
+            card.addView(t);
+        }
+    }
+
+    /** hỏi vân tay, điền PIN vào màn nhập */
+    private void bioFill() {
+        if (pad == null || bioCancel != null) return;
+        final PinPad target = pad;
+        bioCancel = Bio.unlock(this, (pin, err) -> {
+            bioCancel = null;
+            if (destroyed || pad != target) { if (pin != null) java.util.Arrays.fill(pin, '\0'); return; }
+            if (pin != null) target.usePin(pin);
+            else if (err != null) target.setMessage(err);
+        });
     }
 
     /** phần thêm của app vào log (chỉ ở máy, khi sao chép) */
@@ -665,7 +810,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                         android.widget.Toast.makeText(this, S(R.string.toast_no_browser), android.widget.Toast.LENGTH_LONG).show();
                     }
                 }).create();
-        d.show();
+        secure(d).show();
         return d;
     }
 
@@ -686,7 +831,10 @@ public class MainActivity extends Activity implements TermClient.Host {
         return S("pin+totp".equals(m) ? R.string.mode_pintotp : "totp".equals(m) ? R.string.mode_totp : R.string.mode_pin);
     }
 
-    /** Tiếng Việt / English / Theo máy: lưu, đẩy sang rguard nếu có root (cổng mở), dựng lại màn hình. */
+    /**
+     * Tiếng Việt / English / Theo máy: lưu, đẩy sang rguard nếu có root (cổng mở), dựng lại màn hình.
+     * recreate() giữ phiên terminal (onRetainNonConfigurationInstance): lệnh đang chạy (Test toàn bộ) không bị ngắt.
+     */
     AlertDialog langDialog() {
         final String[] vals = {"vi", "en", "auto"};
         String[] names = {S(R.string.lang_vi), S(R.string.lang_en), S(R.string.lang_auto)};
@@ -698,20 +846,23 @@ public class MainActivity extends Activity implements TermClient.Host {
                     if (v.equals(Lang.choice(this))) return;
                     Lang.save(this, v);
                     final android.content.Context app = getApplicationContext();
-                    bg.execute(() -> {
+                    // luồng riêng + Handler riêng: recreate() ngay sau đây huỷ bg/ui của activity cũ (shutdownNow ngắt su
+                    // giữa chừng nên rguard không đổi ngôn ngữ, và thông báo bị bỏ)
+                    final Handler main = new Handler(Looper.getMainLooper());
+                    new Thread(() -> {
                         boolean ok = Gate.hasRoot() && Lang.pushToModule(app, v);
                         android.content.Context lc = Lang.wrap(app);
                         String msg = ok ? lc.getString(R.string.lang_pushed) : lc.getString(R.string.lang_not_pushed, v);
-                        ui.post(() -> android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show());
-                    });
+                        main.post(() -> android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show());
+                    }, "rg-lang").start();
                     recreate();
                 })
                 .setNegativeButton(S(R.string.btn_cancel), null).create();
-        d.show();
+        secure(d).show();
         return d;
     }
 
-    // ---------- màn nhập PIN (giống WebUI; chưa chặn chụp màn hình: để review) ----------
+    // ---------- màn nhập PIN (giống WebUI; cửa sổ FLAG_SECURE: không chụp/quay được) ----------
     private PinPad pad;
 
     private void pinDialog(String mode) {
@@ -719,6 +870,10 @@ public class MainActivity extends Activity implements TermClient.Host {
         pad = new PinPad(this, mode, new PinPad.Listener() {
             @Override public void onSubmit(char[] pin, String code, int minutes, PinPad p) {
                 final char[] pc = pin == null ? null : pin.clone();
+                final boolean fromBio = p.pinFromBio();
+                // bật vân tay mà chưa lưu PIN: giữ bản sao PIN gõ tay, chỉ lưu nếu nhân xác nhận PIN đúng (cổng mở)
+                final char[] keep = pin != null && !fromBio && Bio.wanted(MainActivity.this) && !Bio.enrolled(MainActivity.this)
+                        && Bio.available(MainActivity.this) ? pin.clone() : null;
                 bg.execute(() -> {
                     Gate.Result r = Gate.unlock(pc, code, minutes);
                     if (pc != null) java.util.Arrays.fill(pc, '\0');
@@ -733,9 +888,26 @@ public class MainActivity extends Activity implements TermClient.Host {
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
                             closePad(); newSession(); refreshAll();
+                            if (keep != null) {
+                                bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
+                                    bioCancel = null;
+                                    if (destroyed) return;
+                                    android.widget.Toast.makeText(MainActivity.this, err == null ? S(R.string.bio_saved) : err,
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                    refreshAll();
+                                });
+                                java.util.Arrays.fill(keep, '\0');
+                            }
                             return;
                         }
+                        if (keep != null) java.util.Arrays.fill(keep, '\0');
                         if (pad == null) return;
+                        // PIN lấy từ vân tay mà nhân báo sai (đã đổi PIN): xoá PIN đã lưu. Chế độ PIN + mã: có thể sai mã, giữ.
+                        if (r == Gate.Result.WRONG && fromBio && "pin".equals(mode)) {
+                            Bio.forget(MainActivity.this);
+                            p.showError(S(R.string.err_bio_wrong));
+                            return;
+                        }
                         switch (r) {
                             case NOT_READY: p.showError(S(R.string.err_not_ready)); break;
                             case WRONG: p.showError(S(R.string.err_wrong)); break;
@@ -750,9 +922,14 @@ public class MainActivity extends Activity implements TermClient.Host {
             @Override public void onCancel() { closePad(); }
         });
         content.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this)) {
+            pad.enableBio(this::bioFill);
+            ui.post(this::bioFill);   // hỏi vân tay ngay; huỷ thì gõ PIN như thường
+        }
     }
 
     private void closePad() {
+        if (bioCancel != null) { bioCancel.cancel(); bioCancel = null; }
         if (pad == null) return;
         pad.wipe();
         content.removeView(pad);
@@ -780,7 +957,21 @@ public class MainActivity extends Activity implements TermClient.Host {
         termView.setBackgroundColor(Color.BLACK);
         termClient.view = termView;
         termClient.onModifiersChanged = this::paintModifiers;
-        termClient.onEmulatorReady = () -> termView.post(this::flushCmds);
+        termClient.onEmulatorReady = () -> termView.post(this::checkReady);
+        // dải trạng thái trên terminal: "đang khởi động…" khi lệnh còn chờ, nút Cài cập nhật khi có bản mới
+        termBar = new LinearLayout(this);
+        termBar.setGravity(Gravity.CENTER_VERTICAL);
+        termBar.setBackgroundColor(Ui.CARD);
+        termBar.setPadding(Ui.px(this, 12), Ui.px(this, 4), Ui.px(this, 8), Ui.px(this, 4));
+        termBarText = Ui.text(this, 13, Ui.DIM);
+        termBar.addView(termBarText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        termBarBtn = Ui.primary(this, S(R.string.btn_update_install));
+        termBarBtn.setOnClickListener(v -> installUpdate());
+        LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
+        tb.setMargins(Ui.px(this, 8), 0, 0, 0);
+        termBar.addView(termBarBtn, tb);
+        termBar.setVisibility(View.GONE);
+        col.addView(termBar);
         col.addView(termView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         // lệnh nhanh (ngay trên hàng phím)
@@ -905,10 +1096,15 @@ public class MainActivity extends Activity implements TermClient.Host {
                 "exec " + shell;
         String[] env = envl.toArray(new String[0]);
         sessionStart = System.currentTimeMillis();
+        termReady = false;
+        ui.removeCallbacks(readyCheck);
+        ui.removeCallbacks(readyTimeout);
+        if (!pendingCmds.isEmpty()) ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
         final TerminalSession ns = new TerminalSession("/system/bin/sh", home, new String[]{"sh", "-c", script}, env, 3000, termClient);
         session = ns;
         termView.attachSession(ns);
         termView.requestFocus();
+        paintTermBar();
         bg.execute(() -> {
             boolean r = Gate.hasRoot();
             ui.post(() -> {
@@ -929,13 +1125,47 @@ public class MainActivity extends Activity implements TermClient.Host {
         return a > maj || (a == maj && b >= min);
     }
 
+    @Override
+    public void onOutput(TerminalSession s) {
+        if (s != session) return;
+        // chờ đầu ra lắng xuống rồi mới xem dòng con trỏ (tránh bắt nhầm giữa chừng)
+        if (!termReady) { ui.removeCallbacks(readyCheck); ui.postDelayed(readyCheck, 200); }
+        if (updWatch) { ui.removeCallbacks(updScan); ui.postDelayed(updScan, 400); }
+    }
+
+    /** shell đã in dấu nhắc chưa (root:~# hay $ ): rồi thì gửi lệnh đang chờ */
+    private void checkReady() {
+        if (destroyed || termReady || session == null || session.getEmulator() == null) return;
+        com.termux.terminal.TerminalEmulator e = session.getEmulator();
+        int row = e.getCursorRow();
+        String line;
+        try { line = e.getScreen().getSelectedText(0, row, e.mColumns, row); } catch (Exception x) { line = null; }
+        if (TermClient.looksLikePrompt(line)) markReady();
+    }
+
+    private void markReady() {
+        termReady = true;
+        ui.removeCallbacks(readyTimeout);
+        flushCmds();
+        paintTermBar();
+    }
+
+    private void paintTermBar() {
+        if (termBar == null) return;
+        boolean starting = !termReady && !pendingCmds.isEmpty();
+        termBarText.setText(S(starting ? R.string.term_starting : R.string.upd_found));
+        termBarBtn.setVisibility(updAvail && !starting ? View.VISIBLE : View.GONE);
+        termBar.setVisibility(starting || updAvail ? View.VISIBLE : View.GONE);
+    }
+
     private void flushCmds() {
-        if (session == null || session.getEmulator() == null) return;
+        if (!termReady || session == null || session.getEmulator() == null) return;
         for (String c : pendingCmds) {
             byte[] b = (c + "\r").getBytes(StandardCharsets.UTF_8);
             session.write(b, 0, b.length);
         }
         pendingCmds.clear();
+        paintTermBar();
     }
 
     /** đặt chuỗi trong nháy đơn cho sh */
@@ -946,8 +1176,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         show(1);
         ensureSession();
         pendingCmds.add(cmd);
-        // terminal chỉ chạy shell sau khi có kích thước; chưa sẵn sàng thì chờ onEmulatorSet
-        termView.postDelayed(this::flushCmds, 300);
+        // phiên mới: shell (rguard term dựng môi trường) chưa in dấu nhắc thì xếp hàng, gửi khi sẵn sàng (hoặc sau 15 giây)
+        if (termReady) flushCmds();
+        else {
+            ui.removeCallbacks(readyTimeout);
+            ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
+            paintTermBar();
+            termView.postDelayed(this::checkReady, 300);
+        }
     }
 
     @Override

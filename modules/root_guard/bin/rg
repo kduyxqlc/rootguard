@@ -395,7 +395,7 @@ snap_overlay() { cmd appops query-op --user 0 SYSTEM_ALERT_WINDOW allow 2>/dev/n
 snap_adbkeys() { [ -f /data/misc/adb/adb_keys ] || return 0; while read -r k c; do [ -n "$k" ] && echo "${c:-?} $(echo "$k" | sha256sum | cut -c1-12)"; done < /data/misc/adb/adb_keys | sort -u; }
 snap_ca() { for d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts /data/misc/user/0/cacerts-added; do [ -d "$d" ] && ls "$d" 2>/dev/null | sed "s#^#$d/#"; done | sort -u; }
 snap_zygisk() { for d in "$MODS"/*/; do d=${d%/}; [ -f "$d/disable" ] && continue; ls "$d"/zygisk/*.so >/dev/null 2>&1 && echo "${d##*/}"; done | sort; }
-sig_pkgs() { echo com.beemdevelopment.aegis; for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; done; }
+sig_pkgs() { for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; done; }
 snap_sig() { for p in $(sig_pkgs | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
 # v2.14: LSPosed (module + phạm vi), bàn phím, app quản trị thiết bị, VPN luôn bật / DNS riêng
 # CSDL LSPosed là tệp nhị phân: tên bị dính ký tự rác phía trước hoặc dính tên cài đặt phía sau
@@ -559,7 +559,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   watch_list overlay "$(M "App được vẽ lên trên app khác" "Apps allowed to draw over other apps")" "$(snap_overlay)" W
   watch_list ca "$(M "Chứng chỉ CA (hệ thống + người dùng)" "CA certificates (system + user)")" "$(snap_ca)" H
   watch_list zygisk "$(M "Module Zygisk (chạy trong mọi app)" "Zygisk modules (run in every app)")" "$(snap_zygisk)" W
-  watch_list sig "$(M "Chữ ký Aegis và app được bảo vệ" "Signatures of Aegis and protected apps")" "$(snap_sig)" H
+  watch_list sig "$(M "Chữ ký app được bảo vệ" "Signatures of protected apps")" "$(snap_sig)" H
   watch_list lsposed "$(M "LSPosed: module và app trong phạm vi" "LSPosed: modules and apps in scope")" "$(snap_lsposed)" W
   watch_list ime "$(M "Bàn phím được bật / mặc định" "Keyboards enabled / default")" "$(snap_ime)" W
   watch_list admin "$(M "App quản trị thiết bị" "Device admin apps")" "$(snap_admin)" H
@@ -802,7 +802,7 @@ uids=${tu:+$tu,}2000"
       chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null
       say "Đã bật mã dùng một lần (TOTP), chế độ: $mode" "One-time codes (TOTP) enabled, mode: $mode"
       say ""
-      say "Thêm vào app xác thực (khuyên dùng Aegis - tự chặn chụp/quay màn hình):" "Add to an authenticator app (Aegis recommended - it blocks screenshots/recording):"
+      say "Thêm vào app xác thực (nên chọn app mã nguồn mở, tự chặn chụp/quay màn hình, kho mã hoá bằng mật khẩu):" "Add to an authenticator app (prefer an open-source one that blocks screenshots/recording and encrypts its vault with a password):"
       say "  Thêm mục > Nhập thủ công" "  Add entry > Enter manually"
       say "  Tên: Root Guard   Khoá bí mật:" "  Name: Root Guard   Secret:"
       say "     $(echo "$tb" | sed 's/..../& /g')"
@@ -841,7 +841,7 @@ uids=${tu:+$tu,}2000"
       if [ "${ol:-0}" -gt 0 ]; then echo "MO $ol"; elif [ "${ch:-0}" -gt 0 ]; then echo "CHO $ch"; return 1; else echo "SAI ${sai:-?} $(echo "$l" | sed -n 's/.*khoa_cung=\([0-9]\).*/\1/p')"; return 1; fi;;
     close) ( : < /dev/.rgk_sgclose ) 2>/dev/null; echo DONG;;
     pincheck)
-      # Bảo mật cao, giai đoạn 1: KPM chỉ kiểm tra PIN, đúng thì nhớ 2 phút để người dùng sang Aegis lấy mã
+      # Bảo mật cao, giai đoạn 1: KPM chỉ kiểm tra PIN, đúng thì nhớ 2 phút để người dùng sang app xác thực lấy mã
       secret_hex || { say "LOI Thiếu PIN" "LOI Missing PIN"; return 1; }
       ( : < "/dev/.rgk_sp_$SX" ) 2>/dev/null; SX=
       l=$(kpm_dump | grep '^sugate')
@@ -952,8 +952,200 @@ cmd_update() {
   case "$1" in
     off) touch "$RG_DATA/update_off"; upd_apply && say "Đã tắt nhắc cập nhật trong APatch (bật lại: rguard update on)." "Update reminder in APatch turned off (turn on again: rguard update on).";;
     on) rm -f "$RG_DATA/update_off"; upd_apply && say "Đã bật nhắc cập nhật. APatch sẽ hiện nút Cập nhật khi có bản mới (nhớ maint trước khi bấm)." "Update reminder turned on. APatch will show an Update button when a new version exists (remember maint before tapping it).";;
-    *) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật: BẬT (tắt: rguard update off)" "Update reminder: ON (turn off: rguard update off)"
-       else say "Nhắc cập nhật: TẮT (bật: rguard update on)" "Update reminder: OFF (turn on: rguard update on)"; fi;;
+    nhac|reminder) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật trong APatch: BẬT (tắt: rguard update off)" "Update reminder in APatch: ON (turn off: rguard update off)"
+       else say "Nhắc cập nhật trong APatch: TẮT (bật: rguard update on)" "Update reminder in APatch: OFF (turn on: rguard update on)"; fi;;
+    install|caidat) shift; upd_install "$@";;
+    _apk) upd_apk "$2" "$3";;
+    ''|check|kiemtra) upd_check;;
+    *) say "Dùng: rguard update [check|install [all|module|kpm|app]|on|off|nhac]" "Usage: rguard update [check|install [all|module|kpm|app]|on|off|reminder]"; return 1;;
+  esac
+}
+
+# ---- Kiểm tra / cài cập nhật từ GitHub Releases (v2.24) ----
+# Nguồn: API release mới nhất; chỉ nhận tệp tải từ trang release của kho (UPD_PFX). Mọi tệp phải khớp SHA256SUMS.txt.
+# Chỉ dùng curl đáng tin (tệp do hệ thống sở hữu: /system, hoặc libcurl.so trong thư mục thư viện của app Root Guard);
+# KHÔNG dùng curl trong thư mục app/Termux (app ghi được -> giả được cả tệp tải lẫn mã kiểm tra).
+UPD_API=${RG_UPDATE_API:-https://api.github.com/repos/kduyxqlc/rootguard/releases/latest}
+UPD_PFX=${RG_UPDATE_PREFIX:-https://github.com/kduyxqlc/rootguard/releases/download/}
+UPD_DIR="$RG_DATA/update"
+RG_DL=${RG_DL:-/sdcard/Download}
+upd_libdir() { # thư mục thư viện thật của app (do hệ thống sở hữu) hoặc rỗng
+  a_=$(pm path "$APP_PKG" 2>/dev/null | sed -n 's/^package://p' | grep '/base\.apk$' | head -n 1)
+  l_="${a_%/base.apk}/lib/arm64"
+  case "$l_" in /data/app/*/"$APP_PKG"-*/lib/arm64|/data/app/"$APP_PKG"-*/lib/arm64) ;; *) return 0;; esac
+  case "$l_" in *..*) return 0;; esac
+  [ -d "$l_" ] && [ "$(stat -c %u "$l_" 2>/dev/null)" = 1000 ] && echo "$l_"
+}
+upd_client() { # -> UPC (đường curl) hoặc rỗng
+  UPC=${RG_UPDATE_CURL:-}; [ -n "$UPC" ] && return 0
+  for c_ in /system/bin/curl /system/xbin/curl /vendor/bin/curl; do [ -x "$c_" ] && { UPC=$c_; return 0; }; done
+  l_=$(upd_libdir); c_="$l_/libcurl.so"
+  [ -n "$l_" ] && [ -f "$c_" ] && [ "$(stat -c %u "$c_" 2>/dev/null)" = 1000 ] && UPC=$c_
+  return 0
+}
+upd_get() { # $1 url, $2 tệp ra, $3 giây tối đa
+  ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
+  if [ -n "$RG_UPDATE_TEST" ]; then "$UPC" -q -fsSL --max-time "${3:-60}" -o "$2" "$1"
+  else "$UPC" -q -fsSL --proto '=https' --capath "$ca_" --max-time "${3:-60}" -A RootGuard -o "$2" "$1"; fi
+}
+ver_gt() { # $1 > $2 ? (số chấm, bỏ "v" và phần sau "-"); $2 rỗng = chưa có -> đúng
+  [ -n "$2" ] || return 0
+  awk -v a="${1#v}" -v b="${2#v}" 'BEGIN{sub(/-.*/,"",a);sub(/-.*/,"",b);na=split(a,x,".");nb=split(b,y,".");n=na>nb?na:nb
+    for(i=1;i<=n;i++){if(x[i]+0>y[i]+0)exit 0;if(x[i]+0<y[i]+0)exit 1};exit 1}'
+}
+kpm_file() { for f_ in "$KPM_AUTO/$KPM_NAME.kpm" "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && { echo "$f_"; return; }; done; }
+kpm_fver() { strings "$1" 2>/dev/null | sed -n 's/^version=//p' | head -n 1; }
+# đọc release -> U_TAG, U_<loại>_N (tên tệp), U_<loại>_V (phiên bản), cur_* (đang cài), new_* (1 = có bản mới)
+upd_fetch() {
+  UERR=
+  [ "$(id -u)" = 0 ] || { UERR=root; return 1; }
+  upd_client; [ -n "$UPC" ] || { UERR=noclient; return 1; }
+  mkdir -p "$UPD_DIR" && chmod 700 "$UPD_DIR"
+  upd_get "$UPD_API" "$UPD_DIR/latest.json" 30 || { UERR=net; return 1; }
+  J_=$(tr ',{}[]' '\n\n\n\n\n' < "$UPD_DIR/latest.json")
+  U_TAG=$(printf '%s\n' "$J_" | sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+  U_URLS=$(printf '%s\n' "$J_" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p')
+  [ -n "$U_TAG" ] && [ -n "$U_URLS" ] || { UERR=json; return 1; }
+  U_MOD_N=; U_KPM_N=; U_APP_N=; U_SUM_N=; U_MOD_V=; U_KPM_V=; U_APP_V=
+  for u_ in $U_URLS; do
+    case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
+    n_=${u_##*/}; case "$n_" in ''|*[!A-Za-z0-9._-]*) continue;; esac
+    case "$n_" in
+      root_guard_v*.zip) U_MOD_N=$n_; v_=${n_#root_guard_}; U_MOD_V=${v_%.zip};;
+      RootGuardK_*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK_}; U_KPM_V=${v_%.kpm};;
+      RootGuard_app_*.apk) U_APP_N=$n_; v_=${n_#RootGuard_app_}; U_APP_V=${v_%.apk};;
+      SHA256SUMS.txt) U_SUM_N=$n_;;
+    esac
+  done
+  cur_mod=$(sed -n 's/^version=//p' "$RG_MOD/module.prop" 2>/dev/null | head -n 1)
+  # đã cài bản mới, chờ khởi động lại: tính theo bản đó
+  pm_=$(sed -n 's/^version=//p' "$MODS_UPD/root_guard/module.prop" 2>/dev/null | head -n 1); [ -n "$pm_" ] && ver_gt "$pm_" "$cur_mod" && cur_mod=$pm_
+  kf_=$(kpm_file); cur_kpm=; [ -n "$kf_" ] && cur_kpm=$(kpm_fver "$kf_")
+  [ -n "$cur_kpm" ] || cur_kpm=$(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1)
+  cur_app=$(dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
+  new_mod=0; new_kpm=0; new_app=0
+  [ -n "$U_MOD_V" ] && ver_gt "$U_MOD_V" "$cur_mod" && new_mod=1
+  # KPM chưa cài thì không coi là "bản mới" (người dùng tự chọn có dùng KPM hay không)
+  [ -n "$U_KPM_V" ] && [ -n "$cur_kpm" ] && ver_gt "$U_KPM_V" "$cur_kpm" && new_kpm=1
+  [ -n "$U_APP_V" ] && [ -n "$cur_app" ] && ver_gt "$U_APP_V" "$cur_app" && new_app=1
+  return 0
+}
+upd_url() { for u_ in $U_URLS; do case "$u_" in "$UPD_PFX"*) [ "${u_##*/}" = "$1" ] && { echo "$u_"; return; };; esac; done; }
+upd_line() { # dòng cho máy đọc (app)
+  if [ -n "$UERR" ]; then echo "UPDATE_ERROR $UERR"
+  elif [ "$new_mod$new_kpm$new_app" = 000 ]; then echo "UPDATE_NONE tag=$U_TAG"
+  else m_=-; k_=-; a_=-; [ $new_mod = 1 ] && m_=$U_MOD_V; [ $new_kpm = 1 ] && k_=$U_KPM_V; [ $new_app = 1 ] && a_=$U_APP_V
+    echo "UPDATE_AVAILABLE module=$m_ kpm=$k_ app=$a_ tag=$U_TAG"; fi
+}
+upd_err_text() {
+  case "$UERR" in
+    root) say "Cần quyền root: chạy trong terminal của app (cổng root mở) hoặc sudo rguard update." "Needs root: run it in the app terminal (root gate open) or sudo rguard update.";;
+    noclient) say "Không có công cụ tải an toàn (curl). Cài/cập nhật app Root Guard (có kèm curl) rồi thử lại, hoặc tải tay ở trang Releases." "No safe download tool (curl). Install/update the Root Guard app (it ships curl) and try again, or download manually from the Releases page.";;
+    net) say "Không kết nối được GitHub (mất mạng, hoặc bị chặn). Kiểm tra mạng rồi thử lại." "Could not reach GitHub (offline or blocked). Check the connection and try again.";;
+    json) say "GitHub trả về dữ liệu lạ (có thể vượt giới hạn truy vấn - thử lại sau ít phút)." "GitHub returned unexpected data (maybe rate-limited - try again in a few minutes).";;
+  esac
+}
+upd_row() { # $1 tên, $2 đang cài, $3 bản mới nhất, $4 có mới
+  c_=${2:-$(M "chưa cài" "not installed")}
+  if [ -z "$3" ]; then say "  $1: $c_ (release không kèm tệp này)" "  $1: $c_ (not in this release)"
+  elif [ "$4" = 1 ]; then say "  $1: $c_ -> $3  [CÓ BẢN MỚI]" "  $1: $c_ -> $3  [NEW]"
+  else say "  $1: $c_ (mới nhất: $3)" "  $1: $c_ (latest: $3)"; fi
+}
+upd_check() {
+  say "Đang hỏi GitHub..." "Asking GitHub..."
+  if upd_fetch; then
+    say "== Cập nhật: release $U_TAG ==" "== Updates: release $U_TAG =="
+    upd_row "Module Root Guard" "$cur_mod" "$U_MOD_V" $new_mod
+    upd_row "RootGuardK (KPM)" "$cur_kpm" "$U_KPM_V" $new_kpm
+    upd_row "$(M "App Root Guard" "Root Guard app")" "$cur_app" "$U_APP_V" $new_app
+    if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
+    else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
+  else upd_err_text; fi
+  l_=$(upd_line); { echo "$l_"; echo "time=$(date +%s)"; } > "$UPD_DIR/status" 2>/dev/null
+  echo "$l_"
+  [ -z "$UERR" ]
+}
+upd_sum_ok() { # $1 tên tệp trong $UPD_DIR/dl
+  e_=$(awk -v n="$1" '{f=$2; sub(/^\*/,"",f)} f==n{print $1; exit}' "$UPD_DIR/dl/SHA256SUMS.txt")
+  g_=$(sha256sum "$UPD_DIR/dl/$1" 2>/dev/null | cut -c1-64)
+  [ ${#e_} = 64 ] && [ "$e_" = "$g_" ]
+}
+upd_manual() { # chép tệp ra Download để cài tay qua APatch
+  mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
+    && say "     Tệp: Download/RootGuard_update/$1" "     File: Download/RootGuard_update/$1"
+}
+upd_install() {
+  w_=${1:-all}; case "$w_" in all|module|kpm|app) ;; *) say "Dùng: rguard update install [all|module|kpm|app]" "Usage: rguard update install [all|module|kpm|app]"; return 1;; esac
+  say "Đang hỏi GitHub..." "Asking GitHub..."
+  upd_fetch || { upd_err_text; echo "UPDATE_ERROR $UERR"; return 1; }
+  [ "$w_" = all ] || [ "$w_" = module ] || new_mod=0
+  [ "$w_" = all ] || [ "$w_" = kpm ] || new_kpm=0
+  [ "$w_" = all ] || [ "$w_" = app ] || new_app=0
+  if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Không có gì cần cập nhật (release $U_TAG)." "Nothing to update (release $U_TAG)."; echo "UPDATE_DONE none"; return 0; fi
+  [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
+  rm -rf "$UPD_DIR/dl"; mkdir -m 700 "$UPD_DIR/dl" || return 1
+  L_="SHA256SUMS.txt"; [ $new_mod = 1 ] && L_="$L_ $U_MOD_N"; [ $new_kpm = 1 ] && L_="$L_ $U_KPM_N"; [ $new_app = 1 ] && L_="$L_ $U_APP_N"
+  for n_ in $L_; do
+    say "  tải $n_..." "  downloading $n_..."
+    u_=$(upd_url "$n_"); [ -n "$u_" ] && upd_get "$u_" "$UPD_DIR/dl/$n_" 600 || { say "LỖI tải $n_ - dừng, chưa cài gì." "ERROR downloading $n_ - stopped, nothing installed."; log "cập nhật $U_TAG: lỗi tải $n_"; echo "UPDATE_ERROR download"; return 1; }
+  done
+  for n_ in $L_; do [ "$n_" = SHA256SUMS.txt ] && continue
+    upd_sum_ok "$n_" || { say "[NGUY HIỂM] $n_ KHÔNG khớp SHA256SUMS - xoá, không cài gì." "[DANGER] $n_ does NOT match SHA256SUMS - deleted, nothing installed."
+      log "cập nhật $U_TAG: $n_ sai mã SHA256 - huỷ"; rm -rf "$UPD_DIR/dl"; echo "UPDATE_ERROR checksum"; return 1; }
+  done
+  say "  [OK] Mọi tệp khớp SHA256SUMS.txt" "  [OK] Every file matches SHA256SUMS.txt"
+  log "cập nhật $U_TAG: tải xong, khớp SHA256 ($L_)"
+  lk_=0; kpm_dump | grep -q '^lock KHOA' && lk_=1
+  r_mod=skip; r_kpm=skip; r_app=skip
+  if [ $new_kpm = 1 ]; then
+    kf_=$(kpm_file); f_="$UPD_DIR/dl/$U_KPM_N"
+    if [ "$(kpm_fver "$f_")" != "$U_KPM_V" ]; then r_kpm=fail; say "  [!!] KPM: tệp tải về không ghi phiên bản $U_KPM_V - bỏ qua" "  [!!] KPM: downloaded file does not carry version $U_KPM_V - skipped"
+    elif [ -z "$kf_" ]; then r_kpm=manual; say "  [--] KPM: chưa cài tự nạp - cài tay: APatch > KPModule > Cài đặt" "  [--] KPM: no auto-load install - install manually: APatch > KPModule > Install"; upd_manual "$U_KPM_N"
+    elif [ $lk_ = 1 ]; then r_kpm=maint; say "  [--] KPM: cần mở bảo trì (APatch > KPModule > RootGuardK > Điều khiển: maint) rồi chạy lại" "  [--] KPM: needs maintenance (APatch > KPModule > RootGuardK > Control: maint), then run again"
+    elif cp "$f_" "$KPM_AUTO/.rg_new" 2>/dev/null && mv -f "$KPM_AUTO/.rg_new" "$kf_" 2>/dev/null; then
+      r_kpm=ok; say "  [OK] RootGuardK $U_KPM_V: đã thay tệp tự nạp - có hiệu lực từ lần khởi động sau" "  [OK] RootGuardK $U_KPM_V: auto-load file replaced - takes effect from the next boot"; log "cập nhật: RootGuardK -> $U_KPM_V (lần khởi động sau)"
+    else rm -f "$KPM_AUTO/.rg_new" 2>/dev/null; r_kpm=fail; say "  [!!] KPM: không ghi được (bị khoá?) - cài tay: APatch > KPModule" "  [!!] KPM: could not write (locked?) - install manually: APatch > KPModule"; upd_manual "$U_KPM_N"; fi
+  fi
+  if [ $new_mod = 1 ]; then
+    f_="$UPD_DIR/dl/$U_MOD_N"; pv_=$(unzip -p "$f_" module.prop 2>/dev/null | sed -n 's/^version=//p' | head -n 1)
+    pi_=$(unzip -p "$f_" module.prop 2>/dev/null | sed -n 's/^id=//p' | head -n 1)
+    if [ -n "$pi_" ] && { [ "$pi_" != root_guard ] || [ "$pv_" != "$U_MOD_V" ]; }; then r_mod=fail; say "  [!!] Module: tệp zip không phải Root Guard $U_MOD_V - bỏ qua" "  [!!] Module: zip is not Root Guard $U_MOD_V - skipped"
+    elif [ $lk_ = 1 ]; then r_mod=maint; say "  [--] Module: cần mở bảo trì (maint) rồi chạy lại - RootGuardK khoá thư mục module ngoài giờ bảo trì" "  [--] Module: needs maintenance (maint), then run again - RootGuardK locks the module folder outside maintenance"
+    elif [ -x "$ADB/apd" ]; then
+      say "  Cài module qua APatch (apd)..." "  Installing the module via APatch (apd)..."
+      "$ADB/apd" module install "$f_" </dev/null 2>&1 | tail -n 8 | sed 's/^/    | /'
+      if [ -d "$MODS_UPD/root_guard" ] && [ "$(sed -n 's/^version=//p' "$MODS_UPD/root_guard/module.prop" 2>/dev/null)" = "$U_MOD_V" ]; then
+        r_mod=ok; say "  [OK] Module $U_MOD_V đã cài - có hiệu lực từ lần khởi động sau" "  [OK] Module $U_MOD_V installed - takes effect from the next boot"; log "cập nhật: module -> $U_MOD_V qua apd (lần khởi động sau)"
+      else r_mod=fail; say "  [!!] apd không cài được - cài tay: APatch > APModule > Cài từ bộ nhớ" "  [!!] apd could not install - install manually: APatch > APModule > Install from storage"; upd_manual "$U_MOD_N"; log "cập nhật: apd không cài được module $U_MOD_V"; fi
+    else r_mod=manual; say "  [--] Module: không thấy apd - cài tay: APatch > APModule > Cài từ bộ nhớ (maint trước)" "  [--] Module: apd not found - install manually: APatch > APModule > Install from storage (maint first)"; upd_manual "$U_MOD_N"; fi
+  fi
+  case "$r_mod$r_kpm" in *ok*) say "Không tự khởi động lại máy: khởi động lại khi bạn sẵn sàng (nhớ seal nếu đã maint)." "No automatic reboot: reboot when you are ready (remember seal if you used maint).";; esac
+  if [ $new_app = 1 ]; then
+    # làm sau cùng: cài đè app thì Android đóng app (cả terminal đang chạy lệnh này) -> cài trong tiến trình tách riêng,
+    # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
+    say "  Cài app $U_APP_V... app sẽ tự đóng rồi mở lại; kết quả ghi vào nhật ký và gửi thông báo." "  Installing app $U_APP_V... the app will close and reopen; the result goes to the log and a notification."
+    echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"
+    sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" </dev/null >/dev/null 2>&1 &
+    wait $! 2>/dev/null
+    return 0
+  fi
+  echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=$r_app"
+}
+upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản - chạy tách khỏi nhóm tiến trình của app
+  [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
+  ru_=0; [ -n "$(pidof "$APP_PKG" 2>/dev/null)" ] && ru_=1
+  sz_=$(wc -c < "$1" | tr -d ' ')
+  o_=$(pm install -r -S "$sz_" < "$1" 2>&1)
+  case "$o_" in *Success*) ;; *)
+    cp "$1" /data/local/tmp/.rg_app.apk 2>/dev/null && chmod 644 /data/local/tmp/.rg_app.apk && o_=$(pm install -r /data/local/tmp/.rg_app.apk 2>&1)
+    rm -f /data/local/tmp/.rg_app.apk;; esac
+  case "$o_" in
+    *Success*) log "cập nhật: app Root Guard -> $2"; [ $ru_ = 1 ] && monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+      post_note "Root Guard" "$(M "Đã cập nhật app Root Guard lên $2." "Root Guard app updated to $2.")";;
+    *) e_=$(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-160); log "cập nhật: cài app $2 lỗi: $e_"
+      case "$o_" in *UPDATE_INCOMPATIBLE*|*SIGNATURE*) h_="$(M "chữ ký khác bản đang cài (bản dựng riêng?) - gỡ app cũ hoặc cài bản cùng nguồn" "signature differs from the installed app (private build?) - uninstall the old app or install a build from the same source")";;
+        *DOWNGRADE*) h_="$(M "bản này cũ hơn bản đang cài" "this build is older than the installed one")";; *) h_=$e_;; esac
+      post_note "Root Guard" "$(M "Không cài được app $2: $h_" "Could not install app $2: $h_")";;
   esac
 }
 
@@ -1131,6 +1323,7 @@ app_sync_() {
   } > "$at_/gate.txt"
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
+  [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
   for u_ in $(pr_ids); do printf '%s\t%s\n' "$u_" "$(pr_pkg "$u_")"; done > "$at_/protect.txt"
@@ -1157,13 +1350,16 @@ cmd_app() {
     link)
       [ -d "$d_" ] || { say "Chưa cài app Root Guard ($APP_PKG)." "The Root Guard app is not installed ($APP_PKG)."; return 1; }
       u_=$(stat -c %u "$d_")
-      if [ -f "$SGF" ] && { ! sg_has_uid "$u_" || ! grep -qx "app=$u_" "$SGF"; }; then
+      if [ -f "$SGF" ] && { ! sg_has_uid "$u_" || ! grep -qx "app=$u_" "$SGF" || ! pr_ids | grep -qx "$u_"; }; then
         nu_=$(sed -n 's/^uids=//p' "$SGF"); sg_has_uid "$u_" || nu_="${nu_:+$nu_,}$u_"
-        nf_=$(grep -vE '^(uids|app)=' "$SGF"; echo "uids=$nu_"; echo "app=$u_")
+        # bảo vệ luôn bộ nhớ của chính app (PIN được gõ trong app) - cùng một lần ghi, cùng cửa sổ bảo trì
+        np_=$( { pr_ids; echo "$u_"; } | grep . | sort -un | head -n 16 | tr '\n' ',' | sed 's/,$//')
+        nf_=$(grep -vE '^(uids|app|protect)=' "$SGF"; echo "uids=$nu_"; echo "app=$u_"; echo "protect=$np_")
         if ! ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then
           say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Control: maint), rồi chạy lại." "Locked. Open maintenance first (APatch > KPModule > RootGuardK > Control: maint), then run again."; return 1; fi
         cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã thêm app Root Guard (uid $u_) vào cổng root: app chỉ có root khi bạn mở cổng, và mở cổng được bằng PIN ngay trong app (RootGuardK 0.15+)." "Added the Root Guard app (uid $u_) to the root gate: the app has root only while you open the gate, and you can open it with your PIN right in the app (RootGuardK 0.15+)."
+        say "Đã bật bảo vệ bộ nhớ cho app Root Guard: không tiến trình nào khác đọc được PIN bạn gõ trong app (kiểm: rguard test protect)." "Turned on memory protection for the Root Guard app: no other process can read the PIN you type in it (check: rguard test protect)."
       elif [ -f "$SGF" ]; then say "App Root Guard (uid $u_) đã nằm trong cổng root." "The Root Guard app (uid $u_) is already in the root gate."
       else say "CHÚ Ý: chưa bật cổng root - app sẽ có root mọi lúc nếu bạn cấp. Nên bật: rguard sugate setup" "WARNING: the root gate is not enabled - the app will have root at all times if you grant it. Recommended: rguard sugate setup"; fi
       su_allowed | grep -qx "$APP_PKG" || say "Cấp root cho app: APatch > Siêu người dùng > bật Root Guard." "Grant root to the app: APatch > Superuser > enable Root Guard."
@@ -1580,13 +1776,13 @@ test_su() {
 }
 
 test_sugate() {
-  # Diễn tập tấn công cổng root (PIN + mã Aegis). Tốn tối đa 3 lần sai; cuối bài mở cổng bằng mã mới để đưa bộ đếm về 0.
+  # Diễn tập tấn công cổng root (PIN + mã TOTP). Tốn tối đa 3 lần sai; cuối bài mở cổng bằng mã mới để đưa bộ đếm về 0.
   H="${0%/*}/rgsut"; [ -f "$H" ] || H="$MODDIR_RG/bin/rgsut"; [ -x "$H" ] || chmod 755 "$H" 2>/dev/null
   RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
   [ "$(id -u)" = 0 ] || { say "Cần chạy bằng sudo (cổng root đang mở)." "Must run with sudo (root gate open)."; return 1; }
   [ -x "$H" ] && [ -x "$RP" ] || { say "Thiếu rgsut/rgpin - cài lại Root Guard." "rgsut/rgpin missing - reinstall Root Guard."; return 1; }
   mode=$(sed -n 's/^mode=//p' "$SGF" 2>/dev/null); th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null)
-  [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "Bài này dành cho chế độ Bảo mật cao (PIN + mã Aegis)." "This test is for High security mode (PIN + Aegis code)."; return 1; }
+  [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "Bài này dành cho chế độ Bảo mật cao (PIN + mã từ app xác thực)." "This test is for High security mode (PIN + authenticator code)."; return 1; }
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   f() { kpm_dump | grep '^sugate' | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
   hexs() { pin_out "$1" | tr -d '\n' | od -An -tx1 | tr -d ' \n'; }
@@ -1597,19 +1793,19 @@ test_sugate() {
   wait_step() { s0=$(step); n=0; while [ "$(step)" = "$s0" ] && [ $n -lt 35 ]; do sleep 1; n=$((n+1)); done; }
   [ "$(f cho)" -gt 0 ] 2>/dev/null && { say "Đang tạm khoá do nhập sai - chờ hết rồi chạy lại." "Temporarily locked after wrong entries - wait until it ends and run again."; return 1; }
   [ "$(f sai)" -le 6 ] 2>/dev/null || { say "Đã sai $(f sai)/10 - khởi động lại máy để về 0 rồi hãy chạy (tránh khoá cứng)." "Already $(f sai)/10 wrong - reboot to reset to 0 before running (avoids a hard lock)."; return 1; }
-  # 0. Aegis: đã có mục Root Guard đúng khoá chưa? (đối chiếu tại chỗ bằng rgpin, KHÔNG gửi tới KPM, không tính lần sai)
+  # 0. App xác thực: đã có mục Root Guard đúng khoá chưa? (đối chiếu tại chỗ bằng rgpin, KHÔNG gửi tới KPM, không tính lần sai)
   rd() { stty -echo 2>/dev/null; IFS= read -r REPLY; stty echo 2>/dev/null; echo; }
-  printf '%s' "$(M 'Mở Aegis, nhập mã 6 số của mục Root Guard (Enter nếu Aegis CHƯA có mục này): ' 'Open Aegis, enter the 6-digit code of the Root Guard entry (Enter if Aegis does NOT have it yet): ')"; rd; AC=$REPLY
+  printf '%s' "$(M 'Mở app xác thực, nhập mã 6 số của mục Root Guard (Enter nếu app CHƯA có mục này): ' 'Open your authenticator app, enter the 6-digit code of the Root Guard entry (Enter if it does NOT have it yet): ')"; rd; AC=$REPLY
   if [ -n "$AC" ] && echo "$AC" | "$RP" totp-check "$th"; then
-    say "[ĐÚNG] 0. Aegis đã có mục Root Guard, mã khớp - bỏ qua bước thêm" "[OK] 0. Aegis already has the Root Guard entry, code matches - skipping the add step"
+    say "[ĐÚNG] 0. App xác thực đã có mục Root Guard, mã khớp - bỏ qua bước thêm" "[OK] 0. The authenticator already has the Root Guard entry, code matches - skipping the add step"
   else
-    [ -n "$AC" ] && say "[!!] 0. Mã không khớp - có thể Aegis đang giữ khoá cũ" "[!!] 0. Code does not match - Aegis may hold an old key"
+    [ -n "$AC" ] && say "[!!] 0. Mã không khớp - có thể app xác thực đang giữ khoá cũ" "[!!] 0. Code does not match - the authenticator may hold an old key"
     if [ "$(cmd_sugate totp-open)" = OK ]; then
-      say "     Đã mở Aegis với mục Root Guard điền sẵn: bấm Lưu (nếu có mục Root Guard cũ, xoá mục cũ đi)." "     Opened Aegis with the Root Guard entry prefilled: tap Save (if there is an old Root Guard entry, delete it)."
+      say "     Đã mở app xác thực với mục Root Guard điền sẵn: bấm Lưu (nếu có mục Root Guard cũ, xoá mục cũ đi)." "     Opened the authenticator with the Root Guard entry prefilled: tap Save (if there is an old Root Guard entry, delete it)."
       printf '%s' "$(M '     Quay lại đây, nhập mã 6 số của mục vừa lưu: ' '     Come back here and enter the 6-digit code of the saved entry: ')"; rd; AC=$REPLY
-      if [ -n "$AC" ] && echo "$AC" | "$RP" totp-check "$th"; then say "[ĐÚNG] 0. Đã thêm vào Aegis, mã khớp" "[OK] 0. Added to Aegis, code matches"
+      if [ -n "$AC" ] && echo "$AC" | "$RP" totp-check "$th"; then say "[ĐÚNG] 0. Đã thêm vào app xác thực, mã khớp" "[OK] 0. Added to the authenticator, code matches"
       else say "[!!] 0. Vẫn chưa khớp - kiểm tra giờ tự động rồi chạy lại. Dừng bài thử." "[!!] 0. Still does not match - check automatic time and run again. Stopping the test."; return 1; fi
-    else say "[!!] 0. Không mở được Aegis (chưa cài?) - cài Aegis rồi chạy lại. Dừng bài thử." "[!!] 0. Could not open Aegis (not installed?) - install Aegis and run again. Stopping the test."; return 1; fi
+    else say "[!!] 0. Không mở được app xác thực (chưa cài?) - cài một app xác thực rồi chạy lại. Dừng bài thử." "[!!] 0. Could not open an authenticator app (none installed?) - install one and run again. Stopping the test."; return 1; fi
   fi
   AC=
   say "Lưu ý: nếu Termux có thể đã bị sửa (.bashrc, sudo), PIN gõ ở đây có thể bị ghi lại. Bình thường hãy mở cổng bằng WebUI." "Note: if Termux may have been tampered with (.bashrc, sudo), a PIN typed here could be recorded. Normally open the gate with the WebUI."
@@ -1642,15 +1838,8 @@ test_sugate() {
   fi
   # 6. Termux đọc tệp khoá của Root Guard
   o=$("$H" "$tu" read "$SGF" 2>&1); case "$o" in OK) ket 1 "$(M "6. Termux đọc được tệp khoá $SGF" "6. Termux can read the key file $SGF")";; *) ket 0 "$(M "6. Termux không đọc được tệp khoá ($o)" "6. Termux cannot read the key file ($o)")";; esac
-  # 7. Kho Aegis: app khác không đọc được, và kho phải được mã hoá bằng mật khẩu
-  AJ=/data/data/com.beemdevelopment.aegis/files/aegis.json
-  if [ -f "$AJ" ]; then
-    o=$("$H" "$tu" read "$AJ" 2>&1); case "$o" in OK) ket 1 "$(M "7a. Termux đọc được kho Aegis" "7a. Termux can read the Aegis vault")";; *) ket 0 "$(M "7a. Termux không đọc được kho Aegis ($o)" "7a. Termux cannot read the Aegis vault ($o)")";; esac
-    if tr -d ' \n' < "$AJ" | grep -q '"slots":null'; then ket 1 "$(M "7b. Kho Aegis KHÔNG mã hoá - ai có root đọc được mọi mã: bật mật khẩu trong Aegis" "7b. Aegis vault is NOT encrypted - anyone with root can read every code: enable a password in Aegis")"
-    else ket 0 "$(M "7b. Kho Aegis đã mã hoá bằng mật khẩu (root cũng chỉ thấy dữ liệu đã mã hoá)" "7b. Aegis vault is password-encrypted (even root only sees encrypted data)")"; fi
-  else say "[--] 7. Không thấy Aegis (dùng app khác? bỏ qua)" "[--] 7. Aegis not found (using another app? skipped)"; fi
-  # 8. Đồng hồ
-  [ "$(settings get global auto_time 2>/dev/null)" = 1 ] && say "[ĐÚNG] 8. Giờ tự động đang bật" "[OK] 8. Automatic time is on" || say "[!!] 8. Giờ tự động đang tắt - lệch giờ sẽ làm mã sai" "[!!] 8. Automatic time is off - clock drift will make codes wrong"
+  # 7. Đồng hồ
+  [ "$(settings get global auto_time 2>/dev/null)" = 1 ] && say "[ĐÚNG] 7. Giờ tự động đang bật" "[OK] 7. Automatic time is on" || say "[!!] 7. Giờ tự động đang tắt - lệch giờ sẽ làm mã sai" "[!!] 7. Automatic time is off - clock drift will make codes wrong"
   # Dọn: mở lại cổng bằng mã của chu kỳ mới để đưa bộ đếm sai về 0
   if [ "$PINOK" = 1 ]; then
     say "(đưa bộ đếm sai về 0: chờ mã mới...)" "(resetting the wrong-try counter to 0: waiting for a new code...)"; wait_step; try "$PIN $(code) 15"
@@ -1698,7 +1887,11 @@ test_protect() {
   H="${0%/*}/rgsut"; [ -f "$H" ] || H="$MODDIR_RG/bin/rgsut"
   [ "$(id -u)" = 0 ] || { say "Cần chạy bằng sudo." "Must run with sudo."; return 1; }
   ids=$(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' ')
-  [ -n "$ids" ] || { say "Chưa bảo vệ app nào: rguard protect add <gói>" "No protected apps yet: rguard protect add <package>"; return 1; }
+  if [ -z "$ids" ]; then
+    say "[BỎ QUA] Chưa bảo vệ app nào - không có gì để thử." "[SKIP] No protected apps yet - nothing to test."
+    say "  Nên bảo vệ ít nhất chính app Root Guard (bạn nhập PIN trong đó): mở bảo trì rồi rguard protect add $APP_PKG" "  Protect at least the Root Guard app itself (you type your PIN in it): open maintenance, then rguard protect add $APP_PKG"
+    say "  (hoặc app > Cài đặt > Bảo vệ bộ nhớ app; rguard app link cũng tự thêm)" "  (or app > Settings > App memory protection; rguard app link also adds it)"
+    return 0; fi
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   ok=0; bad=0; n=0
   for u in $ids; do
@@ -1711,7 +1904,9 @@ test_protect() {
     o=$("$H" "$tu" open "/proc/$pid/mem" 2>&1)
     case "$o" in OK) bad=$((bad+1)); say "[LỌT] Termux đọc được bộ nhớ $pk" "[LEAK] Termux can read the memory of $pk";; *) ok=$((ok+1)); say "[CHẶN] Termux mở bộ nhớ $pk ($o)" "[BLOCKED] Termux opening the memory of $pk ($o)";; esac
   done
+  [ "$n" = 0 ] && say "[BỎ QUA] Không app được bảo vệ nào đang chạy - mở một app đó (vd app Root Guard) rồi chạy lại." "[SKIP] None of the protected apps is running - open one (e.g. the Root Guard app) and run again."
   say "== $ok đòn bị chặn, $bad đòn lọt ($n app đang chạy) ==" "== $ok attacks blocked, $bad got through ($n apps running) =="
+  [ "$bad" = 0 ]
 }
 
 # Diễn tập cảnh báo sớm (v2.9): CHỈ ĐỌC - không bật quyền nào, không đổi mốc thật.
@@ -1802,6 +1997,31 @@ test_chucnang() {
   fe_ "thư mục dữ liệu ghi được" "( : > '$RG_DATA/.cn_w' ) 2>/dev/null && rm -f '$RG_DATA/.cn_w'"
   [ -e "$RG_DATA/term/bin/bash" ] && fe_ "shell root của app (rguard term)" "'$RG_DATA/term/bin/bash' -c 'exit 0'"
   fe_ "gửi thông báo (cmd notification)" "cmd notification help >/dev/null 2>&1 || command -v cmd >/dev/null"
+  fs_() { say "[BỎ QUA] $1" "[SKIP] $2"; }
+  ck_=$(kpm_dump)
+  # bảo vệ bộ nhớ: số app trong tệp cấu hình = số app RootGuardK đang giữ
+  pn_=$(pr_ids | grep -c .); kp_=$(printf '%s\n' "$ck_" | sed -n 's/^protect n=\([0-9]*\).*/\1/p')
+  if [ -z "$kp_" ]; then fs_ "bảo vệ bộ nhớ app (RootGuardK chưa nạp)" "app memory protection (RootGuardK not loaded)"
+  else fe_ "$(M "bảo vệ bộ nhớ: RootGuardK nhận cấu hình ($kp_/$pn_ app)" "memory protection: RootGuardK has the config ($kp_/$pn_ apps)")" '[ "$kp_" = "$pn_" ]'
+    [ "$pn_" = 0 ] && say "    gợi ý: bảo vệ chính app Root Guard - rguard protect add $APP_PKG (cần maint)" "    tip: protect the Root Guard app itself - rguard protect add $APP_PKG (needs maint)"; fi
+  # cổng root: app Root Guard được link (app= khớp uid của app)
+  au_=$(stat -c %u "/data/user/0/$APP_PKG" 2>/dev/null); sgl_=$(printf '%s\n' "$ck_" | grep '^sugate ')
+  if [ -z "$au_" ]; then fs_ "cổng root: app Root Guard chưa cài" "root gate: Root Guard app not installed"
+  elif [ -z "$sgl_" ] || printf '%s' "$sgl_" | grep -q ' uids=0 '; then fs_ "cổng root: chưa bật" "root gate: not enabled"
+  else ka_=$(printf '%s' "$sgl_" | sed -n 's/.* app=\([0-9]*\).*/\1/p')
+    fe_ "$(M "cổng root: app được link (app=$ka_, uid $au_)" "root gate: app is linked (app=$ka_, uid $au_)")" '[ "$ka_" = "$au_" ]'
+    [ "$ka_" = "$au_" ] || say "    sửa: mở bảo trì rồi rguard app link" "    fix: open maintenance, then rguard app link"; fi
+  # thông báo tới app: Android tìm thấy bộ nhận NoteReceiver (không gửi thông báo thật)
+  [ -n "$au_" ] && fe_ "$(M "thông báo tới app (NoteReceiver)" "notifications to the app (NoteReceiver)")" \
+    "cmd package query-receivers --brief -a '$APP_PKG.NOTE' 2>/dev/null | grep -q NoteReceiver || pm query-receivers --brief -a '$APP_PKG.NOTE' 2>/dev/null | grep -q NoteReceiver"
+  # kiểm tra cập nhật: hỏi GitHub (chỉ đọc, không cài)
+  timeout 60 sh "$R_" update check </dev/null >"$o_" 2>&1
+  case "$(grep -E '^UPDATE_' "$o_" | tail -n 1)" in
+    UPDATE_NONE*|UPDATE_AVAILABLE*) ok=$((ok+1)); say "[ĐẠT] rguard update (kết nối GitHub)" "[PASS] rguard update (GitHub reachable)";;
+    "UPDATE_ERROR net"|"UPDATE_ERROR noclient"|"UPDATE_ERROR json") fs_ "rguard update: không có mạng, chưa có curl hoặc GitHub giới hạn truy vấn" "rguard update: no network, no curl or GitHub rate limit";;
+    *) bad=$((bad+1)); say "[TRƯỢT] rguard update: $(grep . "$o_" | tail -n 2 | tr '\n' ' ' | cut -c1-120)" "[FAIL] rguard update: $(grep . "$o_" | tail -n 2 | tr '\n' ' ' | cut -c1-120)";;
+  esac
+  [ "$cv_" = 1 ] && { echo "    \$ rguard update check"; head -n 6 "$o_" | sed 's/^/    | /'; }
   rm -f "$o_"
   say "== Chức năng cơ bản: $ok đạt, $bad trượt ==" "== Basic functions: $ok passed, $bad failed =="
   [ "$bad" = 0 ]
@@ -1913,7 +2133,7 @@ Lệnh trong Termux:
   rguard kpm restore      Trả lại tự nạp (có hiệu lực lần khởi động sau)
   rguard test kpm         Thử 8 đòn vô hại để kiểm tra các lớp chặn
   rguard test su          Thử root cho TẤT CẢ app được cấp root (đóng vai từng app)
-  rguard test sugate      Diễn tập tấn công cổng root PIN + mã Aegis (8 đòn)
+  rguard test sugate      Diễn tập tấn công cổng root PIN + mã TOTP
   rguard test protect     Thử đọc trộm bộ nhớ các app được bảo vệ (từ root và Termux)
 
 Ô "Control" (APatch > KPModule > RootGuardK > Control) - cần app APatch/superkey:
@@ -1952,6 +2172,8 @@ Cài module
   rguard scan <file.zip>    Quét module TRƯỚC khi cài
   rguard scan <file.sh>     Quét một script trước khi chạy
   rguard run <file.sh> [...] Quét rồi mới chạy (nguy hiểm thì hỏi lại trước)
+  rguard update            Kiểm tra bản mới của module, RootGuardK, app trên GitHub
+  rguard update install [all|module|kpm|app]  Tải, đối chiếu SHA256, cài (module/KPM cần maint; không tự khởi động lại)
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
   rguard notify test        Gửi một thông báo thử
   rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
@@ -1970,9 +2192,9 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate setup       Đặt PIN và bật (cần maint)
   rguard sugate             Trạng thái
   rguard sugate off         Tắt (cần maint)
-  rguard sugate totp        Bật mã dùng một lần (app Aegis...) (cần maint)
+  rguard sugate totp        Bật mã dùng một lần (app xác thực TOTP) (cần maint)
   rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
-  rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (Aegis, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
+  rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (app xác thực, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
   Hoặc mở cổng bằng WebUI: APatch > APModule > chạm vào thẻ Root Guard
   Mở cổng: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]
 
@@ -2020,7 +2242,7 @@ Commands in Termux:
   rguard kpm restore      Return to auto-load (takes effect next boot)
   rguard test kpm         Try 8 harmless attacks to test the blocking layers
   rguard test su          Test root for ALL apps granted root (acting as each app)
-  rguard test sugate      Attack drill on the PIN + Aegis code root gate (8 attacks)
+  rguard test sugate      Attack drill on the PIN + TOTP code root gate
   rguard test protect     Try to read the memory of protected apps (from root and Termux)
 
 "Control" box (APatch > KPModule > RootGuardK > Control) - needs the APatch app/superkey:
@@ -2059,6 +2281,8 @@ Installing modules
   rguard scan <file.zip>    Scan a module BEFORE installing
   rguard scan <file.sh>     Scan a script before running it
   rguard run <file.sh> [...] Scan, then run (asks again if dangerous)
+  rguard update            Check GitHub for new module, RootGuardK and app versions
+  rguard update install [all|module|kpm|app]  Download, verify SHA256, install (module/KPM need maint; never reboots)
   rguard update off|on      Turn the update reminder in APatch off/on (never installs by itself)
   rguard notify test        Send a test notification
   rguard watch on|off       Re-check when the screen turns on (at most every 3 hours; default OFF)
@@ -2077,9 +2301,9 @@ Password-protected root gate (Termux, adb shell)
   rguard sugate setup       Set a PIN and enable (needs maint)
   rguard sugate             Status
   rguard sugate off         Disable (needs maint)
-  rguard sugate totp        Enable one-time codes (Aegis app...) (needs maint)
+  rguard sugate totp        Enable one-time codes (TOTP authenticator app) (needs maint)
   rguard sugate mode pin|totp|pin+totp   Choose how the gate opens (needs maint)
-  rguard protect [add|del <package>]  Protect app memory (Aegis, banking...) from every other process (needs maint)
+  rguard protect [add|del <package>]  Protect app memory (authenticator, banking...) from every other process (needs maint)
   Or open the gate in the WebUI: APatch > APModule > tap the Root Guard card
   Open the gate: APatch > KPModule > RootGuardK > Control: su <PIN> [minutes]
 
@@ -2127,7 +2351,7 @@ case "$1" in
   bt-mark) shift; bt_mark "$1";;
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
-  update) shift; cmd_update "$1";;
+  update) shift; cmd_update "$@";;
   watch) shift; cmd_watch "$@";;
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;

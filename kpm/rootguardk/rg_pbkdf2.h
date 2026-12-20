@@ -167,7 +167,7 @@ static int rg_ct_eq(const unsigned char* a, const unsigned char* b, int n) {
   for (int i = 0; i < n; i++) d |= a[i] ^ b[i];
   return d == 0;
 }
-/* ---------- SHA-1 + HMAC-SHA1 + TOTP (RFC 6238) - tương thích Aegis/Google Authenticator ---------- */
+/* ---------- SHA-1 + HMAC-SHA1 + TOTP (RFC 6238) - tương thích mọi app xác thực TOTP ---------- */
 #define RG_ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
 static void rg_sha1_block(rg_u32* h, const unsigned char* p) {
   rg_u32 w[80], a, b, c, d, e, f, k, t;

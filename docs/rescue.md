@@ -4,7 +4,7 @@
 
 > ⚠️ **Bạn tự chịu trách nhiệm với máy và dữ liệu của mình.** Root, KPM và module có thể làm máy treo khi khởi động
 > (bootloop). Phần mềm phát hành theo GPL-3.0, **không kèm bảo hành**. Hãy sao lưu dữ liệu quan trọng (ảnh, danh bạ,
-> Aegis, tài khoản quan trọng đăng nhập lại được) **trước khi cài**.
+> app xác thực, tài khoản quan trọng đăng nhập lại được) **trước khi cài**.
 
 1. Giữ **nút nguồn** tới khi màn hình sáng, rồi **thả ra**.
 2. **Sau đó** mới **bấm rồi thả** nút **giảm âm lượng** nhiều lần liên tiếp (không giữ), cho tới khi qua logo đầu tiên.
