@@ -2,6 +2,8 @@ plugins { id 'com.android.application' }
 
 // Khoá ký lấy từ biến môi trường (GitHub Secrets). Không có thì ký bằng khoá debug (chỉ để thử).
 def ksFile = System.getenv('RG_KS_FILE')
+// Bộ công cụ dòng lệnh (tools/android/build.sh). Chưa dựng thì app vẫn dựng bình thường, chỉ không kèm công cụ.
+def toolsOut = file(System.getenv('RG_TOOLS_OUT') ?: "${rootDir}/../tools/android/out")
 android {
     namespace 'io.github.kduyxqlc.rootguard'
     compileSdk 34
@@ -33,7 +35,16 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    packagingOptions { jniLibs { useLegacyPackaging true } }
+    packagingOptions {
+        // giải nén lib*.so ra nativeLibraryDir: nơi duy nhất app được chạy nhị phân (W^X)
+        jniLibs { useLegacyPackaging true; keepDebugSymbols.add('**/lib*.so') }
+    }
+    sourceSets {
+        main {
+            if (file("${toolsOut}/jniLibs").isDirectory()) jniLibs.srcDirs += "${toolsOut}/jniLibs"
+            if (file("${toolsOut}/assets").isDirectory()) assets.srcDirs += "${toolsOut}/assets"
+        }
+    }
 }
 dependencies {
     implementation 'com.github.termux.termux-app:terminal-view:v0.118.1'

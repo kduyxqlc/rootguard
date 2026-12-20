@@ -1,0 +1,223 @@
+package io.github.kduyxqlc.rootguard;
+
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.os.Build;
+import android.system.Os;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Bộ công cụ dòng lệnh đi kèm APK (tools/android/build.sh).
+ * Nhị phân nằm ở nativeLibraryDir/lib<tên>.so (Android cấm chạy tệp trong files/ - W^X), nên app chỉ tạo
+ * symlink tên ngắn trong files/bin trỏ tới đó. Tệp dữ liệu (terminfo, nanorc, runtime vim) đi qua assets
+ * và được giải nén vào files/usr một lần cho mỗi bản cài.
+ */
+final class Tools {
+    private Tools() {}
+
+    /** công cụ chính: lib<tên>.so -> files/bin/<tên> */
+    private static final String[] MAIN = {"bash", "nano", "curl", "jq", "less", "htop", "vim", "git", "busybox"};
+    /**
+     * Applet busybox không bao giờ được tạo symlink (kể cả khi hệ thống không có): shell, su, đăng nhập,
+     * khởi động/tắt máy, mount… Những applet khác chỉ được tạo khi KHÔNG có lệnh cùng tên trong hệ thống,
+     * để không đè toybox/lệnh của APatch. Mọi applet vẫn gọi được bằng: busybox <applet>.
+     */
+    private static final Set<String> BB_DENY = new HashSet<>(Arrays.asList(
+            "sh", "ash", "hush", "su", "sudo", "login", "init", "linuxrc", "reboot", "halt", "poweroff",
+            "mount", "umount", "losetup", "swapon", "swapoff", "chroot", "switch_root", "pivot_root",
+            "insmod", "rmmod", "modprobe", "mdev", "setenforce", "getenforce", "vi", "less", "busybox"));
+    private static final String[] SYS_BIN = {"/system/bin", "/system/xbin", "/vendor/bin", "/product/bin",
+            "/system_ext/bin", "/data/adb/ap/bin"};
+
+    static File bin(Context c) { return new File(c.getFilesDir(), "bin"); }
+    static File usr(Context c) { return new File(c.getFilesDir(), "usr"); }
+
+    /** Có bash đi kèm không (APK dựng kèm công cụ, đúng ABI arm64). */
+    static boolean hasBash(Context c) { return new File(nativeDir(c), "libbash.so").isFile(); }
+
+    private static String nativeDir(Context c) { return c.getApplicationInfo().nativeLibraryDir; }
+
+    /** Chuẩn bị files/bin + files/usr. Gọi mỗi lần mở phiên; nhẹ khi đã giải nén. Không ném lỗi. */
+    static void setup(Context c) {
+        try {
+            extractAssets(c);
+        } catch (Exception ignored) {
+        }
+        try {
+            links(c);
+        } catch (Exception ignored) {
+        }
+    }
+
+    // ---------- symlink ----------
+    private static void links(Context c) throws Exception {
+        String nd = nativeDir(c);
+        File bin = bin(c);
+        bin.mkdirs();
+        // nativeLibraryDir đổi mỗi lần cập nhật app (/data/app/~~…/lib/arm64): xoá symlink cũ rồi tạo lại
+        File[] old = bin.listFiles();
+        if (old != null) for (File f : old) if (isLink(f)) f.delete();
+        Set<String> made = new HashSet<>();
+        for (String t : MAIN) {
+            File so = new File(nd, "lib" + t + ".so");
+            if (so.isFile()) { link(so, new File(bin, t)); made.add(t); }
+        }
+        // vim: thêm vi/view chỉ khi hệ thống không có vi
+        if (made.contains("vim") && !inSystem("vi")) link(new File(nd, "libvim.so"), new File(bin, "vi"));
+
+        // git: các lệnh con tìm trong GIT_EXEC_PATH theo tên git-<lệnh>
+        File gx = gitExec(c);
+        gx.mkdirs();
+        File[] og = gx.listFiles();
+        if (og != null) for (File f : og) if (isLink(f)) f.delete();
+        File git = new File(nd, "libgit.so"), http = new File(nd, "libgit-remote-http.so");
+        if (git.isFile()) {
+            for (String n : new String[]{"git", "git-upload-pack", "git-receive-pack", "git-upload-archive"})
+                link(git, new File(gx, n));
+            new File(usr(c), "share/git-core/templates").mkdirs();
+        }
+        if (http.isFile())
+            for (String n : new String[]{"git-remote-http", "git-remote-https", "git-remote-ftp", "git-remote-ftps"})
+                link(http, new File(gx, n));
+
+        // busybox: chỉ lấp chỗ trống, không đè lệnh hệ thống
+        File bb = new File(nd, "libbusybox.so");
+        File list = new File(usr(c), "share/busybox.applets");
+        if (bb.isFile() && list.isFile()) {
+            for (String a : readLines(list)) {
+                a = a.trim();
+                if (!a.matches("[A-Za-z0-9_.\\[-]{1,32}") || BB_DENY.contains(a) || made.contains(a) || inSystem(a))
+                    continue;
+                File l = new File(bin, a);
+                if (!l.exists() && !isLink(l)) link(bb, l);
+            }
+        }
+    }
+
+    static File gitExec(Context c) { return new File(usr(c), "libexec/git-core"); }
+
+    private static boolean inSystem(String name) {
+        for (String d : SYS_BIN) if (new File(d, name).exists()) return true;
+        return false;
+    }
+
+    private static boolean isLink(File f) {
+        try {
+            return (Os.lstat(f.getPath()).st_mode & 0170000) == 0120000;   // S_IFLNK
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void link(File target, File l) {
+        try {
+            if (isLink(l) || l.exists()) l.delete();
+            Os.symlink(target.getPath(), l.getPath());
+        } catch (Exception ignored) {
+        }
+    }
+
+    // ---------- assets ----------
+    private static void extractAssets(Context c) throws Exception {
+        AssetManager am = c.getAssets();
+        List<String> files;
+        try (InputStream in = am.open("rgtools.list")) {
+            files = readLines(in);
+        } catch (Exception e) {
+            return;   // APK dựng không kèm công cụ
+        }
+        long stamp = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        File st = new File(usr(c), ".rgstamp");
+        String want = Long.toString(stamp);
+        if (st.isFile() && want.equals(readLines(st).isEmpty() ? "" : readLines(st).get(0))) return;
+        String fdir = c.getFilesDir().getAbsolutePath();
+        byte[] buf = new byte[16384];
+        for (String rel : files) {
+            rel = rel.trim();
+            if (rel.isEmpty() || !rel.startsWith("usr/") || rel.contains("..")) continue;
+            File out = new File(c.getFilesDir(), rel);
+            out.getParentFile().mkdirs();
+            try (InputStream in = am.open(rel); OutputStream o = new FileOutputStream(out)) {
+                int n;
+                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+            }
+        }
+        // đường dẫn dịch sẵn là /data/data/<gói>/files; người dùng phụ có thư mục khác -> sửa nanorc
+        File nanorc = new File(usr(c), "etc/nanorc");
+        if (nanorc.isFile()) {
+            String t = String.join("\n", readLines(nanorc)).replace("/data/data/" + c.getPackageName() + "/files", fdir);
+            write(nanorc, t + "\n");
+        }
+        write(st, want + "\n");
+    }
+
+    /** Biến môi trường cho terminal; dùng cho cả shell thường lẫn shell root. */
+    static List<String> env(Context c) {
+        String home = c.getFilesDir().getAbsolutePath();
+        String u = usr(c).getAbsolutePath();
+        List<String> e = new ArrayList<>();
+        e.add("PATH=" + bin(c).getAbsolutePath() + ":/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin");
+        e.add("HOME=" + home);
+        e.add("TERMINFO=" + u + "/share/terminfo");
+        e.add("VIMRUNTIME=" + u + "/share/vim");
+        e.add("GIT_EXEC_PATH=" + gitExec(c).getAbsolutePath());
+        e.add("GIT_TEMPLATE_DIR=" + u + "/share/git-core/templates");
+        // Android 14+: kho CA cập nhật được nằm trong APEX conscrypt
+        String ca = Build.VERSION.SDK_INT >= 34 && new File("/apex/com.android.conscrypt/cacerts").isDirectory()
+                ? "/apex/com.android.conscrypt/cacerts" : "/system/etc/security/cacerts";
+        e.add("GIT_SSL_CAPATH=" + ca);
+        e.add("RG_CAPATH=" + ca);
+        e.add("PAGER=less");
+        e.add("EDITOR=nano");
+        return e;
+    }
+
+    /** ~/.bashrc mặc định (chỉ tạo khi chưa có) + ~/.curlrc trỏ kho CA. */
+    static void dotfiles(Context c) {
+        File home = c.getFilesDir();
+        File rc = new File(home, ".bashrc");
+        if (!rc.exists()) {
+            write(rc, "# Root Guard: tạo lần đầu, sửa thoải mái\n"
+                    + "[ \"$(id -u)\" = 0 ] && HISTFILE=\"$HOME/.bash_history_root\"\n"
+                    + "HISTSIZE=2000\n"
+                    + "PS1='\\[\\e[1;31m\\]\\u\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ '\n"
+                    + "alias ls='ls --color=auto' ll='ls -l'\n");
+        }
+        File curlrc = new File(home, ".curlrc");
+        if (!curlrc.exists() && Build.VERSION.SDK_INT >= 34 && new File("/apex/com.android.conscrypt/cacerts").isDirectory())
+            write(curlrc, "capath = /apex/com.android.conscrypt/cacerts\n");
+    }
+
+    // ---------- tiện ích ----------
+    private static List<String> readLines(File f) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            return readLines(in);
+        }
+    }
+
+    private static List<String> readLines(InputStream in) throws Exception {
+        List<String> l = new ArrayList<>();
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        String s;
+        while ((s = r.readLine()) != null) l.add(s);
+        return l;
+    }
+
+    private static void write(File f, String s) {
+        try (OutputStream o = new FileOutputStream(f)) {
+            o.write(s.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+    }
+}

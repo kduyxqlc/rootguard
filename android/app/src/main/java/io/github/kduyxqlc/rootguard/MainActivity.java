@@ -509,18 +509,35 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (ctrlKey != null) paintModifiers();
         if (session != null) endSession(session);
         String home = getFilesDir().getAbsolutePath();
+        // Bộ công cụ đi kèm (bash, nano, curl…): symlink files/bin -> nativeLibraryDir, giải nén terminfo… lần đầu.
+        Tools.setup(this);
+        Tools.dotfiles(this);
+        java.util.List<String> envl = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "TERM=xterm-256color", "TMPDIR=" + getCacheDir().getAbsolutePath(), "LANG=C.UTF-8",
+                "ANDROID_DATA=/data", "ANDROID_ROOT=/system"));
+        envl.addAll(Tools.env(this));   // PATH=files/bin:/data/adb/ap/bin:/system/bin…, HOME, TERMINFO, GIT_*…
+        String bash = Tools.hasBash(this) ? new File(Tools.bin(this), "bash").getAbsolutePath() : null;
+        String shell = bash != null ? sq(bash) + " -i" : "/system/bin/sh";
+        // Shell root: su chạy lệnh qua sh -c và có thể bỏ biến môi trường -> đặt lại biến ngay trong lệnh.
+        String rootCmd;
+        if (bash != null) {
+            StringBuilder sb = new StringBuilder("export");
+            for (String kv : envl) {
+                int i = kv.indexOf('=');
+                sb.append(' ').append(kv, 0, i + 1).append(sq(kv.substring(i + 1)));
+            }
+            rootCmd = "/system/bin/su -c " + sq(sb + "; cd " + sq(home) + "; exec " + sq(bash) + " -i");
+        } else {
+            rootCmd = "/system/bin/su";
+        }
         // Dòng trống đầu phiên đẩy dấu nhắc xuống sát hàng phím. Có root (cổng mở) thì vào shell root.
         String script =
                 "i=0; while [ $i -lt 120 ]; do echo; i=$((i+1)); done\n" +
-                "if /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec /system/bin/su; fi\n" +
+                "if /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
                 "echo 'Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),'\n" +
                 "echo 'hoặc Root Guard chưa được cấp root trong APatch.'\n" +
-                "exec /system/bin/sh";
-        String[] env = {
-                "TERM=xterm-256color", "HOME=" + home, "TMPDIR=" + getCacheDir().getAbsolutePath(),
-                "PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin", "LANG=C.UTF-8",
-                "ANDROID_DATA=/data", "ANDROID_ROOT=/system",
-        };
+                "exec " + shell;
+        String[] env = envl.toArray(new String[0]);
         final TerminalSession ns = new TerminalSession("/system/bin/sh", home, new String[]{"sh", "-c", script}, env, 3000, termClient);
         session = ns;
         termView.attachSession(ns);
@@ -543,6 +560,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         pendingCmds.clear();
     }
+
+    /** đặt chuỗi trong nháy đơn cho sh */
+    private static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
     /** Gõ lệnh vào terminal (như người dùng tự gõ) rồi chuyển sang tab Terminal. */
     private void runInTerm(String cmd) {
