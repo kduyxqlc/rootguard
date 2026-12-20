@@ -508,8 +508,10 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
       rg_sha256_final(&c, d);
       rg_tohex(d, 32, lg_head);
       lg_n++;
-      /* in ra dmesg để console-ramoops (pstore) giữ đầu chuỗi qua lần khởi động lại */
-      logk("loghead n=%u h=%s\n", lg_n, lg_head);
+      /* in ra dmesg để console-ramoops (pstore) giữ đầu chuỗi qua lần khởi động lại. Mức KERN_ERR (3): sau khi init
+       * chạy, console_loglevel thường là 4 (printk "4 4 1 4") nên dòng ở mức mặc định (4) không tới console/pstore
+       * (0.16 chỉ giữ được neo đầu phiên). */
+      printk("\0013rgk: loghead n=%u h=%s\n", lg_n, lg_head);
     }
     return;
   }

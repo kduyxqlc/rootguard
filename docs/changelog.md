@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.17.0**: in dòng neo nhật ký ở mức KERN_ERR để pstore (console-ramoops) giữ được cả phiên; trước đây máy có
+  `printk 4 4 1 4` chỉ giữ neo đầu phiên nên chỉ đối chiếu được 1 dòng.
 * **0.16.0**: lọc ký tự điều khiển trong sự kiện (chống chèn dòng neo giả vào pstore); luôn in neo nhật ký; app chưa nạp
   được cấu hình cổng thì nhận EAGAIN; đọc tệp cổng tới 1 KB.
 * **0.15.0**: app Root Guard (uid trong dòng `app=`) gửi được PIN mở/đóng cổng; kết quả trả về bằng mã lỗi.
