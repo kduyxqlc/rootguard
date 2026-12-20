@@ -1666,8 +1666,15 @@ cv_db() { # tải/cập nhật kho mẫu; tối đa một lần mỗi 4 giờ (m
 }
 cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<TAB>tên mẫu" cho mục bị phát hiện
   cv_ready || return 0
-  nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --no-summary -i --stdout --max-filesize=200M --max-scansize=400M -f "$1" 2>/dev/null \
-    | awk '/ FOUND$/{l=$0; sub(/ FOUND$/,"",l); n=split(l,a,": "); m=a[n]; print substr(l,1,length(l)-length(m)-2) "\t" m}'
+  # Android không có /tmp: ClamAV cần thư mục tạm riêng. Lỗi của ClamAV ghi vào $CV_D/last.err và hiện ra (không giấu).
+  rm -rf "$CV_D/tmp"; mkdir -p "$CV_D/tmp" && chmod 700 "$CV_D/tmp"
+  TMPDIR="$CV_D/tmp" nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --tempdir="$CV_D/tmp" --no-summary -i --stdout \
+    --max-filesize=200M --max-scansize=400M -f "$1" 2>"$CV_D/last.err" > "$CV_D/last.out"; rc_=$?
+  rm -rf "$CV_D/tmp"
+  # mã 0 = sạch, 1 = có phát hiện, khác = lỗi
+  if [ $rc_ -gt 1 ]; then e_=$(grep -v '^$' "$CV_D/last.err" | tail -n 3 | tr '\n' ' ' | cut -c1-300)
+    say "[!!] ClamAV lỗi (mã $rc_): $e_" "[!!] ClamAV error (code $rc_): $e_" >&2; log "ClamAV lỗi $rc_: $e_"; fi
+  < "$CV_D/last.out" awk '/ FOUND$/{l=$0; sub(/ FOUND$/,"",l); n=split(l,a,": "); m=a[n]; print substr(l,1,length(l)-length(m)-2) "\t" m}'
 }
 av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
   [ -f "$AV_D/watch_off" ] && return 0
@@ -1696,11 +1703,12 @@ cmd_av() {
       say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
       cvr_="$AV_D/.cv.$$"; : > "$cvr_"
       if cv_ready; then say "ClamAV: đang nạp kho mẫu (khoảng 1 phút, 1 GB RAM)..." "ClamAV: loading signatures (about 1 minute, 1 GB RAM)..."
-        for e_ in $lst_; do echo "${e_#*|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
+        for e_ in $lst_; do readlink -f "${e_#*|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
       for e_ in $lst_; do
         nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
         r_=$(av_one "$ap_")
-        c_=$(awk -F'\t' -v p="$ap_" '$1==p{print "D ClamAV:" $2}' "$cvr_"); [ -n "$c_" ] && r_="$r_
+        # ClamAV in đường dẫn thật (/sdcard -> /storage/emulated/0): so theo đường dẫn thật
+        c_=$(awk -F'\t' -v p="$(readlink -f "$ap_")" '$1==p{print "D ClamAV:" $2}' "$cvr_"); [ -n "$c_" ] && r_="$r_
 $c_"
         r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || continue
         why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
