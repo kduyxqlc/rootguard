@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Quản lý ứng dụng / chọn app bảo vệ: thấy tên + biểu tượng mọi app (Android 11+ ẩn app khác nếu thiếu) -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
     <application
         android:name=".App"

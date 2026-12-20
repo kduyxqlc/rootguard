@@ -96,4 +96,8 @@
     <string name="fm_no_app">No app can open this file.</string>
     <string name="fm_imported">File received: %s</string>
     <string name="fm_import_fail">Could not receive the file: %s</string>
+    <string name="fm_view_long">Linux view (ls -l)</string>
+    <string name="fm_view_simple">Simple view</string>
+    <string name="fm_dirsz_on">Show folder sizes</string>
+    <string name="fm_dirsz_off">Stop folder sizes</string>
 </resources>

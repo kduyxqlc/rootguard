@@ -616,6 +616,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   esac
   [ -f "$LOG" ] && ! lg_append_only && add "[THÔNG TIN] guard.log chưa ở chế độ chỉ-ghi-thêm (bật từ lần khởi động sau)" "[INFO] guard.log is not append-only yet (enabled from next boot)"
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" "[OK] Strict mode: every module update must be approved by you" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)" "[INFO] Strict mode is off (enable: rguard strict on)"
+  aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
   [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline" "[WARN] No baseline to compare against yet - run: rguard baseline"
   say "== Root Guard: $HIGH nguy hiểm, $WARN chú ý ==" "== Root Guard: $HIGH danger, $WARN warning =="
@@ -1340,6 +1341,8 @@ app_sync_() {
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
   for u_ in $(pr_ids); do printf '%s\t%s\n' "$u_" "$(pr_pkg "$u_")"; done > "$at_/protect.txt"
+  # Quản lý ứng dụng (cổng đóng vẫn hiện đúng nhãn): app có root, đang theo dõi, đang cách ly
+  su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
   chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
   [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
   rn_=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
@@ -1349,10 +1352,142 @@ app_sync_() {
   for o_ in rg rg.*; do [ "$o_" = "$nm_" ] || rm -rf "./$o_"; done
   return 0
 }
+# ---- Quản lý app (v2.26): rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|
+#      unquarantine|perms|grant|revoke|appop|list|watch … <gói>. App Root Guard gọi qua tập lệnh cố định (đối số qua
+#      stdin). Dòng cuối cho máy đọc: OK | CAM (bị cấm) | KHOA (cần bảo trì) | LOI <lý do>. guard.log tiếng Việt.
+AWF="$RG_DATA/baseline/appwatch"; AWD="$RG_DATA/baseline/appw"; AQD="$RG_DATA/quarantine"
+am_pkg_ok() { case "$1" in ''|[!A-Za-z]*|*[!A-Za-z0-9._]*) return 1;; esac; [ ${#1} -le 200 ]; }
+am_core() { case "$1" in android|com.android.systemui|com.android.settings|com.android.phone|com.android.shell|com.android.providers.*|\
+com.android.permissioncontroller|com.google.android.permissioncontroller|com.android.packageinstaller|com.google.android.packageinstaller|\
+com.android.launcher3|com.android.server.telecom|com.android.bluetooth|com.android.nfc|com.android.networkstack|com.android.se|\
+com.google.android.gms|com.google.android.gsf|com.android.vending|com.android.webview|com.google.android.webview) return 0;; esac
+  # trình khởi chạy đang dùng cũng là lõi
+  hm_=$(cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | tail -n 1)
+  [ "${hm_%%/*}" = "$1" ]; }
+am_uid() { awk -v p="$1" '$1==p{print $2; exit}' /data/system/packages.list 2>/dev/null; }
+am_installed() { [ -n "$(am_uid "$1")" ] || pm path "$1" >/dev/null 2>&1; }
+# quyền khi chạy của người dùng 0: "<quyền> <true|false>" (mục runtime permissions đầu tiên của dumpsys)
+am_rt_perms() { dumpsys package "$1" 2>/dev/null | awk '/^ *runtime permissions:/{if(d)exit; f=1; d=1; next}
+  f && /: granted=/{n=$1; sub(/:$/,"",n); g=$2; sub(/^granted=/,"",g); sub(/,$/,"",g); print n, g; next} f{f=0}'; }
+am_res() { o_=$("$@" 2>&1); c_=$?; case "$o_" in *Failure*|*Error*|*Exception*|*rror:*) c_=1;; esac
+  [ $c_ = 0 ] && return 0; AM_ERR=$(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-300); return 1; }
+am_ok() { say "$1" "$2"; echo OK; }
+am_fail() { say "Không được: $AM_ERR" "Failed: $AM_ERR"; echo "LOI $AM_ERR"; return 1; }
+# ảnh chụp để so (theo dõi): phiên bản, chữ ký, quyền đang cấp, có root không
+aw_snap() { dp_=$(dumpsys package "$1" 2>/dev/null)
+  echo "ver $(printf '%s\n' "$dp_" | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | head -n 1) $(printf '%s\n' "$dp_" | sed -n 's/^ *versionName=\(.*\)$/\1/p' | head -n 1)"
+  echo "sig $(printf '%s\n' "$dp_" | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1)"
+  printf '%s\n' "$dp_" | sed -n 's/^ *\([A-Za-z][A-Za-z0-9_.]*\): granted=true.*/perm \1/p' | sort -u
+  if su_allowed | grep -qx "$1"; then echo "root 1"; else echo "root 0"; fi; }
+cmd_appmgr() {
+  a_=$1; p_=$2; [ $# -ge 2 ] && shift 2 || shift $#
+  f_=0; for x_; do [ "$x_" = -f ] && f_=1; done
+  case "$a_" in list|watch|''|help) ;; *) am_pkg_ok "$p_" || { say "Dùng: rguard app $a_ <tên gói>" "Usage: rguard app $a_ <package>"; echo "LOI bad package"; return 1; };; esac
+  # không bao giờ: chính Root Guard; APatch không gỡ/tắt/xoá/cách ly; gói lõi cần -f (app hỏi lần hai rồi mới gửi)
+  case "$a_" in stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|grant|revoke|appop)
+    [ "$p_" = "$APP_PKG" ] && { say "Không thao tác trên chính Root Guard." "Not touching Root Guard itself."; echo CAM; return 1; }
+    case "$a_" in disable|uninstall|uninstall-user|clear|quarantine)
+      [ "$p_" = me.bmax.apatch ] && { say "Không gỡ/tắt/xoá/cách ly APatch (mất root và cổng)." "APatch cannot be removed/disabled/cleared/quarantined (you would lose root and the gate)."; echo CAM; return 1; }
+      if [ $f_ = 0 ] && am_core "$p_"; then say "$p_ là gói lõi của Android: thao tác này có thể làm máy lỗi. Chắc chắn thì thêm -f." "$p_ is a core Android package: this can break the phone. If you are sure, add -f."; echo CAM; return 1; fi;;
+    esac;; esac
+  case "$a_" in
+    stop) am_res am force-stop "$p_" || { am_fail; return 1; }; log "app: buộc dừng $p_"; am_ok "Đã buộc dừng $p_" "Force-stopped $p_";;
+    disable) am_res pm disable-user --user 0 "$p_" || { am_fail; return 1; }; log "app: tắt $p_"; am_ok "Đã tắt $p_ (bật lại: rguard app enable $p_)" "Disabled $p_ (re-enable: rguard app enable $p_)";;
+    enable) am_res pm enable --user 0 "$p_" || { am_fail; return 1; }; log "app: bật lại $p_"; am_ok "Đã bật lại $p_" "Enabled $p_";;
+    uninstall) am_res pm uninstall "$p_" || { am_fail; return 1; }; log "app: gỡ cài đặt $p_"; am_ok "Đã gỡ $p_" "Uninstalled $p_";;
+    uninstall-user) am_res pm uninstall -k --user 0 "$p_" || { am_fail; return 1; }; log "app: gỡ cho người dùng 0 $p_ (khôi phục: rguard app restore)"
+      am_ok "Đã gỡ $p_ cho người dùng 0 (khôi phục: rguard app restore $p_)" "Removed $p_ for user 0 (undo: rguard app restore $p_)";;
+    restore) am_res cmd package install-existing --user 0 "$p_" || { am_fail; return 1; }; log "app: khôi phục $p_"; am_ok "Đã khôi phục $p_" "Restored $p_";;
+    clear) am_res pm clear --user 0 "$p_" || { am_fail; return 1; }; log "app: xoá dữ liệu $p_"; am_ok "Đã xoá dữ liệu $p_" "Cleared data of $p_";;
+    grant|revoke) case "$1" in ''|[!A-Za-z]*|*[!A-Za-z0-9._]*) say "Dùng: rguard app $a_ <gói> <quyền>" "Usage: rguard app $a_ <package> <permission>"; echo "LOI bad permission"; return 1;; esac
+      am_res pm "$a_" "$p_" "$1" || { am_fail; return 1; }
+      if [ "$a_" = grant ]; then log "app: cấp quyền $1 cho $p_"; am_ok "Đã cấp $1" "Granted $1"; else log "app: thu hồi quyền $1 của $p_"; am_ok "Đã thu hồi $1" "Revoked $1"; fi;;
+    appop) case "$1" in ''|*[!A-Z0-9_]*) echo "LOI bad op"; return 1;; esac
+      case "$2" in allow|ignore|deny|default) ;; *) say "Dùng: rguard app appop <gói> <OP> allow|ignore|deny|default" "Usage: rguard app appop <package> <OP> allow|ignore|deny|default"; echo "LOI bad mode"; return 1;; esac
+      am_res cmd appops set "$p_" "$1" "$2" || { am_fail; return 1; }; log "app: appops $1=$2 cho $p_"; am_ok "Đã đặt $1 = $2" "Set $1 = $2";;
+    quarantine)
+      mkdir -p "$AQD" 2>/dev/null; q_="$AQD/$p_"
+      am force-stop "$p_" >/dev/null 2>&1
+      am_res pm suspend --user 0 "$p_" || { am_fail; return 1; }
+      # bản ghi để bỏ cách ly trả lại đúng như cũ: quyền đã thu hồi, uid bị chặn mạng (nếu có tường lửa rguard fw)
+      { am_rt_perms "$p_" | while read -r n_ g_; do [ "$g_" = true ] && pm revoke "$p_" "$n_" >/dev/null 2>&1 && echo "perm $n_"; done
+        u_=$(am_uid "$p_"); if [ -n "$u_" ] && type cmd_fw >/dev/null 2>&1 && cmd_fw block "$u_" >/dev/null 2>&1; then echo "fw $u_"; fi
+      } > "$q_.new"; mv "$q_.new" "$q_"
+      qn_=$(grep -c '^perm ' "$q_"); qf_=""; grep -q '^fw ' "$q_" && qf_=1
+      log "app: cách ly $p_ (treo, thu hồi $qn_ quyền${qf_:+, chặn mạng})"
+      am_ok "Đã cách ly $p_: tạm treo, thu hồi $qn_ quyền${qf_:+, chặn mạng}. Bỏ: rguard app unquarantine $p_" \
+            "Quarantined $p_: suspended, revoked $qn_ permissions${qf_:+, network blocked}. Undo: rguard app unquarantine $p_";;
+    unquarantine)
+      q_="$AQD/$p_"
+      am_res pm unsuspend --user 0 "$p_" || { am_fail; return 1; }
+      if [ -f "$q_" ]; then
+        sed -n 's/^perm //p' "$q_" | while read -r n_; do am_pkg_ok "$n_" && pm grant "$p_" "$n_" >/dev/null 2>&1; done
+        u_=$(sed -n 's/^fw //p' "$q_" | head -n 1); [ -n "$u_" ] && type cmd_fw >/dev/null 2>&1 && cmd_fw unblock "$u_" >/dev/null 2>&1
+        rm -f "${AQD:?}/${p_:?}"; fi
+      log "app: bỏ cách ly $p_"; am_ok "Đã bỏ cách ly $p_" "Released $p_ from quarantine";;
+    perms) say "Quyền khi chạy của $p_:" "Runtime permissions of $p_:"
+      am_rt_perms "$p_" | while read -r n_ g_; do if [ "$g_" = true ]; then echo "  [x] $n_"; else echo "  [ ] $n_"; fi; done
+      say "Quyền đặc biệt (appops):" "Special access (appops):"
+      cmd appops get "$p_" 2>/dev/null | grep -E '^(SYSTEM_ALERT_WINDOW|REQUEST_INSTALL_PACKAGES|GET_USAGE_STATS|WRITE_SETTINGS|MANAGE_EXTERNAL_STORAGE|RUN_IN_BACKGROUND|RUN_ANY_IN_BACKGROUND):' | sed 's/^/  /'
+      say "Đổi: rguard app grant|revoke $p_ <quyền>  |  rguard app appop $p_ <OP> allow|ignore" "Change: rguard app grant|revoke $p_ <permission>  |  rguard app appop $p_ <OP> allow|ignore";;
+    list) al_su=$(su_allowed)
+      for x_ in $(cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort); do
+        fl_=""; printf '%s\n' "$al_su" | grep -qx "$x_" && fl_="$fl_ root"
+        grep -qx "$x_" "$AWF" 2>/dev/null && fl_="$fl_ $(M "theo-dõi" "watched")"; [ -f "$AQD/$x_" ] && fl_="$fl_ $(M "cách-ly" "quarantined")"
+        case "$p_" in root) case "$fl_" in *root*) ;; *) continue;; esac;; esac
+        echo "$x_ $(am_uid "$x_")$fl_"; done;;
+    watch) cmd_appwatch "$p_" "$@";;
+    *) say "Dùng: rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|perms|grant|revoke|appop|list [root]|watch <gói>" "Usage: rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|perms|grant|revoke|appop|list [root]|watch <package>"; return 1;;
+  esac
+}
+# danh sách theo dõi nằm trong baseline/ (RootGuardK khoá ngoài bảo trì: tiến trình root khác không tự gỡ mình ra được)
+cmd_appwatch() {
+  w_=$1; p_=$2
+  case "$w_" in
+    add|del|accept) am_pkg_ok "$p_" || { say "Dùng: rguard app watch $w_ <gói>" "Usage: rguard app watch $w_ <package>"; echo "LOI bad package"; return 1; }
+      [ "$w_" = del ] || am_installed "$p_" || { say "Không thấy gói $p_" "Package not found: $p_"; echo "LOI not installed"; return 1; }
+      cur_=$(grep -vx "$p_" "$AWF" 2>/dev/null | grep .)
+      [ "$w_" = del ] || cur_=$(printf '%s\n%s\n' "$cur_" "$p_" | grep . | sort -u)
+      if ! ( mkdir -p "$AWD" && { printf '%s\n' "$cur_" | grep . > "$AWF.new"; true; } && mv "$AWF.new" "$AWF" ) 2>/dev/null; then
+        rm -f "${AWF:?}.new" 2>/dev/null; say "Bị khoá: mở bảo trì (maint) rồi chạy lại." "Locked: open maintenance (maint) and run again."; echo KHOA; return 1; fi
+      if [ "$w_" = del ]; then rm -f "${AWD:?}/${p_:?}" 2>/dev/null; log "theo dõi app: bỏ $p_"; am_ok "Đã bỏ theo dõi $p_" "Stopped watching $p_"
+      elif ( aw_snap "$p_" > "$AWD/$p_" ) 2>/dev/null; then
+        if [ "$w_" = add ]; then log "theo dõi app: thêm $p_"; am_ok "Đang theo dõi $p_: rguard check sẽ báo khi đổi phiên bản, chữ ký, quyền, root." "Watching $p_: rguard check will report version, signature, permission or root changes."
+        else log "theo dõi app: chấp nhận thay đổi $p_"; am_ok "Đã ghi lại mốc mới cho $p_" "New baseline recorded for $p_"; fi
+      else say "Bị khoá: mở bảo trì (maint) rồi chạy lại." "Locked: open maintenance (maint) and run again."; echo KHOA; return 1; fi;;
+    *) if [ -s "$AWF" ]; then say "App đang theo dõi:" "Watched apps:"; sed 's/^/  /' "$AWF"
+       else say "Chưa theo dõi app nào." "No watched apps."; fi
+       say "Thêm/bớt (cần maint): rguard app watch add|del <gói>; đúng là bạn đổi: rguard app watch accept <gói>" "Add/remove (needs maint): rguard app watch add|del <package>; changes were yours: rguard app watch accept <package>";;
+  esac
+}
+# phần cho rguard check: so app đang theo dõi với mốc (chỉ chạy khi check chạy, không có vòng lặp nền)
+aw_check() {
+  [ -s "$AWF" ] || return 0
+  for aw_p in $(cat "$AWF"); do
+    am_pkg_ok "$aw_p" || continue
+    if ! am_installed "$aw_p"; then WARN=$((WARN+1)); add "[CHÚ Ý] App đang theo dõi đã bị gỡ: $aw_p (bỏ: rguard app watch del $aw_p)" "[WARN] A watched app was uninstalled: $aw_p (remove: rguard app watch del $aw_p)"; continue; fi
+    aw_f="$AWD/$aw_p"
+    [ -f "$aw_f" ] || { add "[THÔNG TIN] Chưa có mốc theo dõi cho $aw_p - mở bảo trì rồi: rguard app watch accept $aw_p" "[INFO] No watch baseline for $aw_p - open maintenance then: rguard app watch accept $aw_p"; continue; }
+    aw_c=$(aw_snap "$aw_p")
+    aw_n=$(printf '%s\n' "$aw_c" | grep . | grep -vxF -f "$aw_f")
+    aw_g=$(printf '%s\n' "$aw_c" > "$RG_DATA/.aw_cur"; grep '^perm ' "$aw_f" | grep -vxF -f "$RG_DATA/.aw_cur" | sed 's/^perm /perm -/'; rm -f "${RG_DATA:?}/.aw_cur")
+    if [ -z "$aw_n$aw_g" ]; then add "[OK] App theo dõi $aw_p: không đổi" "[OK] Watched app $aw_p: unchanged"; continue; fi
+    if printf '%s\n' "$aw_n" | grep -qE '^(sig |root 1)'; then HIGH=$((HIGH+1)); aw_l="$(M "NGUY HIỂM" "DANGER")"; else WARN=$((WARN+1)); aw_l="$(M "CHÚ Ý" "WARN")"; fi
+    aw_all=$(printf '%s\n%s\n' "$aw_n" "$aw_g" | grep . | cut -c1-120 | head -n 8)
+    aw_t=$(printf '%s\n' "$aw_all" | sed -e 's/^ver /phiên bản: /' -e 's/^sig /chữ ký: /' -e 's/^perm -/bỏ quyền: /' -e 's/^perm /quyền mới: /' -e 's/^root 1/được cấp ROOT/' -e 's/^root 0/bị thu hồi root/')
+    aw_e=$(printf '%s\n' "$aw_all" | sed -e 's/^ver /version: /' -e 's/^sig /signature: /' -e 's/^perm -/permission removed: /' -e 's/^perm /new permission: /' -e 's/^root 1/granted ROOT/' -e 's/^root 0/root revoked/')
+    add "[$aw_l] App theo dõi $aw_p - MỚI so với mốc:
+$(echo "$aw_t" | sed 's/^/  + /')
+  Không phải bạn làm: Quản lý ứng dụng > $aw_p > Cách ly. Đúng là bạn: rguard app watch accept $aw_p" "[$aw_l] Watched app $aw_p - NEW vs baseline:
+$(echo "$aw_e" | sed 's/^/  + /')
+  Not you: App manager > $aw_p > Quarantine. It was you: rguard app watch accept $aw_p"
+  done
+}
 cmd_app() {
   d_=/data/user/0/$APP_PKG
   case "$1" in
     sync) app_sync; say "Đã gửi trạng thái cho app." "Sent status to the app.";;
+    stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|perms|grant|revoke|appop|list|watch) cmd_appmgr "$@";;
     unlink)
       [ -f "$SGF" ] || { say "Chưa bật cổng root." "Root gate is not enabled."; return 0; }
       ou_=$(sed -n 's/^app=//p' "$SGF"); [ -n "$ou_" ] || { say "App chưa được link." "The app is not linked."; return 0; }
@@ -2226,6 +2361,11 @@ Cài module
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
+  rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
+  rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
+  rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
+  rguard app list [root]    Danh sách app (uid, root, theo dõi, cách ly)
+  rguard app watch [add|del|accept <gói>]  Theo dõi app: check báo khi đổi phiên bản/chữ ký/quyền/root (cần maint)
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard test chucnang [-v] Kiểm từng chức năng cơ bản chạy được (chỉ đọc; -v in chi tiết)
@@ -2336,6 +2476,11 @@ Installing modules
   rguard suwatch on|off     Alert IMMEDIATELY when an app is newly granted root (event-driven; default ON)
   rguard log [lines]        Show the Root Guard log; rguard log verify: check the log was not edited/deleted
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
+  rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
+  rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
+  rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
+  rguard app list [root]    List apps (uid, root, watched, quarantined)
+  rguard app watch [add|del|accept <package>]  Watch apps: check reports version/signature/permission/root changes (needs maint)
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard test canhbao       Early-warning drill (read-only, enables nothing)
   rguard test basic [-v]    Check every basic function runs (read-only; -v shows details)
@@ -2402,7 +2547,7 @@ case "$1" in
   watch) shift; cmd_watch "$@";;
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
-  app) shift; cmd_app "$1";;
+  app) shift; cmd_app "$@";;
   term) shift; cmd_term "$1";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;

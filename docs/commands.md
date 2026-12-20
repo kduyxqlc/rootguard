@@ -65,6 +65,20 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   `rguard sugate totp-app`: chỉ cho app Root Guard (giao khoá TOTP qua đường ống, cần `maint`, không in ra màn hình).
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
+## Quản lý app *(v2.26; trong app: Trang chủ › Quản lý ứng dụng)*
+
+* `rguard app stop|disable|enable|uninstall|clear <gói>`: buộc dừng, tắt/bật, gỡ, xoá dữ liệu.
+  App hệ thống: `rguard app uninstall-user <gói>` (gỡ cho người dùng 0), hoàn tác `rguard app restore <gói>`.
+  Không bao giờ động tới chính Root Guard; APatch không gỡ/tắt/xoá/cách ly được; gói lõi (SystemUI, Cài đặt,
+  trình khởi chạy…) phải thêm `-f`.
+* `rguard app quarantine|unquarantine <gói>`: cách ly = buộc dừng + tạm treo + thu hồi quyền khi chạy (+ chặn mạng
+  nếu có `rguard fw`); bỏ cách ly trả lại đúng như cũ (bản ghi trong `root_guard/quarantine/`).
+* `rguard app perms <gói>`, `rguard app grant|revoke <gói> <quyền>`, `rguard app appop <gói> <OP> allow|ignore`.
+* `rguard app list [root]`: gói, uid, root, theo dõi, cách ly.
+* `rguard app watch [add|del|accept <gói>]` (cần `maint`): `rguard check` so phiên bản, chữ ký, quyền, root với mốc
+  (`baseline/appw/`) và báo qua thông báo; không chạy nền.
+* Mọi thao tác ghi `guard.log`. Dòng cuối cho app đọc: `OK` / `CAM` / `KHOA` / `LOI …`.
+
 ## Diễn tập (vô hại)
 
 * `rguard test kpm`: các lớp chặn của KPM *(phép thử 9, khoá mốc: v2.11)*.
