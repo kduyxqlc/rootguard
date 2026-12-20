@@ -33,7 +33,10 @@ if [ -n "${ABUSECH_AUTH_KEY:-}" ]; then
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.zip" \
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv" \
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/recent.csv"; do
-    rm -f "$W/dl"; curl -fsSL --max-time 900 -o "$W/dl" "$u" 2>/dev/null || continue
+    rm -f "$W/dl"
+    c=$(curl -sSL --max-time 1500 --retry 2 -o "$W/dl" -w '%{http_code} %{size_download}' "$u" 2>/dev/null || echo "000 0")
+    echo "mã băm: $(basename "$u") -> HTTP ${c%% *}, ${c##* } byte"   # chỉ in tên tệp, không in khoá
+    [ "${c%% *}" = 200 ] && [ -s "$W/dl" ] || continue
     if [ "$(head -c 2 "$W/dl")" = PK ]; then ( cd "$W" && unzip -q -o dl ) && got=1; else mv "$W/dl" "$W/mb.csv"; got=1; fi
     [ -n "$got" ] && { echo "mã băm: tải được ($(basename "$u"))"; break; }
   done
