@@ -193,11 +193,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(Ui.px(this, 4), Ui.px(this, 2), Ui.px(this, 4), Ui.px(this, 2));
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files};
+        // kiểu APatch (0.10): Cài đặt ở thanh dưới; Nhật ký mở từ thẻ trên Trang chủ hoặc Cài đặt
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings};
         navItems = new LinearLayout[names.length];
-        // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Tệp, Module, Nhật ký
-        for (int i : new int[]{0, 1, PAGE_FILES, 2, 3}) {
+        // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Kiểm tra, Tệp, Cài đặt
+        for (int i : new int[]{0, 1, 2, PAGE_FILES, PAGE_SETTINGS}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -306,8 +307,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         current = idx;
         for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
         for (int i = 0; i < navItems.length; i++) {
-            // trang Cài đặt mở từ Trang chủ: thanh dưới vẫn sáng mục Trang chủ
-            boolean on = i == idx || (idx == PAGE_SETTINGS && i == 0);
+            if (navItems[i] == null) continue;
+            // trang Nhật ký (mở từ Trang chủ/Cài đặt): thanh dưới sáng mục Cài đặt
+            boolean on = i == idx || (idx == 3 && i == PAGE_SETTINGS);
             int c = on ? Ui.RED : Ui.DIM;
             ImageView ic = (ImageView) navItems[i].getChildAt(0);
             ic.setImageTintList(ColorStateList.valueOf(c));
@@ -387,14 +389,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         lang.setOnClickListener(v -> langDialog());
         head.addView(lang, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44)));
         ImageView gear = new ImageView(this);
-        gear.setImageResource(R.drawable.ic_settings);
-        gear.setImageTintList(ColorStateList.valueOf(Ui.TEXT));
+        gear.setImageResource(R.drawable.ic_update);
+        gear.setImageTintList(ColorStateList.valueOf(updAvail ? Ui.RED : Ui.TEXT));
         int gp = Ui.px(this, 11);
         gear.setPadding(gp, gp, gp, gp);
-        gear.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, Ui.LINE, Ui.R_CHIP)));
-        gear.setContentDescription(S(R.string.set_title));
+        gear.setBackground(Ui.pressable(this, Ui.outlined(this, updAvail ? Ui.alpha(Ui.RED, 0x2E) : Ui.CARD2, updAvail ? Ui.RED : Ui.LINE, Ui.R_CHIP)));
+        gear.setContentDescription(S(updAvail ? R.string.btn_update_install : R.string.btn_update_check));
         gear.setClickable(true);
-        gear.setOnClickListener(v -> show(PAGE_SETTINGS));
+        gear.setOnClickListener(v -> { if (updAvail) installUpdate(); else checkUpdate(); });
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.px(this, 44), Ui.px(this, 44));
         gl.setMargins(Ui.px(this, 8), 0, 0, 0);
         head.addView(gear, gl);
@@ -515,6 +517,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         gc.addView(gb);
         addBioToggle(gc, state, mode);
         homeCol.addView(gc, Ui.cardLp(this));
+        addLogCard();
         if (totpUi == null) totpUi = new TotpUi(this, this::refreshAll);
         totpUi.setupGate = () -> runInTerm("rguard sugate setup");
         totpUi.addCard(homeCol, g, state, mode);
@@ -1300,6 +1303,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         final String state = gateState(g), mode = g.getOrDefault("mode", "pin");
         final boolean mod = g.get("rg") != null;
 
+        // lối vào nhật ký đầy đủ (Nhật ký không còn ở thanh dưới)
+        Button logs = Ui.secondary(this, S(R.string.nav_log));
+        logs.setOnClickListener(v -> show(3));
+        settingsCol.addView(logs, fullLp(12));
+
         // --- Bảo vệ ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_protect)));
         LinearLayout pc = Ui.card(this);
@@ -2029,6 +2037,34 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         col.addView(row);
         return col;
+    }
+
+    // Trang chủ: 3 dòng nhật ký mới nhất + "Xem tất cả" (trang Nhật ký đầy đủ)
+    private void addLogCard() {
+        String t = RgFiles.read(this, "log.txt");
+        LinearLayout c = Ui.card(this);
+        LinearLayout hr = new LinearLayout(this);
+        hr.setGravity(Gravity.CENTER_VERTICAL);
+        hr.addView(Ui.title(this, S(R.string.nav_log), 16), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button all = Ui.chip(this, S(R.string.log_all));
+        all.setOnClickListener(v -> show(3));
+        hr.addView(all, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 48)));
+        c.addView(hr);
+        String last = S(R.string.log_empty);
+        if (t != null && !t.trim().isEmpty()) {
+            String[] ls = t.trim().split("\n");
+            StringBuilder sb = new StringBuilder();
+            for (int i = Math.max(0, ls.length - 3); i < ls.length; i++) sb.append(sb.length() > 0 ? "\n" : "").append(ls[i]);
+            last = sb.toString();
+        }
+        TextView tv = Ui.text(this, 12, Ui.DIM);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setMaxLines(6);
+        tv.setText(last);
+        tv.setPadding(0, Ui.px(this, 6), 0, 0);
+        c.addView(tv);
+        c.setOnClickListener(v -> show(3));
+        homeCol.addView(c, Ui.cardLp(this));
     }
 
     private void fillLog() {
