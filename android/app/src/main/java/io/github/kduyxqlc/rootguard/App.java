@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Ghi lại cho báo lỗi: thời gian app khởi động (files/startup.txt) và lần văng gần nhất (files/crash.txt).
- * Chỉ ghi trong thư mục riêng của app; không gửi đi đâu (app không có quyền Internet).
+ * Chỉ ghi trong thư mục riêng của app; không gửi đi đâu (chỉ trình duyệt ở tiến trình :web dùng mạng).
  */
 public class App extends Application {
     static long appCreateAt;   // uptime ms lúc Application.onCreate
@@ -28,6 +28,8 @@ public class App extends Application {
         super.onCreate();
         appCreateAt = SystemClock.uptimeMillis();
         installCrashHandler(this);
+        // tiến trình chính giữ PIN/khoá TOTP: cấm WebView ở đây (trình duyệt chỉ chạy ở tiến trình :web)
+        if (!WebBridge.inWebProcess(this)) WebBridge.lockWebViewOut();
     }
 
     static void installCrashHandler(Context ctx) {

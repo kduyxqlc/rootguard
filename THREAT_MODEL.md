@@ -161,6 +161,31 @@ Lộ trình xử lý: xem các Issue có nhãn `security`.
 lớp bảo vệ bộ nhớ như Zygisk), bàn phím mới (có thể ghi lại mọi phím gõ), app quản trị thiết bị mới, VPN luôn bật hay
 DNS riêng bị đổi; bộ quét đánh dấu module thay app/tệp hệ thống hoặc `hosts`. Vẫn chỉ phát hiện, không chặn.*
 
+## App có quyền Internet (từ app 0.9) và tường lửa
+
+App Root Guard có thêm quyền Internet cho **trình duyệt trong app**. Rủi ro mới: trang web độc khai thác lỗi WebView để
+chạy mã trong app (cùng uid với nơi giữ PIN/khoá TOTP), lừa người dùng dán lệnh, hoặc mở app khác qua liên kết.
+Giảm thiểu:
+* WebView chỉ chạy ở **tiến trình riêng `:web`**; tiến trình chính gọi `WebView.disableWebView()` (Android 9+) và kiểm thử
+  bảo đảm không lớp nào khác dùng `android.webkit`. Trình hiển thị trang của WebView còn nằm trong tiến trình cô lập của
+  Chromium. Hạn chế: hai tiến trình **cùng uid**, nên mã chạy được ở tiến trình `:web` (lỗi kép renderer + trình duyệt)
+  vẫn đọc được tệp riêng của app; khoá TOTP trong app được mã hoá bằng Android Keystore nên không lấy ra được dạng thô (nhưng dùng được trong 5 giây
+  sau mỗi lần xác thực vân tay, xem `TotpVault`),
+  và bộ nhớ app được RootGuardK bảo vệ khỏi tiến trình khác, không khỏi chính nó.
+* Không cầu nối JavaScript ↔ app, không `file:`/`content:`, chỉ https (`network_security_config` cấm http, không tin CA
+  người dùng), không trộn nội dung, Safe Browsing, chứng chỉ lỗi = dừng, không cấp camera/micro/vị trí, không tự điền,
+  `FLAG_SECURE`.
+* Liên kết mở app khác phải hỏi; chỉ giữ hành động VIEW + dữ liệu + gói (bỏ component, extra, cờ); không bao giờ trỏ về
+  chính Root Guard (MainActivity nhận intent từ ngoài).
+* Trình duyệt gửi việc cho app chính (quét, cài module, dán lệnh) bằng intent kèm **mã bí mật** trong thư mục riêng; app
+  khác gửi intent giả bị bỏ qua. Lệnh dán được làm sạch (bỏ ký tự điều khiển, ký tự ẩn/đảo chiều chữ, gộp một dòng) và
+  **không tự chạy**; người dùng vẫn có thể tự chạy lệnh độc, nhất là khi terminal có root.
+* Tệp tải về chỉ qua https vào `Download/RootGuard/`, tên tệp được làm sạch; nhắc **Quét** trước khi cài.
+
+**Tường lửa theo app** (`rguard fw`, iptables owner match) chặn app gửi dữ liệu ra mạng. Không chống được: root khác gỡ
+luật (bị `rguard check` báo nhưng không chặn), app nhờ tiến trình hệ thống tải hộ, rò rỉ qua DNS của `netd`. Chặn nhầm
+app hệ thống có thể làm mất mạng nên uid < 10000 bị từ chối.
+
 ## Mối đe doạ từ script (`.sh`)
 
 Script là cách phổ biến nhất để mã độc vào máy đã root: một dòng lệnh "tối ưu pin", "mở khoá FPS", "fix lỗi" được chia

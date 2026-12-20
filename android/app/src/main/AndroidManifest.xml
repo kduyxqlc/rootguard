@@ -8,13 +8,24 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
-    <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
+    <!-- Internet (từ 0.9): CHỈ cho trình duyệt trong app (tiến trình riêng :web) và trình tải xuống của hệ thống.
+         Tiến trình chính (PIN, khoá TOTP) tắt WebView hẳn và không mở kết nối mạng. Chỉ https (network_security_config). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- tường lửa: hiện tên + biểu tượng của app có biểu tượng ngoài màn hình chính (Android 11+ ẩn app khác) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application
         android:name=".App"
         android:label="Root Guard"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity"
             android:exported="true"
@@ -46,6 +57,19 @@
                 <data android:mimeType="text/x-sh" />
                 <data android:mimeType="application/x-tar" />
                 <data android:mimeType="application/gzip" />
+            </intent-filter>
+        </activity>
+        <!-- Trình duyệt: tiến trình riêng, không export (chỉ app này mở, bằng intent nội bộ ...WEB + url) -->
+        <activity android:name=".WebActivity"
+            android:process=":web"
+            android:exported="false"
+            android:taskAffinity="io.github.kduyxqlc.rootguard.web"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="io.github.kduyxqlc.rootguard.WEB" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
