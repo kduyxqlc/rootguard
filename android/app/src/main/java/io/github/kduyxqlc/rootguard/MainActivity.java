@@ -75,8 +75,10 @@ public class MainActivity extends Activity implements TermClient.Host {
     private TextView termBarText;
     private Button termBarBtn;
     // kiểm tra cập nhật: dò dòng UPDATE_AVAILABLE trong terminal sau "rguard update"
-    private boolean updWatch, updAvail;
+    private boolean updWatch, updAvail, updAsked;
     private long updWatchUntil;
+    // tự kiểm phía app (AppCheck): đang chạy, đã chạy cho lần selftest nào
+    private boolean appChecking;
     private final Runnable updScan = this::scanUpdate;
     // đổi ngôn ngữ (recreate): giữ phiên terminal đang chạy cho activity mới
     private boolean keepSession;
@@ -452,9 +454,10 @@ public class MainActivity extends Activity implements TermClient.Host {
             gb.addView(off);
         }
         gc.addView(gb);
-        if (!"off".equals(state) && !"totp".equals(mode)) addBioToggle(gc);
+        addBioToggle(gc, state, mode);
         homeCol.addView(gc, Ui.cardLp(this));
         if (totpUi == null) totpUi = new TotpUi(this, this::refreshAll);
+        totpUi.setupGate = () -> runInTerm("rguard sugate setup");
         totpUi.addCard(homeCol, g, state, mode);
         addKpmCard(g, "open".equals(state));
 
@@ -674,7 +677,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S(R.string.diag_title), 16));
         TextView t = Ui.text(this, 13, Ui.DIM);
-        Report.Parsed p = Report.parse(RgFiles.read(this, "selftest.txt"));
+        String st0 = RgFiles.read(this, "selftest.txt");
+        maybeAutoAppCheck(st0);
+        Report.Parsed p = Report.parse(fullLog(st0));
         t.setText(p.sums.isEmpty()
                 ? S(R.string.diag_hint)
                 : S(R.string.diag_last, p.when != null ? " " + p.when : "", p.ok(), p.bad())
@@ -697,6 +702,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         l2.setMargins(Ui.px(this, 8), 0, 0, 0);
         r1.addView(copy, l2);
         c.addView(r1);
+        // tự kiểm phía app (Keystore, vân tay, quyền, thông báo, công cụ…): chạy ngay trong app, không cần terminal
+        Button ac = Ui.secondary(this, S(appChecking ? R.string.btn_app_checking : R.string.btn_app_check));
+        ac.setEnabled(!appChecking);
+        ac.setOnClickListener(v -> runAppCheck(null));
+        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
+        la.setMargins(0, Ui.px(this, 8), 0, 0);
+        c.addView(ac, la);
         Button gh = Ui.secondary(this, S(R.string.btn_github));
         gh.setOnClickListener(v -> issueDialog());
         LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
@@ -720,6 +732,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private void checkUpdate() {
         updAvail = false;
+        updAsked = true;
         updWatch = true;
         updWatchUntil = System.currentTimeMillis() + 180000;
         runInTerm("rguard update");
@@ -745,26 +758,27 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     // ---------- mở cổng bằng vân tay (tuỳ chọn, mặc định tắt) ----------
-    private void addBioToggle(LinearLayout card) {
-        if (!Bio.available(this)) return;
-        android.widget.Switch sw = new android.widget.Switch(this);
-        sw.setText(S(R.string.bio_toggle));
-        sw.setTextColor(Ui.TEXT);
-        sw.setTextSize(14);
-        sw.setMinHeight(Ui.px(this, 48));
-        sw.setChecked(Bio.wanted(this));
-        int[][] st = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(st, new int[]{Ui.RED, Ui.DIM}));
-        sw.setTrackTintList(new ColorStateList(st, new int[]{0x80E53935, 0x40FFFFFF}));
-        sw.setOnCheckedChangeListener((v, on) -> {
+    /** Luôn hiện công tắc; thiếu điều kiện thì mờ + một dòng nói rõ thiếu gì, chạm để tới đúng chỗ sửa. */
+    private void addBioToggle(LinearLayout card, String state, String mode) {
+        final int bs = Bio.status(this);
+        String miss = null;
+        Runnable fix = null;
+        if (bs == Bio.OLD_ANDROID || bs == Bio.NO_HARDWARE) miss = Bio.missing(this, bs);
+        else if ("off".equals(state)) { miss = S(R.string.need_gate); fix = () -> runInTerm("rguard sugate setup"); }
+        else if ("totp".equals(mode)) miss = S(R.string.bio_need_pinmode);
+        else if (bs != Bio.OK) {
+            miss = Bio.missing(this, bs);
+            if (Bio.fixIntent(bs) != null) fix = () -> Bio.openFix(this, bs);
+        }
+        LinearLayout box = Ui.toggle(this, S(R.string.bio_toggle), Bio.wanted(this), miss, fix, (v, on) -> {
             Bio.setWanted(this, on);
             if (on) android.widget.Toast.makeText(this, S(R.string.bio_state_wait), android.widget.Toast.LENGTH_LONG).show();
             fillHome();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, Ui.px(this, 10), 0, 0);
-        card.addView(sw, lp);
-        if (Bio.wanted(this)) {
+        card.addView(box, lp);
+        if (miss == null && Bio.wanted(this)) {
             TextView t = Ui.text(this, 13, Ui.DIM);
             t.setText(S(Bio.enrolled(this) ? R.string.bio_state_saved : R.string.bio_state_wait));
             card.addView(t);
@@ -827,22 +841,63 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     /** phần thêm của app vào log (chỉ ở máy, khi sao chép) */
-    private String appSection() {
-        String st = App.lastStartup(this), cr = App.crash(this);
-        return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
-                + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n";
+    /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
+    private String fullLog(String selftest) {
+        String a = AppCheck.last(this);
+        if (selftest == null || selftest.isEmpty()) return a;
+        return a == null ? selftest : selftest + a;
+    }
+
+    private AppCheck.State appState() {
+        AppCheck.State st = new AppCheck.State();
+        st.secure = (getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0;
+        st.updAvail = updAvail;
+        st.updChecked = updAsked && !updWatch;
+        st.storage = files != null && files.hasAccess();
+        return st;
+    }
+
+    /** chạy tự kiểm app ở luồng nền rồi vẽ lại Trang chủ; then (có thể null) chạy sau đó trên luồng chính */
+    private void runAppCheck(Runnable then) {
+        if (appChecking) { if (then != null) then.run(); return; }
+        appChecking = true;
+        final AppCheck.State st = appState();
+        fillHome();
+        bg.execute(() -> {
+            try { AppCheck.run(this, st); } catch (Exception ignored) { }
+            ui.post(() -> {
+                appChecking = false;
+                if (destroyed) return;
+                fillHome();
+                if (then != null) then.run();
+            });
+        });
+    }
+
+    /** Test toàn bộ vừa xong (selftest.txt mới): tự chạy phần kiểm của app một lần cho log đó */
+    private void maybeAutoAppCheck(String selftest) {
+        if (selftest == null || selftest.isEmpty() || appChecking) return;
+        String stamp = Report.parse(selftest).when;
+        if (stamp == null) return;
+        android.content.SharedPreferences sp = getSharedPreferences("rg", MODE_PRIVATE);
+        if (stamp.equals(sp.getString("appcheck_for", null)) && AppCheck.last(this) != null) return;
+        sp.edit().putString("appcheck_for", stamp).apply();
+        ui.post(() -> runAppCheck(null));
     }
 
     private void copyLog() {
-        String t = RgFiles.read(this, "selftest.txt");
-        if (t == null || t.isEmpty()) {
-            android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
-            return;
-        }
-        t = t + appSection();
-        android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
-        android.widget.Toast.makeText(this, S(R.string.toast_copied, t.length()), android.widget.Toast.LENGTH_LONG).show();
+        String t0 = RgFiles.read(this, "selftest.txt");
+        // chạy lại phần kiểm app cho số liệu mới nhất, rồi sao chép
+        runAppCheck(() -> {
+            String t = fullLog(t0);
+            if (t == null || t.isEmpty()) {
+                android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
+            android.widget.Toast.makeText(this, S(R.string.toast_copied, t.length()), android.widget.Toast.LENGTH_LONG).show();
+        });
     }
 
     Report.Info reportInfo() {
@@ -868,7 +923,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** Xem trước đúng nội dung sẽ đăng CÔNG KHAI, rồi mới mở trình duyệt. */
     AlertDialog issueDialog() {
         Report.Info info = reportInfo();
-        Report.Parsed p = Report.parse(RgFiles.read(this, "selftest.txt"));
+        Report.Parsed p = Report.parse(fullLog(RgFiles.read(this, "selftest.txt")));
         final String title = Report.title(info, p), body = Report.fitBody(info, p);
         LinearLayout col = Ui.col(this);
         int pad = Ui.px(this, 20);
@@ -1178,7 +1233,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         // Shell thường (không root, dùng thư mục app được): tệp rc do app viết lại mỗi phiên, nạp ~/.bashrc của người
         // dùng rồi thêm hàm rguard báo cần mở cổng (rguard thật nằm trong /data/adb, app không chạy được khi không root).
         File rgrc = new File(getFilesDir(), ".rg_norootrc");
-        Tools.writeNoRootRc(rgrc, S(R.string.term_rguard_hint));
+        Tools.writeNoRootRc(rgrc, S(R.string.term_rguard_hint),
+                Tools.motd("en".equals(Lang.current(this)), BuildConfigInfo.version(this), RgFiles.kv(this, "gate.txt").get("rg")));
         String shell = bash != null ? sq(bash) + " --rcfile " + sq(rgrc.getAbsolutePath()) + " -i"
                 : "/system/bin/sh -i";
         // Shell root: KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc… app ghi được, mã độc cùng uid
@@ -1190,12 +1246,13 @@ public class MainActivity extends Activity implements TermClient.Host {
                 ? sq("exec " + clean + " /system/bin/sh /data/adb/modules/root_guard/bin/rg term "
                         + sq(getApplicationInfo().nativeLibraryDir))
                 : sq("exec " + clean + " HOME=/ /system/bin/sh -i"));
-        // Dòng trống đầu phiên đẩy dấu nhắc xuống sát hàng phím. Có root (cổng mở) thì vào shell root.
+        // Nội dung bắt đầu ở ĐẦU màn hình như Termux (hàng phím vẫn ở dưới). Có root (cổng mở) thì vào shell root.
+        // Lời chào (đã nói rõ "không root") thay hai dòng báo; ẩn lời chào thì vẫn in hai dòng đó.
         String script =
-                "i=0; while [ $i -lt 120 ]; do echo; i=$((i+1)); done\n" +
                 "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
+                "if [ -n \"$RG_NOMOTD\" ] || [ -e \"$HOME/.hushlogin\" ] || [ ! -f \"$HOME/.rg_motd\" ]; then\n" +
                 "echo " + sq(S(R.string.term_noroot1)) + "\n" +
-                "echo " + sq(S(R.string.term_noroot2)) + "\n" +
+                "echo " + sq(S(R.string.term_noroot2)) + "\nfi\n" +
                 "export ENV=" + sq(rgrc.getAbsolutePath()) + "\n" +   // mksh đọc ENV; bash dùng --rcfile
                 "exec " + shell;
         String[] env = envl.toArray(new String[0]);

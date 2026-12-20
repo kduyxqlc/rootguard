@@ -90,6 +90,48 @@ final class Ui {
         return b;
     }
 
+    /**
+     * Công tắc tuỳ chọn. missing == null: dùng được. missing != null: công tắc mờ (không bật được) + một dòng nói rõ
+     * thiếu gì; chạm cả khối -> fix (mở đúng chỗ sửa), fix == null thì chỉ là chữ giải thích.
+     */
+    static LinearLayout toggle(Context c, String label, boolean checked, String missing, Runnable fix,
+                               android.widget.CompoundButton.OnCheckedChangeListener l) {
+        LinearLayout box = col(c);
+        android.widget.Switch sw = new android.widget.Switch(c);
+        sw.setText(label);
+        sw.setTextSize(14);
+        sw.setMinHeight(px(c, 48));
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{RED, DIM}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{0x80E53935, 0x40FFFFFF}));
+        box.addView(sw, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        if (missing == null) {
+            sw.setTextColor(TEXT);
+            sw.setChecked(checked);
+            sw.setOnCheckedChangeListener(l);
+            return box;
+        }
+        // mờ: không cho bật, chạm chuyển cho khối cha (disabled + không clickable thì sự kiện chạm đi lên cha)
+        sw.setChecked(false);
+        sw.setEnabled(false);
+        sw.setClickable(false);
+        sw.setFocusable(false);
+        sw.setTextColor(DIM);
+        sw.setAlpha(0.6f);
+        TextView h = text(c, 13, fix != null ? WARN : DIM);
+        h.setText(fix != null ? missing + " ›" : missing);
+        h.setPadding(0, 0, 0, px(c, 6));
+        box.addView(h);
+        box.setContentDescription(label + ". " + missing);
+        if (fix != null) {
+            box.setClickable(true);
+            box.setFocusable(true);
+            box.setMinimumHeight(px(c, 48));
+            box.setOnClickListener(v -> fix.run());
+        }
+        return box;
+    }
+
     private static Button base(Context c, String s) {
         Button b = new Button(c);
         b.setText(s);

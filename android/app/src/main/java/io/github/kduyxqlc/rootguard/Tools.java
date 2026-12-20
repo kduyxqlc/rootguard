@@ -211,12 +211,52 @@ final class Tools {
      * rc của shell THƯỜNG (không root): nạp ~/.bashrc rồi thêm hàm rguard báo cần mở cổng. Viết lại mỗi phiên
      * (đổi ngôn ngữ thì theo). Shell root không dùng tệp này (xem newSession: rguard term dựng môi trường riêng).
      */
-    static void writeNoRootRc(File f, String hint) {
+    static void writeNoRootRc(File f, String hint) { writeNoRootRc(f, hint, null); }
+
+    /** motd != null: ghi ~/.rg_motd và in một lần mỗi phiên (RG_NOMOTD=1 hoặc ~/.hushlogin để ẩn) */
+    static void writeNoRootRc(File f, String hint, String motd) {
         String q = "'" + hint.replace("'", "'\\''") + "'";
+        String m = "";
+        if (motd != null) {
+            write(new File(f.getParentFile(), ".rg_motd"), motd);
+            m = "[ -z \"$RG_NOMOTD\" ] && [ -z \"$RG_MOTD_SHOWN\" ] && [ ! -e \"$HOME/.hushlogin\" ] && cat \"$HOME/.rg_motd\" 2>/dev/null\n"
+                    + "export RG_MOTD_SHOWN=1\n";
+        }
         write(f, "# Root Guard: tạo tự động mỗi phiên (shell không root). Sửa ~/.bashrc thay vì tệp này.\n"
                 + "[ -n \"$BASH_VERSION\" ] && [ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
                 + "rguard() { echo " + q + " >&2; return 1; }\n"
-                + HELPERS);
+                + HELPERS + m);
+    }
+
+    /**
+     * Lời chào (MOTD) của shell THƯỜNG, giống kiểu Termux nhưng của Root Guard: tên + phiên bản, trạng thái shell,
+     * lệnh nhanh, tài liệu, báo lỗi. Bản của shell root: term_motd trong modules/root_guard/bin/rg.
+     */
+    static String motd(boolean en, String app, String module) {
+        String e = "\033", b = e + "[1m", r = e + "[1;31m", y = e + "[1;33m", d = e + "[2m", c = e + "[36m", z = e + "[0m";
+        StringBuilder s = new StringBuilder();
+        s.append(r).append("▌Root Guard").append(z).append(" app ").append(app)
+                .append(module != null ? " · module " + module : "").append('\n');
+        s.append(y).append(en ? "$ Normal shell" : "$ Shell thường").append(z)
+                .append(en ? " - no root" : " - không root").append("\n\n");
+        s.append(b).append(en ? "Quick commands" : "Lệnh nhanh").append(z).append(d)
+                .append(en ? " (rguard needs the gate open):" : " (rguard cần mở cổng ở Trang chủ):").append(z).append('\n');
+        String[][] k = {
+                {"rguard check", "quét nhanh", "quick scan"},
+                {"rguard test chucnang -v", "tự kiểm", "self-test"},
+                {"rguard update", "cập nhật", "update"},
+                {"rguard pkg list|install", "gói thêm", "extra packages"},
+                {"x pack sha scan fm", "tiện ích tệp", "file helpers"},
+                {"rguard help", "mọi lệnh", "all commands"}};
+        for (String[] l : k) {
+            s.append("  ").append(c).append(l[0]).append(z);
+            for (int i = l[0].length(); i < 25; i++) s.append(' ');
+            s.append(en ? l[2] : l[1]).append('\n');
+        }
+        s.append('\n').append(en ? "Docs" : "Tài liệu").append(": https://github.com/kduyxqlc/rootguard\n");
+        s.append(en ? "Issues" : "Báo lỗi").append(": github.com/kduyxqlc/rootguard/issues\n");
+        s.append(d).append(en ? "Hide this" : "Ẩn lời chào").append(": touch ~/.hushlogin").append(z).append("\n\n");
+        return s.toString();
     }
 
     /**

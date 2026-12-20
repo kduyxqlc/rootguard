@@ -23,10 +23,12 @@ trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
   danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
-* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Dấu nhắc nằm sát hàng phím. Hàng lệnh
+* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
   nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
   cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
   lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
+  Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
+  root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
 * **Tệp**: trình quản lý tệp (xem mục dưới).
 * **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
 * **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
@@ -41,6 +43,8 @@ Từ app 0.7 **mọi màn hình của app chặn chụp/quay màn hình** (cả 
 **Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong thẻ cổng root, lần tới mở bằng PIN app hỏi
 vân tay để lưu PIN. PIN được mã hoá bằng khoá trong AndroidKeyStore, khoá chỉ mở được bằng vân tay cho từng lần và tự
 huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Tắt công tắc là xoá PIN đã lưu.
+Thiếu điều kiện (chưa bật cổng, máy chưa có vân tay, cổng chỉ dùng mã, Android < 9, chưa có khoá mã 6 số) thì công tắc
+mờ, dòng vàng dưới nói rõ thiếu gì; chạm dòng đó để tới đúng chỗ sửa (cài đặt vân tay, `rguard sugate setup`, Quản lý khoá).
 
 **Mã 6 số tự động** (chế độ có mã): app tự tạo mã sau khi chạm vân tay, có sao lưu tệp `.rgbak` mã hoá bằng mật
 khẩu - xem [Cổng root](root-gate.md#mã-6-số-do-app-root-guard-tạo-không-cần-app-xác-thực).
@@ -81,7 +85,10 @@ Thẻ cuối **Trang chủ**, có trong mọi bản:
   ổn định; cần cổng root đang mở, vài phút). Log ở `/sdcard/Download/RootGuard_test_<giờ>.txt`, đã lọc dòng PIN/mã/khoá.
 * **Kiểm tra cập nhật**: chạy `rguard update` trong terminal; có bản mới thì hiện nút **Cài cập nhật**
   (`rguard update install`).
-* **Sao chép log**: chép log (kèm thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
+* **Kiểm app**: tự kiểm phía app (Keystore, vân tay, PIN vân tay/khoá mã 6 số có lưu không - không bao giờ nội dung,
+  quyền bộ nhớ, tab Tệp ở chế độ root, chặn chụp màn, thông báo, phiên bản app/module/KPM, bộ công cụ terminal, cập
+  nhật). Tự chạy khi Test toàn bộ xong; dòng trượt hiện ngay trên thẻ. Thành phần `### app` trong log và báo lỗi.
+* **Sao chép log**: chép log (kèm phần `### app`, thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
 * **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
   (cần tài khoản GitHub; app không có quyền Internet nên không tự gửi). Nội dung chỉ gồm tên máy, phiên bản Android/
   module/KPM/app, số đạt/trượt từng bài, vài số đo hiệu năng và lỗi văng của app đã lọc. Không có tên app khác, đường

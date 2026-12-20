@@ -38,6 +38,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   * Đang có cảnh báo thay đổi thì hỏi lại, gõ `dong y` mới ghi *(v2.10)*. `rguard baseline -y`: bỏ qua câu hỏi.
   * Cần mở bảo trì (`maint`) trước *(v2.11, KPM 0.12)*.
 * `rguard status`: module bị cách ly và lý do.
+* `rguard term motd on|off|show`: lời chào đầu phiên của shell root trong app (tắt = tệp `$RG_DATA/term/.hush`).
 * `rguard lang [vi|en|auto]` *(v2.22)*: ngôn ngữ của rguard, thông báo và WebUI. `auto` (mặc định): máy đặt tiếng Việt
   thì tiếng Việt, còn lại tiếng Anh. Lựa chọn lưu ở `/data/adb/root_guard/lang` và gửi cho app. `guard.log` luôn tiếng Việt.
 * `rguard kpm log`: RootGuardK đã chặn gì, ai làm. Cảnh báo chặn ghi kể luôn tên tệp *(v2.14.1)*.

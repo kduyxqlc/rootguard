@@ -1390,7 +1390,35 @@ cmd_app() {
 # và tệp dữ liệu giải nén thẳng từ base.apk (cả hai do hệ thống sở hữu), dựng trong $RG_DATA/term (root, 0700).
 # HOME, PATH, rc, lịch sử, cấu hình git/vim/nano/less/curl đều trỏ vào đó: mã chạy dưới uid app không cài sẵn được gì.
 TERM_BB_DENY=" sh ash hush su sudo login init linuxrc reboot halt poweroff mount umount losetup swapon swapoff chroot switch_root pivot_root insmod rmmod modprobe mdev setenforce getenforce vi less busybox nsenter unshare setpriv devmem "
+# Lời chào đầu phiên (MOTD) của shell root: ngắn, song ngữ theo RG_LANG, chút màu ANSI. Bản của shell thường: Tools.motd (app).
+term_motd() {
+  e_=$(printf '\033'); b_="$e_[1m"; r_="$e_[1;31m"; d_="$e_[2m"; c_="$e_[36m"; z_="$e_[0m"
+  v_=$(sed -n 's/^version=//p' "$RG_MOD/module.prop" 2>/dev/null | head -n 1)
+  printf '%s\n' "$r_▌Root Guard$z_ ${v_:-?}" \
+    "$r_# $(M 'Shell ROOT' 'ROOT shell')$z_ $(M '- cẩn thận; exit để thoát' '- be careful; exit to leave')" "" \
+    "$b_$(M 'Lệnh nhanh:' 'Quick commands:')$z_" \
+    "  ${c_}rguard check$z_             $(M 'quét nhanh' 'quick scan')" \
+    "  ${c_}rguard test chucnang -v$z_  $(M 'tự kiểm' 'self-test')" \
+    "  ${c_}rguard update$z_            $(M 'cập nhật' 'update')" \
+    "  ${c_}rguard pkg list|install$z_  $(M 'gói thêm' 'extra packages')" \
+    "  ${c_}x pack sha scan fm$z_       $(M 'tiện ích tệp' 'file helpers')" \
+    "  ${c_}rguard help$z_              $(M 'mọi lệnh' 'all commands')" "" \
+    "$(M 'Tài liệu' 'Docs'): https://github.com/kduyxqlc/rootguard" \
+    "$(M 'Báo lỗi' 'Issues'): github.com/kduyxqlc/rootguard/issues" \
+    "$d_$(M 'Ẩn lời chào' 'Hide this'): rguard term motd off$z_" ""
+}
+
 cmd_term() {
+  # rguard term motd on|off: bật/tắt lời chào của shell root (tệp $RG_DATA/term/.hush)
+  if [ "$1" = motd ]; then
+    case "$2" in
+      off) mkdir -p "$RG_DATA/term" && : > "$RG_DATA/term/.hush" && say "Đã ẩn lời chào (bật lại: rguard term motd on)." "Welcome banner hidden (show again: rguard term motd on).";;
+      on) rm -f "$RG_DATA/term/.hush"; say "Đã bật lời chào ở phiên sau." "Welcome banner shown from the next session.";;
+      show) term_motd;;
+      *) say "Dùng: rguard term motd on|off|show" "Usage: rguard term motd on|off|show"; return 1;;
+    esac
+    return 0
+  fi
   L_="$1"; R_="$RG_DATA/term"
   fb_() { say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
       PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin /system/bin/sh -i; }
@@ -1468,7 +1496,10 @@ fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
     || echo 'fm: không mở được app / could not open the app' >&2; }
 # rg-helpers-end
 RC
-  chmod 600 "$R_/bashrc"
+  # lời chào: một lần mỗi phiên (shell con không in lại); tắt bằng rguard term motd off hoặc RG_NOMOTD=1
+  term_motd > "$R_/motd" 2>/dev/null
+  printf '[ -z "$RG_NOMOTD" ] && [ -z "$RG_MOTD_SHOWN" ] && [ ! -e %s ] && cat %s 2>/dev/null\nexport RG_MOTD_SHOWN=1\n' "'$R_/.hush'" "'$R_/motd'" >> "$R_/bashrc"
+  chmod 600 "$R_/bashrc" "$R_/motd" 2>/dev/null
   rmdir "$R_/.lock" 2>/dev/null
   ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
   # đường thư viện thật có dấu '=' (/data/app/~~xx==/…): KHÔNG đưa nó làm đối số cho env (env hiểu thành biến)
@@ -2227,6 +2258,7 @@ Cài module
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
+  rguard term motd on|off   Lời chào đầu phiên của shell root trong app
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard test chucnang [-v] Kiểm từng chức năng cơ bản chạy được (chỉ đọc; -v in chi tiết)
   rguard approve <id|all>   Duyệt module bị giữ lại
@@ -2337,6 +2369,7 @@ Installing modules
   rguard log [lines]        Show the Root Guard log; rguard log verify: check the log was not edited/deleted
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
+  rguard term motd on|off   Welcome banner of the app's root shell
   rguard test canhbao       Early-warning drill (read-only, enables nothing)
   rguard test basic [-v]    Check every basic function runs (read-only; -v shows details)
   rguard approve <id|all>   Approve held modules
@@ -2403,7 +2436,7 @@ case "$1" in
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$1";;
-  term) shift; cmd_term "$1";;
+  term) shift; cmd_term "$@";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;

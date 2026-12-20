@@ -55,21 +55,24 @@ final class TotpUi {
     }
 
     // ---------- thẻ ở Trang chủ ----------
+    /** chạm gợi ý "chưa bật cổng root" (MainActivity gán: chạy rguard sugate setup trong terminal) */
+    Runnable setupGate;
+
     void addCard(LinearLayout parent, Map<String, String> g, String state, String mode) {
         boolean stored = TotpVault.stored(a);
-        if ("off".equals(state) && !stored) return;
         LinearLayout c = Ui.card(a);
         c.addView(Ui.title(a, S(R.string.totp_title), 16));
         TextView t = Ui.text(a, 13, Ui.DIM);
         StringBuilder s = new StringBuilder();
-        boolean bio = Bio.available(a);
-        if (!bio) s.append(S(R.string.totp_no_bio));
-        else if (stored) {
+        final int bs = Bio.status(a);
+        boolean bio = bs == Bio.OK;
+        if (stored) {
             long at = TotpVault.savedAt(a);
             s.append(S(R.string.totp_state_saved));
             if (at > 0) s.append(' ').append(S(R.string.totp_saved_at, DateFormat.format("HH:mm dd/MM/yyyy", at)));
             if (!mode.contains("totp")) s.append('\n').append(S(R.string.totp_state_pinmode));
-        } else if (mode.contains("totp")) s.append(S(R.string.totp_state_none));
+        } else if ("off".equals(state)) s.append(S(R.string.totp_state_off));
+        else if (mode.contains("totp")) s.append(S(R.string.totp_state_none));
         else s.append(S(R.string.totp_state_offer));
         t.setText(s);
         t.setPadding(0, Ui.px(a, 4), 0, 0);
@@ -80,21 +83,20 @@ final class TotpUi {
             w.setPadding(0, Ui.px(a, 6), 0, 0);
             c.addView(w);
         }
-        if (stored && bio) {
-            android.widget.Switch sw = new android.widget.Switch(a);
-            sw.setText(S(R.string.totp_toggle));
-            sw.setTextColor(Ui.TEXT);
-            sw.setTextSize(14);
-            sw.setMinHeight(Ui.px(a, 48));
-            sw.setChecked(TotpVault.wanted(a));
-            int[][] st = {{android.R.attr.state_checked}, {}};
-            sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.RED, Ui.DIM}));
-            sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{0x80E53935, 0x40FFFFFF}));
-            sw.setOnCheckedChangeListener((v, on) -> TotpVault.setWanted(a, on));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, Ui.px(a, 6), 0, 0);
-            c.addView(sw, lp);
+        // công tắc luôn hiện; thiếu điều kiện thì mờ + một dòng nói thiếu gì, chạm để tới chỗ sửa
+        String miss = null;
+        Runnable fix = null;
+        if (bs == Bio.OLD_ANDROID || bs == Bio.NO_HARDWARE) miss = Bio.missing(a, bs);
+        else if ("off".equals(state) && !stored) { miss = S(R.string.need_gate); fix = setupGate; }
+        else if (!bio) { miss = Bio.missing(a, bs); if (Bio.fixIntent(bs) != null) fix = () -> Bio.openFix(a, bs); }
+        else if (!stored) {
+            miss = S(mode.contains("totp") ? R.string.totp_need_key_mode : R.string.totp_need_key);
+            fix = () -> manageDialog(g, mode);
         }
+        LinearLayout box = Ui.toggle(a, S(R.string.totp_toggle), TotpVault.wanted(a), miss, fix, (v, on) -> TotpVault.setWanted(a, on));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, Ui.px(a, 6), 0, 0);
+        c.addView(box, lp);
         LinearLayout row = new LinearLayout(a);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44));
         rl.setMargins(0, Ui.px(a, 10), 0, 0);
