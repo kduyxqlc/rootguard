@@ -7,6 +7,10 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Người **không biết lệnh** dùng được cả hệ sinh thái bằng nút trong app (mọi tính năng có nút, lỗi hiện ngay bằng chữ dễ hiểu);
   người **rành** có thêm lệnh `rguard …` chi tiết hơn (vd `rguard test chucnang -v`). Tính năng mới: làm cả hai lớp.
 
+## Định hướng hiện tại (từ 20/12/2026)
+* Đã đủ tính năng: KHÔNG thêm tính năng lớn mới. Chỉ làm: (1) vá lỗi từ log máy thật, (2) cập nhật phụ thuộc terminal
+  (`rguard pkg`, release `pkgs-v*`), (3) phương thức bảo mật (luật quét `rules.txt`, cập nhật luật không cần cập nhật app).
+
 ## Luôn tuân thủ
 * Trả lời người dùng **bằng tiếng Việt**, ngắn gọn, đi thẳng vào việc.
 * **Không** viết/phát hành nội dung ẩn root, vượt kiểm tra ngân hàng/VNeID, giả attestation/keybox, giả khoá
