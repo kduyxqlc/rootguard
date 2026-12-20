@@ -23,8 +23,9 @@ bb() { if [ -n "$BB" ]; then "$BB" "$@"; else "$@"; fi; }
 # Nhật ký chống sửa (v2.16, #4): mỗi dòng gửi mã băm cho RootGuardK, nhân giữ đầu chuỗi (xem lg_verify).
 # guard.log còn được đặt cờ chỉ-ghi-thêm lúc khởi động; RootGuardK chặn gỡ cờ sau khi máy lên.
 LG0=0000000000000000000000000000000000000000000000000000000000000000
-lg_lock() { i_=0; while ! mkdir "$RG_DATA/.loglock" 2>/dev/null; do i_=$((i_+1))
-    [ $i_ -ge 30 ] && { rmdir "$RG_DATA/.loglock" 2>/dev/null; i_=0; }   # khoá bỏ lại quá 3 giây: giành lại
+lg_lock() { i_=0; t_=0; while ! mkdir "$RG_DATA/.loglock" 2>/dev/null; do i_=$((i_+1))
+    # khoá bỏ lại quá 3 giây: giành lại; tối đa 3 lần rồi đi tiếp (không treo nếu không tạo được khoá)
+    [ $i_ -ge 30 ] && { t_=$((t_+1)); [ $t_ -ge 3 ] && return 0; rmdir "$RG_DATA/.loglock" 2>/dev/null; i_=0; }
     sleep 0.1; done; }
 lg_unlock() { rmdir "$RG_DATA/.loglock" 2>/dev/null; }
 log() {
@@ -301,7 +302,7 @@ lg_append_only() { lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a || bb l
 lg_boot() {
   [ -e /dev/.rg_lgboot ] && return 0; : > /dev/.rg_lgboot 2>/dev/null
   # dòng neo thật có dấu thời gian của nhân ở đầu: "[ 12.345] rgk: loghead ..." (dòng chèn bằng ký tự xuống dòng thì không có)
-  pl_=$(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | sed -n 's/^\[[^]]*\].\{0,24\}rgk: loghead n=\([0-9]*\) h=\([0-9a-f]\{64\}\)$/\1 \2/p' | tail -n 1)
+  pl_=$(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | sed -n 's/^\[[^]]*\].\{0,24\}rgk: loghead n=\([0-9]*\) h=\([0-9a-f]\{64\}\)[[:space:]]*$/\1 \2/p' | tail -n 1)
   if [ -n "$pl_" ]; then
     # phiên trước kết thúc ở dòng cuối hiện có (phiên này chưa ghi gì); thử thêm trường hợp mất 1 dòng chưa kịp gửi neo
     end_=$(wc -l < "$LOG" 2>/dev/null); end_=$(( ${end_:-0} + 0 )); n_=${pl_% *}; h_=${pl_#* }; ok_=0
@@ -1043,11 +1044,13 @@ app_sync_() {
   au_=$(stat -c %u "$ad_" 2>/dev/null); [ "${au_:-0}" -ge 10000 ] 2>/dev/null || return 0
   ac_=$(stat -c %C "$ad_" 2>/dev/null); [ -n "$ac_" ] || ac_=$(ls -Zd "$ad_" 2>/dev/null | awk '{print $1}')
   af_="$ad_/files"
-  [ -d "$af_" ] && [ ! -L "$af_" ] && [ "$(stat -c %u "$af_")" = "$au_" ] || return 0   # app tự tạo files/ khi chạy lần đầu
+  # vào hẳn thư mục rồi kiểm đường thật: từ đây chỉ dùng đường tương đối, app có đổi files/ thành symlink cũng vô ích
+  cd "$af_" 2>/dev/null || return 0
+  [ "$(pwd -P)" = "$(cd "$ad_" && pwd -P)/files" ] && [ "$(stat -c %u .)" = "$au_" ] || return 0
   ak_=$(kpm_dump)
-  st_="$RG_DATA/app_out"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
+  st_="$RG_DATA/app_out.$$"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
   at_="$st_/x"
-  if [ -f "$RG_DATA/check_app.txt" ]; then cat "$RG_DATA/check_app.txt"; else cat "$RG_DATA/last_check.txt"; fi > "$at_/status.txt"
+  for f_ in "$RG_DATA/check_app.txt" "$RG_DATA/last_check.txt"; do [ -s "$f_" ] && { cat "$f_" > "$at_/status.txt"; break; }; done
   for id in $(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.'); do
     printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id")"; done > "$at_/pending.txt"
   asl_=$(printf '%s\n' "$ak_" | grep '^sugate ')
@@ -1065,10 +1068,10 @@ app_sync_() {
   chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
   [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
   rn_=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
-  mv "$at_" "$af_/$nm_" || { rm -rf "$st_"; return 0; }
+  mv "$at_" "./$nm_" || { rm -rf "$st_"; return 0; }
   rm -rf "$st_"
-  # dọn bản cũ: rm trên symlink chỉ xoá chính symlink
-  for o_ in "$af_"/rg "$af_"/rg.*; do [ "$o_" = "$af_/$nm_" ] || rm -rf "$o_"; done
+  # dọn bản cũ (đường tương đối trong thư mục đã kiểm; rm trên symlink chỉ xoá chính symlink)
+  for o_ in rg rg.*; do [ "$o_" = "$nm_" ] || rm -rf "./$o_"; done
   return 0
 }
 cmd_app() {

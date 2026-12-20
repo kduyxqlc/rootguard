@@ -68,17 +68,18 @@ public class MainActivity extends Activity implements TermClient.Host {
     private final Runnable rootWatch = new Runnable() {
         @Override public void run() {
             if (destroyed || !sessionRoot) return;
+            final TerminalSession watched = session;
             bg.execute(() -> {
                 boolean r = Gate.hasRoot();
                 ui.post(() -> {
-                    if (destroyed) return;
-                    if (sessionRoot && !r) {
+                    if (destroyed || session != watched || !sessionRoot) return;
+                    if (!r) {
                         // cổng đã đóng (hết giờ / đóng ở nơi khác): bỏ shell root, mở lại shell thường
                         localGate = "closed";
                         localGateAt = System.currentTimeMillis();
                         newSession();
                         refreshAll();
-                    } else if (sessionRoot) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
+                    } else ui.postDelayed(rootWatch, ROOT_WATCH_MS);
                 });
             });
         }
@@ -140,7 +141,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         TerminalSession s = session;
         session = null;
         sessionRoot = false;
-        if (s != null) s.finishIfRunning();
+        endSession(s);
         bg.shutdownNow();
         super.onDestroy();
     }
@@ -194,7 +195,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void fillHome() {
         homeCol.removeAllViews();
         Map<String, String> g = RgFiles.kv(this, "gate.txt");
-        String st = RgFiles.read(this, "status.txt");
+        String st0 = RgFiles.read(this, "status.txt");
+        final String st = st0 != null && st0.contains(" nguy hiểm, ") ? st0 : null; // tệp rỗng/hỏng: coi như chưa kiểm
         File stf = new File(RgFiles.dir(this), "status.txt");
 
         // đầu trang: logo + tên + phiên bản
@@ -237,14 +239,14 @@ public class MainActivity extends Activity implements TermClient.Host {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+) nguy hiểm, (\\d+) chú ý").matcher(st);
             if (m.find()) { high = Integer.parseInt(m.group(1)); warn = Integer.parseInt(m.group(2)); }
         }
-        int color = high > 0 ? Ui.RED : warn > 0 ? Ui.WARN : Ui.OK;
+        int color = st == null ? Ui.DIM : high > 0 ? Ui.RED : warn > 0 ? Ui.WARN : Ui.OK;
         LinearLayout sc = Ui.card(this);
         sc.setBackground(Ui.round(this, Ui.CARD, 16));
-        TextView big = Ui.title(this, high > 0 ? "✖  NGUY HIỂM" : warn > 0 ? "⚠  CẦN XEM" : "✔  AN TOÀN", 24);
+        TextView big = Ui.title(this, st == null ? "Chưa kiểm tra" : high > 0 ? "✖  NGUY HIỂM" : warn > 0 ? "⚠  CẦN XEM" : "✔  AN TOÀN", 24);
         big.setTextColor(color);
         sc.addView(big);
         TextView sum = Ui.text(this, 15, Ui.TEXT);
-        sum.setText(high + " nguy hiểm · " + warn + " chú ý"
+        sum.setText(st == null ? "Bấm Kiểm tra ngay (cần cổng root đang mở)." : high + " nguy hiểm · " + warn + " chú ý"
                 + (stf.isFile() ? "\nKiểm tra lúc " + DateFormat.format("HH:mm dd/MM", stf.lastModified()) : ""));
         sum.setPadding(0, Ui.px(this, 6), 0, 0);
         sc.addView(sum);
@@ -364,13 +366,16 @@ public class MainActivity extends Activity implements TermClient.Host {
                     if (pc != null) java.util.Arrays.fill(pc, '\0');
                     if (r == Gate.Result.OPENED) Gate.syncAsRoot();
                     ui.post(() -> {
-                        if (destroyed || pad == null) return;
+                        if (destroyed) return;
+                        if (r == Gate.Result.OPENED) {
+                            localGate = "open";
+                            localGateAt = System.currentTimeMillis();
+                            localOpenUntil = localGateAt + minutes * 60000L;
+                            closePad(); newSession(); refreshAll();
+                            return;
+                        }
+                        if (pad == null) return;
                         switch (r) {
-                            case OPENED:
-                                localGate = "open";
-                                localGateAt = System.currentTimeMillis();
-                                localOpenUntil = localGateAt + minutes * 60000L;
-                                closePad(); newSession(); refreshAll(); break;
                             case NOT_READY: p.showError("RootGuardK chưa nạp cấu hình cổng. Thử lại sau ít giây."); break;
                             case WRONG: p.showError("Sai mã. Sai 5 lần khoá 5 phút, sai 10 lần khoá tới khi khởi động lại."); break;
                             case LOCKED_TEMP: p.showError("Đang tạm khoá do nhập sai nhiều lần. Thử lại sau ít phút."); break;
@@ -483,11 +488,26 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (session == null || !session.isRunning()) newSession();
     }
 
+    /**
+     * Shell root chạy bằng uid 0 nên app không giết được bằng tín hiệu: gửi Ctrl+C và exit qua terminal để chính shell
+     * thoát, rồi mới đóng phiên (đóng pty cũng gửi SIGHUP cho shell).
+     */
+    private void endSession(TerminalSession s) {
+        if (s == null) return;
+        if (s.isRunning()) {
+            byte[] b = "\u0003\u0003\r exit\r exit\r".getBytes(StandardCharsets.UTF_8);
+            try { s.write(b, 0, b.length); } catch (Exception ignored) { }
+        }
+        ui.postDelayed(s::finishIfRunning, 400);
+    }
+
     private void newSession() {
         if (destroyed) return;
         ui.removeCallbacks(rootWatch);
         sessionRoot = false;
-        if (session != null) session.finishIfRunning();
+        termClient.ctrl = false;
+        if (ctrlKey != null) paintModifiers();
+        if (session != null) endSession(session);
         String home = getFilesDir().getAbsolutePath();
         // Dòng trống đầu phiên đẩy dấu nhắc xuống sát hàng phím. Có root (cổng mở) thì vào shell root.
         String script =
@@ -536,6 +556,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     @Override
     public void onSessionEnded(TerminalSession s) {
         if (destroyed || s != session) return;
+        sessionRoot = false;
+        ui.removeCallbacks(rootWatch);
         ui.post(() -> { if (!destroyed && s == session && current == 1) newSession(); });
     }
 

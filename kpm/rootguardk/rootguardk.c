@@ -954,6 +954,7 @@ static void sg_load(void) {
   ssize_t n = kernel_read_fn(f, buf, sizeof(buf) - 1, &pos);
   filp_close_fn(f, 0);
   if (n <= 0) return;
+  if (n >= (ssize_t)sizeof(buf) - 1) logk("CANH BAO: tep sugate dai hon %d byte - co the mat dong cuoi\n", (int)sizeof(buf) - 1);
   buf[n] = 0;
   sg_n = 0;
   sg_pin = 0;
