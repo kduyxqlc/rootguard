@@ -145,6 +145,8 @@ public class WebActivity extends Activity {
             + ".f{color:#8b949e;font-size:12px;margin-top:14px}</style></head><body><main>"
             + "<h1>\ud83d\udee1\ufe0f <b>Root Guard</b> " + (e ? "Browser" : "Trình duyệt") + "</h1>"
             + "<div class=s>" + (e ? "A small, locked-down browser for Root Guard work." : "Trình duyệt nhỏ, khoá chặt, dành cho việc của Root Guard.") + "</div>"
+            + "<div class=c>\u2b06\ufe0f " + (e ? "Type an address or search words in the bar at the <b>top</b> to open another site."
+                                         : "Gõ địa chỉ hoặc từ khoá tìm kiếm vào thanh <b>trên cùng</b> để mở trang khác.") + "</div>"
             + "<div class=g>" + links + "</div>"
             + "<div class=c><h2>" + (e ? "What it is for" : "Dùng để làm gì") + "</h2><ul>"
             + (e ? "<li>Read Root Guard releases, docs and issues.</li><li>Download modules: tap <b>Scan</b> before installing.</li><li>Copy commands into the root terminal safely (hidden characters removed, never auto-run).</li>"
