@@ -4,6 +4,7 @@ plugins { id 'com.android.application' }
 def ksFile = System.getenv('RG_KS_FILE')
 // Bộ công cụ dòng lệnh (tools/android/build.sh). Chưa dựng thì app vẫn dựng bình thường, chỉ không kèm công cụ.
 def toolsOut = file(System.getenv('RG_TOOLS_OUT') ?: "${rootDir}/../tools/android/out")
+configurations { roboSdk30; roboSdk35 }
 android {
     namespace 'io.github.kduyxqlc.rootguard'
     compileSdk 34
@@ -11,8 +12,8 @@ android {
         applicationId 'io.github.kduyxqlc.rootguard'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '0.4.0'
+        versionCode 5
+        versionName '0.4.1'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
     signingConfigs {
@@ -42,6 +43,19 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    // chỉ cho test JVM (ảnh chụp giao diện bằng Robolectric); không vào APK
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all { t ->
+                t.systemProperty 'rg.shots', "${rootDir}/../ui-shots"
+                // ảnh Android của Robolectric tải qua Gradle (có bộ đệm) thay vì bộ tải riêng của Robolectric
+                t.systemProperty 'robolectric.offline', 'true'
+                t.dependsOn 'robolectricJarsSync'
+                t.systemProperty 'robolectric.dependency.dir', "${buildDir}/robolectric-jars"
+            }
+        }
+    }
     packagingOptions {
         // giải nén lib*.so ra nativeLibraryDir: nơi duy nhất app được chạy nhị phân (W^X)
         jniLibs { useLegacyPackaging true; keepDebugSymbols.add('**/lib*.so') }
@@ -55,4 +69,13 @@ android {
 }
 dependencies {
     implementation 'com.github.termux.termux-app:terminal-view:v0.118.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    // hai cấu hình riêng: chung một cấu hình thì Gradle chỉ giữ bản mới nhất
+    roboSdk30('org.robolectric:android-all-instrumented:11-robolectric-6757853-i7') { transitive = false }
+    roboSdk35('org.robolectric:android-all-instrumented:15-robolectric-12650502-i7') { transitive = false }
+}
+tasks.register('robolectricJarsSync', Sync) {
+    from configurations.roboSdk30, configurations.roboSdk35
+    into "${buildDir}/robolectric-jars"
 }

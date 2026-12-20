@@ -30,7 +30,7 @@ final class PinPad extends FrameLayout {
     private final boolean needPin, needCode;
     private final StringBuilder val = new StringBuilder();
     private char[] pin;
-    private boolean codeStep, textMode;
+    private boolean codeStep, textMode, busy;
     private int minutes = 15;
     private final TextView step, disp, msg;
     private final EditText txt;
@@ -59,7 +59,7 @@ final class PinPad extends FrameLayout {
         top.setGravity(Gravity.CENTER_VERTICAL);
         Button back = Ui.chip(c, "‹  Huỷ");
         back.setOnClickListener(v -> { wipe(); l.onCancel(); });
-        top.addView(back);
+        top.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(c, 44)));
         TextView t = Ui.title(c, "Mở cổng root", 20);
         t.setPadding(Ui.px(c, 14), 0, 0, 0);
         top.addView(t);
@@ -98,7 +98,8 @@ final class PinPad extends FrameLayout {
             Button b = Ui.chip(c, m + " phút");
             minBtn[i] = b;
             b.setOnClickListener(v -> { minutes = m; paintMins(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            // 44dp: vùng chạm đủ lớn (chip 30dp trước đây khó bấm)
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.px(c, 44), 1);
             lp.setMargins(Ui.px(c, 3), 0, Ui.px(c, 3), 0);
             mins.addView(b, lp);
         }
@@ -134,10 +135,11 @@ final class PinPad extends FrameLayout {
             b.setTextColor(k.length() > 1 || "⌫".equals(k) ? Ui.DIM : Ui.TEXT);
             b.setTextSize(k.length() > 1 ? 15 : 24);
             b.setBackground(Ui.round(c, Ui.CARD2, 14));
-            if (k.isEmpty()) b.setEnabled(false);
+            if (k.isEmpty()) { b.setEnabled(false); b.setVisibility(INVISIBLE); }
             if ("ABC".equals(k)) abc = b;
             b.setOnClickListener(v -> key(k));
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED),
+            // hàng: FILL (mặc định GridLayout canh theo baseline, phím ABC/ô trống bị lệch so với 0 và ⌫)
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, GridLayout.FILL),
                     GridLayout.spec(GridLayout.UNDEFINED, 1f));
             lp.width = 0;
             lp.height = h;
@@ -151,7 +153,7 @@ final class PinPad extends FrameLayout {
         go.setTextColor(0xFFFFFFFF);
         go.setBackground(Ui.round(c, Ui.RED, 14));
         go.setOnClickListener(v -> key("go"));
-        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED),
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, GridLayout.FILL),
                 GridLayout.spec(GridLayout.UNDEFINED, 3, 1f));
         lp.width = 0;
         lp.height = h;
@@ -160,6 +162,7 @@ final class PinPad extends FrameLayout {
     }
 
     private void key(String k) {
+        if (busy) return;   // đang chờ kết quả: không gửi lần nữa
         if (textMode) { val.setLength(0); val.append(txt.getText()); }
         switch (k) {
             case "": return;
@@ -213,7 +216,10 @@ final class PinPad extends FrameLayout {
     }
 
     private void submit() {
+        if (busy) return;
         if (textMode) { val.setLength(0); val.append(txt.getText()); setText(false); }
+        // phím Xong của bàn phím hệ thống gọi thẳng vào đây: không gửi PIN rỗng / mã thiếu số
+        if (codeStep ? val.length() != 6 : val.length() == 0) { paint(); return; }
         if (!codeStep) {
             for (int i = 0; i < val.length(); i++) if (val.charAt(i) == ' ') { msg.setText("PIN không được có dấu cách."); return; }
             pin = new char[val.length()];
@@ -231,12 +237,15 @@ final class PinPad extends FrameLayout {
     private void send(String code) {
         msg.setTextColor(Ui.DIM);
         msg.setText("Đang kiểm…");
+        busy = true;
         go.setEnabled(false);
+        go.setAlpha(0.4f);
         l.onSubmit(pin, code, minutes, this);
     }
 
     /** gọi từ luồng giao diện sau khi có kết quả sai: quay lại bước đầu */
     void showError(String s) {
+        busy = false;
         wipe();
         codeStep = !needPin;
         msg.setTextColor(Ui.WARN);

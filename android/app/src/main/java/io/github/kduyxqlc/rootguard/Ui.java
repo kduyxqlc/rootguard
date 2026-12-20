@@ -83,8 +83,8 @@ final class Ui {
         b.setBackground(round(c, CARD2, 14));
         b.setTextColor(TEXT);
         b.setTextSize(13);
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
+        b.setMinHeight(px(c, 40));
+        b.setMinimumHeight(px(c, 40));
         int h = px(c, 12), v = px(c, 6);
         b.setPadding(h, v, h, v);
         return b;

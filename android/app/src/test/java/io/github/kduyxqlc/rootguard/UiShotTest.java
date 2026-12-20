@@ -1,0 +1,198 @@
+package io.github.kduyxqlc.rootguard;
+
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+/**
+ * Ảnh chụp giao diện trên JVM (Robolectric, đồ hoạ native) ở cấu hình giống máy thử: 1080x2340, 440dpi.
+ * Chạy: ./gradlew testUserDebugUnitTest testDiagDebugUnitTest → ảnh ở ui-shots/.
+ * Cũng kiểm vài lỗi dễ thấy: chữ bị cắt (ellipsis/tràn), nút nhỏ hơn 44dp.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 30, qualifiers = "w393dp-h851dp-port-night-440dpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class UiShotTest {
+    private File rg;
+    private final StringBuilder problems = new StringBuilder();
+
+    @Before
+    public void setUp() {
+        File files = RuntimeEnvironment.getApplication().getFilesDir();
+        rg = new File(files, "rg.0001.test");
+        rg.mkdirs();
+        for (File f : rg.listFiles()) f.delete();
+    }
+
+    private void put(String name, String body) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(new File(rg, name))) {
+            o.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private String gate(String state, String mode) {
+        long now = System.currentTimeMillis() / 1000;
+        return "state=" + state + "\nleft=1500\nmode=" + mode + "\nlinked=1\nkpm=0.16.0\nrg=v2.20.0\nmaint=KHOA 0\ntime=" + now + "\n";
+    }
+
+    private MainActivity start() {
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
+        ShadowLooper.idleMainLooper();
+        return c.get();
+    }
+
+    private static Object call(Object o, String name, Class<?>[] types, Object... args) throws Exception {
+        Method m = o.getClass().getDeclaredMethod(name, types);
+        m.setAccessible(true);
+        return m.invoke(o, args);
+    }
+
+    private static Object field(Object o, String name) throws Exception {
+        Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    /** hiện trang idx mà không mở phiên terminal (show(1) sẽ chạy shell thật) */
+    private static void page(MainActivity a, int idx) throws Exception {
+        View[] pages = (View[]) field(a, "pages");
+        for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+        android.widget.LinearLayout[] nav = (android.widget.LinearLayout[]) field(a, "navItems");
+        for (int i = 0; i < nav.length; i++) {
+            int c = i == idx ? Ui.RED : Ui.DIM;
+            ((android.widget.ImageView) nav[i].getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(c));
+            ((TextView) nav[i].getChildAt(1)).setTextColor(c);
+        }
+    }
+
+    private void shot(MainActivity a, String name) throws Exception {
+        View root = a.getWindow().getDecorView();
+        int w = 1080, h = 2340;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        ShadowLooper.idleMainLooper();
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(bmp));
+        File dir = new File(System.getProperty("rg.shots", "build/ui-shots"));
+        dir.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(dir, BuildConfig.FLAVOR + "-" + name + ".png"))) {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+        lint(root, name, a.getResources().getDisplayMetrics().density);
+    }
+
+    /** chữ bị cắt / tràn, nút quá nhỏ */
+    private void lint(View v, String shot, float d) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof TextView && v.getWidth() > 0) {
+            TextView t = (TextView) v;
+            android.text.Layout l = t.getLayout();
+            String s = String.valueOf(t.getText()).replace('\n', ' ');
+            if (l != null) {
+                for (int i = 0; i < l.getLineCount(); i++)
+                    if (l.getEllipsisCount(i) > 0) problems.append(shot).append(": ellipsized '").append(s).append("'\n");
+                int need = l.getHeight() + t.getCompoundPaddingTop() + t.getCompoundPaddingBottom();
+                if (need > t.getHeight() + 2) problems.append(shot).append(": text taller than view (").append(need)
+                        .append(">").append(t.getHeight()).append(") '").append(s).append("'\n");
+                // nút một dòng mà chữ bị bẻ dòng
+                if (v instanceof android.widget.Button && l.getLineCount() > 1 && !(v.getParent() instanceof android.widget.GridLayout))
+                    problems.append(shot).append(": button text wraps '").append(s).append("'\n");
+            }
+            if (v.isClickable() && v instanceof android.widget.Button && v.isEnabled()
+                    && (v.getHeight() < 44 * d - 1 || v.getWidth() < 44 * d - 1))
+                problems.append(shot).append(": small target ").append(Math.round(v.getWidth() / d)).append("x")
+                        .append(Math.round(v.getHeight() / d)).append("dp '").append(s).append("'\n");
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) lint(g.getChildAt(i), shot, d);
+        }
+    }
+
+    private void report() {
+        System.out.println("UI-LINT " + BuildConfig.FLAVOR + ":\n" + problems);
+    }
+
+    @Test
+    public void home() throws Exception {
+        shot(start(), "home-a-nodata");
+
+        put("gate.txt", gate("closed", "pin"));
+        put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 2 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n"
+                + "[CHÚ Ý] SELinux đang ở chế độ cho phép với một số miền (permissive domain)\n"
+                + "[CHÚ Ý] Có 2 module chưa được duyệt trong /data/adb/modules\n[OK] Nhật ký nguyên vẹn\n");
+        shot(start(), "home-b-warn-closed");
+
+        put("gate.txt", gate("open", "pin+totp"));
+        put("status.txt", "== 20/12 05:19 Root Guard: 1 nguy hiểm, 1 chú ý ==\n"
+                + "[NGUY HIỂM] Tệp hệ thống /system/bin/app_process64 khác với bản đã ghi nhận lúc seal\n"
+                + "[CHÚ Ý] Cổng root đang mở quá 30 phút\n");
+        shot(start(), "home-c-danger-open");
+        report();
+        assertTrue(true);
+    }
+
+    @Test
+    public void pinPad() throws Exception {
+        put("gate.txt", gate("closed", "pin"));
+        MainActivity a = start();
+        call(a, "pinDialog", new Class<?>[]{String.class}, "pin");
+        shot(a, "pin-pin-empty");
+        PinPad p = (PinPad) field(a, "pad");
+        for (String k : new String[]{"1", "2", "3", "4"}) call(p, "key", new Class<?>[]{String.class}, k);
+        call(p, "key", new Class<?>[]{String.class}, "ABC");
+        ShadowLooper.idleMainLooper();
+        shot(a, "pin-pin-abc");
+        call(a, "closePad", new Class<?>[]{});
+
+        call(a, "pinDialog", new Class<?>[]{String.class}, "pin+totp");
+        p = (PinPad) field(a, "pad");
+        shot(a, "pin-totp-step1");
+        for (String k : new String[]{"5", "8", "2", "0"}) call(p, "key", new Class<?>[]{String.class}, k);
+        call(p, "key", new Class<?>[]{String.class}, "go");
+        for (String k : new String[]{"1", "2", "3"}) call(p, "key", new Class<?>[]{String.class}, k);
+        shot(a, "pin-totp-step2");
+        p.showError("Sai mã. Sai 5 lần khoá 5 phút, sai 10 lần khoá tới khi khởi động lại.");
+        shot(a, "pin-totp-error");
+        report();
+    }
+
+    @Test
+    public void otherPages() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        put("pending.txt", "zygisk_lsposed\tLSPosed (Zygisk) · thêm tệp vào /system/framework · chưa duyệt\n"
+                + "playintegrityfix\tMột module có tập lệnh service.sh chạy lúc khởi động\nbad id;rm\tbỏ qua\n");
+        StringBuilder log = new StringBuilder();
+        for (int i = 0; i < 60; i++) log.append("2026-12-20 05:").append(10 + i % 50).append(" [rguard] check: 0 nguy hiểm, 2 chú ý · phiên #").append(i).append('\n');
+        put("log.txt", log.toString());
+        put("kpm.txt", "rgk: 0.16.0 loaded\n");
+        MainActivity a = start();
+        call(a, "show", new Class<?>[]{int.class}, 2);
+        shot(a, "module");
+        call(a, "show", new Class<?>[]{int.class}, 3);
+        shot(a, "log");
+        page(a, 1);
+        shot(a, "terminal");
+        report();
+    }
+}

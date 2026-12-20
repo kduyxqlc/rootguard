@@ -35,7 +35,9 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     @Override public void onPasteTextFromClipboard(TerminalSession s) {
         ClipboardManager cm = ctx.getSystemService(ClipboardManager.class);
         if (cm == null || !cm.hasPrimaryClip() || s == null) return;
-        CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(ctx);
+        ClipData clip = cm.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return;
+        CharSequence t = clip.getItemAt(0).coerceToText(ctx);
         if (t != null && s.getEmulator() != null) s.getEmulator().paste(t.toString());
     }
     @Override public void onBell(TerminalSession s) {}

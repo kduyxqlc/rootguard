@@ -24,6 +24,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.4.1** (beta): sửa giao diện (bàn phím PIN đều hàng, nút đủ 44dp, không gửi PIN hai lần, dán không lỗi khi bộ nhớ
+  tạm trống, đổi tab thì đóng màn PIN, nút Đóng cổng chỉ hiện khi cổng mở). Thêm kiểm thử ảnh chụp giao diện (Robolectric).
 * **0.4.0** (beta): bản test riêng (`_test.apk`: Test toàn bộ + Sao chép log). Kèm bộ công cụ dựng từ mã nguồn (bash, nano, less, curl, jq, git, vim, htop, busybox), không cần
   Termux. Shell root do `rguard term` dựng (thư mục của root), không dùng gì trong thư mục app. Mạng (curl/git) chỉ dùng
   được trong shell root, vì app không xin quyền Internet.

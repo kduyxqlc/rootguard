@@ -57,6 +57,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private TextView logText;
     private ScrollView logScroll;
     private boolean logShowKpm;
+    private Button[] logTabs;
     private boolean destroyed;
     // phiên terminal có root không (kiểm sau khi mở phiên); có thì theo dõi để đóng khi cổng đóng
     private boolean sessionRoot;
@@ -148,6 +149,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     private void show(int idx) {
+        if (pad != null) closePad();   // bấm thanh dưới khi đang nhập PIN: huỷ màn PIN, không để nó che trang mới
         current = idx;
         for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
         for (int i = 0; i < navItems.length; i++) {
@@ -177,7 +179,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
         // hàng nút chức năng: ở dưới, gần ngón tay
         LinearLayout actions = new LinearLayout(this);
-        int p = Ui.px(this, 12);
+        int p = Ui.px(this, 8);   // + lề nút 4dp = 12dp, thẳng mép với các thẻ
         actions.setPadding(p, Ui.px(this, 8), p, Ui.px(this, 8));
         Button check = Ui.primary(this, "Kiểm tra ngay");
         check.setOnClickListener(v -> runInTerm("rguard check"));
@@ -306,10 +308,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         gc.addView(gd);
         LinearLayout gb = new LinearLayout(this);
         if (!"off".equals(state)) {
-            Button open = Ui.primary(this, "Mở bằng PIN");
+            boolean isOpen = "open".equals(state);
+            // cổng đang mở: nút nổi bật là Đóng cổng
+            Button open = isOpen ? Ui.secondary(this, "Mở lại bằng PIN") : Ui.primary(this, "Mở bằng PIN");
             open.setOnClickListener(v -> pinDialog(mode));
             gb.addView(open, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
-            Button close = Ui.secondary(this, "Đóng cổng");
+            Button close = isOpen ? Ui.primary(this, "Đóng cổng") : Ui.secondary(this, "Đóng cổng");
             close.setOnClickListener(v -> bg.execute(() -> {
                 Gate.close();
                 ui.post(() -> {
@@ -322,7 +326,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             }));
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
             cl.setMargins(Ui.px(this, 8), 0, 0, 0);
-            gb.addView(close, cl);
+            if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
         } else {
             TextView off = Ui.text(this, 13, Ui.DIM);
             off.setText("Bật cổng root để Termux/adb/app chỉ có root khi bạn nhập PIN: rguard sugate setup");
@@ -494,13 +498,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         k.setMinimumWidth(0);
         k.setMinHeight(0);
         k.setMinimumHeight(0);
-        k.setPadding(0, Ui.px(this, 10), 0, Ui.px(this, 10));
+        if (label.length() == 1) k.setTextSize(18);   // mũi tên ở 13sp quá nhỏ
+        k.setPadding(0, 0, 0, 0);
         k.setOnClickListener(v -> {
             if (session == null || session.getEmulator() == null) return;
             l.onClick(v);
             if (v != ctrlKey && termClient.ctrl) { termClient.ctrl = false; paintModifiers(); }
         });
-        row.addView(k, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(k, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
         return k;
     }
 
@@ -682,6 +687,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         row.setPadding(p, Ui.px(this, 8), p, Ui.px(this, 8));
         Button a = Ui.secondary(this, "Root Guard");
         Button b = Ui.secondary(this, "RootGuardK");
+        logTabs = new Button[]{a, b};
         Button v = Ui.primary(this, "Kiểm nhật ký");
         a.setOnClickListener(x -> { logShowKpm = false; fillLog(); });
         b.setOnClickListener(x -> { logShowKpm = true; fillLog(); });
@@ -699,6 +705,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (logText == null) return;
         String t = RgFiles.read(this, logShowKpm ? "kpm.txt" : "log.txt");
         logText.setText(t == null || t.isEmpty() ? "(chưa có - mở cổng rồi bấm app sync trong Terminal)" : t);
+        // cho biết đang xem nhật ký nào
+        if (logTabs != null) for (int i = 0; i < 2; i++) logTabs[i].setTextColor((i == 1) == logShowKpm ? Ui.RED : Ui.TEXT);
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
 }
