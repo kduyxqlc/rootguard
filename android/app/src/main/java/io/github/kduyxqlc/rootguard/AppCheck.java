@@ -52,6 +52,15 @@ final class AppCheck {
                 "Versions: Root Guard module not seen (not synced: grant the app root) - " + vers);
         else o.pass(o.m("Phiên bản: ", "Versions: ") + vers, o.m("Phiên bản: ", "Versions: ") + vers);
 
+        // thành phần (đuôi thằn lằn): thiếu phần nào thì app vẫn chạy, chỉ tắt chức năng của phần đó -> [BỎ QUA], không phải lỗi
+        if (kpm != null && !kpm.isEmpty()) o.pass("Thành phần KPM: RootGuardK " + kpm + " đã nạp", "Component KPM: RootGuardK " + kpm + " loaded");
+        else o.skip("Thành phần KPM: chưa nạp - tắt: khoá bảo trì, bảo vệ bộ nhớ app, mở cổng bằng PIN, nhật ký neo trong nhân",
+                "Component KPM: not loaded - off: maintenance lock, app memory protection, PIN gate, kernel-anchored log");
+        if (mod == null) o.skip("Thành phần cổng root: không rõ (chưa thấy module)", "Component root gate: unknown (module not seen)");
+        else if ("off".equals(g.getOrDefault("state", "off"))) o.skip("Thành phần cổng root: chưa bật - app có root mọi lúc nếu được cấp (rguard sugate setup)",
+                "Component root gate: not enabled - the app has root at all times if granted (rguard sugate setup)");
+        else o.pass("Thành phần cổng root: đã bật", "Component root gate: enabled");
+
         // Keystore: tạo khoá thử (không cần vân tay), mã hoá rồi giải mã 16 byte, xoá khoá
         String ks = keystore();
         if (ks == null) o.pass("Keystore: dùng được (mã hoá/giải mã thử)", "Keystore: usable (test encrypt/decrypt)");

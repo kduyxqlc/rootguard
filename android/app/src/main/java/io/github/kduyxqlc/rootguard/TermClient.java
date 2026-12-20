@@ -31,7 +31,11 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     @Override public void onCopyTextToClipboard(TerminalSession s, String text) {
         ClipboardManager cm = ctx.getSystemService(ClipboardManager.class);
         if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("terminal", text));
+        if (onCopied != null) onCopied.run();
     }
+    /** sau khi sao chép chữ đã bôi đen (MainActivity hiện "Đã sao chép") */
+    Runnable onCopied;
+    void setTextSize(int px) { textSize = px; }
     @Override public void onPasteTextFromClipboard(TerminalSession s) {
         ClipboardManager cm = ctx.getSystemService(ClipboardManager.class);
         if (cm == null || !cm.hasPrimaryClip() || s == null) return;

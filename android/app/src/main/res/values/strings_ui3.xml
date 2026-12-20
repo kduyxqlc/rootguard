@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- giao diện mới (ui3): Cài đặt, thành phần, tab Quét, terminal -->
+<resources>
+    <string name="set_title">Cài đặt</string>
+    <string name="btn_back">Quay lại</string>
+    <string name="set_more_diag">Kiểm app, cập nhật… (Cài đặt)</string>
+    <string name="st_kicker">Trạng thái máy</string>
+
+    <string name="part_title">Thành phần</string>
+    <string name="part_count">%1$d/%2$d có</string>
+    <string name="part_app">App Root Guard</string>
+    <string name="part_module">Module Root Guard</string>
+    <string name="part_module_none">chưa thấy</string>
+    <string name="part_module_off">quét module, kiểm tra máy, nhật ký, lệnh rguard, terminal root. Cài trong APatch › Module (đã cài: cấp root cho app để đồng bộ)</string>
+    <string name="part_kpm">KPM RootGuardK</string>
+    <string name="part_kpm_none">chưa nạp</string>
+    <string name="part_kpm_off">khoá bảo trì, chặn giả danh APatch, bảo vệ bộ nhớ app, mở cổng bằng PIN, nhật ký neo trong nhân. Module vẫn quét và cảnh báo</string>
+    <string name="part_gate">Cổng root</string>
+    <string name="part_gate_on">đã bật</string>
+    <string name="part_gate_none">chưa bật</string>
+    <string name="part_gate_off">mở root bằng PIN/vân tay/mã 6 số - app có root mọi lúc nếu được cấp. Bật: Cài đặt › Bảo vệ</string>
+    <string name="part_gate_off_nomod">mở root bằng PIN (cần module + KPM)</string>
+    <string name="part_tools">Công cụ terminal</string>
+    <string name="part_tools_on">bash, nano, git…</string>
+    <string name="part_tools_off">bash, nano, curl, git (terminal dùng sh của máy)</string>
+    <string name="part_off">Tắt: %1$s</string>
+
+    <string name="open_with">Mở bằng</string>
+    <string name="open_gh_app">App GitHub</string>
+    <string name="open_inapp">Trình duyệt trong app (an toàn)</string>
+    <string name="open_browser">Trình duyệt ngoài</string>
+
+    <string name="set_sec_protect">Bảo vệ</string>
+    <string name="set_gate_setup">Thiết lập cổng root</string>
+    <string name="set_need_module">Cần module Root Guard (chưa thấy)</string>
+    <string name="set_maint_title">Bảo trì (khoá của RootGuardK)</string>
+    <string name="set_maint_nokpm">RootGuardK chưa nạp: không có khoá bảo trì.</string>
+    <string name="set_maint_how">Mở: APatch › KPModule › RootGuardK › Điều khiển › gõ maint (xong gõ seal). Cần trước khi cập nhật APatch, duyệt module, ghi mốc.</string>
+
+    <string name="set_sec_scan">Quét</string>
+    <string name="set_passive_hint">Rà quét thụ động (chỉ chờ sự kiện, không chạy liên tục). Máy giật hoặc báo lỗi thì tắt mục đó.</string>
+    <string name="set_need_newer">Cần module Root Guard bản mới (bấm để kiểm tra cập nhật)</string>
+    <string name="need_gate_open">Cần mở cổng root (chạm để mở)</string>
+    <string name="pv_boot">Kiểm tra sau mỗi lần khởi động</string>
+    <string name="pv_notify">Thông báo khi có thay đổi</string>
+    <string name="pv_suwatch">Báo ngay app mới có root</string>
+    <string name="pv_screen">Kiểm tra khi mở màn hình (tối đa 3 giờ/lần)</string>
+    <string name="pv_net">Quét cổng mạng (trong Kiểm tra)</string>
+
+    <string name="set_sec_look">Giao diện</string>
+    <string name="set_lang">Ngôn ngữ: %1$s</string>
+    <string name="set_lang_note">Chữ đã in trong terminal giữ ngôn ngữ cũ; lệnh chạy sau sẽ theo ngôn ngữ mới.</string>
+    <string name="set_theme">Chủ đề</string>
+    <string name="part_none">không có</string>
+    <string name="set_theme_soon">Đang dùng: Tối (mặc định). Thêm chủ đề ở bản sau.</string>
+    <string name="set_term_font">Cỡ chữ terminal</string>
+
+    <string name="set_sec_update">Cập nhật</string>
+    <string name="set_versions">App %1$s · module %2$s · KPM %3$s</string>
+    <string name="set_sec_report">Báo lỗi</string>
+    <string name="set_sec_about">Giới thiệu</string>
+    <string name="set_about">Bảo vệ và cảnh báo cho máy root (APatch). Ý tưởng và thử nghiệm: kduyxqlc; mã viết cùng Claude; chưa được kiểm định độc lập. Giấy phép GPL-3.0.</string>
+    <string name="set_open_site">Trang dự án trên GitHub</string>
+
+    <string name="term_copied">Đã sao chép</string>
+    <string name="term_to_bottom">Xuống cuối</string>
+    <string name="term_select">Chọn chữ</string>
+    <string name="term_select_hint">Kéo hai đầu để bôi đen, rồi bấm Sao chép. Cũng có thể chạm giữ lên chữ.</string>
+    <string name="key_clear">Xoá màn</string>
+
+    <string name="scan_title">Quét</string>
+    <string name="scan_sub">Kiểm tra máy, quét tệp/module trước khi cài, xem module bị cách ly.</string>
+    <string name="scan_device">Kiểm tra toàn máy</string>
+    <string name="scan_file">Quét tệp / zip</string>
+    <string name="scan_file_hint">Chạm vào tệp .zip hoặc .sh › Quét</string>
+    <string name="scan_apps">Quét app</string>
+    <string name="scan_need_module">Quét cần module Root Guard và cổng root đang mở.</string>
+    <string name="scan_apps_soon">Quét app: chưa có trong bản app này.</string>
+</resources>

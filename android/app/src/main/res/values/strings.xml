@@ -3,7 +3,7 @@
 <resources>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Module</string>
+    <string name="nav_module">Quét</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_check">Kiểm tra ngay</string>
     <string name="btn_drill">Diễn tập</string>

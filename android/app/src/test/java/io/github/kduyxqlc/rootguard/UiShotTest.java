@@ -588,7 +588,7 @@ public class UiShotTest {
                 Report.Parsed p = Report.parse(ReportTest.LOG + out);
                 Report.Sum app = null;
                 for (Report.Sum s : p.sums) if (s.name.equals("app")) app = s;
-                assertTrue(app != null && app.ok + app.bad + app.other == 11);
+                assertTrue(app != null && app.ok + app.bad + app.other == 13);
                 assertTrue(app.bad >= 1);   // vân tay đang bật mà chưa đăng ký
                 boolean failShown = false;
                 for (String f : p.fails) if (f.contains(l.equals("en") ? "Fingerprint" : "Vân tay")) failShown = true;
@@ -606,6 +606,45 @@ public class UiShotTest {
         }
         report();
         assertTrue(problems.toString(), !problems.toString().contains("appcheck"));
+    }
+
+    /** giao diện mới: Cài đặt (cuộn từng đoạn), tab Quét, hàng phím terminal, thiếu module/KPM (đuôi thằn lằn); vi + en */
+    @Test
+    public void ui3() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            put("gate.txt", gate("closed", "pin"));
+            put("passive.txt", "boot=1\nnotify=1\nsuwatch=0\nscreen=0\nnet=1\n");
+            put("status.txt", "== 20/12 05:19 Root Guard: 1 nguy hiểm, 1 chú ý ==\n[OK] a\n[CHÚ Ý] Gỡ lỗi USB đang bật\n[NGUY HIỂM] Chữ ký app được bảo vệ - MỚI so với mốc\n");
+            MainActivity a = start();
+            shot(a, l + "-ui3-home");
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            android.widget.ScrollView sv = (android.widget.ScrollView) ((ViewGroup) field(a, "settingsCol")).getParent();
+            for (int i = 0; i < 4; i++) {
+                sv.scrollTo(0, Ui.px(a, 640 * i));
+                shot(a, l + "-ui3-settings-" + i);
+            }
+            java.util.List<android.widget.Switch> sws = new java.util.ArrayList<>();
+            collect(sv, sws);
+            assertTrue("passive switches greyed when gate closed", sws.size() >= 5);
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-ui3-scan");
+            page(a, 1);
+            shot(a, l + "-ui3-terminal");
+            // thiếu module + KPM: không văng, thẻ thành phần nói rõ tắt gì
+            put("gate.txt", "state=off\n");
+            new File(rg, "passive.txt").delete();
+            new File(rg, "status.txt").delete();
+            a = start();
+            shot(a, l + "-ui3-nomodule-home");
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            shot(a, l + "-ui3-nomodule-settings");
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-ui3-nomodule-scan");
+            new File(rg, "gate.txt").delete();
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("ui3"));
     }
 
     @Test

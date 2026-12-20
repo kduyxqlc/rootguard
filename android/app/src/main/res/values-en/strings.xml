@@ -2,7 +2,7 @@
 <resources>
     <string name="nav_home">Home</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Modules</string>
+    <string name="nav_module">Scan</string>
     <string name="nav_log">Log</string>
     <string name="btn_check">Check now</string>
     <string name="btn_drill">Drill</string>

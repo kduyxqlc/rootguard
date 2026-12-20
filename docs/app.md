@@ -19,18 +19,36 @@ Nút 🌐 góc trên Trang chủ: **Tiếng Việt**, **English** hoặc **Theo 
 còn lại tiếng Anh). Cổng đang mở thì app chạy `rguard lang …` để thông báo và lệnh rguard đổi theo; gõ `rguard lang …`
 trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng Việt (gửi cho nhà phát triển).
 
+Chữ **đã in** trong terminal không dịch lại khi đổi ngôn ngữ (terminal chỉ giữ chữ, không biết dòng nào là lời nhắn
+nào); lệnh chạy **sau** khi đổi sẽ theo ngôn ngữ mới. Muốn xem lại: **Xoá màn** rồi chạy lại lệnh.
+
+## Cài đặt (nút bánh răng ở Trang chủ)
+
+* **Bảo vệ**: cổng root (mở/đóng/thiết lập), vân tay, mã 6 số tự động, cách mở bảo trì.
+* **Quét**: bật/tắt từng rà quét thụ động (kiểm sau khởi động, thông báo khi có thay đổi, báo ngay app mới có root,
+  kiểm khi mở màn hình, quét cổng mạng) = `rguard passive on|off <mục>`. Máy giật hoặc báo lỗi thì tắt mục đó.
+* **Giao diện**: ngôn ngữ, chủ đề (hiện chỉ có Tối), cỡ chữ terminal. **Cập nhật**, **Báo lỗi**, **Giới thiệu**.
+
+## Thành phần (thẻ ở Trang chủ)
+
+App, module, KPM, cổng root, công cụ terminal chạy **độc lập**: thiếu phần nào thì phần còn lại vẫn chạy, thẻ ghi rõ
+chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có mục `### thành phần` tương tự (phía module).
+
 ## Các tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
   danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
 * **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
-  nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
+  nhanh (check, kpm log, log verify, redteam…) và hàng phím 2 dòng (mũi tên xếp như bàn phím, mỗi phím một ô).
+  **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép; **Xoá màn** xoá cả phần đã cuộn. Vuốt không trôi quá ~3 màn;
+  thanh cuộn bên phải kéo được, nút ↓ về cuối. Cổng mở thì vào thẳng shell root;
   cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
   lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
   Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
   root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
 * **Tệp**: trình quản lý tệp (xem mục dưới).
-* **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
+* **Quét**: kiểm tra toàn máy, quét tệp/zip (qua tab Tệp), diễn tập; module bị cách ly với **Xem báo cáo** và
+  **Duyệt** (cần `maint`).
 * **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
 ## Mở cổng bằng PIN trong app
