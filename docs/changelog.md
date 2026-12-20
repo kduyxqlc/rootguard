@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.10**: nút "Soát tệp trước khi cài" đổi thành "Soát tệp" (chữ cuối bị xuống dòng).
 * **0.9.9**: Quét virus thêm mục ClamAV (tải, cập nhật, xoá); trình duyệt tự rời màn đa nhiệm khi đóng.
 * **0.9.8**: nút Quét virus thành danh sách: Download, bật/tắt tự quét app mới.
 * **0.9.7**: tab Kiểm tra › **Quét virus (thử nghiệm)**; Cài đặt › Mức giám sát › **Danh sách bỏ qua thông báo**.
