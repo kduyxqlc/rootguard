@@ -1,10 +1,12 @@
 # Bộ quét virus (rguard av): YARA aarch64 + luật + danh sách mã băm APK độc (nếu có secret ABUSECH_AUTH_KEY).
 # Tag av-v* -> dựng, chứng thực, đưa vào Release (pre-release, KHÔNG latest).
-# Hằng ngày: dựng lại, CỘNG DỒN mã băm với release av-v* mới nhất rồi thay tệp (không cần tag mới).
+# Gộp vào main (sửa tools/av) và hằng ngày: dựng lại, CỘNG DỒN mã băm với release av-v* mới nhất rồi thay tệp (không cần tag mới).
 name: Bộ quét virus
 on:
   push:
     tags: ['av-v*']
+    branches: [main]
+    paths: ['tools/av/**', '.github/workflows/av.yml']
   pull_request:
     paths: ['tools/av/**', '.github/workflows/av.yml']
   schedule:
