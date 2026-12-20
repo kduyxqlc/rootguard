@@ -29,6 +29,17 @@ App gửi PIN tới RootGuardK như WebUI; nhân chỉ nhận từ đúng uid c�
 và vẫn giới hạn 5/10 lần sai. Kết quả trả về bằng mã lỗi, app không đọc được dmesg hay tệp cấu hình cổng. Bản beta
 **chưa chặn chụp/quay màn hình** để tiện góp ý giao diện.
 
+## Bộ công cụ trong terminal
+
+bash, nano, less, curl, jq, git, vim, htop và busybox, dựng từ mã nguồn trong CI của dự án (ghim phiên bản và mã băm,
+có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm của busybox (mount, insmod, su…) bị tắt.
+
+* **Shell thường** (cổng đóng): dùng thư mục của app.
+* **Shell root** (cổng mở): `rguard` dựng môi trường riêng trong `/data/adb/root_guard/term`, lấy công cụ thẳng từ APK
+  đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
+  để chờ bạn mở cổng.
+* **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
+
 ## Thông báo
 
 Có app thì Root Guard gửi thông báo qua app (hiện dưới tên **Root Guard**), không qua Shell nữa. Chỉ tiến trình root

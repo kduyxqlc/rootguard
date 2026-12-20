@@ -65,6 +65,14 @@ final class Tools {
         String nd = nativeDir(c);
         File bin = bin(c);
         bin.mkdirs();
+        // chỉ dựng lại khi app được cài/cập nhật (nativeLibraryDir hoặc lúc cập nhật đổi): đỡ giật khi mở terminal
+        long upd = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+        String want = nd + " " + upd;
+        File st = new File(bin, ".rglinks");
+        try {
+            if (st.isFile() && want.equals(readLines(st).get(0)) && new File(bin, "bash").exists()) return;
+        } catch (Exception ignored) {
+        }
         // nativeLibraryDir đổi mỗi lần cập nhật app (/data/app/~~…/lib/arm64): xoá symlink cũ rồi tạo lại
         File[] old = bin.listFiles();
         if (old != null) for (File f : old) if (isLink(f)) f.delete();
@@ -103,6 +111,7 @@ final class Tools {
                 if (!l.exists() && !isLink(l)) link(bb, l);
             }
         }
+        write(st, want + "\n");
     }
 
     static File gitExec(Context c) { return new File(usr(c), "libexec/git-core"); }
@@ -162,7 +171,7 @@ final class Tools {
         write(st, want + "\n");
     }
 
-    /** Biến môi trường cho terminal; dùng cho cả shell thường lẫn shell root. */
+    /** Biến môi trường cho shell THƯỜNG (không root). Shell root do `rguard term` dựng riêng, không dùng các biến này. */
     static List<String> env(Context c) {
         String home = c.getFilesDir().getAbsolutePath();
         String u = usr(c).getAbsolutePath();
@@ -189,7 +198,6 @@ final class Tools {
         File rc = new File(home, ".bashrc");
         if (!rc.exists()) {
             write(rc, "# Root Guard: tạo lần đầu, sửa thoải mái\n"
-                    + "[ \"$(id -u)\" = 0 ] && HISTFILE=\"$HOME/.bash_history_root\"\n"
                     + "HISTSIZE=2000\n"
                     + "PS1='\\[\\e[1;31m\\]\\u\\[\\e[0m\\]:\\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ '\n"
                     + "alias ls='ls --color=auto' ll='ls -l'\n");

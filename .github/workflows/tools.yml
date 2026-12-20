@@ -23,12 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # bản phát hành (tag) luôn dựng lại từ đầu: chứng thực chỉ nói lên đúng lần dựng này
       - name: Cache đầu ra (theo versions.txt + build.sh)
         id: cache
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/cache@v4
         with:
           path: tools/android/out
-          key: rgtools-${{ hashFiles('tools/android/versions.txt', 'tools/android/build.sh') }}-ndk26.3
+          key: rgtools-${{ hashFiles('tools/android/versions.txt', 'tools/android/build.sh', '.github/workflows/tools.yml') }}-ndk26.3
 
       - name: Cài NDK + công cụ dựng
         if: steps.cache.outputs.cache-hit != 'true'
@@ -54,8 +56,15 @@ jobs:
           done
           sha256sum lib*.so | tee ../../SHA256SUMS.txt
 
-      - name: Chứng thực nguồn gốc
-        if: github.event_name != 'pull_request'
+      - name: Kiểm busybox không còn applet nguy hiểm
+        run: |
+          deny='^(mount|umount|losetup|insmod|rmmod|modprobe|su|login|chroot|switch_root|pivot_root|reboot|halt|poweroff|init|linuxrc|devmem|mdev|httpd|telnetd|swapon|swapoff)$'
+          list=tools/android/out/assets/usr/share/busybox.applets
+          [ -s "$list" ] || { echo "::error::thiếu danh sách applet"; exit 1; }
+          if grep -Ex "$deny" "$list"; then echo "::error::busybox còn applet bị cấm"; exit 1; fi
+
+      - name: Chứng thực nguồn gốc (chỉ bản vừa dựng, không chứng thực bản lấy từ cache)
+        if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: 'tools/android/out/jniLibs/arm64-v8a/*.so'

@@ -60,6 +60,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private boolean destroyed;
     // phiên terminal có root không (kiểm sau khi mở phiên); có thì theo dõi để đóng khi cổng đóng
     private boolean sessionRoot;
+    private long sessionStart;
     private final java.util.ArrayList<String> pendingCmds = new java.util.ArrayList<>();
     // trạng thái cổng do chính app vừa đổi (mới hơn gate.txt): "open"/"closed", lúc nào, mở tới khi nào
     private String localGate;
@@ -518,18 +519,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         envl.addAll(Tools.env(this));   // PATH=files/bin:/data/adb/ap/bin:/system/bin…, HOME, TERMINFO, GIT_*…
         String bash = Tools.hasBash(this) ? new File(Tools.bin(this), "bash").getAbsolutePath() : null;
         String shell = bash != null ? sq(bash) + " -i" : "/system/bin/sh";
-        // Shell root: su chạy lệnh qua sh -c và có thể bỏ biến môi trường -> đặt lại biến ngay trong lệnh.
-        String rootCmd;
-        if (bash != null) {
-            StringBuilder sb = new StringBuilder("export");
-            for (String kv : envl) {
-                int i = kv.indexOf('=');
-                sb.append(' ').append(kv, 0, i + 1).append(sq(kv.substring(i + 1)));
-            }
-            rootCmd = "/system/bin/su -c " + sq(sb + "; cd " + sq(home) + "; exec " + sq(bash) + " -i");
-        } else {
-            rootCmd = "/system/bin/su";
-        }
+        // Shell root: KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc… app ghi được, mã độc cùng uid
+        // có thể cài sẵn). rguard (tệp của root trong module) dựng môi trường sạch từ nativeLibraryDir + base.apk.
+        // Xoá môi trường của app ngay khi vào su, gọi bằng đường tuyệt đối.
+        String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
+        String rootCmd = moduleAtLeast(2, 20)
+                ? "/system/bin/su -c " + sq("exec " + clean + " /system/bin/sh /data/adb/modules/root_guard/bin/rg term "
+                        + sq(getApplicationInfo().nativeLibraryDir))
+                : "/system/bin/su -c " + sq("exec " + clean + " HOME=/data/local/tmp /system/bin/sh -i");
         // Dòng trống đầu phiên đẩy dấu nhắc xuống sát hàng phím. Có root (cổng mở) thì vào shell root.
         String script =
                 "i=0; while [ $i -lt 120 ]; do echo; i=$((i+1)); done\n" +
@@ -538,6 +535,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 "echo 'hoặc Root Guard chưa được cấp root trong APatch.'\n" +
                 "exec " + shell;
         String[] env = envl.toArray(new String[0]);
+        sessionStart = System.currentTimeMillis();
         final TerminalSession ns = new TerminalSession("/system/bin/sh", home, new String[]{"sh", "-c", script}, env, 3000, termClient);
         session = ns;
         termView.attachSession(ns);
@@ -550,6 +548,16 @@ public class MainActivity extends Activity implements TermClient.Host {
                 if (r) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
             });
         });
+    }
+
+    /** module Root Guard (theo gate.txt do rguard gửi) có phiên bản >= maj.min không */
+    private boolean moduleAtLeast(int maj, int min) {
+        String v = RgFiles.kv(this, "gate.txt").get("rg");
+        if (v == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("v?(\\d+)\\.(\\d+)").matcher(v);
+        if (!m.find()) return false;
+        int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
+        return a > maj || (a == maj && b >= min);
     }
 
     private void flushCmds() {
@@ -578,6 +586,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (destroyed || s != session) return;
         sessionRoot = false;
         ui.removeCallbacks(rootWatch);
+        // phiên chết ngay sau khi mở (lỗi khởi động): không tự mở lại, tránh vòng lặp
+        if (System.currentTimeMillis() - sessionStart < 3000) return;
         ui.post(() -> { if (!destroyed && s == session && current == 1) newSession(); });
     }
 
