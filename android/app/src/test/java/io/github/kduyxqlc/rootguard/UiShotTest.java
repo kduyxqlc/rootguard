@@ -41,6 +41,13 @@ public class UiShotTest {
         rg = new File(files, "rg.0001.test");
         rg.mkdirs();
         for (File f : rg.listFiles()) f.delete();
+        lang("vi");
+    }
+
+    /** ngôn ngữ app cho các ảnh sau (đọc lúc activity gắn context) */
+    private static void lang(String v) {
+        RuntimeEnvironment.getApplication().getSharedPreferences(Lang.PREFS, 0).edit()
+                .putString(Lang.KEY, v).putString(Lang.KEY_SEEN, "auto").commit();
     }
 
     private void put(String name, String body) throws Exception {
@@ -209,6 +216,72 @@ public class UiShotTest {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
         lint(root, name, root.getResources().getDisplayMetrics().density);
+    }
+
+    /** bản tiếng Anh: trang chủ, PIN, module, nhật ký, hộp chọn ngôn ngữ */
+    @Test
+    public void english() throws Exception {
+        lang("en");
+        shot(start(), "en-home-a-nodata");
+        put("gate.txt", gate("closed", "pin") + "langset=auto\n");
+        put("status.txt", "== 20/12 05:19 Root Guard: 0 danger, 2 warning ==\n[OK] RootGuardK BLOCKING, nothing suspicious\n"
+                + "[WARN] USB debugging is on - an unknown charger/computer could use ADB (only root is blocked). Turn it off when not in use\n"
+                + "[WARN] Modules not yet checked (will be scanned next boot): zygisk_lsposed\n[OK] Root Guard log intact since boot\n");
+        shot(start(), "en-home-b-warn-closed");
+        put("gate.txt", gate("open", "pin+totp"));
+        put("status.txt", "== 20/12 05:19 Root Guard: 1 danger, 1 warning ==\n"
+                + "[DANGER] Partitions changed vs baseline:\n  + new/changed: boot 0000\n[WARN] App NEWLY granted root: com.x\n");
+        MainActivity a = start();
+        shot(a, "en-home-c-danger-open");
+        android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+        sv.scrollTo(0, 100000);
+        shot(a, "en-home-e-diag-card");
+        android.app.AlertDialog ld = (android.app.AlertDialog) call(a, "langDialog", new Class<?>[]{});
+        ShadowLooper.idleMainLooper();
+        shotView(ld.getWindow().getDecorView(), "en-lang-dialog");
+        ld.dismiss();
+
+        call(a, "pinDialog", new Class<?>[]{String.class}, "pin+totp");
+        PinPad p = (PinPad) field(a, "pad");
+        shot(a, "en-pin-totp-step1");
+        for (String k : new String[]{"5", "8", "2", "0"}) call(p, "key", new Class<?>[]{String.class}, k);
+        call(p, "key", new Class<?>[]{String.class}, "go");
+        shot(a, "en-pin-totp-step2");
+        p.showError(a.getString(R.string.err_wrong));
+        shot(a, "en-pin-totp-error");
+        call(a, "closePad", new Class<?>[]{});
+
+        put("pending.txt", "zygisk_lsposed\t12-20 05:10 new module - REVIEW CAREFULLY\n");
+        StringBuilder log = new StringBuilder();
+        for (int i = 0; i < 40; i++) log.append("12-20 05:").append(10 + i).append(" chốt chặn khởi động chạy (nguồn: hook)\n");
+        put("log.txt", log.toString());
+        a = start();
+        call(a, "show", new Class<?>[]{int.class}, 2);
+        shot(a, "en-module");
+        call(a, "show", new Class<?>[]{int.class}, 3);
+        shot(a, "en-log");
+        page(a, 1);
+        shot(a, "en-terminal");
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("en-"));
+    }
+
+    /** rguard lang en trong terminal -> gate.txt langset=en -> app theo */
+    @Test
+    public void followsModuleLang() throws Exception {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        c.getSharedPreferences(Lang.PREFS, 0).edit().clear().commit();
+        java.util.Map<String, String> g = new java.util.HashMap<>();
+        g.put("langset", "auto");
+        Lang.followModule(c, g);                       // lần đầu: chỉ ghi nhận
+        assertTrue("auto".equals(Lang.choice(c)));
+        g.put("langset", "en");
+        Lang.followModule(c, g);
+        assertTrue("en".equals(Lang.choice(c)));
+        Lang.save(c, "vi");                            // người dùng chọn trong app (chưa đẩy được vào module)
+        Lang.followModule(c, g);                       // module vẫn en như lần trước thấy: không đè
+        assertTrue("vi".equals(Lang.choice(c)));
+        assertTrue("en".equals(Lang.pick("en-US")) && "vi".equals(Lang.pick("vi-VN")) && "en".equals(Lang.pick("fr")));
     }
 
     @Test

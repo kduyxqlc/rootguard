@@ -62,6 +62,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 * 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
   mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
+* 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động
 
@@ -163,5 +164,6 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 <a id="english-summary"></a>**English summary:** Root Guard hardens APatch-rooted Android: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
 protects chosen apps' memory even from root, locks boot/KernelPatch files outside a maintenance window; a module scans
 modules/scripts and warns about risky permission changes. It does not protect against superkey holders, physical access,
-authorized ADB, malicious Zygisk modules or non-root trojans. Docs are in Vietnamese ([docs/](docs/)). Not independently
+authorized ADB, malicious Zygisk modules or non-root trojans. Docs are in Vietnamese ([docs/](docs/)); the app, `rguard`
+and the WebUI also speak English (`rguard lang en`, or follows the device language). Not independently
 audited. GPL-3.0.

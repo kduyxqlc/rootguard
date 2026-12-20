@@ -12,8 +12,10 @@ sh "$MODDIR/bin/rg" check > "$R/last_check.txt" 2>&1
 sh "$MODDIR/bin/rg" bt-mark svc_check_end
 head=$(head -n1 "$R/last_check.txt")
 pend=$(ls "$R/pending" 2>/dev/null | grep -v '\.' | tr '\n' ' ')
-case "$head" in *" 0 nguy hiểm"*) high=0;; *) high=1;; esac
-desc="Lần kiểm tra cuối: $(date '+%d/%m %H:%M') - ${head#== Root Guard: }"
+# dòng đầu: "== Root Guard: <số nguy hiểm> ..., <số chú ý> ... ==" (vi hoặc en)
+case "$head" in *"Root Guard: 0 "*) high=0;; *) high=1;; esac
+if [ "$(sh "$MODDIR/bin/rg" lang get)" = en ]; then dl="Last check"; else dl="Lần kiểm tra cuối"; fi
+desc="$dl: $(date '+%d/%m %H:%M') - ${head#== Root Guard: }"
 desc=${desc% ==}
 # ghi đè tại chỗ (không dùng sed -i: nó tạo file tạm mà RootGuardK khoá trong thư mục Root Guard)
 newprop=$(sed "s|^description=.*|description=$desc|" "$MODDIR/module.prop") && printf '%s\n' "$newprop" > "$MODDIR/module.prop"

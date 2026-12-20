@@ -50,7 +50,7 @@ final class Report {
                 Matcher m = Pattern.compile("(\\d\\d/\\d\\d/\\d{4} \\d\\d:\\d\\d)").matcher(l);
                 if (m.find()) p.when = m.group(1);
             }
-            if (l.startsWith("### ")) { inSum = l.equals("### tóm tắt"); continue; }
+            if (l.startsWith("### ")) { inSum = l.equals("### tóm tắt") || l.equals("### summary"); continue; }
             if (!inSum) continue;
             Matcher m = SUM.matcher(l);
             if (m.matches()) {
@@ -66,6 +66,25 @@ final class Report {
             } else if (l.startsWith("total t=") && l.substring(8).matches("[0-9.]{1,10}s")) p.total = l.substring(8);
         }
         return p;
+    }
+
+    // ---------------- đọc kết quả rguard check (vi hoặc en) ----------------
+    /** dòng đầu "== [giờ] Root Guard: N nguy hiểm, M chú ý ==" / "... N danger, M warning ==" */
+    private static final Pattern COUNTS = Pattern.compile("Root Guard: (\\d{1,5}) [^,\\n]{1,20}, (\\d{1,5}) ");
+
+    /** {nguy hiểm, chú ý} hoặc null nếu tệp rỗng/hỏng */
+    static int[] counts(String status) {
+        if (status == null) return null;
+        Matcher m = COUNTS.matcher(status);
+        return m.find() ? new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))} : null;
+    }
+
+    /** 2 nguy hiểm, 1 chú ý, 0 khác — theo nhãn đầu dòng của cả hai ngôn ngữ */
+    static int level(String line) {
+        if (line == null) return 0;
+        if (line.startsWith("[NGUY HIỂM]") || line.startsWith("[DANGER]")) return 2;
+        if (line.startsWith("[CHÚ Ý]") || line.startsWith("[WARN]")) return 1;
+        return 0;
     }
 
     // ---------------- lọc dữ liệu riêng tư ----------------

@@ -24,6 +24,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.6.0** (beta): tiếng Anh. Chọn ở nút 🌐 trên Trang chủ: Tiếng Việt / English / Theo máy (mặc định: máy đặt tiếng
+  Việt thì tiếng Việt, còn lại tiếng Anh). Đổi trong app thì rguard đổi theo (nếu cổng đang mở); gõ `rguard lang` thì
+  app theo. Đọc kết quả `rguard check` của cả hai ngôn ngữ. Hàng lệnh nhanh của terminal cao 44dp.
 * **0.5.0** (beta): một bản cho mọi người (bỏ `_test.apk`). Thẻ **Báo lỗi / chẩn đoán** cuối Trang chủ: Test toàn bộ,
   Sao chép log, **Báo lỗi trên GitHub** (xem trước nội dung công khai đã lọc, mở trình duyệt; app vẫn không có quyền
   Internet). Ghi thời gian khởi động và lần văng gần nhất của app vào báo lỗi.
@@ -41,6 +44,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.22.0**: tiếng Anh cho `rguard`, thông báo, WebUI và màn cài đặt: `rguard lang vi|en|auto` (mặc định theo máy:
+  `persist.sys.locale`/`ro.product.locale` bắt đầu bằng `vi` thì tiếng Việt, còn lại tiếng Anh). Luật quét có mô tả
+  hai thứ tiếng. `guard.log` vẫn ghi tiếng Việt. Đổi ngôn ngữ không làm thông báo lại cảnh báo cũ.
 * **v2.21.0**: `rguard selftest` thêm phần hiệu năng / ổn định (thời gian khởi động, văng/ANR 48 giờ, khung hình
   của app, chi phí móc nhân, tải/nhiệt/bộ nhớ), thời gian từng bài và phần tóm tắt cho báo lỗi. Ghi mốc khởi động
   của Root Guard vào `boot_timing`.

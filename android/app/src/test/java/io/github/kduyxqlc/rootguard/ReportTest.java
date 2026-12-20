@@ -102,4 +102,18 @@ public class ReportTest {
         String e = Report.fitBody(i, empty);
         assertTrue(e.contains("chưa có"));
     }
+
+    @Test
+    public void statusBothLanguages() {
+        int[] v = Report.counts("== 20/12 05:19 Root Guard: 1 nguy hiểm, 2 chú ý ==\n[OK] x");
+        assertEquals(1, v[0]); assertEquals(2, v[1]);
+        int[] e = Report.counts("== Root Guard: 3 danger, 0 warning ==\n");
+        assertEquals(3, e[0]); assertEquals(0, e[1]);
+        assertEquals(null, Report.counts("rác"));
+        assertEquals(2, Report.level("[DANGER] x")); assertEquals(2, Report.level("[NGUY HIỂM] x"));
+        assertEquals(1, Report.level("[WARN] x")); assertEquals(1, Report.level("[CHÚ Ý] x"));
+        assertEquals(0, Report.level("[OK] x")); assertEquals(0, Report.level("[INFO] x"));
+        Report.Parsed p = Report.parse(LOG.replace("### tóm tắt", "### summary"));
+        assertEquals(2, p.sums.size());
+    }
 }

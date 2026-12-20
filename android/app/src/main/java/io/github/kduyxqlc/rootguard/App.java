@@ -19,6 +19,11 @@ public class App extends Application {
     private static boolean startupDone;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         appCreateAt = SystemClock.uptimeMillis();
