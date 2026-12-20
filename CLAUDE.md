@@ -27,6 +27,9 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
 * `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +
   `out/assets`; workflow `tools.yml`. App nhúng làm `lib<tên>.so`; shell root do `rguard term` dựng.
+* App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), trình duyệt (`WebActivity`,
+  tiến trình `:web`, tiến trình chính tắt WebView), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
+  release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 

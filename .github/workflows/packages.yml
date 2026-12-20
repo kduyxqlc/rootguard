@@ -1,0 +1,80 @@
+# Kho gói thêm cho terminal root (rguard pkg): dựng tools/android/pkgs.sh từ mã nguồn ghim trong packages.txt.
+# Tag pkgs-v* (vd pkgs-v1) -> dựng lại từ đầu, chứng thực nguồn gốc, đưa vào Release của tag đó.
+# Chạy tay / PR -> chỉ dựng và để artifact. Không cần khoá ký APK. Không đụng release.yml (tag v*) hay tools.yml.
+name: Kho gói terminal
+on:
+  push:
+    tags: ['pkgs-v*']
+  pull_request:
+    paths: ['tools/android/pkgs.sh', 'tools/android/packages.txt', 'tools/android/build.sh', '.github/workflows/packages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write      # tải tệp lên Release của tag pkgs-v*
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VER: '26.3.11579264'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài NDK + công cụ dựng
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ncurses-bin pkg-config bison
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
+
+      - name: Dựng gói
+        run: cd tools/android && ./pkgs.sh
+
+      - name: Kiểm gói (ELF aarch64, chỉ libc/libm/libdl, đường dẫn an toàn)
+        run: |
+          cd tools/android/out-pkgs
+          [ -s index.txt ] || { echo "::error::index.txt rỗng"; exit 1; }
+          for f in *-aarch64.tar.gz; do
+            tar -tvzf "$f" | awk '{t=substr($1,1,1); if (t!="-" && t!="d" && t!="l") exit 1}' || { echo "::error::$f có loại tệp lạ"; exit 1; }
+            tar -tzf "$f" | grep -Ev '^(bin|lib|share)(/[A-Za-z0-9_][A-Za-z0-9._+-]*)*/?$' && { echo "::error::$f có đường dẫn lạ"; exit 1; }
+            d=$(mktemp -d); tar -xzf "$f" -C "$d"
+            for b in $(find "$d" -type f -perm -u+x); do
+              file "$b" | grep -q 'ARM aarch64.*interpreter /system/bin/linker64' || { echo "::error::$f: $b sai định dạng"; exit 1; }
+              bad=$(readelf -d "$b" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | grep -Ev '^lib(c|m|dl)\.so$' || true)
+              [ -z "$bad" ] || { echo "::error::$f: $b phụ thuộc lạ: $bad"; exit 1; }
+            done
+            rm -rf "$d"
+          done
+          sha256sum -c SHA256SUMS.txt
+          cat index.txt
+
+      - name: Chứng thực nguồn gốc
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'tools/android/out-pkgs/*'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rg-packages
+          path: tools/android/out-pkgs
+          if-no-files-found: error
+
+      - name: Đưa vào Release ${{ github.ref_name }}
+        if: startsWith(github.ref, 'refs/tags/pkgs-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd tools/android/out-pkgs
+          # luôn là "pre-release": không bao giờ thành "latest" (rguard update + updateJson đọc release mới nhất v*)
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" --prerelease
+          else
+            gh release create "$TAG" --prerelease --title "Gói terminal $TAG" --notes "Gói thêm cho terminal root (rguard pkg). Dựng bởi packages.yml từ mã nguồn ghim trong tools/android/packages.txt. Kiểm: gh attestation verify <tệp> -R ${{ github.repository }}"
+          fi
+          gh release upload "$TAG" index.txt SHA256SUMS.txt *-aarch64.tar.gz --clobber

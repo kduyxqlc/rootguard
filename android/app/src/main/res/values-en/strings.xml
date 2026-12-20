@@ -2,7 +2,7 @@
 <resources>
     <string name="nav_home">Home</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Modules</string>
+    <string name="nav_module">Scan</string>
     <string name="nav_log">Log</string>
     <string name="btn_check">Check now</string>
     <string name="btn_drill">Drill</string>
@@ -210,4 +210,16 @@
     <string name="totp_restored_msg">The backup was made on %s. If the key in Root Guard changed after that, codes will be rejected: then use Load key.</string>
     <string name="totp_restored_msg_pin">Key and PIN restored (file made on %s). If the key or PIN changed after that, the gate will refuse: then type them and use Load key.</string>
     <string name="err_auto_wrong">The app\'s code was rejected: the key in the app may be outdated. Type it this time, then Manage key › Load key.</string>
+    <!-- disabled switches: one line saying what is missing, tap to fix -->
+    <string name="bio_need_android9">Needs Android 9 or newer</string>
+    <string name="bio_need_hw">This phone has no fingerprint sensor</string>
+    <string name="bio_need_enrol">No fingerprint on this phone: tap to add one</string>
+    <string name="bio_need_unavail">Fingerprint is unavailable: tap to open Security</string>
+    <string name="need_gate">Root gate is not set up: tap to set it up</string>
+    <string name="bio_need_pinmode">The gate uses only a 6-digit code, no PIN to save</string>
+    <string name="totp_need_key">No code key yet: tap to create or load one</string>
+    <string name="totp_need_key_mode">The app has no key: tap to load it</string>
+    <string name="totp_state_off">A second layer for the root gate: after the PIN, the app makes the 6-digit code when you touch the sensor.</string>
+    <string name="btn_app_check">Check app</string>
+    <string name="btn_app_checking">Checking app…</string>
 </resources>

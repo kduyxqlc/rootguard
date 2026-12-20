@@ -331,6 +331,8 @@ EOF
 }
 
 # ---------- chạy ----------
+# pkgs.sh nạp tệp này để dùng chung hàm (fetch, conf, b_ncurses…) mà không dựng bộ công cụ
+[ -n "${RG_BUILD_LIB:-}" ] && return 0
 TOOLS=${*:-$DEFAULT_TOOLS}
 fail=""
 for t in $TOOLS; do

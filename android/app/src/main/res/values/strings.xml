@@ -3,7 +3,7 @@
 <resources>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Module</string>
+    <string name="nav_module">Quét</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_check">Kiểm tra ngay</string>
     <string name="btn_drill">Diễn tập</string>
@@ -211,4 +211,16 @@
     <string name="totp_restored_msg">Tệp sao lưu tạo ngày %s. Nếu khoá trong Root Guard đã đổi sau ngày đó, mã sẽ bị từ chối: khi ấy dùng Nạp khoá.</string>
     <string name="totp_restored_msg_pin">Đã khôi phục khoá và PIN (tệp tạo ngày %s). Nếu khoá hoặc PIN đã đổi sau ngày đó, cổng sẽ từ chối: khi ấy nhập tay và Nạp khoá.</string>
     <string name="err_auto_wrong">Mã do app tạo bị từ chối: khoá trong app có thể đã cũ. Lần này hãy nhập tay; sau đó Quản lý khoá › Nạp khoá.</string>
+    <!-- công tắc mờ khi thiếu điều kiện (một dòng, chạm để sửa) -->
+    <string name="bio_need_android9">Cần Android 9 trở lên</string>
+    <string name="bio_need_hw">Máy không có cảm biến vân tay</string>
+    <string name="bio_need_enrol">Chưa có vân tay nào trên máy: chạm để thêm</string>
+    <string name="bio_need_unavail">Vân tay đang không dùng được: chạm để mở Bảo mật</string>
+    <string name="need_gate">Chưa bật cổng root: chạm để bật</string>
+    <string name="bio_need_pinmode">Cổng chỉ dùng mã 6 số, không có PIN để lưu</string>
+    <string name="totp_need_key">Chưa có khoá mã 6 số: chạm để tạo/nạp</string>
+    <string name="totp_need_key_mode">App chưa có khoá: chạm để nạp</string>
+    <string name="totp_state_off">Lớp thứ hai cho cổng root: sau PIN, app tự tạo mã 6 số khi bạn chạm vân tay.</string>
+    <string name="btn_app_check">Kiểm app</string>
+    <string name="btn_app_checking">Đang kiểm app…</string>
 </resources>

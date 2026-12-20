@@ -1,0 +1,17 @@
+# Kho gói thêm cho terminal root (rguard pkg). Dựng bằng pkgs.sh, phát hành bằng tag pkgs-v* (packages.yml).
+# Mọi gói liên kết tĩnh (chỉ libc/libm/libdl của Android là động).
+#
+# src  tên  phiên-bản  URL  sha256        (nguồn; cũng dùng cho thư viện chỉ để dựng, như libevent)
+# pkg  tên  phụ-thuộc  mô-tả...           (gói phát hành; phiên bản = dòng src cùng tên; phụ thuộc: a,b hoặc -)
+src tree     2.2.1   https://oldmanprogrammer.net/tar/tree/tree-2.2.1.tgz                                              68ac45dc78c0c311ada06200ffc3c285e74223ba208061f8d15ffac25e44b2ec
+src zstd     1.5.6   https://github.com/facebook/zstd/releases/download/v1.5.6/zstd-1.5.6.tar.gz                       8c29e06cf42aacc1eafc4077ae2ec6c6fcb96a626157e0593d5e82a34fd403c1
+src xz       5.6.3   https://github.com/tukaani-project/xz/releases/download/v5.6.3/xz-5.6.3.tar.gz                     b1d45295d3f71f25a4c9101bd7c8d16cb56348bbef3bbc738da0351e17c73317
+src sqlite   3.47.2  https://www.sqlite.org/2024/sqlite-autoconf-3470200.tar.gz                                        f1b2ee412c28d7472bc95ba996368d6f0cdcf00362affdadb27ed286c179540b
+src libevent 2.1.12  https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/libevent-2.1.12-stable.tar.gz 92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb
+src tmux     3.5a    https://github.com/tmux/tmux/releases/download/3.5a/tmux-3.5a.tar.gz                              16216bd0877170dfcc64157085ba9013610b12b082548c7c9542cc0103198951
+
+pkg tree    -  Hiện cây thư mục / Directory tree listing
+pkg zstd    -  Nén/giải nén zstd / Zstandard compressor
+pkg xz      -  Nén/giải nén xz, lzma / xz and lzma compressor
+pkg sqlite  -  Mở CSDL SQLite (sqlite3) / SQLite database shell
+pkg tmux    -  Chia cửa sổ, giữ phiên (Android 9+) / Terminal multiplexer (Android 9+)

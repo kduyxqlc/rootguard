@@ -21,6 +21,12 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (app xác thực, ngân hàng…), chặn cả từ app có root.
 * **0.9.x**: mở cổng bằng PIN + mã TOTP dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
+* **0.9.0**: giao diện mới + trang **Cài đặt** (bật/tắt quét thụ động); tab **Quét**; **quản lý app** (buộc dừng, gỡ, cách ly,
+  xoá dữ liệu, quyền, theo dõi); chọn app bảo vệ theo tên + biểu tượng; Tệp kiểu `ls -l`, dung lượng thư mục tính dần;
+  **trình duyệt** trong tiến trình riêng `:web` (app có quyền **Internet** từ bản này, chỉ cho trình duyệt; tiến trình chính
+  tắt WebView); **tường lửa theo app**; terminal: lướt chậm lại, thanh cuộn, bôi đen, phím to có vạch, xoá màn, lời chào,
+  chữ từ trên xuống; công tắc mờ kèm gợi ý; thẻ **Thành phần** (thiếu phần nào tắt gì); tự kiểm app trong log; **Gói thêm**.
+
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
 * **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
 
@@ -53,6 +59,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.26.0**: `rguard pkg` (kho gói từ release `pkgs-v*`, kiểm SHA256, chặn tar độc); `rguard fw` (tường lửa iptables
+  theo app, nạp lại một lần lúc khởi động); `rguard app stop|uninstall|quarantine|perms|watch`; `rguard passive`; `check`
+  xếp NGUY HIỂM xuống cuối, báo proxy HTTP; selftest có mục thành phần + `test fw`; bảo vệ app chung uid với Termux
+  không báo LỌT nhầm; `protect add/del` cập nhật mốc chữ ký của app đó; lời chào terminal (`rguard term motd`).
 * **v2.25.0**: `rguard sugate totp-app` (đưa khoá TOTP cho app, cần maint, không in ra màn hình); lệnh trong terminal
   `x`/`pack`/`sha`/`scan`/`fm`; bashrc của shell root viết lại mỗi phiên.
 * **v2.24.0**: `rguard update` kiểm tra bản mới của module, RootGuardK và app trên GitHub; `rguard update install` tải,

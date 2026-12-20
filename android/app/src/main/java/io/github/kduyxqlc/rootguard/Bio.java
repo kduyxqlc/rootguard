@@ -37,22 +37,77 @@ final class Bio {
     }
 
     /** máy có vân tay (sinh trắc học mạnh) đã đăng ký và Android 9+ */
-    static boolean available(Context c) {
-        if (Build.VERSION.SDK_INT < 28) return false;
+    static boolean available(Context c) { return status(c) == OK; }
+
+    /** lý do chưa dùng được vân tay (để hiện công tắc mờ + gợi ý đúng chỗ thiếu) */
+    static final int OK = 0, OLD_ANDROID = 1, NO_HARDWARE = 2, NONE_ENROLLED = 3, UNAVAILABLE = 4;
+
+    /** chỉ cho test giao diện (Robolectric không giả được "chưa đăng ký vân tay") */
+    static Integer statusForTest;
+
+    static int status(Context c) {
+        if (statusForTest != null) return statusForTest;
+        if (Build.VERSION.SDK_INT < 28) return OLD_ANDROID;
         try {
-            if (Build.VERSION.SDK_INT >= 30) {
+            if (Build.VERSION.SDK_INT >= 29) {
                 BiometricManager bm = c.getSystemService(BiometricManager.class);
-                return bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS;
-            }
-            if (Build.VERSION.SDK_INT == 29) {
-                BiometricManager bm = c.getSystemService(BiometricManager.class);
-                return bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+                if (bm == null) return NO_HARDWARE;
+                @SuppressWarnings("deprecation")
+                int r = Build.VERSION.SDK_INT >= 30 ? bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) : bm.canAuthenticate();
+                switch (r) {
+                    case BiometricManager.BIOMETRIC_SUCCESS: return OK;
+                    case BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE: return NO_HARDWARE;
+                    case BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED: return NONE_ENROLLED;
+                    default: return UNAVAILABLE;
+                }
             }
             @SuppressWarnings("deprecation")
             android.hardware.fingerprint.FingerprintManager fm = c.getSystemService(android.hardware.fingerprint.FingerprintManager.class);
-            return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
+            if (fm == null || !fm.isHardwareDetected()) return NO_HARDWARE;
+            return fm.hasEnrolledFingerprints() ? OK : NONE_ENROLLED;
         } catch (Exception e) {
-            return false;
+            return UNAVAILABLE;
+        }
+    }
+
+    /** chữ một dòng nói rõ thiếu gì (null khi dùng được) */
+    static String missing(Context c, int st) {
+        switch (st) {
+            case OK: return null;
+            case OLD_ANDROID: return c.getString(R.string.bio_need_android9);
+            case NO_HARDWARE: return c.getString(R.string.bio_need_hw);
+            case NONE_ENROLLED: return c.getString(R.string.bio_need_enrol);
+            default: return c.getString(R.string.bio_need_unavail);
+        }
+    }
+
+    /** Intent tới chỗ sửa (cài đặt vân tay/bảo mật của hệ thống), null nếu không sửa được (máy không có cảm biến) */
+    static android.content.Intent fixIntent(int st) {
+        if (st == NONE_ENROLLED) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_BIOMETRIC_ENROLL);
+                i.putExtra(android.provider.Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, BiometricManager.Authenticators.BIOMETRIC_STRONG);
+                return i;
+            }
+            @SuppressWarnings("deprecation")
+            String a = android.provider.Settings.ACTION_FINGERPRINT_ENROLL;
+            return new android.content.Intent(a);
+        }
+        if (st == UNAVAILABLE) return new android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS);
+        return null;
+    }
+
+    /** mở cài đặt vân tay; ROM không có màn đó thì mở Bảo mật */
+    static void openFix(android.app.Activity a, int st) {
+        android.content.Intent i = fixIntent(st);
+        if (i == null) return;
+        try {
+            a.startActivity(i);
+        } catch (Exception e) {
+            try {
+                a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));
+            } catch (Exception ignored) {
+            }
         }
     }
 

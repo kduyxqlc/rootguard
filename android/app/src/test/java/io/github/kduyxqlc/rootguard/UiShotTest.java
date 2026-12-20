@@ -451,6 +451,202 @@ public class UiShotTest {
         assertTrue(problems.toString(), problems.length() == 0);
     }
 
+    /** công tắc vân tay / mã 6 số mờ + gợi ý thiếu gì (vi + en), chạm gợi ý mở đúng chỗ */
+    @Test
+    public void disabledSwitches() throws Exception {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        Object[][] cases = {
+                {Bio.NONE_ENROLLED, "closed", "pin", "noenrol"},
+                {Bio.OK, "off", "pin", "nogate"},
+                {Bio.OK, "closed", "pin+totp", "nokey"},
+                {Bio.NO_HARDWARE, "closed", "totp", "nohw"},
+                {Bio.OLD_ANDROID, "closed", "pin", "old"}};
+        try {
+            for (String l : new String[]{"vi", "en"}) {
+                lang(l);
+                for (Object[] k : cases) {
+                    Bio.statusForTest = (Integer) k[0];
+                    c.getSharedPreferences("rg_totp", 0).edit().clear().commit();
+                    c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
+                    put("gate.txt", gate((String) k[1], (String) k[2]));
+                    put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+                    MainActivity a = start();
+                    android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+                    sv.scrollTo(0, Ui.px(a, 200));
+                    shot(a, l + "-switch-" + k[3]);
+                    // mọi công tắc đều mờ và có dòng gợi ý ngay dưới
+                    java.util.List<android.widget.Switch> sws = new java.util.ArrayList<>();
+                    collect(a.getWindow().getDecorView(), sws);
+                    assertTrue(k[3] + ": " + sws.size(), sws.size() >= 2);
+                    for (android.widget.Switch sw : sws) {
+                        boolean bioOn = sw.getText().toString().equals(a.getString(R.string.bio_toggle));
+                        boolean expectOn = k[3].equals("nokey") && bioOn;
+                        assertTrue(k[3] + " " + sw.getText(), sw.isEnabled() == expectOn);
+                        if (!sw.isEnabled()) {
+                            android.view.ViewGroup box = (android.view.ViewGroup) sw.getParent();
+                            assertTrue(box.getChildCount() == 2 && box.getChildAt(1) instanceof TextView);
+                            assertTrue(box.getHeight() >= 44 * a.getResources().getDisplayMetrics().density - 1);
+                        }
+                    }
+                    if (k[3].equals("noenrol")) {
+                        android.view.View box = (android.view.View) sws.get(0).getParent();
+                        assertTrue(box.isClickable());
+                        box.performClick();
+                        android.content.Intent it = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+                        assertTrue(String.valueOf(it), it != null && android.provider.Settings.ACTION_BIOMETRIC_ENROLL.equals(it.getAction()));
+                    }
+                    if (k[3].equals("nohw")) assertTrue(!((android.view.View) sws.get(0).getParent()).isClickable());
+                }
+            }
+        } finally {
+            Bio.statusForTest = null;
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("switch-"));
+    }
+
+    private static void collect(View v, java.util.List<android.widget.Switch> out) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof android.widget.Switch) out.add((android.widget.Switch) v);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) collect(((ViewGroup) v).getChildAt(i), out);
+    }
+
+    /** lời chào của rg (shell root), chạy thật bằng sh; null nếu máy dựng không có sh */
+    static String rootMotd(String lang) throws Exception {
+        File mod = new File("../../modules/root_guard").getCanonicalFile();
+        if (!new File(mod, "bin/rg").isFile()) return null;
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("rgmotd");
+        java.nio.file.Files.write(d.resolve("lang"), (lang + "\n").getBytes(StandardCharsets.UTF_8));
+        ProcessBuilder pb = new ProcessBuilder("sh", new File(mod, "bin/rg").getPath(), "term", "motd", "show");
+        pb.environment().put("RG_DATA", d.toString());
+        pb.environment().put("RG_MOD", mod.getPath());
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        byte[] b = p.getInputStream().readAllBytes();
+        p.waitFor();
+        return new String(b, StandardCharsets.UTF_8);
+    }
+
+    /** terminal: chữ bắt đầu ở ĐẦU màn (như Termux), hàng phím ở dưới; lời chào shell thường + shell root (vi + en) */
+    @Test
+    public void terminalBanner() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            put("gate.txt", gate("closed", "pin"));
+            MainActivity a = start();
+            page(a, 1);
+            com.termux.view.TerminalView tv = (com.termux.view.TerminalView) field(a, "termView");
+            boolean en = l.equals("en");
+            String normal = Tools.motd(en, "0.8.0", "v2.25.0");
+            assertTrue(normal.contains("github.com/kduyxqlc/rootguard/issues") && normal.contains("rguard pkg list|install")
+                    && normal.contains("rguard test chucnang -v") && normal.contains(en ? "Normal shell" : "Shell thường"));
+            String root = rootMotd(l);
+            for (String[] v : new String[][]{{"normal", normal + "bash-5.2$ "}, {"root", root == null ? "(no sh)\r\n" : root + "root:~# "}}) {
+                com.termux.terminal.TerminalSession ts = new com.termux.terminal.TerminalSession("/system/bin/sh", "/", new String[]{"sh"},
+                        new String[0], 2000, (com.termux.terminal.TerminalSessionClient) field(a, "termClient"));
+                com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(ts, 50, 40, 2000, (com.termux.terminal.TerminalSessionClient) field(a, "termClient"));
+                Field ef = com.termux.terminal.TerminalSession.class.getDeclaredField("mEmulator");
+                ef.setAccessible(true);
+                ef.set(ts, em);
+                byte[] bytes = v[1].replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8);
+                em.append(bytes, bytes.length);
+                // không gắn phiên (updateSize gọi JNI của Termux): đưa thẳng bộ giả lập cho view để vẽ
+                tv.mEmulator = em;
+                tv.invalidate();
+                shot(a, l + "-term-banner-" + v[0]);
+                // dòng đầu của màn là tên Root Guard (không có dòng trống đẩy xuống)
+                String first = em.getScreen().getSelectedText(0, 0, em.mColumns, 0).trim();
+                assertTrue(first, root == null && v[0].equals("root") || first.startsWith("▌Root Guard"));
+                int lines = v[1].split("\n").length;
+                assertTrue(v[0] + " banner lines " + lines, lines <= 16);
+                for (String ln : v[1].replaceAll("\u001b\\[[0-9;]*m", "").split("\n"))
+                    assertTrue("too wide: " + ln, ln.length() <= 50);
+            }
+        }
+        report();
+    }
+
+    /** tự kiểm phía app: phần ### app, Report.parse đếm, dòng trượt hiện ở thẻ chẩn đoán */
+    @Test
+    public void appCheck() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            put("gate.txt", gate("closed", "pin+totp"));
+            put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+            put("selftest.txt", ReportTest.LOG);
+            android.content.Context c = RuntimeEnvironment.getApplication();
+            c.getSharedPreferences("rg_bio", 0).edit().putBoolean("on", true).commit();
+            Bio.statusForTest = Bio.NONE_ENROLLED;
+            try {
+                MainActivity a = start();
+                AppCheck.State st = new AppCheck.State();
+                st.secure = true;
+                String out = AppCheck.run(a, st);
+                System.out.println("APPCHECK " + l + ":\n" + out);
+                assertTrue(out.startsWith("\n### app\n"));
+                assertTrue(!out.toLowerCase().contains("aaaa"));
+                Report.Parsed p = Report.parse(ReportTest.LOG + out);
+                Report.Sum app = null;
+                for (Report.Sum s : p.sums) if (s.name.equals("app")) app = s;
+                assertTrue(app != null && app.ok + app.bad + app.other == 13);
+                assertTrue(app.bad >= 1);   // vân tay đang bật mà chưa đăng ký
+                boolean failShown = false;
+                for (String f : p.fails) if (f.contains(l.equals("en") ? "Fingerprint" : "Vân tay")) failShown = true;
+                assertTrue(String.valueOf(p.fails), failShown);
+                assertTrue(Report.fitBody(ReportTest.info(), p).contains("app (tự kiểm trong app)"));
+                call(a, "fillHome", new Class<?>[]{});
+                android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+                sv.scrollTo(0, 100000);
+                shot(a, l + "-appcheck-diag");
+            } finally {
+                Bio.statusForTest = null;
+                c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
+                new File(c.getFilesDir(), AppCheck.FILE).delete();
+            }
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("appcheck"));
+    }
+
+    /** giao diện mới: Cài đặt (cuộn từng đoạn), tab Quét, hàng phím terminal, thiếu module/KPM (đuôi thằn lằn); vi + en */
+    @Test
+    public void ui3() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            put("gate.txt", gate("closed", "pin"));
+            put("passive.txt", "boot=1\nnotify=1\nsuwatch=0\nscreen=0\nnet=1\n");
+            put("status.txt", "== 20/12 05:19 Root Guard: 1 nguy hiểm, 1 chú ý ==\n[OK] a\n[CHÚ Ý] Gỡ lỗi USB đang bật\n[NGUY HIỂM] Chữ ký app được bảo vệ - MỚI so với mốc\n");
+            MainActivity a = start();
+            shot(a, l + "-ui3-home");
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            android.widget.ScrollView sv = (android.widget.ScrollView) ((ViewGroup) field(a, "settingsCol")).getParent();
+            for (int i = 0; i < 4; i++) {
+                sv.scrollTo(0, Ui.px(a, 640 * i));
+                shot(a, l + "-ui3-settings-" + i);
+            }
+            java.util.List<android.widget.Switch> sws = new java.util.ArrayList<>();
+            collect(sv, sws);
+            assertTrue("passive switches greyed when gate closed", sws.size() >= 5);
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-ui3-scan");
+            page(a, 1);
+            shot(a, l + "-ui3-terminal");
+            // thiếu module + KPM: không văng, thẻ thành phần nói rõ tắt gì
+            put("gate.txt", "state=off\n");
+            new File(rg, "passive.txt").delete();
+            new File(rg, "status.txt").delete();
+            a = start();
+            shot(a, l + "-ui3-nomodule-home");
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            shot(a, l + "-ui3-nomodule-settings");
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-ui3-nomodule-scan");
+            new File(rg, "gate.txt").delete();
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("ui3"));
+    }
+
     @Test
     public void termHelpers() {
         assertTrue(TermClient.looksLikePrompt("root:~# "));

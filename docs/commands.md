@@ -38,6 +38,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   * Đang có cảnh báo thay đổi thì hỏi lại, gõ `dong y` mới ghi *(v2.10)*. `rguard baseline -y`: bỏ qua câu hỏi.
   * Cần mở bảo trì (`maint`) trước *(v2.11, KPM 0.12)*.
 * `rguard status`: module bị cách ly và lý do.
+* `rguard term motd on|off|show`: lời chào đầu phiên của shell root trong app (tắt = tệp `$RG_DATA/term/.hush`).
 * `rguard lang [vi|en|auto]` *(v2.22)*: ngôn ngữ của rguard, thông báo và WebUI. `auto` (mặc định): máy đặt tiếng Việt
   thì tiếng Việt, còn lại tiếng Anh. Lựa chọn lưu ở `/data/adb/root_guard/lang` và gửi cho app. `guard.log` luôn tiếng Việt.
 * `rguard kpm log`: RootGuardK đã chặn gì, ai làm. Cảnh báo chặn ghi kể luôn tên tệp *(v2.14.1)*.
@@ -65,12 +66,41 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   `rguard sugate totp-app`: chỉ cho app Root Guard (giao khoá TOTP qua đường ống, cần `maint`, không in ra màn hình).
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
+## Quản lý app *(v2.26; trong app: Trang chủ › Quản lý ứng dụng)*
+
+* `rguard app stop|disable|enable|uninstall|clear <gói>`: buộc dừng, tắt/bật, gỡ, xoá dữ liệu.
+  App hệ thống: `rguard app uninstall-user <gói>` (gỡ cho người dùng 0), hoàn tác `rguard app restore <gói>`.
+  Không bao giờ động tới chính Root Guard; APatch không gỡ/tắt/xoá/cách ly được; gói lõi (SystemUI, Cài đặt,
+  trình khởi chạy…) phải thêm `-f`.
+* `rguard app quarantine|unquarantine <gói>`: cách ly = buộc dừng + tạm treo + thu hồi quyền khi chạy (+ chặn mạng
+  nếu có `rguard fw`); bỏ cách ly trả lại đúng như cũ (bản ghi trong `root_guard/quarantine/`).
+* `rguard app perms <gói>`, `rguard app grant|revoke <gói> <quyền>`, `rguard app appop <gói> <OP> allow|ignore`.
+* `rguard app list [root]`: gói, uid, root, theo dõi, cách ly.
+* `rguard app watch [add|del|accept <gói>]` (cần `maint`): `rguard check` so phiên bản, chữ ký, quyền, root với mốc
+  (`baseline/appw/`) và báo qua thông báo; không chạy nền.
+* Mọi thao tác ghi `guard.log`. Dòng cuối cho app đọc: `OK` / `CAM` / `KHOA` / `LOI …`.
+
+## Tường lửa theo app *(v2.26, cần root, không cần `maint`)*
+
+* `rguard fw` / `rguard fw status`: iptables/ip6tables có dùng được không, số luật đang chạy, app bị chặn.
+  `rguard fw list`: chỉ danh sách.
+* `rguard fw block <gói|uid> [-f]`: chặn mọi kết nối (Wi-Fi + di động, IPv4 + IPv6, mọi người dùng/hồ sơ) của app;
+  127.0.0.1 vẫn thông. Từ chối uid < 10000 (root, system, dịch vụ mạng) và app Root Guard (trừ `-f`).
+  `rguard fw allow <gói|uid>`: cho lại. `rguard fw quarantine-net <gói>`: chặn + buộc dừng app (đánh dấu "cách ly mạng").
+* `rguard fw on|off`: bật/tắt cả tường lửa, giữ danh sách. `rguard test fw`: tự kiểm bằng uid giả (có trong selftest).
+* Cách làm: chuỗi `RG_FW` (bảng filter, nhảy từ đầu `OUTPUT`), luật `-m owner --uid-owner`. Danh sách ở
+  `/data/adb/root_guard/fw`, nạp lại **một lần** lúc khởi động (`service.sh`), không chạy nền. Mọi thay đổi ghi vào
+  `guard.log`. `rguard check` báo nếu có danh sách mà luật không chạy, và báo **proxy HTTP toàn hệ thống**.
+* Giới hạn: app nhờ tiến trình khác tải hộ (Trình tải xuống của hệ thống, dịch vụ Google…) hay phân giải tên miền qua
+  `netd` không bị chặn phần đó; root khác vẫn gỡ được luật (`rguard check` sẽ báo).
+
 ## Diễn tập (vô hại)
 
 * `rguard test kpm`: các lớp chặn của KPM *(phép thử 9, khoá mốc: v2.11)*.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
 * `rguard test sugate` *(v2.6)*: diễn tập tấn công vào cổng root PIN + mã.
 * `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.
+* `rguard test fw` *(v2.26)*: tường lửa từ chối uid hệ thống, nạp/gỡ luật thử trên IPv4/IPv6.
 * `rguard test redteam`: đóng vai kẻ tấn công đã có root (module độc, app được cấp su) thử vượt Root Guard.
 * `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 khoảng 16 mục (tuỳ máy có mục để thử).
 * `rguard test boot` rồi `rguard test boot-result`: diễn tập qua một lần khởi động thật. `rguard test clean`: dọn mẫu thử.
@@ -86,6 +116,10 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard suwatch on|off` *(v2.15)*: **báo ngay** khi có app mới được cấp root (mặc định **bật**). Chỉ chờ sự kiện:
   APatch ghi danh sách su, hoặc RootGuardK *(KPM 0.13)* thấy uid mới vào danh sách su. Không có KPM thì chỉ có cách
   thứ nhất. `rguard suwatch` xem trạng thái.
+* `rguard passive [on|off <mục>]` *(v2.26)*: bật/tắt rà quét thụ động khi máy giật/lỗi. Mục: `boot` (kiểm sau khởi
+  động), `notify` (thông báo khi có thay đổi), `suwatch`, `screen` (= `watch`), `net` (quét cổng mạng trong check).
+  Không đối số: xem trạng thái. App: Cài đặt › Quét.
+* `rguard check` *(v2.26)*: in `[OK]` trước, rồi `[THÔNG TIN]`, `[CHÚ Ý]`, **`[NGUY HIỂM]` cuối** (sát dấu nhắc).
 
 ## Cập nhật
 
@@ -98,6 +132,12 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   Không bao giờ tự khởi động lại: module và KPM mới có hiệu lực sau lần khởi động sau.
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
+
+## Gói thêm cho terminal root
+
+* `rguard pkg list|search <chữ>|info <gói>|install <gói...>|remove <gói>|update`: tree, zstd, xz, sqlite3, tmux từ
+  Release `pkgs-v*` của kho, kiểm SHA256 trước khi cài; chỉ dùng trong terminal root. Dòng cuối cho máy đọc:
+  `PKG_DONE` / `PKG_ERROR <lý do>`. Chi tiết: [packages.md](packages.md).
 
 ## Logo trạng thái (beta, chỉ Red Magic 5G/5S)
 

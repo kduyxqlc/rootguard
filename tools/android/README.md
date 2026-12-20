@@ -34,4 +34,8 @@ Busybox: chỉ tạo symlink cho applet **không có** trong `/system/bin`, `/ve
 mount, mkfs/fdisk, swapon, insmod, các dịch vụ mạng (httpd, telnetd…). Gọi applet khác:
 `busybox <applet>`.
 
+Gói thêm cho `rguard pkg` (tree, zstd, xz, sqlite, tmux): `./pkgs.sh` (nguồn ghim trong `packages.txt`) →
+`out-pkgs/` (`<tên>-<bản>-aarch64.tar.gz`, `index.txt`, `SHA256SUMS.txt`); phát hành bằng tag `pkgs-v*`
+(`packages.yml`). Xem [docs/packages.md](../../docs/packages.md).
+
 CA cho curl/git: `/system/etc/security/cacerts` (Android 14+: thư mục CA của APEX conscrypt).

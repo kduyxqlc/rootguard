@@ -45,14 +45,21 @@ final class Report {
     static Parsed parse(String log) {
         Parsed p = new Parsed();
         if (log == null) return p;
-        boolean inSum = false;
+        boolean inSum = false, inApp = false;
+        int aOk = 0, aBad = 0, aSkip = 0;
         for (String l : log.split("\n")) {
             l = l.trim();
             if (l.startsWith("== Root Guard selftest ")) {
                 Matcher m = Pattern.compile("(\\d\\d/\\d\\d/\\d{4} \\d\\d:\\d\\d)").matcher(l);
                 if (m.find()) p.when = m.group(1);
             }
-            if (l.startsWith("### ")) { inSum = l.equals("### tóm tắt") || l.equals("### summary"); continue; }
+            if (l.startsWith("### ")) { inSum = l.equals("### tóm tắt") || l.equals("### summary"); inApp = l.equals("### app"); continue; }
+            // phần kiểm của app (AppCheck): đếm nhãn của cả hai ngôn ngữ
+            if (inApp) {
+                if (l.startsWith("[ĐẠT]") || l.startsWith("[PASS]")) aOk++;
+                else if (l.startsWith("[TRƯỢT]") || l.startsWith("[FAIL]")) aBad++;
+                else if (l.startsWith("[BỎ QUA]") || l.startsWith("[SKIP]")) aSkip++;
+            }
             if (!inSum && p.fails.size() < 6 && l.matches("^\\[(TRƯỢT|FAIL|LỌT|LEAK)\\].*")) p.fails.add(l.length() > 140 ? l.substring(0, 140) + "…" : l);
             if (!inSum) continue;
             Matcher m = SUM.matcher(l);
@@ -68,6 +75,7 @@ final class Report {
                 }
             } else if (l.startsWith("total t=") && l.substring(8).matches("[0-9.]{1,10}s")) p.total = l.substring(8);
         }
+        if (aOk + aBad + aSkip > 0) p.sums.add(new Sum("app", Math.min(aOk, 9999), Math.min(aBad, 9999), Math.min(aSkip, 9999), 0, "-"));
         return p;
     }
 
@@ -162,6 +170,7 @@ final class Report {
         switch (n) {
             case "log_verify": return "log verify";
             case "check": return "rguard check";
+            case "app": return "app (tự kiểm trong app)";
             default: return n.startsWith("test_") ? "test " + n.substring(5) : n;
         }
     }
@@ -183,7 +192,7 @@ final class Report {
                 b.append("- ").append(s.bad > 0 || s.code != 0 ? "❌ " : "✅ ").append(label(s.name)).append(": ")
                         .append(s.ok).append(" đạt, ").append(s.bad).append(" trượt")
                         .append(s.other > 0 ? ", " + s.other + " khác" : "")
-                        .append(s.code != 0 ? ", mã " + s.code : "").append(" (").append(s.time).append(")\n");
+                        .append(s.code != 0 ? ", mã " + s.code : "").append("-".equals(s.time) ? "" : " (" + s.time + ")").append("\n");
         }
         if (level < 2 && !p.perf.isEmpty()) {
             b.append("\n**Hiệu năng / ổn định:** ");

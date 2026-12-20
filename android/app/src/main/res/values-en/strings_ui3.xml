@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_title">Settings</string>
+    <string name="btn_back">Back</string>
+    <string name="set_more_diag">App check, updates… (Settings)</string>
+    <string name="st_kicker">Device status</string>
+
+    <string name="part_title">Components</string>
+    <string name="part_count">%1$d/%2$d present</string>
+    <string name="part_app">Root Guard app</string>
+    <string name="part_module">Root Guard module</string>
+    <string name="part_module_none">not found</string>
+    <string name="part_module_off">module scan, device check, log, rguard commands, root terminal. Install in APatch › Modules (installed: grant the app root to sync)</string>
+    <string name="part_kpm">RootGuardK KPM</string>
+    <string name="part_kpm_none">not loaded</string>
+    <string name="part_kpm_off">maintenance lock, APatch impersonation block, app memory protection, PIN gate, kernel-anchored log. The module still scans and warns</string>
+    <string name="part_gate">Root gate</string>
+    <string name="part_gate_on">enabled</string>
+    <string name="part_gate_none">not enabled</string>
+    <string name="part_gate_off">root by PIN/fingerprint/6-digit code - the app has root at all times if granted. Enable: Settings › Protection</string>
+    <string name="part_gate_off_nomod">root by PIN (needs module + KPM)</string>
+    <string name="part_tools">Terminal tools</string>
+    <string name="part_tools_on">bash, nano, git…</string>
+    <string name="part_tools_off">bash, nano, curl, git (terminal uses the system sh)</string>
+    <string name="part_off">Off: %1$s</string>
+
+    <string name="open_with">Open with</string>
+    <string name="open_gh_app">GitHub app</string>
+    <string name="open_inapp">In-app browser (safe)</string>
+    <string name="open_browser">External browser</string>
+
+    <string name="set_sec_protect">Protection</string>
+    <string name="set_gate_setup">Set up the root gate</string>
+    <string name="set_need_module">Needs the Root Guard module (not found)</string>
+    <string name="set_maint_title">Maintenance (RootGuardK lock)</string>
+    <string name="set_maint_nokpm">RootGuardK not loaded: no maintenance lock.</string>
+    <string name="set_maint_how">Open: APatch › KPModule › RootGuardK › Control › type maint (then seal). Needed before updating APatch, approving modules, recording a baseline.</string>
+
+    <string name="set_sec_scan">Scan</string>
+    <string name="set_passive_hint">Passive scans (event-driven, nothing runs continuously). If the phone lags or shows errors, turn that item off.</string>
+    <string name="set_need_newer">Needs a newer Root Guard module (tap to check for updates)</string>
+    <string name="need_gate_open">Open the root gate first (tap to open)</string>
+    <string name="pv_boot">Check after every boot</string>
+    <string name="pv_notify">Notify on changes</string>
+    <string name="pv_suwatch">Instant new-root-app alerts</string>
+    <string name="pv_screen">Check on screen-on (at most every 3 h)</string>
+    <string name="pv_net">Network port scan (in Check)</string>
+
+    <string name="set_sec_look">Appearance</string>
+    <string name="set_lang">Language: %1$s</string>
+    <string name="set_lang_note">Text already printed in the terminal keeps its old language; commands run afterwards follow the new one.</string>
+    <string name="set_theme">Theme</string>
+    <string name="part_none">none</string>
+    <string name="set_theme_soon">In use: Dark (default). More themes in a later version.</string>
+    <string name="set_term_font">Terminal font size</string>
+
+    <string name="set_sec_update">Updates</string>
+    <string name="set_versions">App %1$s · module %2$s · KPM %3$s</string>
+    <string name="set_sec_report">Bug report</string>
+    <string name="set_sec_about">About</string>
+    <string name="set_about">Protection and warnings for rooted phones (APatch). Idea and testing: kduyxqlc; code written with Claude; not independently audited. License GPL-3.0.</string>
+    <string name="set_open_site">Project page on GitHub</string>
+
+    <string name="term_copied">Copied</string>
+    <string name="term_to_bottom">To bottom</string>
+    <string name="term_select">Select text</string>
+    <string name="term_select_hint">Drag both handles to select, then tap Copy. You can also long-press on text.</string>
+    <string name="key_clear">Clear</string>
+
+    <string name="scan_title">Scan</string>
+    <string name="scan_sub">Check the device, scan files/modules before installing, review quarantined modules.</string>
+    <string name="scan_device">Check whole device</string>
+    <string name="scan_file">Scan file / zip</string>
+    <string name="scan_file_hint">Tap a .zip or .sh file › Scan</string>
+    <string name="scan_apps">Scan apps</string>
+    <string name="scan_need_module">Scanning needs the Root Guard module and an open root gate.</string>
+    <string name="scan_apps_soon">App scan: not in this app build yet.</string>
+</resources>

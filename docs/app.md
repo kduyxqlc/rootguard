@@ -19,16 +19,36 @@ Nút 🌐 góc trên Trang chủ: **Tiếng Việt**, **English** hoặc **Theo 
 còn lại tiếng Anh). Cổng đang mở thì app chạy `rguard lang …` để thông báo và lệnh rguard đổi theo; gõ `rguard lang …`
 trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng Việt (gửi cho nhà phát triển).
 
+Chữ **đã in** trong terminal không dịch lại khi đổi ngôn ngữ (terminal chỉ giữ chữ, không biết dòng nào là lời nhắn
+nào); lệnh chạy **sau** khi đổi sẽ theo ngôn ngữ mới. Muốn xem lại: **Xoá màn** rồi chạy lại lệnh.
+
+## Cài đặt (nút bánh răng ở Trang chủ)
+
+* **Bảo vệ**: cổng root (mở/đóng/thiết lập), vân tay, mã 6 số tự động, cách mở bảo trì.
+* **Quét**: bật/tắt từng rà quét thụ động (kiểm sau khởi động, thông báo khi có thay đổi, báo ngay app mới có root,
+  kiểm khi mở màn hình, quét cổng mạng) = `rguard passive on|off <mục>`. Máy giật hoặc báo lỗi thì tắt mục đó.
+* **Giao diện**: ngôn ngữ, chủ đề (hiện chỉ có Tối), cỡ chữ terminal. **Cập nhật**, **Báo lỗi**, **Giới thiệu**.
+
+## Thành phần (thẻ ở Trang chủ)
+
+App, module, KPM, cổng root, công cụ terminal chạy **độc lập**: thiếu phần nào thì phần còn lại vẫn chạy, thẻ ghi rõ
+chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có mục `### thành phần` tương tự (phía module).
+
 ## Các tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
   danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
-* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Dấu nhắc nằm sát hàng phím. Hàng lệnh
-  nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
+* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
+  nhanh (check, kpm log, log verify, redteam…) và hàng phím 2 dòng (mũi tên xếp như bàn phím, mỗi phím một ô).
+  **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép; **Xoá màn** xoá cả phần đã cuộn. Vuốt không trôi quá ~3 màn;
+  thanh cuộn bên phải kéo được, nút ↓ về cuối. Cổng mở thì vào thẳng shell root;
   cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
   lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
+  Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
+  root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
 * **Tệp**: trình quản lý tệp (xem mục dưới).
-* **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
+* **Quét**: kiểm tra toàn máy, quét tệp/zip (qua tab Tệp), diễn tập; module bị cách ly với **Xem báo cáo** và
+  **Duyệt** (cần `maint`).
 * **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
 ## Mở cổng bằng PIN trong app
@@ -41,6 +61,8 @@ Từ app 0.7 **mọi màn hình của app chặn chụp/quay màn hình** (cả 
 **Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong thẻ cổng root, lần tới mở bằng PIN app hỏi
 vân tay để lưu PIN. PIN được mã hoá bằng khoá trong AndroidKeyStore, khoá chỉ mở được bằng vân tay cho từng lần và tự
 huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Tắt công tắc là xoá PIN đã lưu.
+Thiếu điều kiện (chưa bật cổng, máy chưa có vân tay, cổng chỉ dùng mã, Android < 9, chưa có khoá mã 6 số) thì công tắc
+mờ, dòng vàng dưới nói rõ thiếu gì; chạm dòng đó để tới đúng chỗ sửa (cài đặt vân tay, `rguard sugate setup`, Quản lý khoá).
 
 **Mã 6 số tự động** (chế độ có mã): app tự tạo mã sau khi chạm vân tay, có sao lưu tệp `.rgbak` mã hoá bằng mật
 khẩu - xem [Cổng root](root-gate.md#mã-6-số-do-app-root-guard-tạo-không-cần-app-xác-thực).
@@ -54,7 +76,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 * **Shell root** (cổng mở): `rguard` dựng môi trường riêng trong `/data/adb/root_guard/term`, lấy công cụ thẳng từ APK
   đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
   để chờ bạn mở cổng.
-* **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
+* **Mạng**: shell thường của app nay có mạng (app có quyền Internet từ 0.9, xem *Trình duyệt*); `curl`/`git` dùng được ở cả hai shell.
 
 ## Tab Tệp
 
@@ -73,6 +95,31 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
 `sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
 
+## Mạng & trình duyệt (thẻ ở Trang chủ)
+
+**Trình duyệt** trong app, để tải tệp/module và chép lệnh từ GitHub mà không rời app:
+
+* Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), lùi/tiến/tải lại, nhiều thẻ (tối đa 8), dấu trang có sẵn (GitHub Root
+  Guard, Bản phát hành, Tài liệu, Báo lỗi) + của bạn (giữ lâu để xoá).
+* **Tải về**: hỏi tên tệp, lưu vào `Download/RootGuard/`, bảng Tải về có tiến độ; xong thì **Mở trong Tệp**, **Quét**,
+  **Cài module** (quét trước, gõ `cai`).
+* Giữ lâu liên kết: sao chép, mở thẻ mới, tải. Bôi đen chữ → **Gửi vào Terminal**; hoặc bấm Copy trên GitHub rồi Menu ›
+  **Dán lệnh từ bộ nhớ tạm**. Lệnh được hiện trước, gộp thành **một dòng** (bỏ dòng trống, chú thích, ký tự ẩn) và chỉ
+  **dán**, không bao giờ tự chạy: bạn đọc rồi tự bấm Enter.
+* An toàn: chạy ở **tiến trình riêng** (`:web`), tiến trình chính (PIN, khoá TOTP) tắt hẳn WebView. Chỉ https (http tự
+  thử bản https, không có thì báo và gợi ý trình duyệt ngoài); chứng chỉ lỗi là dừng, không có nút "vẫn vào"; không tin
+  CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được); không camera/micro/vị trí; không tự điền; chặn chụp
+  màn hình; không cầu nối JavaScript ↔ app; không đọc `file:`/`content:`. Trang muốn mở app khác (`intent://`,
+  `market://`, `mailto:`…) phải hỏi bạn, và không bao giờ được mở chính Root Guard. Menu: **Xoá dữ liệu duyệt web**.
+* Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Thẻ
+  Mạng và log chẩn đoán hiện phiên bản; WebView cũ thì nhắc cập nhật. Đăng nhập Google trong WebView có thể bị Google từ
+  chối (chính sách của Google, Root Guard không lách).
+
+**Tường lửa theo app** (cần module Root Guard v2.26+, đổi cần cổng root mở; cổng đóng thì chỉ xem): danh sách app có
+quyền Internet kèm biểu tượng và tên, công tắc **Chặn** từng app (Wi-Fi + di động, IPv4 + IPv6), công tắc bật/tắt cả
+tường lửa, tìm kiếm, "Hiện cả app hệ thống". App đang bị chặn nằm đầu danh sách. Lệnh tương ứng: `rguard fw …`
+(xem [commands](commands.md)). Không cho chặn app hệ thống (uid < 10000) và chính Root Guard (trừ `-f`).
+
 ## Báo lỗi / chẩn đoán
 
 Thẻ cuối **Trang chủ**, có trong mọi bản:
@@ -81,9 +128,12 @@ Thẻ cuối **Trang chủ**, có trong mọi bản:
   ổn định; cần cổng root đang mở, vài phút). Log ở `/sdcard/Download/RootGuard_test_<giờ>.txt`, đã lọc dòng PIN/mã/khoá.
 * **Kiểm tra cập nhật**: chạy `rguard update` trong terminal; có bản mới thì hiện nút **Cài cập nhật**
   (`rguard update install`).
-* **Sao chép log**: chép log (kèm thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
+* **Kiểm app**: tự kiểm phía app (Keystore, vân tay, PIN vân tay/khoá mã 6 số có lưu không - không bao giờ nội dung,
+  quyền bộ nhớ, tab Tệp ở chế độ root, chặn chụp màn, thông báo, phiên bản app/module/KPM, bộ công cụ terminal, cập
+  nhật). Tự chạy khi Test toàn bộ xong; dòng trượt hiện ngay trên thẻ. Thành phần `### app` trong log và báo lỗi.
+* **Sao chép log**: chép log (kèm phần `### app`, thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
 * **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
-  (cần tài khoản GitHub; app không có quyền Internet nên không tự gửi). Nội dung chỉ gồm tên máy, phiên bản Android/
+  (cần tài khoản GitHub; app không tự gửi gì). Nội dung chỉ gồm tên máy, phiên bản Android/
   module/KPM/app, số đạt/trượt từng bài, vài số đo hiệu năng và lỗi văng của app đã lọc. Không có tên app khác, đường
   dẫn, IP/MAC, số máy, mã băm hay dòng PIN/mã. Đính kèm tệp log đầy đủ nếu muốn: xem lại trước, tệp có thể có tên app.
 
@@ -98,5 +148,6 @@ gửi được: bộ nhận đòi một quyền mà app thường không có.
 
 ## Riêng tư
 
-App không xin quyền Internet. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
+Quyền Internet (từ 0.9) chỉ dùng cho trình duyệt (tiến trình riêng) và trình tải xuống của hệ thống; app không gửi
+dữ liệu đi đâu. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
 `/data/adb` (trừ tab Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).

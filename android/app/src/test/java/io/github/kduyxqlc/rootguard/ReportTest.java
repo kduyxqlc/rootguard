@@ -42,6 +42,23 @@ public class ReportTest {
         assertFalse(p.perf.containsKey("load"));   // giá trị lạ bị bỏ
     }
 
+    @Test public void appSection() {
+        String app = "\n### app\nphiên bản: 0.8.0\n[ĐẠT] Keystore: dùng được\n[TRƯỢT] Thông báo: đang tắt cho app\n[BỎ QUA] Tệp (root): cổng đóng\n"
+                + "[PASS] x\n[FAIL] y\n[SKIP] z\n";
+        Report.Parsed p = Report.parse(LOG + app);
+        assertEquals(3, p.sums.size());
+        Report.Sum a = p.sums.get(2);
+        assertEquals("app", a.name);
+        assertEquals(2, a.ok); assertEquals(2, a.bad); assertEquals(2, a.other);
+        assertEquals(13, p.ok());
+        assertEquals(3, p.bad());
+        assertTrue(p.fails.contains("[TRƯỢT] Thông báo: đang tắt cho app"));
+        String b = Report.body(info(), p, 0);
+        assertTrue(b, b.contains("❌ app (tự kiểm trong app): 2 đạt, 2 trượt, 2 khác\n"));
+        // chỉ có phần app (chưa chạy Test toàn bộ)
+        assertEquals(1, Report.parse(app).sums.size());
+    }
+
     @Test public void redact() {
         String r = Report.redact("Process: com.bank.vault at /sdcard/Download/Duy/a.txt ip 10.0.0.2 mac 01:23:45:67:89:ab "
                 + "fe80::1ff:fe23:4567:890a mail a.b@c.com id 0123456789abcdef0123 num 356938035643809 at 10:00:01\n"
