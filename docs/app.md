@@ -40,6 +40,13 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
   để chờ bạn mở cổng.
 * **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
 
+## Bản test
+
+`RootGuard_app_<phiên bản>_test.apk` giống bản thường (cùng tên gói, cài đè được) và có thêm hai nút ở Trang chủ:
+**Test toàn bộ** chạy `rguard selftest` (mọi bài diễn tập, kiểm môi trường, bộ công cụ, `rguard check`; cần cổng root
+đang mở), ghi log vào `/sdcard/Download/RootGuard_test_<giờ>.txt`; **Sao chép log** chép log vào bộ nhớ tạm để dán gửi.
+Log đã lọc các dòng PIN/mã/khoá.
+
 ## Thông báo
 
 Có app thì Root Guard gửi thông báo qua app (hiện dưới tên **Root Guard**), không qua Shell nữa. Chỉ tiến trình root

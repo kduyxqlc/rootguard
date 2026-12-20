@@ -195,7 +195,8 @@ b_bash() {
     bash_cv_wcwidth_broken=no bash_cv_dev_fd=standard bash_cv_termcap_lib=libncursesw \
     conf --without-bash-malloc --enable-readline --with-installed-readline=no --disable-nls \
         --enable-job-control --with-curses
-    make -j"$JOBS" >/dev/null
+    # make -j của bash có race (mkbuiltins/pathnames.h) trên máy nhiều nhân: lỗi thì dựng lại tuần tự
+    make -j"$JOBS" >/dev/null 2>&1 || make -j1 >/dev/null
     install_bin bash bash
 }
 

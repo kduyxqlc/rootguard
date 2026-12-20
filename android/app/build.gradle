@@ -25,6 +25,13 @@ android {
             }
         }
     }
+    buildFeatures { buildConfig true }
+    // user: bản người dùng · diag: bản test (cùng tên gói, thêm nút "Test toàn bộ" + "Sao chép log")
+    flavorDimensions 'kind'
+    productFlavors {
+        user { dimension 'kind' }
+        diag { dimension 'kind'; versionNameSuffix '-test' }
+    }
     buildTypes {
         release {
             minifyEnabled false
