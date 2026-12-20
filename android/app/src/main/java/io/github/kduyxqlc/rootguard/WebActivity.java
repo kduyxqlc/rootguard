@@ -123,8 +123,15 @@ public class WebActivity extends Activity {
 
     private String urlFrom(Intent it) {
         String u = it != null ? it.getStringExtra(WebBridge.EXTRA_URL) : null;
-        return u != null ? u : START;
+        return u != null ? u : home();
     }
+
+    /** chỉ số công cụ (0 Google, 1 DuckDuckGo, 2 Bing); bản cũ lưu "ddg" */
+    private int engine() {
+        int e = prefs.getInt("engine", prefs.getBoolean("ddg", false) ? 1 : 0);
+        return e >= 0 && e < WebPolicy.ENGINES.length ? e : 0;
+    }
+    private String home() { return WebPolicy.ENGINES[engine()][1]; }
 
     /** trang chào cục bộ (không tải từ mạng): trình duyệt dùng để làm gì, vì sao lược bớt, lối tắt */
     static final String START = "rg:start";
@@ -198,7 +205,12 @@ public class WebActivity extends Activity {
             }
             return false;
         });
-        addr.setOnFocusChangeListener((v, f) -> { if (!f) paintAddr(); else if (cur != null) addr.setText(cur.url); });
+        // chạm thanh địa chỉ: hiện đủ địa chỉ và chọn hết (gõ là thay luôn, như trình duyệt thường), không để con trỏ ở đầu dòng
+        addr.setOnFocusChangeListener((v, f) -> {
+            if (!f) { paintAddr(); return; }
+            if (cur != null) addr.setText(START.equals(cur.url) ? "" : cur.url);
+            addr.post(addr::selectAll);
+        });
         top.addView(addr, new LinearLayout.LayoutParams(0, px(44), 1));
         root.addView(top);
 
@@ -322,7 +334,7 @@ public class WebActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         d[0] = dlg().setTitle(S(R.string.web_tabs)).setView(sv)
-                .setPositiveButton(S(R.string.web_tab_new), (x, y) -> newTab(START))
+                .setPositiveButton(S(R.string.web_tab_new), (x, y) -> newTab(home()))
                 .setNegativeButton(S(R.string.btn_close), null).create();
         return show(d[0]);
     }
@@ -361,7 +373,7 @@ public class WebActivity extends Activity {
 
     /** mở chữ trong thanh địa chỉ / url */
     void go(String input) {
-        WebPolicy.search = prefs.getBoolean("ddg", false) ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
+        WebPolicy.search = WebPolicy.ENGINES[engine()][2];
         if (START.equals(input)) { hideKeyboard(); loadStart(cur); return; }
         String u = WebPolicy.fromInput(input);
         if (u == null) return;
@@ -803,15 +815,15 @@ public class WebActivity extends Activity {
     // =================== menu ===================
     AlertDialog menu() {
         final boolean tpc = prefs.getBoolean("tpc", false), js = prefs.getBoolean("js", true);
-        final boolean ddg = prefs.getBoolean("ddg", false);
+
         String[] items = {
                 S(R.string.web_tab_new), S(R.string.web_bookmarks), S(R.string.web_bm_add),
                 S(R.string.web_clip_to_term), S(R.string.web_open_external),
                 S(tpc ? R.string.web_tpc_on : R.string.web_tpc_off), S(js ? R.string.web_js_on : R.string.web_js_off),
-                S(R.string.web_clear), S(R.string.web_about), S(ddg ? R.string.web_se_ddg : R.string.web_se_google), S(R.string.web_quit)};
+                S(R.string.web_clear), S(R.string.web_about), S(R.string.web_home) + ": " + WebPolicy.ENGINES[engine()][0], S(R.string.web_guide), S(R.string.web_quit)};
         return show(dlg().setTitle(S(R.string.web_menu)).setItems(items, (x, w) -> {
             switch (w) {
-                case 0: newTab(START); break;
+                case 0: newTab(home()); break;
                 case 1: bookmarks(); break;
                 case 2: addBookmark(); break;
                 case 3: pasteClipToTerm(); break;
@@ -824,9 +836,18 @@ public class WebActivity extends Activity {
                     toast(S(!js ? R.string.web_js_on : R.string.web_js_off)); break;
                 case 7: clearData(); break;
                 case 8: about(); break;
-                case 9: prefs.edit().putBoolean("ddg", !ddg).apply();
-                    WebPolicy.search = !ddg ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
-                    toast(S(!ddg ? R.string.web_se_ddg : R.string.web_se_google)); break;
+                case 9: {
+                    String[] names = new String[WebPolicy.ENGINES.length];
+                    for (int i = 0; i < names.length; i++) names[i] = WebPolicy.ENGINES[i][0];
+                    show(dlg().setTitle(S(R.string.web_home)).setSingleChoiceItems(names, engine(), (dd, i) -> {
+                        prefs.edit().putInt("engine", i).apply();
+                        WebPolicy.search = WebPolicy.ENGINES[i][2];
+                        dd.dismiss();
+                        toast(S(R.string.web_home) + ": " + names[i]);
+                    }).create());
+                    break;
+                }
+                case 10: newTab(START); break;
                 default: finish();
             }
         }).create());

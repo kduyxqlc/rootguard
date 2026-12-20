@@ -76,7 +76,7 @@
     <string name="web_dl_failed">Lỗi tải</string>
     <string name="web_dl_running">Đang tải · %1$s</string>
     <string name="web_dl_open_files">Mở trong Tệp</string>
-    <string name="web_dl_scan">Quét</string>
+    <string name="web_dl_scan">Soát</string>
     <string name="web_dl_install">Cài module</string>
     <string name="web_dl_folder">Thư mục tải</string>
     <string name="web_bookmarks">Dấu trang</string>

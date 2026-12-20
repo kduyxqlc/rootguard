@@ -92,6 +92,10 @@ Root Guard (module)
 
 ## KHÔNG làm được gì
 
+* **Không phải phần mềm diệt virus chuyên dụng**: Root Guard soát dấu hiệu nguy hiểm theo luật (script, module, cấu hình
+  máy). Có thêm **quét virus thử nghiệm** (YARA + mã băm mã độc công khai, tải từ GitHub) nhưng không thay được phần mềm
+  diệt virus có kho mẫu lớn.
+
 Người hoặc app **biết superkey**; người **cầm máy** (bootloader mở khoá, EDL/BROM, recovery); **ADB** đã được cho phép;
 **module Zygisk độc**; trojan **không cần root** (chỉ cảnh báo); máy **không có KPM** (chỉ quét và cảnh báo).
 Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riêng script `.sh`:

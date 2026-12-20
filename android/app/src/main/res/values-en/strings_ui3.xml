@@ -36,7 +36,7 @@
     <string name="set_maint_nokpm">RootGuardK not loaded: no maintenance lock.</string>
     <string name="set_maint_how">Open: APatch › KPModule › RootGuardK › Control › type maint (then seal). Needed before updating APatch, approving modules, recording a baseline.</string>
 
-    <string name="set_sec_scan">Scan</string>
+    <string name="set_sec_scan">Automatic checks</string>
     <string name="set_passive_hint">Passive scans (event-driven, nothing runs continuously). If the phone lags or shows errors, turn that item off.</string>
     <string name="set_need_newer">Needs a newer Root Guard module (tap to check for updates)</string>
     <string name="need_gate_open">Open the root gate first (tap to open)</string>
@@ -67,12 +67,12 @@
     <string name="term_select_hint">Drag both handles to select, then tap Copy. You can also long-press on text.</string>
     <string name="key_clear">Clear</string>
 
-    <string name="scan_title">Scan</string>
-    <string name="scan_sub">Check the device, scan files/modules before installing, review quarantined modules.</string>
-    <string name="scan_device">Check whole device</string>
-    <string name="scan_file">Scan file / zip</string>
-    <string name="scan_file_hint">Tap a .zip or .sh file › Scan</string>
-    <string name="scan_apps">Scan apps</string>
-    <string name="scan_need_module">Scanning needs the Root Guard module and an open root gate.</string>
+    <string name="scan_title">Safety check</string>
+    <string name="scan_sub">Checks device settings and files/modules against rules for dangerous signs. Root Guard is NOT an antivirus.</string>
+    <string name="scan_device">Check device settings</string>
+    <string name="scan_file">Check a file</string>
+    <string name="scan_file_hint">Tap a .zip or .sh file › Check</string>
+    <string name="scan_apps">Manage apps</string>
+    <string name="scan_need_module">Needs the Root Guard module and an open root gate.</string>
     <string name="scan_apps_soon">App scan: not in this app build yet.</string>
 </resources>

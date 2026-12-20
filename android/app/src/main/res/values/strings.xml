@@ -3,7 +3,7 @@
 <resources>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Quét</string>
+    <string name="nav_module">Kiểm tra</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_check">Kiểm tra ngay</string>
     <string name="btn_drill">Diễn tập</string>
@@ -247,4 +247,32 @@
     <string name="a11y_continue">Vẫn nhập</string>
     <string name="a11y_trust">Tin các app này</string>
     <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm). Cần mở cổng root.</string>
+    <string name="al_title">Mức giám sát</string>
+    <string name="al_hint">Chọn mức báo phù hợp. Thấy phiền thì hạ xuống; muốn chặt hơn thì chọn Nghiêm ngặt.</string>
+    <string name="al_relaxed">Thoải mái</string>
+    <string name="al_balanced">Cân bằng</string>
+    <string name="al_strict">Nghiêm ngặt</string>
+    <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
+    <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
+    <string name="al_strict_d">Như Cân bằng + kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
+    <string name="web_home">Trang chủ &amp; tìm kiếm</string>
+    <string name="web_guide">Hướng dẫn trình duyệt</string>
+    <string name="ign_btn">Danh sách bỏ qua thông báo</string>
+    <string name="ign_title">Bỏ qua thông báo</string>
+    <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
+    <string name="ign_mgr">%1$s · trình quản lý root (tự bỏ qua)</string>
+    <string name="ign_root">dùng root</string>
+    <string name="ign_cam">camera/micro</string>
+    <string name="ign_remove">Bỏ</string>
+    <string name="ign_add">Thêm app</string>
+    <string name="ign_empty">Chưa có app nào.</string>
+    <string name="av_btn">Quét virus (thử nghiệm)</string>
+    <string name="av_title">Quét virus (thử nghiệm)</string>
+    <string name="av_hint">Dùng luật YARA và danh sách mã băm mã độc công khai, tải từ GitHub của Root Guard (lần đầu tự tải). Không thay phần mềm diệt virus chuyên dụng. Cần cổng root đang mở.</string>
+    <string name="av_user">Quét app tôi đã cài</string>
+    <string name="av_all">Quét cả app hệ thống (lâu hơn)</string>
+    <string name="av_update">Cập nhật bộ quét</string>
+    <string name="av_get">Tải / cập nhật bộ quét virus</string>
+    <string name="av_none">Chưa có bộ quét virus. Bấm "Tải / cập nhật" (tải từ GitHub của Root Guard, kiểm mã băm; cần cổng root mở).</string>
+    <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
 </resources>

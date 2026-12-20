@@ -37,7 +37,7 @@
     <string name="set_maint_nokpm">RootGuardK chưa nạp: không có khoá bảo trì.</string>
     <string name="set_maint_how">Mở: APatch › KPModule › RootGuardK › Điều khiển › gõ maint (xong gõ seal). Cần trước khi cập nhật APatch, duyệt module, ghi mốc.</string>
 
-    <string name="set_sec_scan">Quét</string>
+    <string name="set_sec_scan">Rà soát tự động</string>
     <string name="set_passive_hint">Rà quét thụ động (chỉ chờ sự kiện, không chạy liên tục). Máy giật hoặc báo lỗi thì tắt mục đó.</string>
     <string name="set_need_newer">Cần module Root Guard bản mới (bấm để kiểm tra cập nhật)</string>
     <string name="need_gate_open">Cần mở cổng root (chạm để mở)</string>
@@ -68,12 +68,12 @@
     <string name="term_select_hint">Kéo hai đầu để bôi đen, rồi bấm Sao chép. Cũng có thể chạm giữ lên chữ.</string>
     <string name="key_clear">Xoá màn</string>
 
-    <string name="scan_title">Quét</string>
-    <string name="scan_sub">Kiểm tra máy, quét tệp/module trước khi cài, xem module bị cách ly.</string>
-    <string name="scan_device">Kiểm tra toàn máy</string>
-    <string name="scan_file">Quét tệp / zip</string>
-    <string name="scan_file_hint">Chạm vào tệp .zip hoặc .sh › Quét</string>
-    <string name="scan_apps">Quét app</string>
-    <string name="scan_need_module">Quét cần module Root Guard và cổng root đang mở.</string>
+    <string name="scan_title">Kiểm tra an toàn</string>
+    <string name="scan_sub">Soát cấu hình máy và tệp/module theo luật dấu hiệu nguy hiểm. Root Guard KHÔNG phải phần mềm diệt virus.</string>
+    <string name="scan_device">Kiểm tra cấu hình máy</string>
+    <string name="scan_file">Soát tệp trước khi cài</string>
+    <string name="scan_file_hint">Chạm vào tệp .zip hoặc .sh › Soát</string>
+    <string name="scan_apps">Quản lý app</string>
+    <string name="scan_need_module">Cần module Root Guard và cổng root đang mở.</string>
     <string name="scan_apps_soon">Quét app: chưa có trong bản app này.</string>
 </resources>

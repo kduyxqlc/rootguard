@@ -73,7 +73,7 @@
     <string name="web_dl_failed">Download failed</string>
     <string name="web_dl_running">Downloading · %1$s</string>
     <string name="web_dl_open_files">Open in Files</string>
-    <string name="web_dl_scan">Scan</string>
+    <string name="web_dl_scan">Check</string>
     <string name="web_dl_install">Install module</string>
     <string name="web_dl_folder">Download folder</string>
     <string name="web_bookmarks">Bookmarks</string>

@@ -1341,6 +1341,27 @@ public class MainActivity extends Activity implements TermClient.Host {
                 : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed) + "\n" + S(R.string.set_maint_how), Ui.DIM, 4));
         settingsCol.addView(mc, Ui.cardLp(this));
 
+        // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
+        settingsCol.addView(Ui.section(this, S(R.string.al_title)));
+        LinearLayout alc = Ui.card(this);
+        alc.addView(note(S(R.string.al_hint), Ui.DIM, 0));
+        String lvl = RgFiles.kv(this, "alerts.txt").getOrDefault("level", "balanced");
+        String[][] alv = {{"relaxed", S(R.string.al_relaxed), S(R.string.al_relaxed_d)}, {"balanced", S(R.string.al_balanced), S(R.string.al_balanced_d)},
+                {"strict", S(R.string.al_strict), S(R.string.al_strict_d)}};
+        for (String[] l : alv) {
+            boolean sel = l[0].equals(lvl);
+            Button b = sel ? Ui.primary(this, "● " + l[1]) : Ui.secondary(this, l[1]);
+            b.setOnClickListener(v -> runInTerm("rguard alerts level " + l[0]));
+            if (!mod) { b.setEnabled(false); b.setAlpha(0.55f); }
+            alc.addView(b, fullLp(8));
+            alc.addView(note(l[2], Ui.DIM, 2));
+        }
+        Button ign = Ui.secondary(this, S(R.string.ign_btn));
+        ign.setOnClickListener(v -> IgnoreUi.show(this, this::runInTerm));
+        if (!mod) { ign.setEnabled(false); ign.setAlpha(0.55f); }
+        alc.addView(ign, fullLp(10));
+        settingsCol.addView(alc, Ui.cardLp(this));
+
         // --- Quét (rà quét thụ động) ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_scan)));
         LinearLayout sc = Ui.card(this);
@@ -1912,6 +1933,20 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
+        Button av = Ui.secondary(this, S(R.string.av_btn));
+        av.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title).setMessage(R.string.av_hint)
+                .setPositiveButton(R.string.av_user, (x, y) -> runInTerm("rguard av scan"))
+                .setNeutralButton(R.string.av_all, (x, y) -> runInTerm("rguard av scan all"))
+                .setNegativeButton(R.string.av_update, (x, y) -> runInTerm("rguard av update")).show());
+        qc.addView(av, fullLp(8));
+        // chỗ nạp bộ quét: trạng thái + nút tải/cập nhật (bộ quét tải riêng từ GitHub, app giữ nhẹ)
+        String avs = RgFiles.read(this, "av.txt");
+        String[] avf = avs == null ? new String[0] : avs.trim().split("\t", -1);
+        boolean avOk = avf.length >= 4 && avf[0].matches("av-v[0-9A-Za-z._-]{1,30}") && avf[1].matches("[0-9]{1,7}") && avf[2].matches("[0-9]{1,9}");
+        qc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) : S(R.string.av_none), Ui.DIM, 6));
+        Button avg = Ui.secondary(this, S(R.string.av_get));
+        avg.setOnClickListener(v -> runInTerm("rguard av update"));
+        qc.addView(avg, fullLp(6));
         Button cm = Ui.secondary(this, S(R.string.cm_btn));
         cm.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
         qc.addView(cm, fullLp(8));

@@ -112,7 +112,22 @@ async function refresh() {
   help();
   $("b_open").onclick = () => exec("am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
   $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), r.out); refresh(); };
-  $("b_check").onclick = async () => { show($("out"), t("Đang kiểm tra…", "Checking…")); const r = await exec(RG + " check 2>&1"); show($("out"), r.out); };
+  // chạy ngầm rồi đọc dần kết quả: lệnh kiểm tra mất ~10 giây, gọi thẳng làm trang đơ tới khi xong
+  let busy = false;
+  $("b_check").onclick = async () => {
+    if (busy) return; busy = true; $("b_check").disabled = true;
+    const F = "/data/adb/root_guard/.webui_check";
+    show($("out"), t("Đang kiểm tra… (khoảng 10-20 giây)", "Checking… (about 10-20 seconds)"));
+    await exec("rm -f " + F + "; (" + RG + " check > " + F + " 2>&1; echo __RG_END__ >> " + F + ") </dev/null >/dev/null 2>&1 &");
+    for (let i = 0; i < 90; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      const r = await exec("cat " + F + " 2>/dev/null");
+      const o = r.out || "";
+      if (o.includes("__RG_END__")) { show($("out"), o.replace("__RG_END__", "").trim()); break; }
+      if (o.trim()) show($("out"), o + "\n…");
+    }
+    busy = false; $("b_check").disabled = false;
+  };
   refresh();
 })();
 </script>

@@ -18,6 +18,12 @@ final class WebPolicy {
     static final String HOME = "https://github.com/kduyxqlc/rootguard";
     static final String SEARCH = "https://www.google.com/search?q=";        // mặc định (đổi trong menu)
     static final String SEARCH_DDG = "https://duckduckgo.com/?q=";
+    /** công cụ: {tên, trang chủ, tiền tố tìm kiếm} - người dùng chọn trong Menu › Trang chủ & tìm kiếm */
+    static final String[][] ENGINES = {
+            {"Google", "https://www.google.com/", SEARCH},
+            {"DuckDuckGo", "https://duckduckgo.com/", SEARCH_DDG},
+            {"Bing", "https://www.bing.com/", "https://www.bing.com/search?q="},
+    };
     /** công cụ tìm kiếm đang chọn (WebActivity đặt theo menu) */
     static String search = SEARCH;
     /** thư mục tải về (dưới Download của bộ nhớ trong) */
