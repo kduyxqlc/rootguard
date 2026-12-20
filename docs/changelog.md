@@ -26,6 +26,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.8.0**: tab **Tệp** (duyệt thường/root, sao chép/cắt/đổi tên/xoá, phân quyền, thuộc tính + SHA-256, nén/giải nén zip/tar.gz,
+  sửa văn bản, quét/cài module/chạy an toàn bằng Root Guard, đưa đường dẫn vào terminal, nhận tệp chia sẻ); **mã 6 số tự động**
+  sau vân tay (không cần app xác thực), tạo/nạp khoá, **sao lưu mã hoá** `.rgbak` (mật khẩu, PBKDF2 + AES-GCM, mặc định không có PIN).
+
 * **0.7.0**: chặn chụp/quay màn hình (FLAG_SECURE); mở cổng bằng vân tay (tuỳ chọn, PIN mã hoá trong Keystore, huỷ khi thêm vân tay mới);
   đổi ngôn ngữ không ngắt terminal; lệnh chờ shell sẵn sàng (bấm lần đầu chạy ngay); nút Kiểm tra/Cài cập nhật; bỏ chữ Aegis.
 
@@ -49,6 +53,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.25.0**: `rguard sugate totp-app` (đưa khoá TOTP cho app, cần maint, không in ra màn hình); lệnh trong terminal
+  `x`/`pack`/`sha`/`scan`/`fm`; bashrc của shell root viết lại mỗi phiên.
 * **v2.24.0**: `rguard update` kiểm tra bản mới của module, RootGuardK và app trên GitHub; `rguard update install` tải,
   đối chiếu SHA256SUMS rồi cài (module/KPM cần `maint`, app cài đè, không tự khởi động lại); cập nhật giữ ảnh nền logo
   khởi động của bản đang cài; bỏ phụ thuộc vào một app xác thực cụ thể (mọi app TOTP đều dùng được; mục mốc đổi tên
