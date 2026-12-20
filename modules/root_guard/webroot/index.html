@@ -2,446 +2,119 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Root Guard</title>
+<!-- Trang CỨU HỘ (v2.31): mọi cài đặt và nhập PIN/TOTP nằm trong app Root Guard (chặn chụp/quay màn hình, chống lừa bấm).
+     Trang này KHÔNG nhận bí mật nào; chỉ xem trạng thái, đóng cổng, kiểm tra máy, mở app. Mọi đầu ra hiển thị bằng textContent. -->
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e; --red:#ff4a3d; --red2:#c81e1e; --ok:#38d26b; --amb:#e8b339; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e; --red:#ff4a3d; --ok:#38d26b; --amb:#e8b339; }
+  * { box-sizing:border-box; }
   html,body { margin:0; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-  body { padding:max(14px, env(safe-area-inset-top)) 16px 20px; user-select:none; -webkit-user-select:none; }
-  .top { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
-  .top svg { width:36px; height:36px; flex:none; }
-  .top h1 { font-size:19px; margin:0; flex:1; }
-  .top h1 span { color:var(--red); }
-  .icon { width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:20px; }
-  .status { text-align:center; padding:14px; border-radius:16px; background:var(--card); border:1px solid var(--line); margin-bottom:14px; }
-  .status .big { font-size:22px; font-weight:700; }
-  .status .sub { color:var(--dim); font-size:13px; margin-top:4px; }
-  .on { color:var(--ok); } .off { color:var(--red); } .warn, .status .sub.warn { color:var(--amb); }
-  .step { color:var(--dim); font-size:14px; text-align:center; margin:4px 0 8px; }
-  .step b { color:var(--txt); }
-  .display { height:58px; display:flex; align-items:center; justify-content:center; gap:12px; background:#0b0f14; border:2px solid var(--red); border-radius:14px; margin-bottom:10px; }
-  .dot { width:13px; height:13px; border-radius:50%; background:var(--txt); }
-  .digits { font-family:ui-monospace,"DejaVu Sans Mono",monospace; font-size:28px; letter-spacing:8px; }
-  .ph { color:#4b535d; font-size:15px; }
-  .keys { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .keys button { height:58px; font-size:24px; border:none; border-radius:14px; background:#1f2630; color:var(--txt); font-family:inherit; }
-  .keys button:active { background:#2a323d; }
-  .keys .fn { font-size:15px; color:var(--dim); }
-  .keys .go { background:linear-gradient(180deg,var(--red),var(--red2)); color:#fff; font-size:16px; font-weight:600; }
-  .keys .go:disabled { opacity:.35; }
-  input.txt { width:100%; height:58px; border-radius:14px; border:2px solid var(--red); background:#0b0f14; color:var(--txt); font-size:20px; padding:0 14px; margin-bottom:10px; }
-  .mins { display:flex; gap:6px; justify-content:center; margin:12px 0 0; }
-  .mins button { padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--dim); font-size:13px; }
-  .mins button.sel { border-color:var(--red); color:var(--txt); }
-  .msg { min-height:22px; text-align:center; font-size:14px; margin:10px 0 0; }
-  .msg.ok { color:var(--ok); } .msg.err { color:var(--red); }
-  .btn { width:100%; height:52px; border-radius:14px; border:1px solid var(--line); background:#1f2630; color:var(--txt); font-size:16px; margin-top:10px; }
-  .btn.primary { border:none; background:linear-gradient(180deg,var(--red),var(--red2)); color:#fff; font-weight:600; }
-  .list button { width:100%; text-align:left; padding:16px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
-  .list small { color:var(--dim); font-size:13px; }
-  .box { background:rgba(232,179,57,.10); border:1px solid rgba(232,179,57,.35); color:var(--amb); border-radius:14px; padding:12px; font-size:14px; line-height:1.5; margin-bottom:12px; }
-  .key32 { font-family:ui-monospace,"DejaVu Sans Mono",monospace; font-size:18px; text-align:center; word-spacing:6px; background:#0b0f14; border:1px dashed var(--amb); border-radius:12px; padding:12px; margin:8px 0; user-select:text; -webkit-user-select:text; }
-  .row2 { display:flex; gap:8px; } .row2 .btn { margin-top:0; }
-  .app { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--card); margin-bottom:8px; font-size:14px; word-break:break-all; }
-  .app.on { border-color:var(--ok); }
-  .sw { flex:none; margin-left:10px; width:46px; height:26px; border-radius:13px; background:#30363d; position:relative; }
-  .sw::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#8b949e; transition:left .15s; }
-  .app.on .sw { background:rgba(56,210,107,.35); } .app.on .sw::after { left:23px; background:var(--ok); }
-  input.search { width:100%; height:44px; border-radius:12px; border:1px solid var(--line); background:#0b0f14; color:var(--txt); font-size:15px; padding:0 12px; margin-bottom:10px; }
-  .hide { display:none !important; }
-  .foot { text-align:center; color:#4b535d; font-size:12px; margin-top:16px; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:4px 0 2px; } h1 span { color:var(--red); }
+  .sub { color:var(--dim); font-size:13px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  button { width:100%; height:48px; border-radius:12px; border:1px solid var(--line); background:#1f2630; color:var(--txt); font-size:15px; margin-top:8px; }
+  button.red { background:var(--red); border-color:var(--red); color:#fff; font-weight:600; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:12.5px; line-height:1.45; margin:8px 0 0; max-height:55vh; overflow:auto; }
+  .d { color:var(--red); } .w { color:var(--amb); } .o { color:var(--ok); }
+  code { background:#0b0f14; border:1px solid var(--line); border-radius:6px; padding:1px 5px; font-size:12.5px; }
+  li { margin:6px 0; color:var(--dim); font-size:13.5px; } li b { color:var(--txt); }
 </style>
 </head>
 <body>
+<main>
+  <h1><span>Root</span> Guard</h1>
+  <div class="sub" id="sub">Trang cứu hộ</div>
 
-<div class="top">
-  <svg viewBox="0 0 512 512" aria-hidden="true">
-    <defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a3d"/><stop offset="1" stop-color="#c81e1e"/></linearGradient></defs>
-    <path d="M256 34 L438 100 V246 C438 362 356 438 256 480 C156 438 74 362 74 246 V100 Z" fill="#161b22" stroke="url(#r)" stroke-width="24" stroke-linejoin="round"/>
-    <circle cx="256" cy="200" r="50" fill="url(#r)"/><path d="M240 232 L272 232 L284 304 L228 304 Z" fill="url(#r)"/>
-    <g fill="none" stroke="#e0302a" stroke-width="16" stroke-linecap="round"><path d="M256 300 V386"/><path d="M240 300 C236 330 206 336 184 364"/><path d="M272 300 C276 330 306 336 328 364"/></g>
-  </svg>
-  <h1 id="title">Root <span>Guard</span></h1>
-  <button class="icon" id="b-nav">⚙</button>
-</div>
-
-<!-- ======= MÀN CHÍNH ======= -->
-<section id="v-home">
-  <div class="status">
-    <div class="big off" id="g-big">…</div>
-    <div class="sub" id="g-sub" data-en="Root gate for Termux / adb shell">Cổng root cho Termux / adb shell</div>
+  <div class="card">
+    <h2 id="h_app">App Root Guard</h2>
+    <div id="appstate" class="sub" style="margin:0">…</div>
+    <button class="red" id="b_open">Mở app Root Guard</button>
   </div>
-  <div id="home-open" class="hide">
-    <button class="btn primary" id="b-close" data-en="Close the gate now">Đóng cổng ngay</button>
+
+  <div class="card">
+    <h2 id="h_st">Trạng thái</h2>
+    <pre id="st">…</pre>
+    <button id="b_close">Đóng cổng root ngay</button>
+    <button id="b_check">Kiểm tra máy</button>
+    <pre id="out"></pre>
   </div>
-  <div id="home-entry">
-    <div class="step" id="h-step"></div>
-    <div id="slot-home"></div>
-    <div class="mins" id="mins"><button data-m="5" data-en="5 min">5 phút</button><button data-m="15" class="sel" data-en="15 min">15 phút</button><button data-m="30" data-en="30 min">30 phút</button><button data-m="60" data-en="60 min">60 phút</button></div>
+
+  <div class="card">
+    <h2 id="h_help">Khi không có app</h2>
+    <ul id="help"></ul>
   </div>
-  <div class="msg" id="msg-home"></div>
-</section>
-
-<!-- ======= CÀI ĐẶT ======= -->
-<section id="v-set" class="hide">
-  <div class="box" id="maint-box"><span data-en="You need to &lt;b&gt;open maintenance&lt;/b&gt; before changing settings:&lt;br&gt;APatch › KPModule › RootGuardK › &lt;b&gt;Control&lt;/b&gt; › type &lt;b&gt;maint&lt;/b&gt; › OK.">Cần <b>mở bảo trì</b> trước khi đổi cài đặt:<br>APatch › KPModule › RootGuardK › <b>Điều khiển</b> › gõ <b>maint</b> › OK.</span>
-    <button class="btn" id="b-recheck" data-en="Opened – check again">Đã mở – kiểm tra lại</button></div>
-  <div class="status" id="maint-ok" style="padding:10px"><span class="on" id="maint-txt" data-en="Maintenance open">Bảo trì đang mở</span></div>
-  <div class="list">
-    <button id="b-mode"><span data-en="Mode&lt;br&gt;&lt;small id=&quot;mode-txt&quot;&gt;…&lt;/small&gt;">Chế độ<br><small id="mode-txt">…</small></span><span>›</span></button>
-    <button id="b-pin"><span id="pin-label" data-en="Change PIN">Đổi PIN</span><span>›</span></button>
-    <button id="b-totp"><span data-en="One-time code (authenticator)&lt;br&gt;&lt;small id=&quot;totp-txt&quot;&gt;…&lt;/small&gt;">Mã dùng một lần (app xác thực)<br><small id="totp-txt">…</small></span><span>›</span></button>
-    <button id="b-prot"><span data-en="App memory protection&lt;br&gt;&lt;small id=&quot;prot-txt&quot;&gt;…&lt;/small&gt;">Bảo vệ bộ nhớ app<br><small id="prot-txt">…</small></span><span>›</span></button>
-  </div>
-  <div class="msg" id="msg-set"></div>
-</section>
-
-<!-- ======= CHỌN CHẾ ĐỘ ======= -->
-<section id="v-mode" class="hide">
-  <div class="list">
-    <button data-v="pin"><span data-en="Simple&lt;br&gt;&lt;small&gt;PIN only&lt;/small&gt;">Đơn giản<br><small>Chỉ cần PIN</small></span><span id="m-pin"></span></button>
-    <button data-v="pin+totp"><span data-en="High security&lt;br&gt;&lt;small&gt;PIN + 6-digit code from an authenticator app · safe even if the screen is recorded&lt;/small&gt;">Bảo mật cao<br><small>PIN + mã 6 số từ app xác thực · an toàn cả khi bị quay màn hình</small></span><span id="m-strong"></span></button>
-  </div>
-  <div class="msg" id="msg-mode"></div>
-</section>
-
-<!-- ======= BẢO VỆ BỘ NHỚ APP ======= -->
-<section id="v-prot" class="hide">
-  <div class="box" style="color:var(--dim);border-color:var(--line);background:var(--card)" data-en="No other process – not even an app with root – can read or write the memory of an enabled app. Recommended for the Root Guard app, your authenticator, banking and wallet apps. Toggling needs &lt;b&gt;maintenance&lt;/b&gt;.">Không tiến trình nào khác – kể cả app có root – đọc hay ghi được bộ nhớ của app được bật. Nên bật cho app Root Guard, app xác thực, ngân hàng, ví. Bật/tắt cần <b>bảo trì</b>.</div>
-  <input class="search" id="p-search" placeholder="Tìm tên gói…" data-en-ph="Search package…" autocomplete="off" autocapitalize="off">
-  <div id="p-list"></div>
-  <div class="msg" id="msg-prot"></div>
-</section>
-
-<!-- ======= TRÌNH HƯỚNG DẪN (đổi PIN / mã TOTP) ======= -->
-<section id="v-wiz" class="hide">
-  <div id="wiz-pre"></div>
-  <div class="step" id="w-step"></div>
-  <div id="slot-wiz"></div>
-  <div class="msg" id="msg-wiz"></div>
-</section>
-
-<!-- bàn phím dùng chung: luôn được đặt ngay dưới ô đang nhập -->
-<div id="pad">
-  <div class="display" id="disp"></div>
-  <input class="txt hide" id="txt" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-  <div class="keys" id="keys"></div>
-</div>
-
-<div class="foot">github.com/kduyxqlc/rootguard</div>
-
+</main>
 <script>
+"use strict";
 const RG = "sh /data/adb/modules/root_guard/bin/rg";
-// ngôn ngữ: theo rguard (dòng "lang" của sugate info: rguard lang vi|en|auto), trước khi có thì theo trình duyệt
-let LANG = /^vi/i.test(navigator.language || "") ? "vi" : "en";
-const t = (vi, en) => LANG === "en" ? en : vi;
-function applyLang() {
-  document.documentElement.lang = LANG;
-  document.querySelectorAll("[data-en]").forEach(e => { if (e.dataset.vi === undefined) e.dataset.vi = e.innerHTML; e.innerHTML = LANG === "en" ? e.dataset.en : e.dataset.vi; });
-  document.querySelectorAll("[data-en-ph]").forEach(e => { if (e.dataset.viPh === undefined) e.dataset.viPh = e.placeholder; e.placeholder = LANG === "en" ? e.dataset.enPh : e.dataset.viPh; });
-}
+const APP = "io.github.kduyxqlc.rootguard";
+let EN = false;
+const t = (vi, en) => EN ? en : vi;
 const $ = id => document.getElementById(id);
-let st = { mode: "pin", open: 0, maint: 0, hasPin: false, hasTotp: false, loaded: false, sai: 0, hard: false };
-let view = "home", tick = null, mins = 15;
-// Bộ nhập hiện tại: { kind: "pin"|"code", hint, onDone(value) }
-let input = null, val = "", textMode = false;
-
-function exec(cmd, opts) {
+function exec(cmd) {
   return new Promise(res => {
-    if (typeof ksu === "undefined") return res({ code: 1, out: "", err: t("Hãy mở trang này từ APatch", "Open this page from APatch") });
+    if (typeof ksu === "undefined") return res({ code: 1, out: t("Hãy mở trang này từ APatch.", "Open this page from APatch.") });
     const cb = "rg_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-    window[cb] = (code, out, err) => { delete window[cb]; res({ code, out, err }); };
-    try { ksu.exec(cmd, JSON.stringify(opts || {}), cb); } catch (e) { delete window[cb]; res({ code: 1, out: "", err: String(e) }); }
+    window[cb] = (code, out, err) => { delete window[cb]; res({ code, out: (out || "") + (err ? "\n" + err : "") }); };
+    try { ksu.exec(cmd, "{}", cb); } catch (e) { delete window[cb]; res({ code: 1, out: String(e) }); }
   });
 }
-const hexOf = s => Array.from(new TextEncoder().encode(s)).map(b => b.toString(16).padStart(2, "0")).join("");
-// Bí mật luôn gửi dạng hex (chỉ 0-9a-f): không bị cắt ở dấu cách khi trình quản lý đặt biến môi trường
-async function execSecret(sub, secret) {
-  const hx = hexOf(secret);
-  let r = await exec(RG + " sugate " + sub, { env: { RG_SECRET_HEX: hx } });
-  if (/Thiếu|Missing/.test(r.out || "")) r = await exec("echo " + hx + " | RG_SECRET_HEX=" + hx + " " + RG + " sugate " + sub);
-  return r;
-}
-const last = r => ((r.out || "").trim().split("\n").pop() || "").trim();
-function toast(t) { try { ksu.toast(t); } catch (e) {} }
-function say(id, t, cls) { const m = $(id); m.textContent = t || ""; m.className = "msg " + (cls || ""); }
-
-/* ---------- bàn phím ---------- */
-function mountPad(slot) { $(slot).appendChild($("pad")); }
-function startInput(cfg) {
-  input = cfg; val = ""; textMode = false;
-  $("txt").classList.add("hide"); $("disp").classList.remove("hide"); $("txt").value = "";
-  buildKeys(); paint();
-}
-// Bật/tắt ô nhập chữ. Nút đổi nhãn ABC <-> 123; giá trị luôn đồng bộ giữa bàn phím số và ô chữ
-function setText(on) {
-  textMode = on; const t = $("txt"), b = $("k-abc");
-  if (b) b.textContent = on ? "123" : "ABC";
-  if (on) { $("disp").classList.add("hide"); t.classList.remove("hide"); t.value = val; t.focus(); }
-  else { t.blur(); t.classList.add("hide"); $("disp").classList.remove("hide"); }
-  paint();
-}
-function buildKeys() {
-  const k = $("keys"); k.innerHTML = "";
-  const isCode = input && input.kind === "code";
-  [..."123456789"].concat([isCode ? "" : "ABC", "0", "del", "go"]).forEach(c => {
-    const b = document.createElement("button");
-    if (c === "del") { b.textContent = "⌫"; b.className = "fn"; }
-    else if (c === "go") { b.textContent = input && input.goText || t("Tiếp", "Next"); b.className = "go"; b.style.gridColumn = "1 / span 3"; b.id = "k-go"; }
-    else if (c === "ABC") { b.textContent = textMode ? "123" : "ABC"; b.className = "fn"; b.id = "k-abc"; }
-    else if (c === "") { b.className = "fn"; b.disabled = true; }
-    else b.textContent = c;
-    b.onclick = () => key(c);
-    k.appendChild(b);
-  });
-}
-function key(c) {
-  if (!input) return;
-  if (textMode) val = $("txt").value;
-  if (c === "del") val = val.slice(0, -1);
-  else if (c === "go") return submit();
-  else if (c === "ABC") return setText(!textMode);
-  else if (c && val.length < (input.kind === "code" ? 6 : 64)) {
-    val += c;
-    if (input.kind === "code" && val.length === 6) { paint(); return submit(); }
+function show(el, text) {
+  el.textContent = "";
+  for (const line of String(text || "").split("\n")) {
+    const s = document.createElement("div");
+    s.textContent = line;
+    if (/NGUY HIỂM|DANGER|TRƯỢT|FAIL/.test(line)) s.className = "d";
+    else if (/CHÚ Ý|WARN/.test(line)) s.className = "w";
+    else if (/\[OK\]|ĐẠT|PASS/.test(line)) s.className = "o";
+    el.appendChild(s);
   }
-  if (textMode) $("txt").value = val;
-  paint();
 }
-function paint() {
-  const d = $("disp");
-  if (!val) d.innerHTML = '<span class="ph">' + (input ? input.hint : "") + "</span>";
-  else if (input.kind === "code") d.innerHTML = '<span class="digits">' + val.padEnd(6, "·") + "</span>";
-  else d.innerHTML = '<span class="dot"></span>'.repeat(Math.min(val.length, 14));
-  const g = $("k-go");
-  if (g) g.disabled = input.kind === "code" ? val.length !== 6 : val.length < (input.min || 1);
+function help() {
+  const items = [
+    t("<b>Mở cổng root:</b> APatch › KPModule › RootGuardK › Điều khiển › gõ <code>su &lt;PIN&gt;</code> › OK.",
+      "<b>Open the root gate:</b> APatch › KPModule › RootGuardK › Control › type <code>su &lt;PIN&gt;</code> › OK."),
+    t("<b>Mở bảo trì 15 phút</b> (để cập nhật/đổi cài đặt): như trên, gõ <code>maint</code>. Đóng sớm: <code>seal</code>.",
+      "<b>Open maintenance for 15 min</b> (to update/change settings): as above, type <code>maint</code>. Close early: <code>seal</code>."),
+    t("<b>Cài lại app:</b> tải <code>RootGuard_app_*.apk</code> ở github.com/kduyxqlc/rootguard/releases.",
+      "<b>Reinstall the app:</b> download <code>RootGuard_app_*.apk</code> from github.com/kduyxqlc/rootguard/releases."),
+    t("<b>Người rành</b> (Termux, cổng mở): <code>rguard check</code>, <code>rguard sugate info</code>, <code>rguard help</code>.",
+      "<b>Power users</b> (Termux, gate open): <code>rguard check</code>, <code>rguard sugate info</code>, <code>rguard help</code>."),
+    t("Trang này cố ý KHÔNG nhận PIN/mã: nhập bí mật chỉ trong app (chặn quay màn hình, chống lừa bấm).",
+      "This page intentionally does NOT accept PINs/codes: secrets are entered only in the app (no screen recording, anti-tapjacking)."),
+  ];
+  $("help").innerHTML = items.map(x => "<li>" + x + "</li>").join("");   // chuỗi cố định, không chứa đầu ra lệnh
 }
-function submit() {
-  if (textMode) val = $("txt").value;
-  const v = val; val = ""; $("txt").value = "";
-  if (textMode) setText(false); else paint();
-  if (input && input.onDone) input.onDone(v);
-}
-$("txt").oninput = () => { val = $("txt").value; const g = $("k-go"); if (g) g.disabled = val.length < (input.min || 1); };
-$("txt").onkeydown = e => { if (e.key === "Enter") submit(); };
-
-/* ---------- trạng thái ---------- */
 async function refresh() {
-  const r = await exec(RG + " sugate info");
-  const lines = (r.out || "").split("\n"), kv = {};
-  (lines.find(l => l.startsWith("sugate ")) || "").replace(/(\w+)=([^\s]+)/g, (_, k, v) => { kv[k] = v; });
-  st.maint = +(((lines.find(l => l.startsWith("lock ")) || "").match(/maint_left=(\d+)/) || [])[1] || 0);
-  st.loaded = !!kv.loaded; st.mode = kv.mode || "pin"; st.open = +kv.open_left || 0;
-  st.hasPin = kv.pin && kv.pin !== "0"; st.hasTotp = kv.totp === "1";
-  st.sai = +kv.sai || 0; st.hard = kv.khoa_cung === "1"; st.pinOk = +kv.pin_ok || 0; st.wait = +kv.cho || 0;
-  st.prot = (((lines.find(l => l.startsWith("protect ")) || "").match(/apps=([\d,]+)/) || [])[1] || "").split(",").filter(Boolean);
-  st.pref = ((lines.find(l => l.startsWith("pref ")) || "").split(" ")[1] || "simple").trim();
-  const lg = ((lines.find(l => l.startsWith("lang ")) || "").split(" ")[1] || "").trim();
-  if ((lg === "vi" || lg === "en") && lg !== LANG) { LANG = lg; applyLang(); show(view); if (input) { buildKeys(); paint(); } }
-  paintAll();
+  const app = await exec("pm path " + APP + " >/dev/null 2>&1 && echo yes || echo no");
+  const has = (app.out || "").trim().startsWith("yes");
+  $("appstate").textContent = has ? t("Đã cài - mọi cài đặt nằm trong app.", "Installed - all settings live in the app.")
+                                  : t("CHƯA CÀI hoặc đã bị gỡ - xem mục bên dưới.", "NOT installed or removed - see below.");
+  $("appstate").className = "sub " + (has ? "o" : "w");
+  $("b_open").style.display = has ? "" : "none";
+  const st = await exec(RG + " sugate info 2>&1 | head -n 12");
+  show($("st"), st.out);
 }
-function paintAll() {
-  clearInterval(tick);
-  const big = $("g-big"), sub = $("g-sub");
-  const draw = () => {
-    if (!st.loaded) { big.textContent = t("RootGuardK chưa nạp", "RootGuardK not loaded"); big.className = "big warn"; return; }
-    if (st.open > 0) { big.textContent = t("MỞ · còn ", "OPEN · ") + Math.floor(st.open / 60) + ":" + String(st.open % 60).padStart(2, "0"); big.className = "big on"; }
-    else { big.textContent = t("Cổng root ĐÓNG", "Root gate CLOSED"); big.className = "big off"; clearInterval(tick); }
-  };
-  draw(); if (st.open > 0) tick = setInterval(() => { st.open--; draw(); if (st.open <= 0) homeView(); }, 1000);
-  const modeName = { pin: t("Đơn giản · PIN", "Simple · PIN"), totp: t("Mã dùng một lần", "One-time code"), "pin+totp": t("Bảo mật cao · PIN + mã 6 số", "High security · PIN + 6-digit code") }[st.mode];
-  const subTxt = () => st.hard ? t("Sai 10 lần: khoá tới khi khởi động lại", "10 wrong tries: locked until reboot")
-    : st.wait > 0 ? t("Nhập sai 5 lần · tạm khoá, chờ ", "5 wrong tries · temporarily locked, wait ") + Math.floor(st.wait / 60) + ":" + String(st.wait % 60).padStart(2, "0")
-    : modeName + (st.sai ? t(" · đã sai ", " · wrong ") + st.sai + "/10" : "");
-  sub.textContent = subTxt(); sub.className = "sub" + (st.wait > 0 || st.hard ? " warn" : "");
-  clearInterval(window.__waitT);
-  if (st.wait > 0) window.__waitT = setInterval(() => { if (--st.wait <= 0) { clearInterval(window.__waitT); refresh(); } sub.textContent = subTxt(); }, 1000);
-  // cài đặt
-  const on = st.maint > 0, low = on && st.maint < 180;
-  $("maint-box").classList.toggle("hide", on); $("maint-ok").classList.toggle("hide", !on);
-  $("maint-txt").textContent = low ? t("Bảo trì sắp hết · ", "Maintenance ending soon · ") + Math.ceil(st.maint / 60) + t(" phút", " min") : t("Bảo trì đang mở · ", "Maintenance open · ") + Math.ceil(st.maint / 60) + t(" phút", " min");
-  $("maint-txt").className = low ? "warn" : "on";
-  $("mode-txt").textContent = modeName;
-  $("pin-label").textContent = st.hasPin ? t("Đổi PIN", "Change PIN") : t("Đặt PIN", "Set PIN");
-  $("totp-txt").textContent = st.mode === "pin+totp" ? t("Đang dùng · tạo khoá mới nếu đổi máy/mất app xác thực", "In use · create a new key if you change phone/lose the authenticator") : t("Chưa bật", "Off");
-  $("prot-txt").textContent = st.prot.length ? t("Đang bảo vệ ", "Protecting ") + st.prot.length + " app" : t("Chưa bật", "Off");
-  $("m-pin").textContent = st.mode === "pin" ? "✓" : ""; $("m-strong").textContent = st.mode !== "pin" ? "✓" : "";
-  if (view === "home") homeView(true);
-}
-
-/* ---------- màn chính ---------- */
-let homeStage = "pin", homePin = "";
-function homeView(keep) {
-  show("home");
-  const open = st.open > 0;
-  $("home-open").classList.toggle("hide", !open);
-  $("home-entry").classList.toggle("hide", open || !st.loaded || st.hard || st.wait > 0 || (!st.hasPin && !st.hasTotp));
-  if (st.wait > 0) say("msg-home", t("Đang tạm khoá do nhập sai nhiều lần – các lần thử lúc này không được kiểm tra", "Temporarily locked after too many wrong tries – attempts now are not checked"), "err");
-  if (st.loaded && !st.hasPin && !st.hasTotp) say("msg-home", t("Chưa đặt PIN – bấm ⚙ để cài đặt", "No PIN yet – tap ⚙ to set up"));
-  if (keep && input && view === "home") return;
-  homeStage = (st.mode === "totp" || (st.mode === "pin+totp" && st.pinOk > 0)) ? "code" : "pin"; homePin = "";
-  homeAsk();
-}
-function homeAsk() {
-  const two = st.mode === "pin+totp";
-  mountPad("slot-home");
-  if (homeStage === "pin") {
-    $("h-step").innerHTML = (two ? t("Bước 1/2 · ", "Step 1/2 · ") : "") + t("Nhập <b>PIN</b>", "Enter <b>PIN</b>");
-    startInput({ kind: "pin", hint: "PIN", min: 1, goText: two ? t("Tiếp", "Next") : t("Mở cổng", "Open gate"), onDone: async v => {
-      if (!v) return;
-      if (!two) return unlock(v);
-      // giai đoạn 1: KPM kiểm tra PIN và nhớ 2 phút -> có thể rời trang để sang app xác thực
-      say("msg-home", t("Đang kiểm tra PIN…", "Checking PIN…"));
-      const o = last(await execSecret("pincheck", v));
-      if (o.startsWith("PINOK")) { st.pinOk = +o.split(" ")[1] || 120; homeStage = "code"; homeAsk(); say("msg-home", t("PIN đúng ✓ Mở app xác thực lấy mã rồi quay lại – trang có thể đóng, KPM nhớ 2 phút", "PIN correct ✓ Open your authenticator for the code and come back – this page may close, the KPM remembers for 2 minutes"), "ok"); }
-      else if (o.startsWith("CHO")) say("msg-home", t("Đang tạm khoá – chờ hết giờ rồi nhập lại", "Temporarily locked – wait, then try again"), "err");
-      else if (/ 1$/.test(o)) say("msg-home", t("Sai 10 lần: cổng khoá tới khi khởi động lại", "10 wrong tries: the gate is locked until reboot"), "err");
-      else say("msg-home", t("Sai PIN (", "Wrong PIN (") + (o.split(" ")[1] || "?") + "/10)", "err");
-      refresh();
-    } });
-  } else {
-    $("h-step").innerHTML = (two ? t("Bước 2/2 · PIN đã đúng · ", "Step 2/2 · PIN correct · ") : "") + t("Nhập <b>mã 6 số</b> trong app xác thực", "Enter the <b>6-digit code</b> from your authenticator");
-    if (two && st.pinOk > 0 && !$("msg-home").textContent) say("msg-home", t("PIN đã xác nhận – còn ", "PIN confirmed – ") + st.pinOk + t(" giây để nhập mã", " seconds left to enter the code"), "ok");
-    startInput({ kind: "code", hint: "— — — — — —", goText: t("Mở cổng", "Open gate"), onDone: v => unlock(v) });
-  }
-}
-async function unlock(secret) {
-  homePin = "";
-  say("msg-home", t("Đang kiểm tra…", "Checking…"));
-  const r = await execSecret("unlock", secret + " " + mins);
-  const o = last(r);
-  if (o.startsWith("MO")) { say("msg-home", t("Đã mở cổng ", "Gate opened for ") + mins + t(" phút", " min"), "ok"); toast(t("Root Guard: đã mở cổng root", "Root Guard: root gate opened")); }
-  else if (o.startsWith("CHO")) say("msg-home", t("Đang tạm khoá – chờ hết giờ rồi nhập lại", "Temporarily locked – wait, then try again"), "err");
-  else if (/^SAI .* 1$/.test(o)) say("msg-home", t("Sai 10 lần: cổng khoá tới khi khởi động lại", "10 wrong tries: the gate is locked until reboot"), "err");
-  else if (o.startsWith("SAI")) say("msg-home", t("Sai ", "Wrong ") + (st.mode === "pin+totp" ? t("PIN hoặc mã", "PIN or code") : t("mã", "code")) + " (" + o.split(" ")[1] + "/10)", "err");
-  else say("msg-home", o || r.err || t("Không mở được", "Could not open"), "err");
-  input = null; await refresh();
-}
-$("b-close").onclick = async () => { await exec(RG + " sugate close"); say("msg-home", t("Đã đóng cổng root", "Root gate closed"), "ok"); input = null; refresh(); };
-$("mins").onclick = e => { const m = e.target.dataset.m; if (!m) return; mins = +m; [...$("mins").children].forEach(b => b.classList.toggle("sel", b === e.target)); };
-
-/* ---------- điều hướng ---------- */
-function show(v) {
-  view = v;
-  ["home", "set", "mode", "wiz", "prot"].forEach(x => $("v-" + x).classList.toggle("hide", x !== v));
-  $("b-nav").textContent = v === "home" ? "⚙" : "←";
-  $("title").innerHTML = { home: "Root <span>Guard</span>", set: t("Cài đặt", "Settings"), mode: t("Chế độ", "Mode"), prot: t("Bảo vệ bộ nhớ app", "App memory protection"), wiz: $("title").dataset.wiz || t("Cài đặt", "Settings") }[v];
-}
-$("b-nav").onclick = () => {
-  if (view === "home") { input = null; show("set"); say("msg-set", ""); refresh(); }
-  else if (view === "set") { input = null; homeView(); }
-  else { input = null; show("set"); refresh(); }
-};
-$("b-recheck").onclick = refresh;
-function needMaint(msgId) { if (st.maint > 0) return false; say(msgId, t("Mở bảo trì (maint) trước", "Open maintenance (maint) first"), "err"); return true; }
-
-/* ---------- chế độ ---------- */
-$("b-mode").onclick = () => { show("mode"); say("msg-mode", ""); };
-$("v-mode").querySelector(".list").onclick = async e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.v === "pin+totp") { if (st.mode !== "pin") return; return startTotp(); }
-  if (st.mode === "pin") return;
-  if (needMaint("msg-mode")) return;
-  if (!st.hasPin) return say("msg-mode", t("Đặt PIN trước", "Set a PIN first"), "err");
-  const r = await exec(RG + " sugate mode pin");
-  say("msg-mode", /Chế độ|mode:/.test(r.out || "") ? t("Đã chuyển sang Đơn giản", "Switched to Simple") : t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first"), /Chế độ|mode:/.test(r.out || "") ? "ok" : "err");
+(async () => {
+  const l = await exec(RG + " lang get");
+  EN = (l.out || "").trim() === "en";
+  document.documentElement.lang = EN ? "en" : "vi";
+  $("sub").textContent = t("Trang cứu hộ - cài đặt đầy đủ nằm trong app", "Rescue page - full settings live in the app");
+  $("h_app").textContent = t("App Root Guard", "Root Guard app");
+  $("b_open").textContent = t("Mở app Root Guard", "Open the Root Guard app");
+  $("h_st").textContent = t("Trạng thái", "Status");
+  $("b_close").textContent = t("Đóng cổng root ngay", "Close the root gate now");
+  $("b_check").textContent = t("Kiểm tra máy", "Check the device");
+  $("h_help").textContent = t("Khi không có app", "Without the app");
+  help();
+  $("b_open").onclick = () => exec("am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
+  $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), r.out); refresh(); };
+  $("b_check").onclick = async () => { show($("out"), t("Đang kiểm tra…", "Checking…")); const r = await exec(RG + " check 2>&1"); show($("out"), r.out); };
   refresh();
-};
-
-/* ---------- đổi PIN ---------- */
-function wiz(title, pre) { $("title").dataset.wiz = title; show("wiz"); $("wiz-pre").innerHTML = pre || ""; say("msg-wiz", ""); mountPad("slot-wiz"); $("pad").classList.remove("hide"); }
-$("b-pin").onclick = () => {
-  if (needMaint("msg-set")) return;
-  wiz(st.hasPin ? t("Đổi PIN", "Change PIN") : t("Đặt PIN", "Set PIN"));
-  let first = "";
-  $("w-step").innerHTML = t("Bước 1/2 · Nhập <b>PIN mới</b> (6–64 số)", "Step 1/2 · Enter the <b>new PIN</b> (6–64 characters)");
-  startInput({ kind: "pin", hint: t("PIN mới", "New PIN"), min: 6, goText: t("Tiếp", "Next"), onDone: v => {
-    first = v;
-    $("w-step").innerHTML = t("Bước 2/2 · <b>Nhập lại</b> PIN mới", "Step 2/2 · <b>Repeat</b> the new PIN");
-    startInput({ kind: "pin", hint: t("Nhập lại", "Repeat"), min: 6, goText: t("Lưu PIN", "Save PIN"), onDone: async v2 => {
-      if (v2 !== first) { first = ""; $("b-pin").onclick(); return say("msg-wiz", t("Hai lần nhập không khớp – làm lại", "The two entries do not match – try again"), "err"); }
-      first = ""; say("msg-wiz", t("Đang lưu…", "Saving…"));
-      const o = last(await execSecret("setpin", v2));
-      if (o === "OK") { toast(t("Root Guard: đã lưu PIN", "Root Guard: PIN saved")); input = null; show("set"); say("msg-set", t("Đã lưu PIN mới. Nhớ đóng bảo trì: Điều khiển › seal", "New PIN saved. Remember to close maintenance: Control › seal"), "ok"); refresh(); }
-      else say("msg-wiz", o === "KHOA" ? t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first") : o.replace(/^LOI /, "") || t("Không lưu được", "Could not save"), "err");
-    } });
-  } });
-};
-
-/* ---------- Bảo vệ bộ nhớ app ---------- */
-let pkgs = [];
-$("b-prot").onclick = async () => {
-  show("prot"); say("msg-prot", t("Đang đọc danh sách app…", "Reading the app list…"));
-  const r = await exec("pm list packages -3 -U");
-  pkgs = (r.out || "").split("\n").map(l => { const m = l.match(/package:(\S+)\s+uid:(\d+)/); return m ? { p: m[1], u: String(+m[2] % 100000) } : null; }).filter(Boolean);
-  // uid còn trong danh sách bảo vệ mà không còn gói nào (app đã gỡ): hiện để tắt được (protect del <uid>)
-  const all = new Set(((await exec("cut -d' ' -f2 /data/system/packages.list")).out || "").split("\n").map(s => s.trim()).filter(Boolean));
-  if (all.size) st.prot.filter(u => !all.has(u)).forEach(u => pkgs.push({ p: t("(đã gỡ) uid ", "(uninstalled) uid ") + u, u, id: u }));
-  const top = ["io.github.kduyxqlc.rootguard", "com.vnid"];
-  pkgs.sort((a, b) => (st.prot.includes(b.u) - st.prot.includes(a.u)) || (top.includes(b.p) - top.includes(a.p)) || a.p.localeCompare(b.p));
-  say("msg-prot", st.maint > 0 ? "" : t("Đang xem – mở bảo trì (maint) để bật/tắt", "View only – open maintenance (maint) to toggle"), st.maint > 0 ? "" : "err");
-  drawProt();
-};
-function drawProt() {
-  const q = $("p-search").value.trim().toLowerCase(), box = $("p-list"); box.innerHTML = "";
-  pkgs.filter(x => (!x.id || st.prot.includes(x.u)) && (!q || x.p.toLowerCase().includes(q))).slice(0, 80).forEach(x => {
-    const on = st.prot.includes(x.u), d = document.createElement("div");
-    d.className = "app" + (on ? " on" : ""); d.innerHTML = "<span></span><span class=sw></span>"; d.firstChild.textContent = x.p;
-    d.onclick = async () => {
-      if (needMaint("msg-prot")) return;
-      say("msg-prot", t("Đang lưu…", "Saving…"));
-      const o = last(await exec(RG + " protect " + (on ? "del " : "add ") + (x.id || x.p)));
-      if (o === "OK") { await refresh(); say("msg-prot", (on ? t("Đã tắt bảo vệ ", "Protection off for ") : t("Đã bảo vệ ", "Now protecting ")) + x.p, "ok"); drawProt(); }
-      else say("msg-prot", o === "KHOA" ? t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first") : o.replace(/^LOI /, ""), "err");
-    };
-    box.appendChild(d);
-  });
-  if (st.prot.length > 16) say("msg-prot", t("Tối đa 16 app", "At most 16 apps"), "err");
-}
-$("p-search").oninput = drawProt;
-
-/* ---------- mã TOTP (app xác thực) ---------- */
-$("b-totp").onclick = () => startTotp();
-async function startTotp() {
-  if (needMaint(view === "mode" ? "msg-mode" : "msg-set")) return;
-  if (!st.hasPin && !confirm(t("Chưa có PIN: Bảo mật cao sẽ chỉ dùng mã 6 số. Tiếp tục?", "No PIN yet: High security will use only the 6-digit code. Continue?"))) return;
-  wiz(t("Mã dùng một lần", "One-time code"));
-  $("w-step").innerHTML = ""; $("pad").classList.add("hide"); input = null;
-  $("wiz-pre").innerHTML = t('<div class="box">Cài một <b>app xác thực</b> (TOTP) trước – nên chọn app mã nguồn mở, tự chặn chụp màn hình, kho mã hoá bằng mật khẩu.<br>Bước tiếp theo sẽ hiện khoá bí mật – <b>đừng chụp hay quay màn hình</b>.</div><button class="btn primary" id="w-gen">Tạo khoá</button>', '<div class="box">Install an <b>authenticator app</b> (TOTP) first – prefer an open-source one that blocks screenshots and encrypts its vault with a password.<br>The next step shows the secret key – <b>do not screenshot or record the screen</b>.</div><button class="btn primary" id="w-gen">Create key</button>');
-  $("w-gen").onclick = async () => {
-    const o = last(await exec(RG + " sugate totp-new"));
-    if (!o.startsWith("B32 ")) return say("msg-wiz", o === "KHOA" ? t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first") : t("Không tạo được khoá", "Could not create a key"), "err");
-    const k = o.slice(4);
-    $("wiz-pre").innerHTML = t('<div class="step">Bước 1/2 · Thêm khoá vào app xác thực</div><div class="key32" id="w-key"></div>', '<div class="step">Step 1/2 · Add the key to your authenticator</div><div class="key32" id="w-key"></div>') +
-      t('<div class="row2"><button class="btn" id="w-open">Mở app xác thực</button><button class="btn" id="w-copy">Sao chép</button></div>', '<div class="row2"><button class="btn" id="w-open">Open authenticator</button><button class="btn" id="w-copy">Copy</button></div>') +
-      t('<div class="step" style="margin-top:10px">Mở app xác thực → điền sẵn → bấm <b>Lưu</b>. Hoặc Sao chép → trong app chọn thêm mục › Nhập thủ công › dán vào ô <b>Bí mật</b>.</div>', '<div class="step" style="margin-top:10px">Open the authenticator → prefilled → tap <b>Save</b>. Or Copy → add entry › Enter manually › paste into <b>Secret</b>.</div>');
-    $("w-key").textContent = k.replace(/(.{4})/g, "$1 ").trim();
-    $("w-open").onclick = async () => { const r = last(await exec(RG + " sugate totp-open")); say("msg-wiz", r === "OK" ? t("Bấm Lưu trong app xác thực rồi quay lại đây", "Tap Save in the authenticator, then come back here") : t("Không mở được app xác thực – dùng Sao chép", "Could not open an authenticator – use Copy"), r === "OK" ? "ok" : "err"); };
-    $("w-copy").onclick = async () => {
-      try { await navigator.clipboard.writeText(k); toast(t("Đã sao chép khoá", "Key copied")); return; } catch (e) {}
-      const rg = document.createRange(); rg.selectNodeContents($("w-key")); const s = getSelection(); s.removeAllRanges(); s.addRange(rg);
-      try { document.execCommand("copy"); toast(t("Đã sao chép khoá", "Key copied")); } catch (e) { say("msg-wiz", t("Nhấn giữ vào khoá để sao chép", "Long-press the key to copy it")); }
-    };
-    $("pad").classList.remove("hide");
-    $("w-step").innerHTML = t("Bước 2/2 · Nhập <b>mã 6 số</b> app xác thực đang hiện", "Step 2/2 · Enter the <b>6-digit code</b> the authenticator shows");
-    startInput({ kind: "code", hint: "— — — — — —", goText: t("Xác nhận", "Confirm"), onDone: async v => {
-      say("msg-wiz", t("Đang kiểm tra…", "Checking…"));
-      const r = last(await execSecret("totp-confirm", v));
-      if (r.startsWith("OK")) { input = null; $("wiz-pre").innerHTML = ""; show("set"); say("msg-set", t("Đã bật Bảo mật cao. Nhớ đóng bảo trì: Điều khiển › seal", "High security enabled. Remember to close maintenance: Control › seal"), "ok"); toast(t("Root Guard: đã bật Bảo mật cao", "Root Guard: High security enabled")); refresh(); }
-      else say("msg-wiz", r === "SAI" ? t("Mã chưa khớp – kiểm tra khoá đã dán đúng và giờ máy tự động", "Code does not match – check the key was pasted correctly and the clock is automatic") : r === "KHOA" ? t("Bảo trì đã hết – gõ maint rồi nhập lại mã", "Maintenance ended – type maint, then enter the code again") : r.replace(/^LOI /, ""), "err");
-    } });
-  };
-}
-
-// PIN đã xác nhận chỉ có hiệu lực 2 phút: hết giờ thì quay về bước nhập PIN (tránh gửi mã sẽ bị tính sai)
-setInterval(() => {
-  if (st.pinOk > 0 && --st.pinOk === 0 && view === "home" && homeStage === "code" && st.mode === "pin+totp" && st.open <= 0) {
-    homeStage = "pin"; homeAsk(); say("msg-home", t("Hết 2 phút – nhập lại PIN", "2 minutes are up – enter the PIN again"), "err");
-  }
-}, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) { val = ""; homePin = ""; $("txt").value = ""; if (textMode) setText(false); else paint(); } else refresh(); });
-applyLang(); mountPad("slot-home"); show("home"); refresh();
+})();
 </script>
 </body>
 </html>

@@ -1,5 +1,10 @@
 # Cổng root có mật khẩu
 
+
+> **Từ v2.31:** cài đặt cổng root (chế độ, PIN, mã TOTP, bảo vệ bộ nhớ) nằm trong **app Root Guard** (cửa sổ chặn
+> chụp/quay, chống lừa bấm) hoặc lệnh `rguard sugate …`. WebUI của module chỉ còn là **trang cứu hộ**: xem trạng thái, đóng
+> cổng, kiểm tra máy, mở app - không nhận PIN/mã. Các bước "WebUI › ⚙" bên dưới nay làm trong app › Cài đặt.
+
 [← Về trang chính](../README.md)
 
 Khi bật, Termux và `adb shell` **không có root** cho tới khi bạn mở cổng. Các app khác đã được cấp root trong APatch

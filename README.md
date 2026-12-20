@@ -57,7 +57,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 * 🔐 **Cổng root có mật khẩu** cho Termux và `adb shell` (PIN, hoặc PIN + mã 6 số từ app xác thực). Các app root khác không bị ảnh hưởng.
 * 🧠 **Bảo vệ bộ nhớ app** do bạn chọn (app xác thực, ví, ngân hàng…, tối đa 16 app): khi app đang chạy, mã OTP, mật khẩu,
   khoá đã giải mã nằm trong bộ nhớ. RootGuardK chặn **mọi tiến trình khác, kể cả app và module có root**, đọc hay sửa
-  vùng nhớ đó (`/proc/<pid>/mem`, `ptrace`, `process_vm_readv/writev`). Bật trong WebUI hoặc `rguard protect add <gói>`,
+  vùng nhớ đó (`/proc/<pid>/mem`, `ptrace`, `process_vm_readv/writev`). Bật trong app (Cài đặt) hoặc `rguard protect add <gói>`,
   kiểm chứng bằng `rguard test protect`. Không che được tệp dữ liệu trên bộ nhớ trong và module Zygisk chạy *bên trong*
   app ([chi tiết](docs/root-gate.md#bảo-vệ-bộ-nhớ-app)).
 * 🧱 **Khoá boot, KPM và APatch** ngoài giờ bảo trì; chặn giả danh APatch.
@@ -106,7 +106,7 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 4. **App Root Guard** (`RootGuard_app_*.apk`): cài, rồi APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
    Control, mở app › Terminal › `rguard app link`. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
 5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
-   không cần Termux. Muốn dùng WebUI hay Termux vẫn được: [cổng root](docs/root-gate.md), [lệnh](docs/commands.md).
+   không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
 
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
 6. Gặp lỗi: Trang chủ › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).

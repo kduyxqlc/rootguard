@@ -66,6 +66,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.31.0**: WebUI thành **trang cứu hộ** tối giản (7 KB thay 35 KB): xem trạng thái, đóng cổng, kiểm tra máy, mở app,
+  hướng dẫn khi mất app. Bỏ nhập PIN/TOTP và mọi cài đặt khỏi WebUI (không chặn được quay màn hình, mỗi nút gọi lệnh
+  root) - các việc đó nằm trong app hoặc `rguard sugate …`; mất app thì mở cổng bằng KPM › Điều khiển `su <PIN>`.
 * **v2.30.0**: `rguard gatewatch` (app gọi khi mở cổng): báo app nào dùng root trong lúc cổng mở. `check`: chữ ký
   app Root Guard so với bản chính thức; app MỚI được phép cài app khác. Luật quét thêm 9 dấu hiệu (giải mã rồi
   chạy, `sh -c "$(curl…)"`, tự cấp quyền nhạy cảm, đọc trộm bộ nhớ tạm/cookie…) - cũng phát hành qua `rules-v2`.
