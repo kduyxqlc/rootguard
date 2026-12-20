@@ -88,6 +88,13 @@ public class MainActivity extends Activity implements TermClient.Host {
     };
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    private String S(int id, Object... a) { return a.length == 0 ? getString(id) : getString(id, a); }
+
+    @Override
     protected void onCreate(Bundle b) {
         final long createAt = android.os.SystemClock.uptimeMillis();
         super.onCreate(b);
@@ -108,7 +115,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         // thanh điều hướng dưới
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(Ui.CARD);
-        String[] names = {"Trang chủ", "Terminal", "Module", "Nhật ký"};
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log)};
         int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_module, R.drawable.ic_nav_log};
         navItems = new LinearLayout[names.length];
         for (int i = 0; i < names.length; i++) {
@@ -185,9 +192,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout actions = new LinearLayout(this);
         int p = Ui.px(this, 8);   // + lề nút 4dp = 12dp, thẳng mép với các thẻ
         actions.setPadding(p, Ui.px(this, 8), p, Ui.px(this, 8));
-        Button check = Ui.primary(this, "Kiểm tra ngay");
+        Button check = Ui.primary(this, S(R.string.btn_check));
         check.setOnClickListener(v -> runInTerm("rguard check"));
-        Button drill = Ui.secondary(this, "Diễn tập");
+        Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, Ui.px(this, 48), 1);
         a.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
@@ -202,8 +209,11 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void fillHome() {
         homeCol.removeAllViews();
         Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        // đổi ngôn ngữ bằng "rguard lang" trong terminal: app theo (dựng lại màn hình)
+        if (Lang.followModule(this, g)) { recreate(); return; }
         String st0 = RgFiles.read(this, "status.txt");
-        final String st = st0 != null && st0.contains(" nguy hiểm, ") ? st0 : null; // tệp rỗng/hỏng: coi như chưa kiểm
+        final int[] cnt = Report.counts(st0);
+        final String st = cnt != null ? st0 : null; // tệp rỗng/hỏng: coi như chưa kiểm
         File stf = new File(RgFiles.dir(this), "status.txt");
 
         // đầu trang: logo + tên + phiên bản
@@ -219,21 +229,21 @@ public class MainActivity extends Activity implements TermClient.Host {
         ht.addView(Ui.title(this, "Root Guard", 22));
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
-        ver.setText((rg != null && !rg.isEmpty() ? "Module " + rg : "Module: chưa kết nối")
-                + (kpm != null && !kpm.isEmpty() ? " · KPM " + kpm : " · KPM chưa nạp")
-                + " · App " + BuildConfigInfo.version(this));
+        ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
+                + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
+                + S(R.string.ver_app, BuildConfigInfo.version(this)));
         ht.addView(ver);
-        head.addView(ht);
+        head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button lang = Ui.chip(this, S(R.string.lang_chip));
+        lang.setOnClickListener(v -> langDialog());
+        head.addView(lang, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44)));
         homeCol.addView(head);
 
         if (st == null && g.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "Chưa kết nối với Root Guard", 17));
+            c.addView(Ui.title(this, S(R.string.nc_title), 17));
             TextView t = Ui.text(this, 14, Ui.DIM);
-            t.setText("1. Cài module Root Guard v2.18 trở lên và nạp RootGuardK 0.15+.\n"
-                    + "2. APatch › Siêu người dùng › bật Root Guard.\n"
-                    + "3. Gõ maint trong Control, mở cổng root, vào tab Terminal gõ: rguard app link\n"
-                    + "4. Gõ seal + dong. Từ giờ mở cổng ngay trong app bằng PIN.");
+            t.setText(S(R.string.nc_steps));
             t.setPadding(0, Ui.px(this, 8), 0, 0);
             c.addView(t);
             homeCol.addView(c, Ui.cardLp(this));
@@ -242,20 +252,16 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
 
         // thẻ trạng thái lớn
-        int high = 0, warn = 0;
-        if (st != null) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+) nguy hiểm, (\\d+) chú ý").matcher(st);
-            if (m.find()) { high = Integer.parseInt(m.group(1)); warn = Integer.parseInt(m.group(2)); }
-        }
+        int high = cnt != null ? cnt[0] : 0, warn = cnt != null ? cnt[1] : 0;
         int color = st == null ? Ui.DIM : high > 0 ? Ui.RED : warn > 0 ? Ui.WARN : Ui.OK;
         LinearLayout sc = Ui.card(this);
         sc.setBackground(Ui.round(this, Ui.CARD, 16));
-        TextView big = Ui.title(this, st == null ? "Chưa kiểm tra" : high > 0 ? "✖  NGUY HIỂM" : warn > 0 ? "⚠  CẦN XEM" : "✔  AN TOÀN", 24);
+        TextView big = Ui.title(this, S(st == null ? R.string.st_unchecked : high > 0 ? R.string.st_danger : warn > 0 ? R.string.st_warn : R.string.st_safe), 24);
         big.setTextColor(color);
         sc.addView(big);
         TextView sum = Ui.text(this, 15, Ui.TEXT);
-        sum.setText(st == null ? "Bấm Kiểm tra ngay (cần cổng root đang mở)." : high + " nguy hiểm · " + warn + " chú ý"
-                + (stf.isFile() ? "\nKiểm tra lúc " + DateFormat.format("HH:mm dd/MM", stf.lastModified()) : ""));
+        sum.setText(st == null ? S(R.string.st_hint) : S(R.string.st_counts, high, warn)
+                + (stf.isFile() ? "\n" + S(R.string.st_checked_at, DateFormat.format("HH:mm dd/MM", stf.lastModified())) : ""));
         sum.setPadding(0, Ui.px(this, 6), 0, 0);
         sc.addView(sum);
         homeCol.addView(sc, Ui.cardLp(this));
@@ -274,26 +280,26 @@ public class MainActivity extends Activity implements TermClient.Host {
                 else left = String.valueOf((localOpenUntil - now) / 1000);
             }
         }
-        TextView gt = Ui.title(this, "open".equals(state) ? "🔓  Cổng root: MỞ" : "closed".equals(state) ? "🔒  Cổng root: ĐÓNG" : "Cổng root: chưa bật", 18);
+        TextView gt = Ui.title(this, S("open".equals(state) ? R.string.gate_open : "closed".equals(state) ? R.string.gate_closed : R.string.gate_off), 18);
         gt.setTextColor("open".equals(state) ? Ui.WARN : Ui.TEXT);
         gc.addView(gt);
         TextView gd = Ui.text(this, 13, Ui.DIM);
         String mode = g.getOrDefault("mode", "pin");
         String maint = g.getOrDefault("maint", "");
-        gd.setText(("open".equals(state) ? "Còn khoảng " + secs(left) + ". " : "")
-                + "Chế độ: " + modeName(mode)
-                + (maint.startsWith("MO") ? "\nBảo trì: ĐANG MỞ" : maint.startsWith("KHOA") ? "\nBảo trì: đóng" : "")
-                + ("1".equals(g.get("linked")) ? "" : "\nApp chưa link vào cổng: mở cổng ở WebUI, rồi gõ rguard app link"));
+        gd.setText(("open".equals(state) ? S(R.string.gate_left, secs(left)) : "")
+                + S(R.string.gate_mode, modeName(mode))
+                + (maint.startsWith("MO") ? "\n" + S(R.string.gate_maint_open) : maint.startsWith("KHOA") ? "\n" + S(R.string.gate_maint_closed) : "")
+                + ("1".equals(g.get("linked")) ? "" : "\n" + S(R.string.gate_unlinked)));
         gd.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
         gc.addView(gd);
         LinearLayout gb = new LinearLayout(this);
         if (!"off".equals(state)) {
             boolean isOpen = "open".equals(state);
             // cổng đang mở: nút nổi bật là Đóng cổng
-            Button open = isOpen ? Ui.secondary(this, "Mở lại bằng PIN") : Ui.primary(this, "Mở bằng PIN");
+            Button open = isOpen ? Ui.secondary(this, S(R.string.btn_reopen)) : Ui.primary(this, S(R.string.btn_open));
             open.setOnClickListener(v -> pinDialog(mode));
             gb.addView(open, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
-            Button close = isOpen ? Ui.primary(this, "Đóng cổng") : Ui.secondary(this, "Đóng cổng");
+            Button close = isOpen ? Ui.primary(this, S(R.string.btn_close_gate)) : Ui.secondary(this, S(R.string.btn_close_gate));
             close.setOnClickListener(v -> bg.execute(() -> {
                 Gate.close();
                 ui.post(() -> {
@@ -309,7 +315,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
         } else {
             TextView off = Ui.text(this, 13, Ui.DIM);
-            off.setText("Bật cổng root để Termux/adb/app chỉ có root khi bạn nhập PIN: rguard sugate setup");
+            off.setText(S(R.string.gate_setup_hint));
             gb.addView(off);
         }
         gc.addView(gb);
@@ -318,10 +324,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         // cảnh báo
         if (st != null) {
             LinearLayout wc = Ui.card(this);
-            wc.addView(Ui.title(this, "Cần chú ý", 16));
+            wc.addView(Ui.title(this, S(R.string.warn_title), 16));
             int n = 0;
             for (String line : st.split("\n")) {
-                boolean h = line.startsWith("[NGUY HIỂM]"), w = line.startsWith("[CHÚ Ý]");
+                int lv = Report.level(line);
+                boolean h = lv == 2, w = lv == 1;
                 if (!h && !w) continue;
                 n++;
                 TextView t = Ui.text(this, 14, Ui.TEXT);
@@ -332,13 +339,13 @@ public class MainActivity extends Activity implements TermClient.Host {
             }
             if (n == 0) {
                 TextView t = Ui.text(this, 14, Ui.DIM);
-                t.setText("Không có gì cần xử lý.");
+                t.setText(S(R.string.warn_none));
                 t.setPadding(0, Ui.px(this, 8), 0, 0);
                 wc.addView(t);
             }
-            Button full = Ui.secondary(this, "Xem báo cáo đầy đủ");
-            full.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Báo cáo rguard check").setMessage(st)
-                    .setPositiveButton("Đóng", null).show());
+            Button full = Ui.secondary(this, S(R.string.btn_full_report));
+            full.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(S(R.string.report_title)).setMessage(st)
+                    .setPositiveButton(S(R.string.btn_close), null).show());
             LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
             fl.setMargins(0, Ui.px(this, 12), 0, 0);
             wc.addView(full, fl);
@@ -350,26 +357,26 @@ public class MainActivity extends Activity implements TermClient.Host {
     // ---------- báo lỗi / chẩn đoán (cuối Trang chủ, ít nổi bật) ----------
     private void addDiagCard() {
         LinearLayout c = Ui.card(this);
-        c.addView(Ui.title(this, "Báo lỗi / chẩn đoán", 16));
+        c.addView(Ui.title(this, S(R.string.diag_title), 16));
         TextView t = Ui.text(this, 13, Ui.DIM);
         Report.Parsed p = Report.parse(RgFiles.read(this, "selftest.txt"));
         t.setText(p.sums.isEmpty()
-                ? "Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút, cần cổng root đang mở), rồi gửi log cho nhà phát triển."
-                : "Lần test gần nhất" + (p.when != null ? " " + p.when : "") + ": " + p.ok() + " đạt, " + p.bad() + " trượt"
+                ? S(R.string.diag_hint)
+                : S(R.string.diag_last, p.when != null ? " " + p.when : "", p.ok(), p.bad())
                         + (p.total != null ? " · " + p.total : ""));
         t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
         c.addView(t);
         LinearLayout r1 = new LinearLayout(this);
-        Button all = Ui.secondary(this, "Test toàn bộ");
+        Button all = Ui.secondary(this, S(R.string.btn_test_all));
         all.setOnClickListener(v -> runInTerm("rguard selftest"));
-        Button copy = Ui.secondary(this, "Sao chép log");
+        Button copy = Ui.secondary(this, S(R.string.btn_copy_log));
         copy.setOnClickListener(v -> copyLog());
         r1.addView(all, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
         l2.setMargins(Ui.px(this, 8), 0, 0, 0);
         r1.addView(copy, l2);
         c.addView(r1);
-        Button gh = Ui.secondary(this, "Báo lỗi trên GitHub");
+        Button gh = Ui.secondary(this, S(R.string.btn_github));
         gh.setOnClickListener(v -> issueDialog());
         LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
         l3.setMargins(0, Ui.px(this, 8), 0, 0);
@@ -387,13 +394,13 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void copyLog() {
         String t = RgFiles.read(this, "selftest.txt");
         if (t == null || t.isEmpty()) {
-            android.widget.Toast.makeText(this, "Chưa có log: bấm Test toàn bộ (cần cổng root đang mở)", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
             return;
         }
         t = t + appSection();
         android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
         cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
-        android.widget.Toast.makeText(this, "Đã sao chép log (" + t.length() + " ký tự).", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this, S(R.string.toast_copied, t.length()), android.widget.Toast.LENGTH_LONG).show();
     }
 
     Report.Info reportInfo() {
@@ -425,13 +432,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         int pad = Ui.px(this, 20);
         col.setPadding(pad, Ui.px(this, 8), pad, 0);
         TextView warn = Ui.text(this, 14, Ui.WARN);
-        warn.setText("Issue trên GitHub là CÔNG KHAI: ai cũng đọc được. Nội dung dưới đây đã lọc tên app, đường dẫn, "
-                + "IP/MAC, số máy và mã; xem lại trước khi gửi. Cần tài khoản GitHub. Không bao giờ dán PIN, superkey hay mã 6 số.");
+        warn.setText(S(R.string.issue_warn));
         col.addView(warn);
         TextView pre = Ui.text(this, 12, Ui.TEXT);
         pre.setTypeface(Typeface.MONOSPACE);
         pre.setTextIsSelectable(true);
-        pre.setText("Tiêu đề: " + title + "\n\n" + body);
+        pre.setText(S(R.string.issue_title_label) + title + "\n\n" + body);
         pre.setPadding(Ui.px(this, 10), Ui.px(this, 10), Ui.px(this, 10), Ui.px(this, 10));
         pre.setBackground(Ui.round(this, Ui.CARD2, 8));
         ScrollView sv = new ScrollView(this);
@@ -439,15 +445,15 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 340));
         sl.setMargins(0, Ui.px(this, 12), 0, 0);
         col.addView(sv, sl);
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Báo lỗi trên GitHub").setView(col)
-                .setNegativeButton("Huỷ", null)
-                .setPositiveButton("Mở GitHub", (x, y) -> {
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.btn_github)).setView(col)
+                .setNegativeButton(S(R.string.btn_cancel), null)
+                .setPositiveButton(S(R.string.btn_open_github), (x, y) -> {
                     android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_VIEW,
                             android.net.Uri.parse(Report.url(title, body)));
                     try {
                         startActivity(it);
                     } catch (android.content.ActivityNotFoundException e) {
-                        android.widget.Toast.makeText(this, "Không có trình duyệt để mở GitHub.", android.widget.Toast.LENGTH_LONG).show();
+                        android.widget.Toast.makeText(this, S(R.string.toast_no_browser), android.widget.Toast.LENGTH_LONG).show();
                     }
                 }).create();
         d.show();
@@ -458,17 +464,42 @@ public class MainActivity extends Activity implements TermClient.Host {
         try { return Long.parseLong(s.trim()); } catch (Exception e) { return 0; }
     }
 
-    private static String secs(String s) {
+    private String secs(String s) {
         try {
             int v = Integer.parseInt(s);
-            return v >= 60 ? (v / 60) + " phút" : v + " giây";
+            return v >= 60 ? S(R.string.unit_min, v / 60) : S(R.string.unit_sec, v);
         } catch (Exception e) {
             return "?";
         }
     }
 
-    private static String modeName(String m) {
-        return "pin+totp".equals(m) ? "PIN + mã 6 số" : "totp".equals(m) ? "mã 6 số (Aegis)" : "PIN";
+    private String modeName(String m) {
+        return S("pin+totp".equals(m) ? R.string.mode_pintotp : "totp".equals(m) ? R.string.mode_totp : R.string.mode_pin);
+    }
+
+    /** Tiếng Việt / English / Theo máy: lưu, đẩy sang rguard nếu có root (cổng mở), dựng lại màn hình. */
+    AlertDialog langDialog() {
+        final String[] vals = {"vi", "en", "auto"};
+        String[] names = {S(R.string.lang_vi), S(R.string.lang_en), S(R.string.lang_auto)};
+        int sel = java.util.Arrays.asList(vals).indexOf(Lang.choice(this));
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.lang_title))
+                .setSingleChoiceItems(names, sel, (dlg, which) -> {
+                    dlg.dismiss();
+                    String v = vals[which];
+                    if (v.equals(Lang.choice(this))) return;
+                    Lang.save(this, v);
+                    final android.content.Context app = getApplicationContext();
+                    bg.execute(() -> {
+                        boolean ok = Gate.hasRoot() && Lang.pushToModule(app, v);
+                        android.content.Context lc = Lang.wrap(app);
+                        String msg = ok ? lc.getString(R.string.lang_pushed) : lc.getString(R.string.lang_not_pushed, v);
+                        ui.post(() -> android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show());
+                    });
+                    recreate();
+                })
+                .setNegativeButton(S(R.string.btn_cancel), null).create();
+        d.show();
+        return d;
     }
 
     // ---------- màn nhập PIN (giống WebUI; chưa chặn chụp màn hình: để review) ----------
@@ -494,12 +525,12 @@ public class MainActivity extends Activity implements TermClient.Host {
                         }
                         if (pad == null) return;
                         switch (r) {
-                            case NOT_READY: p.showError("RootGuardK chưa nạp cấu hình cổng. Thử lại sau ít giây."); break;
-                            case WRONG: p.showError("Sai mã. Sai 5 lần khoá 5 phút, sai 10 lần khoá tới khi khởi động lại."); break;
-                            case LOCKED_TEMP: p.showError("Đang tạm khoá do nhập sai nhiều lần. Thử lại sau ít phút."); break;
-                            case LOCKED_BOOT: p.showError("Cổng đã khoá tới lần khởi động sau (sai 10 lần)."); break;
-                            case NOT_SET: p.showError("Cổng root chưa cài: rguard sugate setup."); break;
-                            default: p.showError("Không gửi được: cần RootGuardK 0.15+ đang nạp và đã chạy rguard app link.");
+                            case NOT_READY: p.showError(S(R.string.err_not_ready)); break;
+                            case WRONG: p.showError(S(R.string.err_wrong)); break;
+                            case LOCKED_TEMP: p.showError(S(R.string.err_locked_temp)); break;
+                            case LOCKED_BOOT: p.showError(S(R.string.err_locked_boot)); break;
+                            case NOT_SET: p.showError(S(R.string.err_not_set)); break;
+                            default: p.showError(S(R.string.err_default));
                         }
                     });
                 });
@@ -553,7 +584,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         for (String[] k : quick) {
             Button b = Ui.chip(this, k[0]);
             b.setOnClickListener(v -> runInTerm(k[1]));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // 44dp: vùng chạm tối thiểu (chip 40dp trước đây bị kiểm ảnh báo nhỏ)
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
             q.addView(b, lp);
         }
@@ -562,14 +594,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         // hàng phím: chỉ những phím người dùng cần (Dừng = Ctrl+C, Dán, Enter cho người không quen gõ lệnh)
         LinearLayout keys = new LinearLayout(this);
         keys.setBackgroundColor(Ui.CARD);
-        key(keys, "Dừng", v -> writeBytes(new byte[]{3})).setTextColor(Ui.RED);
+        key(keys, S(R.string.key_stop), v -> writeBytes(new byte[]{3})).setTextColor(Ui.RED);
         ctrlKey = key(keys, "CTRL", v -> { termClient.ctrl = !termClient.ctrl; paintModifiers(); });
         key(keys, "TAB", v -> termView.handleKeyCode(KeyEvent.KEYCODE_TAB, 0));
         key(keys, "←", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_LEFT, 0));
         key(keys, "↑", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_UP, 0));
         key(keys, "↓", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_DOWN, 0));
         key(keys, "→", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_RIGHT, 0));
-        key(keys, "Dán", v -> termClient.onPasteTextFromClipboard(session));
+        key(keys, S(R.string.key_paste), v -> termClient.onPasteTextFromClipboard(session));
         key(keys, "Enter", v -> writeBytes(new byte[]{13})).setTextColor(Ui.RED);
         col.addView(keys);
         return col;
@@ -650,8 +682,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         String script =
                 "i=0; while [ $i -lt 120 ]; do echo; i=$((i+1)); done\n" +
                 "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
-                "echo 'Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),'\n" +
-                "echo 'hoặc Root Guard chưa được cấp root trong APatch.'\n" +
+                "echo " + sq(S(R.string.term_noroot1)) + "\n" +
+                "echo " + sq(S(R.string.term_noroot2)) + "\n" +
                 "exec " + shell;
         String[] env = envl.toArray(new String[0]);
         sessionStart = System.currentTimeMillis();
@@ -722,7 +754,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void fillModules() {
         if (moduleCol == null) return;
         moduleCol.removeAllViews();
-        TextView h = Ui.title(this, "Module bị cách ly / chờ duyệt", 18);
+        TextView h = Ui.title(this, S(R.string.mod_title), 18);
         h.setPadding(Ui.px(this, 16), Ui.px(this, 12), Ui.px(this, 16), 0);
         moduleCol.addView(h);
         String p = RgFiles.read(this, "pending.txt");
@@ -741,10 +773,10 @@ public class MainActivity extends Activity implements TermClient.Host {
                 t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
                 card.addView(t);
                 LinearLayout row = new LinearLayout(this);
-                Button see = Ui.secondary(this, "Xem báo cáo");
+                Button see = Ui.secondary(this, S(R.string.btn_see_report));
                 see.setOnClickListener(v -> runInTerm("rguard status"));
                 row.addView(see, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
-                Button ok = Ui.primary(this, "Duyệt");
+                Button ok = Ui.primary(this, S(R.string.btn_approve));
                 ok.setOnClickListener(v -> runInTerm("rguard approve " + id));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
                 lp.setMargins(Ui.px(this, 8), 0, 0, 0);
@@ -755,8 +787,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         TextView note = Ui.text(this, 13, Ui.DIM);
         note.setPadding(Ui.px(this, 16), Ui.px(this, 14), Ui.px(this, 16), 0);
-        note.setText(n == 0 ? "Không có module nào bị cách ly." :
-                "Duyệt cần cổng root đang mở và mở bảo trì (APatch › KPModule › RootGuardK › Control: maint).");
+        note.setText(S(n == 0 ? R.string.mod_none : R.string.mod_hint));
         moduleCol.addView(note);
     }
 
@@ -776,7 +807,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button a = Ui.secondary(this, "Root Guard");
         Button b = Ui.secondary(this, "RootGuardK");
         logTabs = new Button[]{a, b};
-        Button v = Ui.primary(this, "Kiểm nhật ký");
+        Button v = Ui.primary(this, S(R.string.btn_verify_log));
         a.setOnClickListener(x -> { logShowKpm = false; fillLog(); });
         b.setOnClickListener(x -> { logShowKpm = true; fillLog(); });
         v.setOnClickListener(x -> runInTerm("rguard log verify"));
@@ -792,7 +823,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void fillLog() {
         if (logText == null) return;
         String t = RgFiles.read(this, logShowKpm ? "kpm.txt" : "log.txt");
-        logText.setText(t == null || t.isEmpty() ? "(chưa có - mở cổng rồi bấm app sync trong Terminal)" : t);
+        logText.setText(t == null || t.isEmpty() ? S(R.string.log_empty) : t);
         // cho biết đang xem nhật ký nào
         if (logTabs != null) for (int i = 0; i < 2; i++) logTabs[i].setTextColor((i == 1) == logShowKpm ? Ui.RED : Ui.TEXT);
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));

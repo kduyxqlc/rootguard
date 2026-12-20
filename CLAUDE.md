@@ -52,4 +52,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   Mọi `su -c` từ app phải `env -i` và gọi bằng đường tuyệt đối.
 * Đường nativeLibraryDir thật có dấu `=` (`/data/app/~~xx==/pkg-yy==/lib/arm64`): không đưa làm đối số lệnh cho `env`;
   khi thử phải dùng đường giả có `==`.
+* Song ngữ (v2.22/app 0.6): chuỗi trong `rg` viết `say 'vi' 'en'`, `add 'vi' 'en'`, `"$(M 'vi' 'en')"`; app dùng
+  `res/values` (vi) + `values-en`. Mọi chỗ đọc đầu ra rguard phải nhận cả hai bộ nhãn ([NGUY HIỂM]/[DANGER],
+  [CHÚ Ý]/[WARN], [ĐẠT]/[PASS], [TRƯỢT]/[FAIL]); `guard.log` và tệp mốc giữ tiếng Việt.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

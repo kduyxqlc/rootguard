@@ -13,13 +13,22 @@ import android.os.Build;
 public class NoteReceiver extends BroadcastReceiver {
     static final String CH = "rg_alert";
 
-    static void ensureChannel(Context c) {
+    static void ensureChannel(Context c0) {
         if (Build.VERSION.SDK_INT >= 26) {
+            Context c = Lang.wrap(c0);
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             if (nm.getNotificationChannel(CH) == null) {
-                NotificationChannel ch = new NotificationChannel(CH, "Cảnh báo Root Guard", NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("Cảnh báo mới từ rguard check, app mới được cấp root…");
+                NotificationChannel ch = new NotificationChannel(CH, c.getString(R.string.ch_name), NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription(c.getString(R.string.ch_desc));
                 nm.createNotificationChannel(ch);
+            } else {
+                // đổi ngôn ngữ: chỉ đổi tên/mô tả kênh (giữ mức quan trọng người dùng đã chọn)
+                NotificationChannel ch = nm.getNotificationChannel(CH);
+                if (!c.getString(R.string.ch_name).contentEquals(ch.getName())) {
+                    ch.setName(c.getString(R.string.ch_name));
+                    ch.setDescription(c.getString(R.string.ch_desc));
+                    nm.createNotificationChannel(ch);
+                }
             }
         }
     }

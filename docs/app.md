@@ -13,6 +13,12 @@ Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.c
    `rguard app link`, rồi `seal` + `dong`. App vào cổng root: **chỉ có root khi bạn mở cổng**, như Termux.
 4. Từ giờ mở cổng ngay trong app: **Trang chủ › Mở bằng PIN**.
 
+## Ngôn ngữ
+
+Nút 🌐 góc trên Trang chủ: **Tiếng Việt**, **English** hoặc **Theo máy** (mặc định; máy đặt tiếng Việt thì tiếng Việt,
+còn lại tiếng Anh). Cổng đang mở thì app chạy `rguard lang …` để thông báo và lệnh rguard đổi theo; gõ `rguard lang …`
+trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng Việt (gửi cho nhà phát triển).
+
 ## Bốn tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),

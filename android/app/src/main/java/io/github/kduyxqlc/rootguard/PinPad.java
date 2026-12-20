@@ -57,10 +57,10 @@ final class PinPad extends FrameLayout {
 
         LinearLayout top = new LinearLayout(c);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = Ui.chip(c, "‹  Huỷ");
+        Button back = Ui.chip(c, c.getString(R.string.pp_cancel));
         back.setOnClickListener(v -> { wipe(); l.onCancel(); });
         top.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(c, 44)));
-        TextView t = Ui.title(c, "Mở cổng root", 20);
+        TextView t = Ui.title(c, c.getString(R.string.pp_title), 20);
         t.setPadding(Ui.px(c, 14), 0, 0, 0);
         top.addView(t);
         col.addView(top);
@@ -95,7 +95,7 @@ final class PinPad extends FrameLayout {
         int[] opts = {5, 15, 30, 60};
         for (int i = 0; i < 4; i++) {
             final int m = opts[i];
-            Button b = Ui.chip(c, m + " phút");
+            Button b = Ui.chip(c, c.getString(R.string.unit_min, m));
             minBtn[i] = b;
             b.setOnClickListener(v -> { minutes = m; paintMins(); });
             // 44dp: vùng chạm đủ lớn (chip 30dp trước đây khó bấm)
@@ -199,13 +199,14 @@ final class PinPad extends FrameLayout {
     }
 
     private void paint() {
-        step.setText(codeStep ? (needPin ? "Bước 2/2 · Mã 6 số trong Aegis" : "Mã 6 số trong Aegis")
-                : (needCode ? "Bước 1/2 · Nhập PIN" : "Nhập PIN"));
-        txt.setHint("PIN (chữ và số)");
+        Context c = getContext();
+        step.setText(c.getString(codeStep ? (needPin ? R.string.pp_step2 : R.string.pp_code)
+                : (needCode ? R.string.pp_step1 : R.string.pp_pin)));
+        txt.setHint(c.getString(R.string.pp_hint));
         if (val.length() == 0) { disp.setTextColor(Ui.DIM); disp.setText(codeStep ? "······" : "PIN"); }
         else if (codeStep) { disp.setTextColor(Ui.TEXT); StringBuilder s = new StringBuilder(val); while (s.length() < 6) s.append('·'); disp.setText(s); }
         else { disp.setTextColor(Ui.TEXT); StringBuilder s = new StringBuilder(); for (int i = 0; i < Math.min(val.length(), 14); i++) s.append("● "); disp.setText(s.toString().trim()); }
-        go.setText(!codeStep && needCode ? "Tiếp" : "Mở cổng");
+        go.setText(c.getString(!codeStep && needCode ? R.string.pp_next : R.string.pp_open));
         go.setEnabled(codeStep ? val.length() == 6 : val.length() > 0);
         go.setAlpha(go.isEnabled() ? 1f : 0.4f);
     }
@@ -221,7 +222,7 @@ final class PinPad extends FrameLayout {
         // phím Xong của bàn phím hệ thống gọi thẳng vào đây: không gửi PIN rỗng / mã thiếu số
         if (codeStep ? val.length() != 6 : val.length() == 0) { paint(); return; }
         if (!codeStep) {
-            for (int i = 0; i < val.length(); i++) if (val.charAt(i) == ' ') { msg.setText("PIN không được có dấu cách."); return; }
+            for (int i = 0; i < val.length(); i++) if (val.charAt(i) == ' ') { msg.setText(getContext().getString(R.string.pp_nospace)); return; }
             pin = new char[val.length()];
             val.getChars(0, val.length(), pin, 0);
             clearVal();
@@ -236,7 +237,7 @@ final class PinPad extends FrameLayout {
 
     private void send(String code) {
         msg.setTextColor(Ui.DIM);
-        msg.setText("Đang kiểm…");
+        msg.setText(getContext().getString(R.string.pp_checking));
         busy = true;
         go.setEnabled(false);
         go.setAlpha(0.4f);
