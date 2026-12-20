@@ -437,8 +437,11 @@ public class MainActivity extends Activity implements TermClient.Host {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, Ui.px(this, 6), 0, 0);
             TextView name = Ui.text(this, 14, gone ? Ui.WARN : Ui.TEXT);
-            name.setText(gone ? S(R.string.apm_orphan, uid) : pkg == null ? "uid " + uid : appLabel(pkg) + "\n" + pkg);
-            if (!gone && pkg != null) {
+            // Android 11 có thể ẩn app khác: không lấy được tên thì chỉ hiện tên gói (không lặp 2 dòng)
+            String lb = gone || pkg == null ? null : appLabel(pkg);
+            boolean two = lb != null && !lb.equals(pkg);
+            name.setText(gone ? S(R.string.apm_orphan, uid) : pkg == null ? "uid " + uid : two ? lb + "\n" + pkg : pkg);
+            if (two) {
                 android.text.SpannableString ss = new android.text.SpannableString(name.getText());
                 int i = ss.toString().indexOf('\n');
                 ss.setSpan(new android.text.style.ForegroundColorSpan(Ui.DIM), i, ss.length(), 0);

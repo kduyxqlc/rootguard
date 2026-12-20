@@ -1350,7 +1350,7 @@ cmd_selftest() {
     n_=$1; to_=$2; shift 2; o_="$RG_DATA/.stout.$$"; a_=$(up_cs)
     timeout "$to_" "$@" </dev/null > "$o_" 2>&1; rc_=$?; d_=$(( $(up_cs) - a_ ))
     tail -n 80 "$o_"; say "(mã thoát $rc_, $(cs_fmt "$d_"))" "(exit code $rc_, $(cs_fmt "$d_"))"
-    ok_=$(grep -cE '\[(ĐẠT|PASS)' "$o_"); bad_=$(grep -cE '\[TRƯỢT|\[NGUY HIỂM\]|LỖI|\[FAIL|\[DANGER\]' "$o_"); q_=$(grep -cE '\[\?\]|\[BỎ QUA\]|\[SKIP\]' "$o_")
+    ok_=$(grep -cE '\[(ĐẠT|PASS|BẮT ĐƯỢC|CAUGHT|CHẶN|BLOCKED|ĐÚNG|CORRECT)\]' "$o_"); bad_=$(grep -cE '\[(TRƯỢT|NGUY HIỂM|FAIL|DANGER|LỌT|LEAK|SAI|WRONG)\]|LỖI' "$o_"); q_=$(grep -cE '\[\?\]|\[BỎ QUA\]|\[SKIP\]' "$o_")
     [ "$rc_" = 124 ] && bad_=$((bad_+1))
     echo "sum $n_ dat=$ok_ truot=$bad_ khac=$q_ ma=$rc_ t=$(cs_fmt "$d_")" >> "$SUM_"; rm -f "$o_"
   }
@@ -1361,6 +1361,7 @@ cmd_selftest() {
     say "máy: $(getprop ro.product.model) · Android $(getprop ro.build.version.release) · nhân $(uname -r)" "device: $(getprop ro.product.model) · Android $(getprop ro.build.version.release) · kernel $(uname -r)"
     echo "module: $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · uid: $(id -u) · selinux: $(getenforce 2>/dev/null)"
     echo "KPM: $(kpm_dump | sed -n 's/^begin //p')"
+    kpm_dump | grep -q '^lock KHOA' || say "LƯU Ý: đang mở bảo trì (maint) - test kpm 5-9 sẽ TRƯỢT và redteam sẽ LỌT. Muốn đo bảo vệ thật: đóng bảo trì rồi chạy lại." "NOTE: maintenance (maint) is open - test kpm 5-9 will FAIL and redteam will LEAK. To measure real protection: close maintenance and run again."
     for t_ in kpm canhbao su sugate protect redteam; do
       sect_ "rguard test $t_"; st_run_ "test_$t_" 240 sh "$RG_MOD/bin/rg" test "$t_"
     done
@@ -1654,7 +1655,8 @@ cmd_protect() {
       [ "$1" = add ] && cur=$(printf '%s\n%s\n' "$cur" "$uid" | grep . | sort -un)
       list=$(echo "$cur" | grep . | head -n 16 | tr '\n' ',' | sed 's/,$//')
       body=$(grep -v '^protect=' "$SGF" 2>/dev/null)
-      if ( { [ -n "$body" ] && echo "$body"; [ -n "$list" ] && echo "protect=$list"; } > "$SGF" ) 2>/dev/null; then
+      # lưu ý: nhóm lệnh phải kết thúc bằng mã 0 (xoá app cuối cùng thì list rỗng -> "[ -n ] && echo" trả 1, báo KHOA nhầm)
+      if ( { if [ -n "$body" ]; then echo "$body"; fi; if [ -n "$list" ]; then echo "protect=$list"; fi; } > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo OK
       else echo KHOA; return 1; fi;;
     ids) sed -n 's/^protect=//p' "$SGF" 2>/dev/null;;
