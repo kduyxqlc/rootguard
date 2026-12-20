@@ -326,7 +326,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             }));
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
             cl.setMargins(Ui.px(this, 8), 0, 0, 0);
-            gb.addView(close, cl);
+            if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
         } else {
             TextView off = Ui.text(this, 13, Ui.DIM);
             off.setText("Bật cổng root để Termux/adb/app chỉ có root khi bạn nhập PIN: rguard sugate setup");
