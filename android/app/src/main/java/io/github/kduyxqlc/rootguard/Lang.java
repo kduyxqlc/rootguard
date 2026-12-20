@@ -75,6 +75,17 @@ final class Lang {
         return !before.equals(current(c));
     }
 
+    /**
+     * Module chưa theo lựa chọn của app (app đổi lúc không có root): đẩy sang. Chỉ khi module vẫn là giá trị app thấy lần
+     * trước (người dùng không tự đổi bằng rguard lang trong terminal), để không ghi đè lựa chọn mới hơn. Luồng nền.
+     */
+    static void pushIfPending(Context c, Map<String, String> gate) {
+        String m = gate.get("langset"), mine = choice(c), seen = prefs(c).getString(KEY_SEEN, null);
+        if (m == null || m.equals(mine)) return;
+        if (seen != null && !seen.equals(m)) return;
+        pushToModule(c, mine);
+    }
+
     /** đẩy lựa chọn vào module (luồng nền; cần root = cổng đang mở). true nếu rguard nhận. */
     static boolean pushToModule(Context c, String v) {
         if (!"vi".equals(v) && !"en".equals(v) && !"auto".equals(v)) return false;

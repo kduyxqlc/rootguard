@@ -717,6 +717,8 @@ public class MainActivity extends Activity implements TermClient.Host {
                     Gate.Result r = Gate.unlock(pc, code, minutes);
                     if (pc != null) java.util.Arrays.fill(pc, '\0');
                     final boolean synced = r == Gate.Result.OPENED && Gate.syncAsRoot();
+                    // đổi ngôn ngữ trong app lúc chưa có root: giờ có root thì đẩy sang module (rguard viết lại báo cáo)
+                    if (synced) Lang.pushIfPending(getApplicationContext(), RgFiles.kv(MainActivity.this, "gate.txt"));
                     ui.post(() -> {
                         if (destroyed) return;
                         if (r == Gate.Result.OPENED) {

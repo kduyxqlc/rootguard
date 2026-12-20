@@ -47,7 +47,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · 📲 [Cài Aegis](docs/aegis.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
-🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard (beta)](docs/app.md)
+🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md)
 
 ## Làm được gì
 
@@ -96,11 +96,13 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 1. Tải ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
-4. Mở cổng và cài đặt trong WebUI: APatch › APModule › chạm vào thẻ Root Guard ([hướng dẫn](docs/root-gate.md)).
-5. Dùng lệnh theo thứ tự dưới đây. Termux nên tải từ [GitHub](https://github.com/termux/termux-app/releases) hoặc
-   F-Droid. Chi tiết: ⌨️ **[Lệnh điều khiển](docs/commands.md)**.
+4. **App Root Guard** (`RootGuard_app_*.apk`): cài, rồi APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
+   Control, mở app › Terminal › `rguard app link`. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
+5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
+   không cần Termux. Muốn dùng WebUI hay Termux vẫn được: [cổng root](docs/root-gate.md), [lệnh](docs/commands.md).
 
-   🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng root → ⌨️ Termux `rguard …` → 🔒 `dong` + `seal`
+   🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
+6. Gặp lỗi: Trang chủ › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
 
 ## Cấu trúc
 
