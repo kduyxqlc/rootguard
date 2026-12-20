@@ -663,6 +663,12 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     ok\ *|liền*) add "[OK] Nhật ký lần chạy trước: $(plc_text)" "[OK] Log of the previous run: $(plc_text)";;
   esac
   [ -f "$LOG" ] && ! lg_append_only && add "[THÔNG TIN] guard.log chưa ở chế độ chỉ-ghi-thêm (bật từ lần khởi động sau)" "[INFO] guard.log is not append-only yet (enabled from next boot)"
+  cm_granted 2>/dev/null | cut -f1 | sort -u > "$RG_DATA/.cm_now" 2>/dev/null
+  if [ -f "$RG_DATA/cammic_granted" ]; then
+    nw_=$(comm -13 "$RG_DATA/cammic_granted" "$RG_DATA/.cm_now" 2>/dev/null | head -n 5 | tr '\n' ' ')
+    [ -n "$nw_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] App mới được cấp CAMERA/MICRO: $nw_- không phải bạn cấp thì thu hồi: app > Quét > Camera & micro" "[WARN] Apps newly granted CAMERA/MIC: $nw_- if you did not grant it, revoke: app > Scan > Camera & mic"; }
+  fi
+  mv -f "$RG_DATA/.cm_now" "$RG_DATA/cammic_granted" 2>/dev/null
   rt_=$(rl_tag); [ -n "$rt_" ] && add "[THÔNG TIN] Phương thức bảo mật: $rt_ ($(rl_extra) luật thêm)" "[INFO] Security methods: $rt_ ($(rl_extra) extra rules)" || add "[THÔNG TIN] Phương thức bảo mật: luật gốc của module (cập nhật: app > Quét, hoặc rguard rules update)" "[INFO] Security methods: module's built-in rules (update: app > Scan, or rguard rules update)"
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" "[OK] Strict mode: every module update must be approved by you" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)" "[INFO] Strict mode is off (enable: rguard strict on)"
   aw_check
@@ -1354,6 +1360,97 @@ cmd_suwatch() {
   esac
 }
 
+# ---- Giám sát camera / micro (v2.29) ----
+# Chế độ ($RG_DATA/cammic_mode): now = báo mỗi lần app bật camera/mic (mặc định) | change = chỉ báo app LẦN ĐẦU dùng |
+# off = không báo ngay (check vẫn báo app MỚI được cấp quyền). App đã duyệt: $RG_DATA/cammic_ok (mỗi dòng một gói).
+# Chờ sự kiện bằng logcat (không hỏi vòng): camera = dòng "CameraService::connect" có tên gói; micro = dòng startInput
+# rồi tra app đang thu âm trong dumpsys audio (thử nghiệm - xem: rguard privacy probe).
+CM_D="$RG_DATA/cammic"
+cm_mode() { m_=$(cat "$RG_DATA/cammic_mode" 2>/dev/null); case "$m_" in change|off) echo "$m_";; *) echo now;; esac; }
+cm_ok() { grep -qxF -- "$1" "$RG_DATA/cammic_ok" 2>/dev/null; }
+cm_pkg_ok() { case "$1" in ''|*[!A-Za-z0-9._]*) return 1;; esac; [ ${#1} -le 200 ]; }
+cm_uid2pkg() { awk -v u="$1" '$2==u {print $1; exit}' /data/system/packages.list 2>/dev/null; }
+cm_granted() { # gói<TAB>cam|mic  (app có quyền đang được cấp)
+  dumpsys package 2>/dev/null | awk '/^  Package \[/ {p=$2; gsub(/[\[\]]/,"",p)}
+    /android.permission.CAMERA: granted=true/ {if(p!="") c[p]=1}
+    /android.permission.RECORD_AUDIO: granted=true/ {if(p!="") m[p]=1}
+    END {for (k in c) print k "\tcam"; for (k in m) print k "\tmic"}' | sort -u
+}
+cm_last() { # $1 gói $2 OP -> "5 phút trước" (thô từ appops)
+  cmd appops get "$1" "$2" 2>/dev/null | sed -n 's/.*time=+\([^;]*\) ago.*/\1/p' | head -n 1
+}
+cm_event() { # $1 gói $2 cam|mic
+  cm_pkg_ok "$1" || return 0; cm_ok "$1" && return 0
+  [ "$1" = "$APP_PKG" ] && return 0
+  mkdir -p "$CM_D"; k_="$CM_D/seen.$2.$1"; now_=$(date +%s)
+  case "$(cm_mode)" in
+    off) return 0;;
+    change) [ -f "$k_" ] && return 0;;
+    now) l_=$(cat "$k_" 2>/dev/null); [ -n "$l_" ] && [ $((now_ - l_)) -lt 60 ] && return 0;;
+  esac
+  echo "$now_" > "$k_"
+  w_=$( [ "$2" = cam ] && M "CAMERA" "CAMERA" || M "MICRO" "MICROPHONE")
+  log "camera/mic: $1 dùng $2"
+  post_note "$(M "$w_ đang được dùng" "$w_ in use")" "$(M "$1 vừa bật $w_. Không phải bạn? Thu hồi: app Root Guard > Quét > Camera & micro. Không muốn báo app này: rguard privacy allow $1" "$1 just turned on the $w_. Not you? Revoke: Root Guard app > Scan > Camera & mic. Stop alerts for this app: rguard privacy allow $1")"
+}
+cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
+  dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | grep -oE '(uid|u/pid):?[ ]*[0-9]{4,6}' | grep -oE '[0-9]{4,6}' | sort -u |
+    while read -r u_; do [ "$u_" -ge 10000 ] 2>/dev/null || continue; p_=$(cm_uid2pkg "$u_"); [ -n "$p_" ] && echo "$p_"; done | sort -u
+}
+cm_watch() {
+  [ "$(cm_mode)" = off ] && return 0
+  mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
+  logcat -T 1 -v brief -b main,system 2>/dev/null | while IFS= read -r l_; do
+    case "$l_" in
+      *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
+      *startInput*|*startRecording*) sleep 1; for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
+    esac
+  done
+  rm -f "$CM_D/pid"
+}
+cm_stop() { p_=$(cat "$CM_D/pid" 2>/dev/null); [ -n "$p_" ] && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; pkill -f 'rg privacy run' 2>/dev/null; rm -f "$CM_D/pid"; }
+cmd_privacy() {
+  a_=$1; [ $# -gt 0 ] && shift
+  case "$a_" in
+    ''|list|ds)
+      say "== App có quyền CAMERA / MICRO ==" "== Apps with CAMERA / MICROPHONE permission =="
+      cm_granted > "$RG_DATA/.cm.$$"
+      for p_ in $(cut -f1 "$RG_DATA/.cm.$$" | sort -u); do
+        k_=$(awk -v p="$p_" '$1==p {printf "%s ", $2}' "$RG_DATA/.cm.$$")
+        lc_=$(cm_last "$p_" CAMERA); lm_=$(cm_last "$p_" RECORD_AUDIO)
+        printf '  %-40s %s' "$p_" "$k_"; [ -n "$lc_" ] && printf ' cam:%s' "$lc_"; [ -n "$lm_" ] && printf ' mic:%s' "$lm_"
+        cm_ok "$p_" && printf ' [%s]' "$(M 'đã duyệt' 'approved')"; echo
+      done; rm -f "$RG_DATA/.cm.$$"
+      say "Báo ngay: $(cm_mode)  (đổi: rguard privacy mode now|change|off)" "Instant alerts: $(cm_mode)  (change: rguard privacy mode now|change|off)"
+      say "Thu hồi: rguard privacy revoke <gói>   Không báo app: rguard privacy allow <gói>" "Revoke: rguard privacy revoke <pkg>   Stop alerts for an app: rguard privacy allow <pkg>";;
+    mode)
+      case "$1" in now|change|off) ;; *) say "Dùng: rguard privacy mode now|change|off" "Usage: rguard privacy mode now|change|off"; return 1;; esac
+      echo "$1" > "$RG_DATA/cammic_mode"; cm_stop
+      [ "$1" = off ] || nohup sh "$RG_MOD/bin/rg" privacy run >/dev/null 2>&1 &
+      log "camera/mic: chế độ $1"
+      case "$1" in now) say "Báo MỖI LẦN app bật camera/micro." "Alert EVERY time an app turns on the camera/mic.";;
+        change) say "Chỉ báo khi một app dùng camera/micro LẦN ĐẦU." "Alert only the FIRST time an app uses the camera/mic.";;
+        off) say "Tắt báo ngay (rguard check vẫn báo app mới được cấp quyền)." "Instant alerts off (rguard check still reports newly granted apps).";; esac
+      app_sync;;
+    allow|unallow)
+      cm_pkg_ok "$1" || { say "Dùng: rguard privacy $a_ <gói>" "Usage: rguard privacy $a_ <pkg>"; return 1; }
+      grep -vxF -- "$1" "$RG_DATA/cammic_ok" > "$RG_DATA/.cmok" 2>/dev/null; [ "$a_" = allow ] && echo "$1" >> "$RG_DATA/.cmok"
+      mv -f "$RG_DATA/.cmok" "$RG_DATA/cammic_ok"
+      [ "$a_" = allow ] && say "Không báo nữa khi $1 dùng camera/micro." "No more alerts when $1 uses the camera/mic." || say "Báo lại cho $1." "Alerts back on for $1."; app_sync;;
+    revoke)
+      cm_pkg_ok "$1" || { say "Dùng: rguard privacy revoke <gói>" "Usage: rguard privacy revoke <pkg>"; return 1; }
+      pm revoke "$1" android.permission.CAMERA 2>/dev/null; pm revoke "$1" android.permission.RECORD_AUDIO 2>/dev/null
+      cmd appops set "$1" CAMERA ignore 2>/dev/null; cmd appops set "$1" RECORD_AUDIO ignore 2>/dev/null
+      am force-stop "$1" 2>/dev/null
+      log "camera/mic: thu hồi $1"; say "Đã thu hồi camera + micro của $1 (và buộc dừng). App xin lại thì Android sẽ hỏi bạn." "Revoked camera + mic for $1 (and force-stopped it). If it asks again, Android will prompt you."; app_sync;;
+    run) cm_watch;;
+    probe) say "Dòng log gần đây liên quan camera/micro (gửi kèm khi báo lỗi):" "Recent camera/mic log lines (attach when reporting a bug):"
+      logcat -d -b main,system 2>/dev/null | grep -E 'CameraService::connect|startInput|startRecording' | tail -n 8
+      dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | head -n 12;;
+    *) say "Dùng: rguard privacy [list] | mode now|change|off | allow|unallow <gói> | revoke <gói> | probe" "Usage: rguard privacy [list] | mode now|change|off | allow|unallow <pkg> | revoke <pkg> | probe"; return 1;;
+  esac
+}
+
 # ---- Rà quét thụ động (v2.26): bật/tắt từng mục nếu máy giật/lỗi. Cờ = tệp trong $RG_DATA (app đọc passive.txt) ----
 #  boot    kiểm tra sau mỗi lần khởi động (service.sh)        cờ boot_check_off
 #  notify  thông báo khi có cảnh báo mới                       cờ notify_off
@@ -1423,6 +1520,7 @@ app_sync_() {
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
+  { echo "mode=$(cm_mode)"; sed 's/^/ok=/' "$RG_DATA/cammic_ok" 2>/dev/null; cm_granted 2>/dev/null | sed 's/^/g=/'; } > "$at_/cammic.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
@@ -2511,6 +2609,7 @@ test_chucnang() {
   for b in rgpin rgsut rgsplash; do fe_ "công cụ bin/$b chạy được" "[ -x '$RG_MOD/bin/$b' ]"; done
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
+  fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
   m_t=$(rl_merged); fe_ "luật quét gộp (gốc + tải thêm) đủ" "[ \$(grep -c '^[123]|' '$m_t') -ge \$(grep -c '^[123]|' '$RULES') ]"; [ "$m_t" = "$RULES" ] || rm -f "$m_t"
   fe_ "WebUI (webroot/index.html)" "[ -s '$RG_MOD/webroot/index.html' ]"
   fe_ "thư mục dữ liệu ghi được" "( : > '$RG_DATA/.cn_w' ) 2>/dev/null && rm -f '$RG_DATA/.cn_w'"
@@ -2998,6 +3097,7 @@ Cài module
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard pkg list|search|info|install|remove|update  Gói thêm cho terminal root (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard rules [check|update] Phương thức bảo mật: xem / cập nhật luật quét (release rules-v*)
+  rguard privacy [mode now|change|off|allow|revoke <gói>] Giám sát camera/micro
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
@@ -3121,6 +3221,7 @@ Installing modules
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
   rguard pkg list|search|info|install|remove|update  Extra packages for the root terminal (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard rules [check|update] Security methods: show / update scan rules (rules-v* releases)
+  rguard privacy [mode now|change|off|allow|revoke <pkg>] Camera/mic monitor
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
@@ -3202,6 +3303,7 @@ case "$1" in
   pkg) shift; cmd_pkg "$@";;
   rules) shift; cmd_rules "$@";;
   modinstall) shift; cmd_modinstall "$@";;
+  privacy) shift; cmd_privacy "$@";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;

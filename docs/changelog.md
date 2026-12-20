@@ -27,6 +27,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.3**: tab Quét › **Camera & micro**: chọn chế độ báo (Mỗi lần / Lần đầu / Tắt), thu hồi, duyệt app.
 * **0.9.2**: nút Cài module (tab Tệp, trình duyệt) dùng `rguard modinstall` (chống tráo tệp sau khi quét).
 * **0.9.1**: nút **Cập nhật phương thức bảo mật** ở tab Quét (chạy `rguard rules update`) kèm dòng cho biết đang dùng
   bản luật nào.
@@ -62,6 +63,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.29.0**: **giám sát camera/micro** - `rguard privacy`: danh sách app có quyền + lần dùng gần nhất, `revoke`,
+  `allow` (không báo app đó), `mode now|change|off` (mặc định báo MỖI LẦN app bật camera/micro; chờ dòng log,
+  không hỏi vòng). `rguard check` báo app MỚI được cấp camera/micro. Báo micro là thử nghiệm (`rguard privacy probe`).
 * **v2.28.0**: vá bảo mật - `rguard modinstall <zip>`: chép module vào thư mục chỉ root đọc, quét và cài ĐÚNG bản
   chép (trước đây quét tệp ở bộ nhớ chung rồi chờ người dùng gõ đồng ý mới cài từ đó: app khác tráo được tệp trong
   lúc chờ). Module bị đánh giá NGUY HIỂM phải gõ đúng câu xác nhận mới cài.
