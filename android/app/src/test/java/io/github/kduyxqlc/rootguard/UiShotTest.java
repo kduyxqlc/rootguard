@@ -272,14 +272,13 @@ public class UiShotTest {
         android.content.Context c = RuntimeEnvironment.getApplication();
         c.getSharedPreferences(Lang.PREFS, 0).edit().clear().commit();
         java.util.Map<String, String> g = new java.util.HashMap<>();
-        g.put("langset", "auto");
-        Lang.followModule(c, g);                       // lần đầu: chỉ ghi nhận
-        assertTrue("auto".equals(Lang.choice(c)));
-        g.put("langset", "en");
+        long now = System.currentTimeMillis() / 1000;
+        g.put("langset", "en"); g.put("langat", String.valueOf(now + 100));   // terminal đổi sau app
         Lang.followModule(c, g);
         assertTrue("en".equals(Lang.choice(c)));
-        Lang.save(c, "vi");                            // người dùng chọn trong app (chưa đẩy được vào module)
-        Lang.followModule(c, g);                       // module vẫn en như lần trước thấy: không đè
+        Lang.save(c, "vi");                            // app đổi sau (lúc chưa có root): module cũ hơn, không đè
+        g.put("langat", String.valueOf(now - 100));
+        Lang.followModule(c, g);
         assertTrue("vi".equals(Lang.choice(c)));
         assertTrue("en".equals(Lang.pick("en-US")) && "vi".equals(Lang.pick("vi-VN")) && "en".equals(Lang.pick("fr")));
     }

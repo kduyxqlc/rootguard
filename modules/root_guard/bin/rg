@@ -42,8 +42,8 @@ rg_lang_pick() {
   l_=$(getprop persist.sys.locale 2>/dev/null); [ -n "$l_" ] || l_=$(getprop ro.product.locale 2>/dev/null)
   case "$l_" in vi*) echo vi;; *) echo en;; esac
 }
-case "$RG_LANG" in vi|en) ;; *) RG_LANG=$(rg_lang_pick);; esac
-export RG_LANG
+# luôn đọc lựa chọn hiện tại (không tin biến thừa hưởng: shell của terminal sống lâu, đổi ngôn ngữ sẽ không theo)
+RG_LANG=$(rg_lang_pick)
 M() { if [ "$RG_LANG" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { if [ "$RG_LANG" = en ] && [ $# -ge 2 ]; then echo "$2"; else echo "$1"; fi; }
 
@@ -1127,6 +1127,7 @@ app_sync_() {
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
     echo "time=$(date +%s)"
     echo "lang=$RG_LANG"; echo "langset=$(cat "$RG_DATA/lang" 2>/dev/null || echo auto)"
+    echo "langat=$(stat -c %Y "$RG_DATA/lang" 2>/dev/null || echo 0)"
   } > "$at_/gate.txt"
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
@@ -1772,10 +1773,12 @@ tb_note() { o_=$(cat "$RG_DATA/test_blocks" 2>/dev/null); [ "${o_%% *}" = "$(tb_
   set -- $1 $o_; eval "v_=\${$(($1 + 2))}"; [ "${v_:-0}" -gt 0 ] 2>/dev/null && M " (trong đó $v_ lần do bài diễn tập)" " (of which $v_ from the drills)"; }
 # Kiểm từng chức năng cơ bản chạy được (chỉ đọc, không đổi cấu hình): biết ngay chỗ hỏng mà không phải dò
 test_chucnang() {
+  cv_=0; case "$1" in -v|chitiet|detail) cv_=1;; esac   # chi tiết cho người rành: in đầu ra của từng lệnh
   ok=0; bad=0; R_="$RG_MOD/bin/rg"; o_="$RG_DATA/.cn.$$"
   fc_() { n_=$1; pat_=$2; shift 2; timeout 120 "$@" </dev/null >"$o_" 2>&1; rc_=$?
     if [ "$rc_" != 124 ] && grep -qE "$pat_" "$o_"; then ok=$((ok+1)); say "[ĐẠT] $n_" "[PASS] $n_"
-    else bad=$((bad+1)); say "[TRƯỢT] $n_ (mã $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)" "[FAIL] $n_ (code $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)"; fi; }
+    else bad=$((bad+1)); say "[TRƯỢT] $n_ (mã $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)" "[FAIL] $n_ (code $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)"; fi
+    [ "$cv_" = 1 ] && { echo "    \$ rguard ${*#*rg }  ($(M mã code) $rc_)"; head -n 6 "$o_" | sed 's/^/    | /'; }; }
   fe_() { if eval "$2"; then ok=$((ok+1)); say "[ĐẠT] $1" "[PASS] $1"; else bad=$((bad+1)); say "[TRƯỢT] $1" "[FAIL] $1"; fi; }
   fc_ "rguard help" 'rguard' sh "$R_" help
   fc_ "rguard lang get" '^(vi|en)$' sh "$R_" lang get
@@ -1783,7 +1786,7 @@ test_chucnang() {
   printf '#!/system/bin/sh\necho xin chao\n' > "$RG_DATA/.cn_clean.sh"
   fc_ "rguard scan (script sạch)" 'Kết luận|Verdict' sh "$R_" scan "$RG_DATA/.cn_clean.sh"; rm -f "$RG_DATA/.cn_clean.sh"
   fc_ "rguard kpm" 'RootGuardK' sh "$R_" kpm
-  fc_ "rguard kpm log" '^begin RootGuardK' sh "$R_" kpm log
+  fc_ "rguard kpm log" '^(mode|loghead|counts) ' sh "$R_" kpm log
   fc_ "rguard sugate info" '^sugate ' sh "$R_" sugate info
   fc_ "rguard protect" 'RootGuardK' sh "$R_" protect
   fc_ "rguard log verify" 'guard.log' sh "$R_" log verify
@@ -1813,7 +1816,7 @@ cmd_test() {
     sugate) test_sugate; return;;
     protect) tb_run test_protect; return;;
     canhbao) test_canhbao; return;;
-    chucnang|basic) test_chucnang; return;;
+    chucnang|basic) shift; test_chucnang "$@"; return;;
   esac
   T="$RG_DATA/testkit"; rm -rf "$T"; mkdir -p "$T"
   mk_sample "$T/wiper" rg_test_wiper "Mau: pha may" customize.sh 'dd if=/dev/zero of=/dev/block/by-name/boot
@@ -1958,7 +1961,7 @@ Cài module
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
-  rguard test chucnang      Kiểm từng chức năng cơ bản chạy được (chỉ đọc)
+  rguard test chucnang [-v] Kiểm từng chức năng cơ bản chạy được (chỉ đọc; -v in chi tiết)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
   rguard baseline [-y]      Ghi mốc mới (hỏi xác nhận nếu đang có cảnh báo) (sau khi cập nhật APatch/boot hợp lệ)
@@ -2065,7 +2068,7 @@ Installing modules
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard test canhbao       Early-warning drill (read-only, enables nothing)
-  rguard test basic         Check every basic function runs (read-only)
+  rguard test basic [-v]    Check every basic function runs (read-only; -v shows details)
   rguard approve <id|all>   Approve held modules
   rguard strict on|off      Hold EVERY module update for approval
   rguard baseline [-y]      Record a new baseline (asks to confirm if there are warnings) (after a legit APatch/boot update)
@@ -2138,7 +2141,7 @@ case "$1" in
   protect) shift; cmd_protect "$@";;
   bl) shift; cmd_bl "$1";;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
-  test) shift; cmd_test "$1";;
+  test) shift; cmd_test "$@";;
   help) shift; usage "$1";;
   *) usage;;
 esac

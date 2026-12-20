@@ -569,6 +569,12 @@ public class MainActivity extends Activity implements TermClient.Host {
                         + (p.total != null ? " · " + p.total : ""));
         t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
         c.addView(t);
+        if (!p.fails.isEmpty()) {   // chỗ hỏng hiện ngay, không cần đọc log
+            TextView f = Ui.text(this, 13, Ui.WARN);
+            f.setText(android.text.TextUtils.join("\n", p.fails));
+            f.setPadding(0, 0, 0, Ui.px(this, 10));
+            c.addView(f);
+        }
         LinearLayout r1 = new LinearLayout(this);
         Button all = Ui.secondary(this, S(R.string.btn_test_all));
         all.setOnClickListener(v -> runInTerm("rguard selftest"));
