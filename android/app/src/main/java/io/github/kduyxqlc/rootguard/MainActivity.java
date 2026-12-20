@@ -1934,10 +1934,15 @@ public class MainActivity extends Activity implements TermClient.Host {
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
         Button av = Ui.secondary(this, S(R.string.av_btn));
-        av.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title).setMessage(R.string.av_hint)
-                .setPositiveButton(R.string.av_user, (x, y) -> runInTerm("rguard av scan"))
-                .setNeutralButton(R.string.av_all, (x, y) -> runInTerm("rguard av scan all"))
-                .setNegativeButton(R.string.av_update, (x, y) -> runInTerm("rguard av update")).show());
+        av.setOnClickListener(v -> {
+            final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
+                    "rguard av watch off", "rguard av update"};
+            String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
+                    S(R.string.av_watch_off), S(R.string.av_update)};
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
+                    .setItems(items, (x, i) -> runInTerm(cmds[i]))
+                    .setNegativeButton(android.R.string.cancel, null).show();
+        });
         qc.addView(av, fullLp(8));
         // chỗ nạp bộ quét: trạng thái + nút tải/cập nhật (bộ quét tải riêng từ GitHub, app giữ nhẹ)
         String avs = RgFiles.read(this, "av.txt");

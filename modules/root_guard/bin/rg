@@ -1555,6 +1555,7 @@ av_update() {
   log "bộ quét virus: cài $tg_ ($(av_val rules) luật, $(av_val hashes) mã băm)"
   say "Đã cài bộ quét $tg_: $(av_val rules) luật, $(av_val hashes) mã băm APK độc." "Installed scanner $tg_: $(av_val rules) rules, $(av_val hashes) malicious APK hashes."
   echo "AV_DONE $tg_"; app_sync
+  av_watch_start
 }
 # quét một tệp: in "D <lý do>" (nguy hiểm) / "W <luật>" (nghi vấn)
 av_one() {
@@ -1562,13 +1563,39 @@ av_one() {
   [ -n "$h_" ] && [ -s "$AV_D/hashes.txt.gz" ] && gzip -dc "$AV_D/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"
   t_="$AV_D/.t.$$"; rm -rf "$t_"; mkdir -p "$t_"
   case "$(head -c 2 "$f_" 2>/dev/null)" in
-    PK) ( cd "$t_" && unzip -qo "$f_" 'classes*.dex' 2>/dev/null ) ;;
+    PK) ( cd "$t_" && unzip -qo "$f_" 'classes*.dex' 2>/dev/null; unzip -qjo "$f_" 'lib/arm64-v8a/*.so' 2>/dev/null ) ;;
     *) ln -s "$f_" "$t_/x.bin" ;;
   esac
   for x_ in "$t_"/*; do [ -e "$x_" ] || continue
     timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" 2>/dev/null | awk '{print $1}'
   done | sort -u | while read -r r_; do case "$r_" in RG_SUSPECT_*) echo "W $r_";; *) echo "D $r_";; esac; done
   rm -rf "$t_"
+}
+# ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
+av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
+av_watch() {
+  [ -f "$AV_D/watch_off" ] && return 0; av_ready || return 0
+  [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd || return 0
+  echo $$ > "$AV_D/watch.pid"; av_new_pkgs > "$AV_D/pkgs.now"
+  "$BB" inotifyd - /data/system:nyw 2>/dev/null | while read -r ev_ d_ f_; do
+    [ "$f_" = packages.list ] || continue
+    sleep 3; av_new_pkgs > "$AV_D/pkgs.new"
+    for p_ in $(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new"); do
+      ap_=$(pm path "$p_" 2>/dev/null | sed -n 's/^package://p' | head -n 1); [ -f "$ap_" ] || continue
+      r_=$(av_one "$ap_")
+      r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
+      why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
+      if printf '%s\n' "$r_" | grep -q '^D '; then t_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else t_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
+      log "quét app mới: $p_ - $why_"; post_note "$t_" "$p_: $why_ - $(M "gỡ: app Root Guard > Kiểm tra > Quản lý app" "remove: Root Guard app > Check > Manage apps")"
+    done
+    mv -f "$AV_D/pkgs.new" "$AV_D/pkgs.now"
+  done
+  rm -f "$AV_D/watch.pid"
+}
+av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
+  [ -f "$AV_D/watch_off" ] && return 0
+  p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
+  nohup sh "$RG_MOD/bin/rg" av watch run >/dev/null 2>&1 &
 }
 cmd_av() {
   a_=$1; [ $# -gt 0 ] && shift
@@ -1583,21 +1610,33 @@ cmd_av() {
       av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
       w_=${1:-user}; nd_=0; nw_=0; n_=0
       if [ -f "$w_" ]; then lst_="$(basename "$w_")|$w_"
+      elif [ "$w_" = files ]; then lst_=$(find /sdcard/Download -maxdepth 3 -type f \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.xapk' -o -iname '*.dex' -o -iname '*.so' -o -iname '*.zip' \) -size -500M 2>/dev/null | while read -r f_; do printf '%s|%s\n' "${f_#/sdcard/}" "$f_"; done)
       else case "$w_" in all) lst_=$(pm list packages -f 2>/dev/null);; *) lst_=$(pm list packages -f -3 2>/dev/null);; esac
         lst_=$(printf '%s\n' "$lst_" | sed -n 's/^package:\(.*\.apk\)=\(.*\)$/\2|\1/p'); fi
+      IFS_=$IFS; IFS='
+'
+
       say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
       for e_ in $lst_; do
         nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
-        r_=$(av_one "$ap_"); [ -n "$r_" ] || continue
+        r_=$(av_one "$ap_")
+        r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || continue
         why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
         if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
         else nw_=$((nw_+1)); say "[CHÚ Ý] $nm_ (nghi vấn): $why_" "[WARN] $nm_ (suspicious): $why_"; fi
       done
+      IFS=$IFS_
       say "== Đã quét $n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $n_ items: $nd_ dangerous, $nw_ suspicious =="
       [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Kiểm tra > Quản lý app (hoặc rguard app uninstall <gói>)" "Remove dangerous apps: app > Check > Manage apps (or rguard app uninstall <pkg>)"
       [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
       log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; echo "AV_SCAN $n_ $nd_ $nw_";;
-    *) say "Dùng: rguard av [status] | update | scan [user|all|<tệp>]" "Usage: rguard av [status] | update | scan [user|all|<file>]"; return 1;;
+    watch) case "$1" in
+        on) rm -f "$AV_D/watch_off"; av_watch_start; say "Đã bật: tự quét app mới cài." "On: newly installed apps are scanned automatically.";;
+        off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off.";;
+        run) av_watch;;
+        *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
+      esac;;
+    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off"; return 1;;
   esac
 }
 
