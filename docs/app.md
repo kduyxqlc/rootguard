@@ -16,7 +16,7 @@ Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.c
 ## Bốn tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
-  danh sách cần chú ý, báo cáo đầy đủ. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
+  danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
 * **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Dấu nhắc nằm sát hàng phím. Hàng lệnh
   nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
   cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ.
@@ -40,12 +40,21 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
   để chờ bạn mở cổng.
 * **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
 
-## Bản test
+## Báo lỗi / chẩn đoán
 
-`RootGuard_app_<phiên bản>_test.apk` giống bản thường (cùng tên gói, cài đè được) và có thêm hai nút ở Trang chủ:
-**Test toàn bộ** chạy `rguard selftest` (mọi bài diễn tập, kiểm môi trường, bộ công cụ, `rguard check`; cần cổng root
-đang mở), ghi log vào `/sdcard/Download/RootGuard_test_<giờ>.txt`; **Sao chép log** chép log vào bộ nhớ tạm để dán gửi.
-Log đã lọc các dòng PIN/mã/khoá.
+Thẻ cuối **Trang chủ**, có trong mọi bản:
+
+* **Test toàn bộ**: chạy `rguard selftest` (mọi bài diễn tập, môi trường, bộ công cụ, `rguard check`, hiệu năng /
+  ổn định; cần cổng root đang mở, vài phút). Log ở `/sdcard/Download/RootGuard_test_<giờ>.txt`, đã lọc dòng PIN/mã/khoá.
+* **Sao chép log**: chép log (kèm thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
+* **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
+  (cần tài khoản GitHub; app không có quyền Internet nên không tự gửi). Nội dung chỉ gồm tên máy, phiên bản Android/
+  module/KPM/app, số đạt/trượt từng bài, vài số đo hiệu năng và lỗi văng của app đã lọc. Không có tên app khác, đường
+  dẫn, IP/MAC, số máy, mã băm hay dòng PIN/mã. Đính kèm tệp log đầy đủ nếu muốn: xem lại trước, tệp có thể có tên app.
+
+Phần hiệu năng của selftest: mốc khởi động (`ro.boottime.*`, các bước của Root Guard), văng/ANR 48 giờ qua (dropbox,
+`logcat -b crash`), thời gian mở và khung hình giật của app, chi phí `open`/`stat` (µs), tải, nhiệt, bộ nhớ. Không
+đo bằng `am start -S` vì lệnh này tắt app (selftest thường chạy trong terminal của app): thời gian mở lấy từ logcat.
 
 ## Thông báo
 

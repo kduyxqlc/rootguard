@@ -1,0 +1,105 @@
+package io.github.kduyxqlc.rootguard;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+/** Thân báo lỗi công khai: lọc dữ liệu riêng tư và giới hạn độ dài URL (JVM thuần). */
+public class ReportTest {
+    static final String LOG = "== Root Guard selftest 20/12/2026 09:43:01 ==\n"
+            + "máy: NX659J · Android 11\n### rguard test kpm\n[ĐẠT] a\n"
+            + "### hiệu năng / ổn định\n2026-12-20 08:00:01 data_app_crash | Process: com.bank.vault | boom\n"
+            + "Đã ghi log: /sdcard/Download/RootGuard_test_20261220_094301.txt\n"
+            + "### tóm tắt\nsum test_kpm dat=8 truot=0 khac=0 ma=0 t=12.30s\n"
+            + "sum test_su dat=3 truot=1 khac=2 ma=1 t=40.01s\n"
+            + "sum evil;rm dat=1 truot=0 khac=0 ma=0 t=1.00s\n"
+            + "perf crash48h=3 jank=10.00% open_us=2 secret=abc load=0.5;rm bogus app_displayed=412ms\n"
+            + "total t=301.20s\n\n== hết ==\n";
+
+    static Report.Info info() {
+        Report.Info i = new Report.Info();
+        i.model = "NX659J<script>"; i.android = "11"; i.sdk = 30; i.module = "v2.21.0"; i.kpm = "0.16.0"; i.app = "0.5.0";
+        i.startup = "proc_ms=812 create_ms=140 app_ms=300";
+        i.logName = "RootGuard_test_20261220_094301.txt";
+        i.crash = "time=1766200000 app=0.5.0 thread=main\njava.lang.IllegalStateException: com.bank.vault not at /sdcard/Users/Duy/x.txt 192.168.1.5 aa:bb:cc:dd:ee:ff\n"
+                + "\tat io.github.kduyxqlc.rootguard.MainActivity.fillHome(MainActivity.java:300)\n"
+                + "pin=1234\nToken: abcdefghijklmnopqrstuvwxyz0123\nserialno 1234567890ABC\n";
+        return i;
+    }
+
+    @Test public void parse() {
+        Report.Parsed p = Report.parse(LOG);
+        assertEquals(2, p.sums.size());
+        assertEquals(11, p.ok());
+        assertEquals(1, p.bad());
+        assertEquals("20/12/2026 09:43", p.when);
+        assertEquals("301.20s", p.total);
+        assertEquals("3", p.perf.get("crash48h"));
+        assertEquals("10.00%", p.perf.get("jank"));
+        assertFalse(p.perf.containsKey("secret"));
+        assertFalse(p.perf.containsKey("load"));   // giá trị lạ bị bỏ
+    }
+
+    @Test public void redact() {
+        String r = Report.redact("Process: com.bank.vault at /sdcard/Download/Duy/a.txt ip 10.0.0.2 mac 01:23:45:67:89:ab "
+                + "fe80::1ff:fe23:4567:890a mail a.b@c.com id 0123456789abcdef0123 num 356938035643809 at 10:00:01\n"
+                + "imei 3569 hash ffff\n"
+                + "pin2=xyz\nsuperkey abc\nandroid_id: 9774d56d682e549c\n\tat io.github.kduyxqlc.rootguard.Ui.text(Ui.java:5)\n"
+                + "java.lang.NullPointerException in com.termux.app.X");
+        assertFalse(r, r.contains("com.bank"));
+        assertFalse(r, r.contains("/sdcard"));
+        assertFalse(r, r.contains("Duy"));
+        assertFalse(r, r.contains("10.0.0.2"));
+        assertFalse(r, r.contains("01:23:45"));
+        assertFalse(r, r.contains("fe80"));
+        assertFalse(r, r.contains("a.b@c.com"));
+        assertFalse(r, r.contains("0123456789abcdef"));
+        assertFalse(r, r.contains("356938035643809"));
+        assertFalse(r, r.contains("xyz"));
+        assertFalse(r, r.contains("superkey"));
+        assertFalse(r, r.contains("3569 "));
+        assertFalse(r, r.contains("ffff"));
+        assertFalse(r, r.contains("9774d56d"));
+        assertTrue(r, r.contains("10:00:01"));
+        assertTrue(r, r.contains("io.github.kduyxqlc.rootguard.Ui.text"));
+        assertTrue(r, r.contains("java.lang.NullPointerException"));
+        assertTrue(r, r.contains("com.termux.app.X"));
+    }
+
+    @Test public void body() {
+        Report.Info i = info();
+        Report.Parsed p = Report.parse(LOG);
+        String t = Report.title(i, p), b = Report.fitBody(i, p);
+        assertEquals("[Báo lỗi] NX659Jscript · app 0.5.0 · 1 trượt", t);
+        for (String bad : new String[]{"com.bank", "/sdcard", "Duy", "192.168", "aa:bb", "1234", "abcdefghijklmnop", "evil", "1234567890ABC"})
+            assertFalse(bad + "\n" + b, b.contains(bad));
+        assertTrue(b, b.contains("test kpm: 8 đạt, 0 trượt (12.30s)"));
+        assertTrue(b, b.contains("❌ test su"));
+        assertTrue(b, b.contains("crash48h=3"));
+        assertTrue(b, b.contains("RootGuard_test_20261220_094301.txt"));
+        assertTrue(b, b.contains("proc_ms=812"));
+        assertTrue(b, b.contains("io.github.kduyxqlc.rootguard.MainActivity.fillHome"));
+        String u = Report.url(t, b);
+        assertTrue(u.startsWith("https://github.com/kduyxqlc/rootguard/issues/new?labels=bug&title="));
+        assertFalse(u.contains("+"));
+        assertTrue(u.length() < Report.MAX_URL);
+    }
+
+    @Test public void urlLimit() {
+        Report.Info i = info();
+        StringBuilder log = new StringBuilder("### tóm tắt\n");
+        for (int k = 0; k < 400; k++) log.append("sum test_x").append(" dat=1 truot=1 khac=1 ma=1 t=1.00s\n");
+        StringBuilder cr = new StringBuilder();
+        for (int k = 0; k < 50; k++) cr.append("\tat io.github.kduyxqlc.rootguard.Very.long(Line.java:").append(k).append(") ąęółżź\n");
+        i.crash = cr.toString();
+        Report.Parsed p = Report.parse(log.toString());
+        String b = Report.fitBody(i, p);
+        assertTrue(Report.url(Report.title(i, p), b).length() < Report.MAX_URL);
+        assertTrue(b.contains("400 đạt, 400 trượt"));
+        Report.Parsed empty = Report.parse(null);
+        String e = Report.fitBody(i, empty);
+        assertTrue(e.contains("chưa có"));
+    }
+}

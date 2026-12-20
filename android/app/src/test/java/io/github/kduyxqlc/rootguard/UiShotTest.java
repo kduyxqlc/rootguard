@@ -25,7 +25,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 /**
  * Ảnh chụp giao diện trên JVM (Robolectric, đồ hoạ native) ở cấu hình giống máy thử: 1080x2340, 440dpi.
- * Chạy: ./gradlew testUserDebugUnitTest testDiagDebugUnitTest → ảnh ở ui-shots/.
+ * Chạy: ./gradlew testDebugUnitTest → ảnh ở ui-shots/.
  * Cũng kiểm vài lỗi dễ thấy: chữ bị cắt (ellipsis/tràn), nút nhỏ hơn 44dp.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -95,7 +95,7 @@ public class UiShotTest {
         root.draw(new Canvas(bmp));
         File dir = new File(System.getProperty("rg.shots", "build/ui-shots"));
         dir.mkdirs();
-        try (FileOutputStream o = new FileOutputStream(new File(dir, BuildConfig.FLAVOR + "-" + name + ".png"))) {
+        try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
         lint(root, name, a.getResources().getDisplayMetrics().density);
@@ -130,7 +130,7 @@ public class UiShotTest {
     }
 
     private void report() {
-        System.out.println("UI-LINT " + BuildConfig.FLAVOR + ":\n" + problems);
+        System.out.println("UI-LINT:\n" + problems);
     }
 
     @Test
@@ -175,6 +175,40 @@ public class UiShotTest {
         p.showError("Sai mã. Sai 5 lần khoá 5 phút, sai 10 lần khoá tới khi khởi động lại.");
         shot(a, "pin-totp-error");
         report();
+    }
+
+    @Test
+    public void diag() throws Exception {
+        put("gate.txt", gate("closed", "pin"));
+        put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+        put("selftest.txt", ReportTest.LOG);
+        MainActivity a = start();
+        android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+        shot(a, "home-d-diag-top");
+        sv.scrollTo(0, 100000);
+        shot(a, "home-e-diag-card");
+        android.app.AlertDialog d = (android.app.AlertDialog) call(a, "issueDialog", new Class<?>[]{});
+        ShadowLooper.idleMainLooper();
+        shotView(d.getWindow().getDecorView(), "issue-dialog");
+        report();
+    }
+
+    /** chụp riêng một cửa sổ (hộp thoại không nằm trong cây view của activity) */
+    private void shotView(View root, String name) throws Exception {
+        int w = 1080 - 2 * 60, h = 2340 - 400;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
+        root.layout(0, 0, w, root.getMeasuredHeight());
+        ShadowLooper.idleMainLooper();
+        Bitmap bmp = Bitmap.createBitmap(w, Math.max(1, root.getMeasuredHeight()), Bitmap.Config.ARGB_8888);
+        bmp.eraseColor(0xFF000000);
+        root.draw(new Canvas(bmp));
+        File dir = new File(System.getProperty("rg.shots", "build/ui-shots"));
+        dir.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+        lint(root, name, root.getResources().getDisplayMetrics().density);
     }
 
     @Test

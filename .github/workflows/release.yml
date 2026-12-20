@@ -73,8 +73,7 @@ jobs:
           fi
           ./gradlew -q --no-daemon assembleRelease
           V=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
-          mkdir -p ../out && cp app/build/outputs/apk/user/release/app-user-release.apk "../out/RootGuard_app_$V.apk"
-          cp app/build/outputs/apk/diag/release/app-diag-release.apk "../out/RootGuard_app_${V}_test.apk"
+          mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk "../out/RootGuard_app_$V.apk"
           rm -f "$RUNNER_TEMP/rg.jks"
 
       - name: Mã kiểm tra

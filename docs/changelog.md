@@ -24,6 +24,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.5.0** (beta): một bản cho mọi người (bỏ `_test.apk`). Thẻ **Báo lỗi / chẩn đoán** cuối Trang chủ: Test toàn bộ,
+  Sao chép log, **Báo lỗi trên GitHub** (xem trước nội dung công khai đã lọc, mở trình duyệt; app vẫn không có quyền
+  Internet). Ghi thời gian khởi động và lần văng gần nhất của app vào báo lỗi.
 * **0.4.1** (beta): sửa giao diện (bàn phím PIN đều hàng, nút đủ 44dp, không gửi PIN hai lần, dán không lỗi khi bộ nhớ
   tạm trống, đổi tab thì đóng màn PIN, nút Đóng cổng chỉ hiện khi cổng mở). Thêm kiểm thử ảnh chụp giao diện (Robolectric).
 * **0.4.0** (beta): bản test riêng (`_test.apk`: Test toàn bộ + Sao chép log). Kèm bộ công cụ dựng từ mã nguồn (bash, nano, less, curl, jq, git, vim, htop, busybox), không cần
@@ -38,6 +41,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.21.0**: `rguard selftest` thêm phần hiệu năng / ổn định (thời gian khởi động, văng/ANR 48 giờ, khung hình
+  của app, chi phí móc nhân, tải/nhiệt/bộ nhớ), thời gian từng bài và phần tóm tắt cho báo lỗi. Ghi mốc khởi động
+  của Root Guard vào `boot_timing`.
 * **v2.20.0**: `rguard selftest` (tự kiểm toàn bộ, ghi log để gửi). `rguard term` dựng shell root sạch cho terminal của app: công cụ lấy từ thư viện của APK và base.apk
   (hệ thống sở hữu), HOME/PATH/cấu hình nằm trong `/data/adb/root_guard/term` (root, 0700).
 * **v2.19.0**: sửa lỗi do rà soát: đổi PIN/TOTP không còn làm mất liên kết app; `app_sync` chống symlink (dựng trong
