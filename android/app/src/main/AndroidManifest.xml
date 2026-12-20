@@ -69,6 +69,7 @@
             android:process=":web"
             android:exported="false"
             android:taskAffinity="io.github.kduyxqlc.rootguard.web"
+            android:autoRemoveFromRecents="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode">

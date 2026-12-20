@@ -1,0 +1,57 @@
+# ClamAV (tuỳ chọn) cho rguard av clamav: clamscan tĩnh aarch64 (GPLv2, không UnRAR). KHÔNG kèm kho mẫu:
+# máy người dùng tự tải từ database.clamav.net. Gộp vào main (sửa tools/clamav) -> dựng, chứng thực,
+# gắn vào release av-v* mới nhất (cùng chỗ với bộ quét YARA).
+name: ClamAV
+on:
+  push:
+    branches: [main]
+    paths: ['tools/clamav/**', '.github/workflows/clamav.yml']
+  pull_request:
+    paths: ['tools/clamav/**', '.github/workflows/clamav.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  clamav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VER: '26.3.11579264'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài NDK + Rust
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - uses: actions/cache@v4
+        with:
+          path: tools/clamav/work/prefix
+          key: clamav-deps-${{ hashFiles('tools/clamav/build.sh') }}
+      - name: Dựng
+        run: bash tools/clamav/build.sh
+      - name: Kiểm
+        run: |
+          cd tools/clamav/out
+          file clamscan-aarch64 | grep -q 'ARM aarch64.*interpreter /system/bin/linker64'
+          bad=$(readelf -d clamscan-aarch64 | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | grep -Ev '^lib(c|m|dl|z|log)\.so$' || true); [ -z "$bad" ] || { echo "phụ thuộc lạ: $bad"; exit 1; }
+          sha256sum -c SHA256SUMS-clamav.txt
+      - name: Chứng thực nguồn gốc
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'tools/clamav/out/*'
+      - name: Gắn vào release av-v* mới nhất
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release list -L 50 --json tagName -q '.[].tagName' | grep -E '^av-v[0-9]+$' | sort -V | tail -n1)
+          [ -n "$TAG" ] || { echo "Chưa có release av-v*"; exit 1; }
+          cd tools/clamav/out
+          gh release upload "$TAG" clamscan-aarch64 SHA256SUMS-clamav.txt COPYING-clamav.txt LICENSES-clamav.txt --clobber

@@ -274,6 +274,9 @@
     <string name="av_files">Quét thư mục Download (APK, zip chưa cài)</string>
     <string name="av_watch_on">Bật tự quét app mới cài</string>
     <string name="av_watch_off">Tắt tự quét app mới cài</string>
+    <string name="av_cv_install">ClamAV: tải bộ quét lớn (~120 MB, Wi-Fi)</string>
+    <string name="av_cv_update">ClamAV: cập nhật kho mẫu</string>
+    <string name="av_cv_remove">ClamAV: xoá (giải phóng ~300 MB)</string>
     <string name="av_update">Cập nhật bộ quét</string>
     <string name="av_get">Tải / cập nhật bộ quét virus</string>
     <string name="av_none">Chưa có bộ quét virus. Bấm "Tải / cập nhật" (tải từ GitHub của Root Guard, kiểm mã băm; cần cổng root mở).</string>
