@@ -78,6 +78,11 @@ public class MainActivity extends Activity implements TermClient.Host {
     // đổi ngôn ngữ (recreate): giữ phiên terminal đang chạy cho activity mới
     private boolean keepSession;
     private android.os.CancellationSignal bioCancel;
+    // mã 6 số tự động (TotpUi/TotpVault): chế độ của màn nhập đang mở, đã tự hỏi vân tay chưa, bước TOTP vừa dùng
+    private TotpUi totpUi;
+    private String padMode = "pin";
+    private boolean autoTried;
+    private long autoStep = -1;
     // trạng thái cổng do chính app vừa đổi (mới hơn gate.txt): "open"/"closed", lúc nào, mở tới khi nào
     private String localGate;
     private long localGateAt, localOpenUntil;
@@ -216,6 +221,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         destroyed = true;
         ui.removeCallbacksAndMessages(null);
         if (bioCancel != null) bioCancel.cancel();
+        if (totpUi != null) totpUi.cancel();
         TerminalSession s = session;
         session = null;
         sessionRoot = false;
@@ -411,6 +417,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         gc.addView(gb);
         if (!"off".equals(state) && !"totp".equals(mode)) addBioToggle(gc);
         homeCol.addView(gc, Ui.cardLp(this));
+        if (totpUi == null) totpUi = new TotpUi(this, this::refreshAll);
+        totpUi.addCard(homeCol, g, state, mode);
         addKpmCard(g, "open".equals(state));
 
         // cảnh báo
@@ -727,15 +735,58 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     /** hỏi vân tay, điền PIN vào màn nhập */
-    private void bioFill() {
-        if (pad == null || bioCancel != null) return;
+    private void bioFill() { bioFill(true); }
+
+    /**
+     * Vân tay ở màn nhập: chế độ có mã + đã lưu khoá TOTP -> một lần chạm lấy PIN (nếu đã lưu) và tạo mã 6 số, gửi luôn.
+     * Không thì chỉ điền PIN như trước. tap = người dùng bấm nút Vân tay (tự hỏi thì bỏ qua khi lần trước mã bị từ chối).
+     */
+    private void bioFill(boolean tap) {
+        if (pad == null || bioCancel != null || pad.isBusy()) return;
         final PinPad target = pad;
+        boolean codeAuto = padMode.contains("totp") && TotpVault.ready(this) && (tap || !TotpVault.bad(this));
+        if (codeAuto && (target.hasPin() || Bio.enrolled(this))) { autoCode(target); return; }
+        if (target.isCodeStep() || "totp".equals(padMode) || !Bio.enrolled(this)) return;
         bioCancel = Bio.unlock(this, (pin, err) -> {
             bioCancel = null;
             if (destroyed || pad != target) { if (pin != null) java.util.Arrays.fill(pin, '\0'); return; }
             if (pin != null) target.usePin(pin);
             else if (err != null) target.setMessage(err);
         });
+    }
+
+    private void autoCode(final PinPad target) {
+        autoTried = true;
+        final boolean withPin = !target.hasPin();
+        long st0 = Totp.pickStep(System.currentTimeMillis(), TotpVault.lastStep(this));
+        if (st0 < 0) { target.setMessage(S(R.string.totp_wait, -st0)); return; }
+        bioCancel = TotpVault.unlock(this, withPin, S(R.string.totp_bio_title), (pin, key, err) -> {
+            bioCancel = null;
+            if (destroyed || pad != target) {
+                if (pin != null) java.util.Arrays.fill(pin, '\0');
+                if (key != null) java.util.Arrays.fill(key, (byte) 0);
+                return;
+            }
+            // tính lại sau khi chạm (người dùng có thể chờ lâu ở hộp vân tay)
+            long st = key == null ? -1 : Totp.pickStep(System.currentTimeMillis(), TotpVault.lastStep(this));
+            if (key == null || st < 0) {
+                if (key != null) java.util.Arrays.fill(key, (byte) 0);
+                if (pin != null) target.usePin(pin);   // PIN có rồi: gõ mã tay
+                if (st < -1 || key != null) target.setMessage(S(R.string.totp_wait, -st));
+                else if (err != null) target.setMessage(err);
+                return;
+            }
+            String code = Totp.fmt(Totp.code(key, st));
+            java.util.Arrays.fill(key, (byte) 0);
+            autoStep = st;
+            target.useAuto(pin, code);
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, android.content.Intent data) {
+        if (totpUi != null && totpUi.onResult(req, res, data)) return;
+        super.onActivityResult(req, res, data);
     }
 
     /** phần thêm của app vào log (chỉ ở máy, khi sao chép) */
@@ -867,10 +918,15 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private void pinDialog(String mode) {
         if (pad != null) return;
+        padMode = mode == null ? "pin" : mode;
+        autoTried = false;
         pad = new PinPad(this, mode, new PinPad.Listener() {
+            @Override public void onCodeStep(PinPad p) { if (!autoTried) ui.post(() -> bioFill(false)); }
             @Override public void onSubmit(char[] pin, String code, int minutes, PinPad p) {
                 final char[] pc = pin == null ? null : pin.clone();
                 final boolean fromBio = p.pinFromBio();
+                final boolean auto = p.codeFromAuto();
+                final long step = autoStep;
                 // bật vân tay mà chưa lưu PIN: giữ bản sao PIN gõ tay, chỉ lưu nếu nhân xác nhận PIN đúng (cổng mở)
                 final char[] keep = pin != null && !fromBio && Bio.wanted(MainActivity.this) && !Bio.enrolled(MainActivity.this)
                         && Bio.available(MainActivity.this) ? pin.clone() : null;
@@ -883,6 +939,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                     ui.post(() -> {
                         if (destroyed) return;
                         if (r == Gate.Result.OPENED) {
+                            if (auto) TotpVault.markUsed(MainActivity.this, step);
                             if (!synced) android.widget.Toast.makeText(MainActivity.this, S(R.string.toast_opened_noroot), android.widget.Toast.LENGTH_LONG).show();
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
@@ -902,6 +959,13 @@ public class MainActivity extends Activity implements TermClient.Host {
                         }
                         if (keep != null) java.util.Arrays.fill(keep, '\0');
                         if (pad == null) return;
+                        // mã do app tạo bị từ chối: khoá trong app có thể đã cũ (đổi khoá ở nơi khác) - thôi tự gửi để không tốn lượt sai
+                        // (PIN gõ tay mà sai thì nhiều khả năng do gõ nhầm PIN: báo sai như thường)
+                        if (r == Gate.Result.WRONG && auto && (fromBio || "totp".equals(mode))) {
+                            TotpVault.setBad(MainActivity.this, true);
+                            p.showError(S(R.string.err_auto_wrong));
+                            return;
+                        }
                         // PIN lấy từ vân tay mà nhân báo sai (đã đổi PIN): xoá PIN đã lưu. Chế độ PIN + mã: có thể sai mã, giữ.
                         if (r == Gate.Result.WRONG && fromBio && "pin".equals(mode)) {
                             Bio.forget(MainActivity.this);
@@ -922,9 +986,11 @@ public class MainActivity extends Activity implements TermClient.Host {
             @Override public void onCancel() { closePad(); }
         });
         content.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (!"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this)) {
-            pad.enableBio(this::bioFill);
-            ui.post(this::bioFill);   // hỏi vân tay ngay; huỷ thì gõ PIN như thường
+        boolean pinBio = !"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this);
+        boolean codeBio = padMode.contains("totp") && TotpVault.ready(this);
+        if (pinBio || codeBio) {
+            pad.enableBio(() -> bioFill(true));
+            ui.post(() -> bioFill(false));   // hỏi vân tay ngay; huỷ thì gõ PIN/mã như thường
         }
     }
 

@@ -62,6 +62,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate totp`: bật mã dùng một lần (app xác thực TOTP).
   `rguard sugate off`: tắt cổng.
   `rguard sugate mode pin|totp|pin+totp` *(v2.6)*: đổi chế độ.
+  `rguard sugate totp-app`: chỉ cho app Root Guard (giao khoá TOTP qua đường ống, cần `maint`, không in ra màn hình).
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
 ## Diễn tập (vô hại)

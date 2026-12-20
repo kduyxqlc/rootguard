@@ -802,7 +802,8 @@ uids=${tu:+$tu,}2000"
       chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null
       say "Đã bật mã dùng một lần (TOTP), chế độ: $mode" "One-time codes (TOTP) enabled, mode: $mode"
       say ""
-      say "Thêm vào app xác thực (nên chọn app mã nguồn mở, tự chặn chụp/quay màn hình, kho mã hoá bằng mật khẩu):" "Add to an authenticator app (prefer an open-source one that blocks screenshots/recording and encrypts its vault with a password):"
+      say "Cách gọn nhất: app Root Guard > Trang chủ > Mã 6 số tự động > Quản lý khoá > Nạp khoá (app tự tạo mã sau vân tay)." "Simplest: Root Guard app > Home > Automatic 6-digit code > Manage key > Load key (the app makes codes after a fingerprint)."
+      say "Hoặc thêm vào app xác thực (nên chọn app mã nguồn mở, tự chặn chụp/quay màn hình, kho mã hoá bằng mật khẩu):" "Or add to an authenticator app (prefer an open-source one that blocks screenshots/recording and encrypts its vault with a password):"
       say "  Thêm mục > Nhập thủ công" "  Add entry > Enter manually"
       say "  Tên: Root Guard   Khoá bí mật:" "  Name: Root Guard   Secret:"
       say "     $(echo "$tb" | sed 's/..../& /g')"
@@ -882,6 +883,18 @@ uids=${tu:+$tu,}2000"
       uri=$("$RP" totp-uri "$th"); th=
       if am start --user 0 -a android.intent.action.VIEW -d "$uri" >/dev/null 2>&1; then uri=; echo OK
       else uri=; say "LOI Không tìm thấy app xác thực - dùng Sao chép khoá" "LOI No authenticator app found - use Copy key"; return 1; fi;;
+    totp-app)
+      # App Root Guard tự tạo mã 6 số sau khi xác thực vân tay: giao khoá TOTP cho app qua stdout của su.
+      # Chỉ khi: chạy bằng root, đang mở bảo trì (maint), đầu ra KHÔNG phải màn hình (app đọc qua đường ống).
+      # Khoá không qua tham số lệnh, không ghi log. Ai có root + maint vốn đã đọc được tệp sugate - lệnh này không mở rộng quyền đó.
+      [ "$(id -u)" = 0 ] || { say "LOI Cần root (mở cổng root)" "LOI Needs root (open the root gate)"; return 1; }
+      [ -t 1 ] && { say "LOI Lệnh này chỉ dành cho app Root Guard (không in khoá ra màn hình). Trong app: Trang chủ > Mã 6 số tự động > Nạp khoá" "LOI This command is only for the Root Guard app (it never prints the key on screen). In the app: Home > Automatic 6-digit code > Load key"; return 1; }
+      kpm_dump | grep -q '^lock KHOA' && { echo KHOA; return 1; }
+      ta_=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null | head -n 1)
+      case "$ta_" in ''|*[!0-9a-f]*) ta_=; echo NOKEY; return 1;; esac
+      echo "TOTP_HEX $ta_"; ta_=
+      echo "TOTP_MODE $(sed -n 's/^mode=//p' "$SGF" 2>/dev/null | head -n 1)"
+      log "sugate: đã giao khoá TOTP cho app Root Guard (bảo trì đang mở)";;
     totp-confirm)
       secret_hex || { say "LOI Thiếu mã" "LOI Missing code"; return 1; }
       RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
@@ -2194,6 +2207,7 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate off         Tắt (cần maint)
   rguard sugate totp        Bật mã dùng một lần (app xác thực TOTP) (cần maint)
   rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
+  rguard sugate totp-app    (cho app) giao khoá TOTP để app tạo mã bằng vân tay (cần maint, không in ra màn hình)
   rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (app xác thực, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
   Hoặc mở cổng bằng WebUI: APatch > APModule > chạm vào thẻ Root Guard
   Mở cổng: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]
@@ -2303,6 +2317,7 @@ Password-protected root gate (Termux, adb shell)
   rguard sugate off         Disable (needs maint)
   rguard sugate totp        Enable one-time codes (TOTP authenticator app) (needs maint)
   rguard sugate mode pin|totp|pin+totp   Choose how the gate opens (needs maint)
+  rguard sugate totp-app    (for the app) hand the TOTP key to the app for fingerprint codes (needs maint, never on screen)
   rguard protect [add|del <package>]  Protect app memory (authenticator, banking...) from every other process (needs maint)
   Or open the gate in the WebUI: APatch > APModule > tap the Root Guard card
   Open the gate: APatch > KPModule > RootGuardK > Control: su <PIN> [minutes]

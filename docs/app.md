@@ -39,8 +39,10 @@ Từ app 0.7 **mọi màn hình của app chặn chụp/quay màn hình** (cả 
 
 **Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong thẻ cổng root, lần tới mở bằng PIN app hỏi
 vân tay để lưu PIN. PIN được mã hoá bằng khoá trong AndroidKeyStore, khoá chỉ mở được bằng vân tay cho từng lần và tự
-huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Chế độ PIN + mã: vân tay chỉ
-điền PIN, mã 6 số vẫn gõ tay. Tắt công tắc là xoá PIN đã lưu.
+huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Tắt công tắc là xoá PIN đã lưu.
+
+**Mã 6 số tự động** (chế độ có mã): app tự tạo mã sau khi chạm vân tay, có sao lưu tệp `.rgbak` mã hoá bằng mật
+khẩu - xem [Cổng root](root-gate.md#mã-6-số-do-app-root-guard-tạo-không-cần-app-xác-thực).
 
 ## Bộ công cụ trong terminal
 

@@ -123,7 +123,7 @@ public class UiShotTest {
                 if (need > t.getHeight() + 2) problems.append(shot).append(": text taller than view (").append(need)
                         .append(">").append(t.getHeight()).append(") '").append(s).append("'\n");
                 // nút một dòng mà chữ bị bẻ dòng
-                if (v instanceof android.widget.Button && l.getLineCount() > 1 && !(v.getParent() instanceof android.widget.GridLayout))
+                if (v instanceof android.widget.Button && !(v instanceof android.widget.CompoundButton) && l.getLineCount() > 1 && !(v.getParent() instanceof android.widget.GridLayout))
                     problems.append(shot).append(": button text wraps '").append(s).append("'\n");
             }
             if (v.isClickable() && v instanceof android.widget.Button && v.isEnabled()
@@ -334,6 +334,61 @@ public class UiShotTest {
             ((java.util.List<String>) field(a, "pendingCmds")).clear();
             call(a, "paintTermBar", new Class<?>[]{});
             shot(a, l + "-term-update");
+            c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
+        }
+        report();
+        assertTrue(problems.toString(), problems.length() == 0);
+    }
+
+    /** thẻ Mã 6 số tự động + các hộp thoại (vi + en) */
+    @Test
+    public void totpCard() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            android.content.Context c = RuntimeEnvironment.getApplication();
+            android.hardware.biometrics.BiometricManager bm = c.getSystemService(android.hardware.biometrics.BiometricManager.class);
+            org.robolectric.shadows.ShadowBiometricManager sb = org.robolectric.shadow.api.Shadow.extract(bm);
+            sb.setCanAuthenticate(true);
+            sb.setAuthenticatorType(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG);
+            c.getSharedPreferences("rg_totp", 0).edit().clear().commit();
+            put("gate.txt", gate("closed", "pin"));
+            put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+            MainActivity a = start();
+            android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv.scrollTo(0, Ui.px(a, 330));
+            shot(a, l + "-totp-offer");
+
+            c.getSharedPreferences("rg_totp", 0).edit().putString("ct", "AAAA").putString("iv", "AAAA")
+                    .putLong("at", 1766200000000L).putString("mode", "pin+totp").putBoolean("bad", true).commit();
+            c.getSharedPreferences("rg_bio", 0).edit().putBoolean("on", true).putString("ct", "AAAA").putString("iv", "AAAA").commit();
+            put("gate.txt", gate("closed", "pin+totp"));
+            a = start();
+            sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv.scrollTo(0, Ui.px(a, 330));
+            shot(a, l + "-totp-card");
+            TotpUi tu = (TotpUi) field(a, "totpUi");
+            java.util.Map<String, String> g = RgFiles.kv(a, "gate.txt");
+            android.app.AlertDialog d = tu.manageDialog(g, "pin+totp");
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-manage");
+            d.dismiss();
+            d = tu.backupDialog();
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-backup");
+            d.dismiss();
+            d = tu.showCodeDialog("012345", Totp.stepAt(System.currentTimeMillis()));
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-show");
+            d.dismiss();
+            d = tu.restoreDialog(new byte[60]);
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-restore");
+            d.dismiss();
+            d = tu.newKeyDialog("pin+totp");
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-new");
+            d.dismiss();
+            c.getSharedPreferences("rg_totp", 0).edit().clear().commit();
             c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
         }
         report();

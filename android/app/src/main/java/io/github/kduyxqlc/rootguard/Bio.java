@@ -122,7 +122,11 @@ final class Bio {
         }
         final Context app = a.getApplicationContext();
         return prompt(a, ci, a.getString(R.string.bio_enrol_title), new Done() {
-            @Override public void result(char[] unused, String err) { java.util.Arrays.fill(p, '\0'); done.result(null, err); }
+            // huỷ cũng báo bằng chữ: err == null chỉ có nghĩa là đã lưu
+            @Override public void result(char[] unused, String err) {
+                java.util.Arrays.fill(p, '\0');
+                done.result(null, err != null ? err : app.getString(R.string.bio_cancelled));
+            }
         }, c -> {
             byte[] b = new byte[p.length];
             for (int i = 0; i < p.length; i++) b[i] = (byte) p[i];   // giống Gate.unlock: mỗi ký tự 1 byte
@@ -177,9 +181,17 @@ final class Bio {
         });
     }
 
-    private interface OnCipher { void run(Cipher c); }
+    interface OnCipher { void run(Cipher c); }
 
     private static CancellationSignal prompt(android.app.Activity a, Cipher ci, String title, Done fail0, OnCipher ok0) {
+        return prompt(a, ci, title, a.getString(R.string.bio_use_pin), fail0, ok0);
+    }
+
+    /**
+     * Hộp vân tay của hệ thống. ci != null: khoá dùng-một-lần gắn vào lần xác thực này (ok nhận Cipher đã mở).
+     * ci == null: chỉ xác thực (sinh trắc học mạnh) - khoá có thời hạn (TotpVault) dùng được vài giây sau đó; ok nhận null.
+     */
+    static CancellationSignal prompt(android.app.Activity a, Cipher ci, String title, String negative, Done fail0, OnCipher ok0) {
         // hệ thống có thể gọi cả nút phụ lẫn onAuthenticationError: chỉ nhận kết quả đầu tiên
         final boolean[] once = {false};
         final Done fail = (p, e) -> { if (!once[0]) { once[0] = true; fail0.result(p, e); } };
@@ -187,12 +199,13 @@ final class Bio {
         if (Build.VERSION.SDK_INT < 28) { fail.result(null, null); return null; }
         java.util.concurrent.Executor main = a.getMainExecutor();
         BiometricPrompt.Builder b = new BiometricPrompt.Builder(a).setTitle(title)
-                .setNegativeButton(a.getString(R.string.bio_use_pin), main, (d, w) -> fail.result(null, null));
+                .setNegativeButton(negative, main, (d, w) -> fail.result(null, null));
         if (Build.VERSION.SDK_INT >= 29) b.setConfirmationRequired(false);
         if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
         CancellationSignal cs = new CancellationSignal();
-        b.build().authenticate(new BiometricPrompt.CryptoObject(ci), cs, main, new BiometricPrompt.AuthenticationCallback() {
+        BiometricPrompt.AuthenticationCallback cb = new BiometricPrompt.AuthenticationCallback() {
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                if (ci == null) { ok.run(null); return; }
                 BiometricPrompt.CryptoObject co = r.getCryptoObject();
                 if (co == null || co.getCipher() == null) { fail.result(null, null); return; }
                 ok.run(co.getCipher());
@@ -203,7 +216,9 @@ final class Bio {
                 fail.result(null, user ? null : String.valueOf(msg));
             }
             // onAuthenticationFailed: vân tay không khớp, hệ thống tự cho thử lại
-        });
+        };
+        if (ci != null) b.build().authenticate(new BiometricPrompt.CryptoObject(ci), cs, main, cb);
+        else b.build().authenticate(cs, main, cb);
         return cs;
     }
 }
