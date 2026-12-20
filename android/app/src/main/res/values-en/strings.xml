@@ -2,7 +2,7 @@
 <resources>
     <string name="nav_home">Home</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Scan</string>
+    <string name="nav_module">Check</string>
     <string name="nav_log">Log</string>
     <string name="btn_check">Check now</string>
     <string name="btn_drill">Drill</string>
@@ -246,4 +246,14 @@
     <string name="a11y_continue">Continue</string>
     <string name="a11y_trust">Trust these apps</string>
     <string name="rules_state_nodata">Tap to download the latest scan rules (checksum-verified). Needs the root gate open.</string>
+    <string name="al_title">Monitoring level</string>
+    <string name="al_hint">Pick how much you want to be alerted. Too noisy? Go lower; want it tighter? Pick Strict.</string>
+    <string name="al_relaxed">Relaxed</string>
+    <string name="al_balanced">Balanced</string>
+    <string name="al_strict">Strict</string>
+    <string name="al_relaxed_d">Camera/mic: first use only · no root-use alerts · only DANGER notifications</string>
+    <string name="al_balanced_d">Camera/mic: every time · root-use alerts (APatch skipped) · notify every change</string>
+    <string name="al_strict_d">Balanced + APatch root use, check on screen-on, hold module updates for approval (needs maintenance)</string>
+    <string name="web_home">Home page &amp; search</string>
+    <string name="web_guide">Browser guide</string>
 </resources>

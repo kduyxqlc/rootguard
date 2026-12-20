@@ -3,7 +3,7 @@
 <resources>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_term">Terminal</string>
-    <string name="nav_module">Quét</string>
+    <string name="nav_module">Kiểm tra</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_check">Kiểm tra ngay</string>
     <string name="btn_drill">Diễn tập</string>
@@ -247,4 +247,14 @@
     <string name="a11y_continue">Vẫn nhập</string>
     <string name="a11y_trust">Tin các app này</string>
     <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm). Cần mở cổng root.</string>
+    <string name="al_title">Mức giám sát</string>
+    <string name="al_hint">Chọn mức báo phù hợp. Thấy phiền thì hạ xuống; muốn chặt hơn thì chọn Nghiêm ngặt.</string>
+    <string name="al_relaxed">Thoải mái</string>
+    <string name="al_balanced">Cân bằng</string>
+    <string name="al_strict">Nghiêm ngặt</string>
+    <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
+    <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root (bỏ qua APatch) · báo mọi thay đổi</string>
+    <string name="al_strict_d">Như Cân bằng + báo cả APatch dùng root, kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
+    <string name="web_home">Trang chủ &amp; tìm kiếm</string>
+    <string name="web_guide">Hướng dẫn trình duyệt</string>
 </resources>

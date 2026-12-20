@@ -29,6 +29,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.6**: Cài đặt › **Mức giám sát** (Thoải mái / Cân bằng / Nghiêm ngặt). Đổi tên cho khỏi hiểu nhầm là diệt virus: tab
+  **Kiểm tra**, "Kiểm tra cấu hình máy", "Soát tệp trước khi cài", "Quản lý app". Trình duyệt: trang chủ Google (đổi
+  DuckDuckGo/Bing trong Menu › Trang chủ & tìm kiếm), chạm thanh địa chỉ là chọn hết chữ, trang giới thiệu chuyển vào Menu.
 * **0.9.5**: trình duyệt tìm kiếm mặc định bằng Google (đổi DuckDuckGo trong menu), vào mọi trang và tải module từ bất kỳ đâu (vẫn Quét trước khi cài); có **trang chào** cục bộ (dùng để làm gì, vì sao lược bớt, lối tắt GitHub/Releases/Tài liệu/Báo lỗi); hộp thoại toàn app tối, bo góc, nút đỏ (thay hộp xám mặc định).
 * **0.9.4**: chống lừa bấm khi nhập PIN (bỏ chạm khi bị lớp phủ che, cảnh báo app Trợ năng, Android 12+ ẩn lớp phủ); mở cổng xong tự bật báo app dùng root.
 * **0.9.3**: tab Quét › **Camera & micro**: chọn chế độ báo (Mỗi lần / Lần đầu / Tắt), thu hồi, duyệt app.
@@ -67,6 +70,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.32.0**: **mức giám sát** `rguard alerts level relaxed|balanced|strict` (camera/micro, báo dùng root khi cổng mở, mức
+  thông báo, kiểm tra khi mở màn hình, nghiêm ngặt); `rguard alerts root allow <gói>`; mặc định không báo APatch dùng
+  root (trừ mức Nghiêm ngặt). Sửa: giám sát camera/micro chết khi khởi động (logd chưa sẵn sàng) - nay chờ máy lên và tự
+  chạy lại. Trang cứu hộ: Kiểm tra máy chạy ngầm, không còn đơ.
 * **v2.31.2**: Test toàn bộ kiểm thêm: giám sát camera/micro đang chạy, `rguard modinstall`, quyền cài app ngoài, WebUI không nhận PIN; `rguard update` luôn ghi trạng thái.
 * **v2.31.1**: trang cứu hộ dùng phông thường (dấu tiếng Việt không lệch); lời chào terminal gọn lại ≤ 16 dòng.
 * **v2.31.0**: WebUI thành **trang cứu hộ** tối giản (7 KB thay 35 KB): xem trạng thái, đóng cổng, kiểm tra máy, mở app,

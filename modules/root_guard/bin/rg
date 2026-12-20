@@ -1258,6 +1258,7 @@ notify_new() {
   if [ -f "$RG_DATA/notified" ]; then nw=$(grep -vxF -f "$RG_DATA/notified" "$RG_DATA/.alerts")
   else nw=$(cat "$RG_DATA/.alerts"); fi
   mv "$RG_DATA/.alerts" "$RG_DATA/notified"
+  [ "$(cat "$RG_DATA/notify_level" 2>/dev/null)" = danger ] && nw=$(echo "$nw" | grep -E '^\[(NGUY HIỂM|DANGER)\]')
   [ -n "$nw" ] || return 0
   if echo "$nw" | grep -qE '^\[(NGUY HIỂM|DANGER)\]'; then t="$(M "Root Guard: phát hiện NGUY HIỂM" "Root Guard: DANGER detected")"; else t="$(M "Root Guard: có thay đổi cần xem" "Root Guard: changes to review")"; fi
   # "[CHÚ Ý] App được bật Trợ năng - MỚI so với mốc:   + com.x" -> "• App được bật Trợ năng: com.x"
@@ -1413,11 +1414,16 @@ cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
 cm_watch() {
   [ "$(cm_mode)" = off ] && return 0
   mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
+  # lúc khởi động logd có thể chưa sẵn sàng: logcat thoát ngay -> chờ rồi chạy lại (không hỏi vòng khi đang chạy)
+  n_=0; while [ "$(getprop sys.boot_completed)" != 1 ] && [ $n_ -lt 120 ]; do sleep 2; n_=$((n_+1)); done
+  while [ "$(cm_mode)" != off ] && [ -f "$CM_D/pid" ] && [ "$(cat "$CM_D/pid")" = $$ ]; do
   logcat -T 1 -v brief -b main,system 2>/dev/null | while IFS= read -r l_; do
     case "$l_" in
       *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
       *startInput*|*startRecording*) sleep 1; for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
     esac
+  done
+  sleep 10
   done
   rm -f "$CM_D/pid"
 }
@@ -1469,8 +1475,15 @@ cmd_privacy() {
 # Mỗi 2 giây: tiến trình root (uid 0) có cha là app (uid >= 10000) = app vừa gọi su -> báo một lần mỗi app.
 GW_D="$RG_DATA/gatewatch"
 gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p' | head -n 1; }
+# app tin cậy không báo: trình quản lý root (APatch) ở mức Cân bằng/Thoải mái + app người dùng duyệt (rguard alerts root allow)
+gw_trusted() {
+  grep -qxF -- "$1" "$RG_DATA/gw_ok" 2>/dev/null && return 0
+  [ "$(al_level)" = strict ] && return 1
+  case "$1" in me.bmax.apatch|me.garfieldhan.apatch.next) return 0;; esac; return 1
+}
 cmd_gatewatch() {
   [ "$(id -u)" = 0 ] || return 1
+  [ -f "$RG_DATA/gw_off" ] && return 0
   mkdir -p "$GW_D"
   if ! mkdir "$GW_D/lock" 2>/dev/null; then
     o_=$(cat "$GW_D/lock/pid" 2>/dev/null); [ -n "$o_" ] && kill -0 "$o_" 2>/dev/null && return 0
@@ -1486,6 +1499,7 @@ cmd_gatewatch() {
         grep -qx "$au_" "$GW_D/seen" && continue; echo "$au_" >> "$GW_D/seen"
         ap_=$(cm_uid2pkg "$au_"); ap_=${ap_:-uid$au_}
         [ "$ap_" = "$APP_PKG" ] && continue
+        gw_trusted "$ap_" && continue
         log "cổng mở: $ap_ dùng root"
         post_note "$(M "$ap_ vừa dùng root" "$ap_ just used root")" "$(M "Cổng root đang mở và $ap_ vừa chạy lệnh bằng root. Không phải bạn? Đóng cổng ngay trong app Root Guard." "The root gate is open and $ap_ just ran a command as root. Not you? Close the gate now in the Root Guard app.")"
       done
@@ -1499,6 +1513,40 @@ cmd_gatewatch() {
 RG_APP_SIG=89773662
 app_sig_now() { dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1; }
 unk_src_apps() { cmd appops query-op REQUEST_INSTALL_PACKAGES allow 2>/dev/null | grep -E '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$' | sort -u; }
+
+# ---- Mức giám sát (v2.32): một lựa chọn cho người không rành, chỉnh từng mục cho người rành ----
+#  relaxed  Thoải mái : camera/micro báo LẦN ĐẦU, không báo dùng root khi cổng mở, thông báo chỉ khi NGUY HIỂM
+#  balanced Cân bằng  : camera/micro báo MỖI LẦN, báo app dùng root (bỏ qua APatch), thông báo mọi thay đổi (mặc định)
+#  strict   Nghiêm ngặt: như Cân bằng + báo cả APatch dùng root, kiểm tra khi mở màn hình, chế độ nghiêm ngặt (cần maint)
+al_level() { l_=$(cat "$RG_DATA/alert_level" 2>/dev/null); case "$l_" in relaxed|strict) echo "$l_";; *) echo balanced;; esac; }
+al_name() { case "$1" in relaxed) M "Thoải mái" "Relaxed";; strict) M "Nghiêm ngặt" "Strict";; *) M "Cân bằng" "Balanced";; esac; }
+cmd_alerts() {
+  a_=$1; [ $# -gt 0 ] && shift
+  case "$a_" in
+    ''|show)
+      say "Mức giám sát: $(al_name "$(al_level)")" "Monitoring level: $(al_name "$(al_level)")"
+      say "  Camera/micro: $(cm_mode) · báo dùng root khi cổng mở: $([ -f "$RG_DATA/gw_off" ] && M tắt off || M bật on) · thông báo: $(cat "$RG_DATA/notify_level" 2>/dev/null || echo all)" \
+          "  Camera/mic: $(cm_mode) · root-use alerts while the gate is open: $([ -f "$RG_DATA/gw_off" ] && M tắt off || M bật on) · notifications: $(cat "$RG_DATA/notify_level" 2>/dev/null || echo all)"
+      say "Đổi: rguard alerts level relaxed|balanced|strict · không báo app dùng root: rguard alerts root allow <gói>" "Change: rguard alerts level relaxed|balanced|strict · stop root-use alerts for an app: rguard alerts root allow <pkg>";;
+    level)
+      case "$1" in relaxed|balanced|strict) ;; *) say "Dùng: rguard alerts level relaxed|balanced|strict" "Usage: rguard alerts level relaxed|balanced|strict"; return 1;; esac
+      echo "$1" > "$RG_DATA/alert_level"
+      case "$1" in
+        relaxed) echo change > "$RG_DATA/cammic_mode"; : > "$RG_DATA/gw_off"; echo danger > "$RG_DATA/notify_level";;
+        balanced) echo now > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level";;
+        strict) echo now > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level"; cmd_watch on >/dev/null 2>&1
+          if need_maint >/dev/null 2>&1; then touch "$RG_DATA/strict" 2>/dev/null; else say "  (Chế độ nghiêm ngặt cho bản cập nhật module cần mở bảo trì: maint rồi rguard strict on)" "  (Strict module-update mode needs maintenance open: maint then rguard strict on)"; fi;;
+      esac
+      cm_stop; nohup sh "$RG_MOD/bin/rg" privacy run >/dev/null 2>&1 &
+      log "mức giám sát: $1"; say "Đã đặt mức giám sát: $(al_name "$1")" "Monitoring level set: $(al_name "$1")"; app_sync;;
+    root)
+      case "$1" in allow|unallow) ;; *) say "Dùng: rguard alerts root allow|unallow <gói>" "Usage: rguard alerts root allow|unallow <pkg>"; return 1;; esac
+      cm_pkg_ok "$2" || { say "Tên gói không hợp lệ." "Invalid package name."; return 1; }
+      grep -vxF -- "$2" "$RG_DATA/gw_ok" > "$RG_DATA/.gwok" 2>/dev/null; [ "$1" = allow ] && echo "$2" >> "$RG_DATA/.gwok"; mv -f "$RG_DATA/.gwok" "$RG_DATA/gw_ok"
+      [ "$1" = allow ] && say "Không báo nữa khi $2 dùng root lúc cổng mở." "No more alerts when $2 uses root while the gate is open." || say "Báo lại cho $2." "Alerts back on for $2.";;
+    *) say "Dùng: rguard alerts [level relaxed|balanced|strict | root allow|unallow <gói>]" "Usage: rguard alerts [level relaxed|balanced|strict | root allow|unallow <pkg>]"; return 1;;
+  esac
+}
 
 # ---- Rà quét thụ động (v2.26): bật/tắt từng mục nếu máy giật/lỗi. Cờ = tệp trong $RG_DATA (app đọc passive.txt) ----
 #  boot    kiểm tra sau mỗi lần khởi động (service.sh)        cờ boot_check_off
@@ -1569,6 +1617,7 @@ app_sync_() {
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
+  { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"; } > "$at_/alerts.txt"
   { echo "mode=$(cm_mode)"; sed 's/^/ok=/' "$RG_DATA/cammic_ok" 2>/dev/null; cm_granted 2>/dev/null | sed 's/^/g=/'; } > "$at_/cammic.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
@@ -3152,6 +3201,7 @@ Cài module
   rguard pkg list|search|info|install|remove|update  Gói thêm cho terminal root (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard rules [check|update] Phương thức bảo mật: xem / cập nhật luật quét (release rules-v*)
   rguard privacy [mode now|change|off|allow|revoke <gói>] Giám sát camera/micro
+  rguard alerts [level relaxed|balanced|strict] Mức giám sát (thông báo)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
@@ -3276,6 +3326,7 @@ Installing modules
   rguard pkg list|search|info|install|remove|update  Extra packages for the root terminal (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard rules [check|update] Security methods: show / update scan rules (rules-v* releases)
   rguard privacy [mode now|change|off|allow|revoke <pkg>] Camera/mic monitor
+  rguard alerts [level relaxed|balanced|strict] Monitoring level (alerts)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
@@ -3358,6 +3409,7 @@ case "$1" in
   rules) shift; cmd_rules "$@";;
   modinstall) shift; cmd_modinstall "$@";;
   privacy) shift; cmd_privacy "$@";;
+  alerts) shift; cmd_alerts "$@";;
   gatewatch) cmd_gatewatch >/dev/null 2>&1;;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
