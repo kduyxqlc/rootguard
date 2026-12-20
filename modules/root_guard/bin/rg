@@ -1225,13 +1225,13 @@ upd_install() {
     # làm sau cùng: cài đè app thì Android đóng app (cả terminal đang chạy lệnh này) -> cài trong tiến trình tách riêng,
     # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
     say "  Cài app $U_APP_V... app sẽ tự đóng rồi mở lại; kết quả ghi vào nhật ký và gửi thông báo." "  Installing app $U_APP_V... the app will close and reopen; the result goes to the log and a notification."
-    echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"
+    echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"; rm -f "$UPD_DIR/status"
     [ $rb_ = 1 ] && say "  Sau khi cài app xong máy sẽ tự khởi động lại." "  The phone will reboot after the app is installed."
     sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 &
     wait $! 2>/dev/null
     return 0
   fi
-  echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=$r_app"
+  echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=$r_app"; rm -f "$UPD_DIR/status"
   [ $rb_ = 1 ] && { say "Khởi động lại sau 3 giây..." "Rebooting in 3 seconds..."; sleep 3; rg_reboot; }
   return 0
 }
@@ -2056,7 +2056,10 @@ term_upd_box() {
   case "$l_" in UPDATE_AVAILABLE*) ;; *) return 0;; esac
   tg_=$(printf '%s' "$l_" | sed -n 's/.*tag=\([^ ]*\).*/\1/p'); mv_=$(printf '%s' "$l_" | sed -n 's/.*module=\([^ ]*\).*/\1/p')
   cv_=$(sed -n 's/^version=//p' "$RG_MOD/module.prop" 2>/dev/null | head -n 1)
-  [ "$mv_" = "$cv_" ] && case "$l_" in *"kpm=- app=-"*) return 0;; esac
+  av_=$(printf '%s' "$l_" | sed -n 's/.*app=\([^ ]*\).*/\1/p')
+  ca_=$(dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
+  # kết quả cũ (trước khi đã cập nhật): bản "mới" trùng bản đang cài thì không hiện
+  { [ "$mv_" = - ] || [ "$mv_" = "$cv_" ]; } && { [ "$av_" = - ] || [ "$av_" = "$ca_" ]; } && case "$l_" in *"kpm=-"*) return 0;; esac
   e_=$(printf '\033'); y_="$e_[1;30;43m"; z_="$e_[0m"
   printf '%s\n' "" "$y_ $(M "CÓ BẢN CẬP NHẬT" "UPDATE AVAILABLE") ${tg_:-} $z_" "$y_ $(M "Gõ:" "Type:") rguard update install $z_"
 }
