@@ -111,6 +111,18 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
 6. Gặp lỗi: Trang chủ › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
 
+## Cập nhật
+
+**Bảo trì (`maint`)** là "mở khoá tạm" 15 phút: ngoài lúc này RootGuardK khoá cứng các tệp của Root Guard và
+APatch, kể cả với root, để mã độc không sửa được. Mở: APatch › KPModule › RootGuardK › **Control** › gõ `maint` ›
+Gửi. Hết giờ tự đóng (đóng sớm: gõ `dong`).
+
+* **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → Trang chủ › **Cập nhật** → khởi động lại.
+* **Phương thức bảo mật** (luật quét): mở cổng root → tab **Quét** › **Cập nhật phương thức bảo mật**. Không cần `maint`.
+* **Gói terminal** (tree, zstd, tmux…): mở cổng root → Trang chủ › **Gói thêm** › Cài / Cập nhật tất cả.
+
+Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
+
 ## Cấu trúc
 
 ```text
