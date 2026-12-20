@@ -57,7 +57,7 @@ notify() { # $1 tiêu đề, $2 nội dung
 # Luật = luật đóng gói trong module ($RULES) CỘNG luật tải thêm ($RL_X, rguard rules update). Chỉ cộng, không bớt:
 # sửa/xoá tệp tải thêm chỉ làm mất phần đã tải hoặc thêm báo nhầm, không làm yếu luật gốc của module.
 RL_D="${RG_DATA:?}/rules"; RL_X="$RL_D/rules.txt"
-rl_valid() { awk 'length($0) <= 600 && /^[123]\|[^|]+\|[^|]+$/ && !/[\001-\037\177]/' "$1" 2>/dev/null; }
+rl_valid() { awk 'length($0) <= 600 && /^[123]\|.+\|[^|]+$/ && !/[\001-\037\177]/' "$1" 2>/dev/null; }
 rl_merged() { # in đường tệp luật dùng để quét
   [ -s "$RL_X" ] && [ ! -L "$RL_X" ] || { echo "$RULES"; return; }
   m_="$RL_D/.m.$$"

@@ -23,7 +23,7 @@ jobs:
       - name: Kiểm luật (dạng mức|regex|mô tả, regex dịch được)
         run: |
           mkdir -p out && f=modules/root_guard/bin/rules.txt
-          bad=$(grep -vE '^(#|$)' "$f" | grep -vE '^[123]\|[^|]+\|[^|]+$' || true)
+          bad=$(grep -vE '^(#|$)' "$f" | grep -vE '^[123]\|.+\|[^|]+$' || true)
           [ -z "$bad" ] || { echo "::error::dòng sai dạng:"; echo "$bad"; exit 1; }
           grep -E '^[123]\|' "$f" | while IFS= read -r l; do
             re=$(printf '%s' "$l" | sed 's/^[^|]*|//; s/|[^|]*$//')
