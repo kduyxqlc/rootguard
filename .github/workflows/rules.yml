@@ -27,7 +27,8 @@ jobs:
           [ -z "$bad" ] || { echo "::error::dòng sai dạng:"; echo "$bad"; exit 1; }
           grep -E '^[123]\|' "$f" | while IFS= read -r l; do
             re=$(printf '%s' "$l" | sed 's/^[^|]*|//; s/|[^|]*$//')
-            echo x | grep -qiE -- "$re"; [ $? -le 1 ] || { echo "::error::regex hỏng: $re"; exit 1; }
+            rc=0; echo x | grep -qiE -- "$re" || rc=$?
+            [ "$rc" -le 1 ] || { echo "::error::regex hỏng: $re"; exit 1; }
           done
           n=$(grep -cE '^[123]\|' "$f"); [ "$n" -ge 10 ] || { echo "::error::quá ít luật ($n)"; exit 1; }
           cp "$f" out/rules.txt && cd out && sha256sum rules.txt > SHA256SUMS.txt && cat SHA256SUMS.txt && echo "$n luật"
