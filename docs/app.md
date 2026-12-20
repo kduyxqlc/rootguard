@@ -19,7 +19,7 @@ Nút 🌐 góc trên Trang chủ: **Tiếng Việt**, **English** hoặc **Theo 
 còn lại tiếng Anh). Cổng đang mở thì app chạy `rguard lang …` để thông báo và lệnh rguard đổi theo; gõ `rguard lang …`
 trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng Việt (gửi cho nhà phát triển).
 
-## Bốn tab (thanh dưới)
+## Các tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
   danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
@@ -27,6 +27,7 @@ trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng
   nhanh (check, kpm log, log verify, redteam…) và hàng phím phụ 2 dòng như Termux. Cổng mở thì vào thẳng shell root;
   cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
   lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
+* **Tệp**: trình quản lý tệp (xem mục dưới).
 * **Module**: module bị cách ly, nút **Xem báo cáo** và **Duyệt** (cần `maint`).
 * **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
@@ -52,6 +53,23 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
   đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
   để chờ bạn mở cổng.
 * **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
+
+## Tab Tệp
+
+* **Thường**: bộ nhớ trong, cần quyền "Quản lý mọi tệp" (app hỏi kèm giải thích). **ROOT** (bấm nút chế độ, cần cổng
+  mở): cả máy qua `su`. Đường dẫn bấm từng đoạn để lên; lọc, sắp xếp, hiện tệp ẩn, dấu trang (Download, `/data/adb`,
+  thư mục module…). Bấm giữ để chọn nhiều.
+* Chép / cắt / dán, đổi tên, xoá (hỏi lại; xoá bằng root hỏi lần hai; liên kết chỉ xoá chính nó), thư mục/tệp mới,
+  thuộc tính (quyền, chủ, SELinux, SHA-256, dung lượng thư mục), chmod (root).
+* Nén zip / tar.gz / tar, xem và giải nén (từ chối mục `../`, đường tuyệt đối, liên kết trong tar).
+* Xem/sửa văn bản nhỏ (≤ 1 MB), mở trong nano, mở bằng app khác / chia sẻ (chỉ tệp ở bộ nhớ trong, chỉ đọc).
+* **Quét bằng Root Guard** (.sh/.zip), **Cài module** (quét trước, gõ `cai` để cài bằng APatch), **Chạy an toàn**
+  (`rguard run`). **Terminal: cd tới đây / dán đường dẫn**.
+* App khác **Chia sẻ** tệp tới Root Guard: tệp được chép vào `Download/RootGuard` rồi mở bảng thao tác.
+* Vùng RootGuardK khoá ngoài bảo trì báo "cần bảo trì" thay vì lỗi khó hiểu.
+
+Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
+`sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
 
 ## Báo lỗi / chẩn đoán
 
@@ -79,4 +97,4 @@ gửi được: bộ nhận đòi một quyền mà app thường không có.
 ## Riêng tư
 
 App không xin quyền Internet. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
-`/data/adb`. Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).
+`/data/adb` (trừ tab Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).

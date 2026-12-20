@@ -55,6 +55,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     // module, nhật ký
     private LinearLayout moduleCol;
     private TextView logText;
+    // tab Tệp (Files.java); trang số 4, hiện giữa Terminal và Module trên thanh dưới
+    private Files files;
+    static final int PAGE_FILES = 4;
     private ScrollView logScroll;
     private boolean logShowKpm;
     private Button[] logTabs;
@@ -158,16 +161,21 @@ public class MainActivity extends Activity implements TermClient.Host {
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        pages = new View[]{buildHome(), buildTerm(), buildModules(), buildLog()};
+        files = new Files(this, new Files.Host() {
+            @Override public void runInTerm(String cmd) { MainActivity.this.runInTerm(cmd); }
+            @Override public void typeInTerm(String text) { MainActivity.this.typeInTerm(text); }
+        });
+        pages = new View[]{buildHome(), buildTerm(), buildModules(), buildLog(), files.view};
         for (View p : pages) content.addView(p);
 
         // thanh điều hướng dưới
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(Ui.CARD);
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_module, R.drawable.ic_nav_log};
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_module, R.drawable.ic_nav_log, R.drawable.ic_nav_files};
         navItems = new LinearLayout[names.length];
-        for (int i = 0; i < names.length; i++) {
+        // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Tệp, Module, Nhật ký
+        for (int i : new int[]{0, 1, PAGE_FILES, 2, 3}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -201,6 +209,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             show(k.page >= 0 ? k.page : 0);
             paintTermBar();
         } else show(0);
+        handleIntent(getIntent());
         // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
         root.post(() -> App.recordStartup(this, createAt));
     }
@@ -209,6 +218,32 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onResume() {
         super.onResume();
         refreshAll();
+        if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent it) {
+        super.onNewIntent(it);
+        setIntent(it);
+        handleIntent(it);
+    }
+
+    /** lệnh fm (mở tab Tệp tại đường dẫn) và tệp app khác gửi tới (Chia sẻ / Mở bằng) */
+    private void handleIntent(android.content.Intent it) {
+        if (it == null || files == null) return;
+        String act = it.getAction();
+        if ("io.github.kduyxqlc.rootguard.FILES".equals(act)) {
+            String p = it.getStringExtra("rg_fm_path");
+            show(PAGE_FILES);
+            if (p != null) files.openPath(p);
+        } else if (android.content.Intent.ACTION_SEND.equals(act)) {
+            android.net.Uri u = it.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
+            if (u != null) { show(PAGE_FILES); files.importUri(u); }
+        } else if (android.content.Intent.ACTION_VIEW.equals(act) && it.getData() != null) {
+            show(PAGE_FILES);
+            files.importUri(it.getData());
+        } else return;
+        setIntent(new android.content.Intent(this, MainActivity.class));   // xoay màn hình / quay lại: không nhận lại
     }
 
     @Override
@@ -220,6 +255,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         session = null;
         sessionRoot = false;
         if (!keepSession) endSession(s);   // recreate: activity mới nhận phiên (lệnh đang chạy tiếp tục)
+        if (files != null) files.destroy();
         bg.shutdownNow();
         super.onDestroy();
     }
@@ -236,6 +272,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (idx == 1) { ensureSession(); termView.requestFocus(); }
         if (idx == 2) fillModules();
         if (idx == 3) fillLog();
+        if (idx == PAGE_FILES) files.onShow();
     }
 
     private void refreshAll() {
@@ -939,6 +976,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     @Override
     public void onBackPressed() {
         if (pad != null) { closePad(); return; }
+        if (current == PAGE_FILES && files.back()) return;
         if (current != 0) { show(0); return; }
         super.onBackPressed();
     }
@@ -1184,6 +1222,20 @@ public class MainActivity extends Activity implements TermClient.Host {
             paintTermBar();
             termView.postDelayed(this::checkReady, 300);
         }
+    }
+
+    /** dán chữ (đường dẫn từ tab Tệp) vào chỗ con trỏ terminal, không Enter */
+    private void typeInTerm(String text) {
+        show(1);
+        ensureSession();
+        pasteWhenReady(session, text, 0);
+    }
+
+    /** phiên đang khởi động (rguard term dựng môi trường): chờ dấu nhắc rồi mới dán, tối đa ~15 giây */
+    private void pasteWhenReady(TerminalSession s, String text, int tries) {
+        if (destroyed || s != session || s == null) return;
+        if (s.getEmulator() != null && (termReady || tries >= 50)) { s.getEmulator().paste(text); return; }
+        ui.postDelayed(() -> pasteWhenReady(s, text, tries + 1), 300);
     }
 
     @Override

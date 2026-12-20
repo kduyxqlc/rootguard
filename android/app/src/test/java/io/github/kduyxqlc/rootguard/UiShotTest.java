@@ -340,6 +340,62 @@ public class UiShotTest {
         assertTrue(problems.toString(), problems.length() == 0);
     }
 
+    /** tab Tệp: chế độ thường (xin quyền), đang chọn, chế độ root, bảng thao tác, thuộc tính, sửa văn bản; vi + en */
+    @Test
+    public void filesTab() throws Exception {
+        Fs.SH = "/bin/sh";
+        java.nio.file.Path tmp = java.nio.file.Files.createTempDirectory("rgshot");
+        String d = tmp.toString();
+        for (String n : new String[]{"rootguard-v2.24.0.zip", "install.sh", "notes.txt", "backup.tar.gz"})
+            java.nio.file.Files.write(new File(d, n).toPath(), new byte[1500]);
+        new File(d, "Photos").mkdirs();
+        new File(d, "module_x").mkdirs();
+        java.nio.file.Files.createSymbolicLink(new File(d, "link").toPath(), new File(d, "Photos").toPath());
+        Fs.Listing l = Fs.parseLs(Fs.run(false, null, 1 << 20, "ls", d, "0", "5000").out);
+        assertTrue(l.entries.size() == 7);
+        for (String lg : new String[]{"vi", "en"}) {
+            lang(lg);
+            put("gate.txt", gate("open", "pin"));
+            MainActivity a = start();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            Files f = (Files) field(a, "files");
+            f.applyListing(Files.SDCARD + "/Download", l);
+            shot(a, lg + "-files-a-normal");
+            java.lang.reflect.Method ts = Files.class.getDeclaredMethod("toggleSel", Fs.Entry.class);
+            ts.setAccessible(true);
+            java.util.List<Fs.Entry> shown = (java.util.List<Fs.Entry>) field(f, "shown");
+            ts.invoke(f, shown.get(3));
+            ts.invoke(f, shown.get(4));
+            shot(a, lg + "-files-b-select");
+            ts.invoke(f, shown.get(3));
+            ts.invoke(f, shown.get(4));
+            f.root = true;
+            f.applyListing("/data/adb/modules", l);
+            shot(a, lg + "-files-c-root");
+            Fs.Entry zip = null;
+            for (Fs.Entry e : shown) if (e.name.endsWith(".zip")) zip = e;
+            java.lang.reflect.Method fm = Files.class.getDeclaredMethod("fileMenu", Fs.Entry.class);
+            fm.setAccessible(true);
+            fm.invoke(f, zip);
+            ShadowLooper.idleMainLooper();
+            android.app.AlertDialog md = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            shotView(md.getWindow().getDecorView(), lg + "-files-d-menu");
+            md.dismiss();
+            android.app.AlertDialog pd = f.propsDialog("/data/adb/modules/rootguard-v2.24.0.zip", true,
+                    "81a4/1500/1700000000/644/root/root/0/0/1\nCTX/u:object_r:adb_data_file:s0\n");
+            ShadowLooper.idleMainLooper();
+            shotView(pd.getWindow().getDecorView(), lg + "-files-e-props");
+            pd.dismiss();
+            android.app.AlertDialog ed = f.editor("/data/adb/modules/x/service.sh", true, "#!/system/bin/sh\nMODDIR=${0%/*}\necho hi\n");
+            ShadowLooper.idleMainLooper();
+            shotView(ed.getWindow().getDecorView(), lg + "-files-f-editor");
+            ed.dismiss();
+        }
+        new ProcessBuilder("rm", "-rf", d).start().waitFor();
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("files-"));
+    }
+
     @Test
     public void termHelpers() {
         assertTrue(TermClient.looksLikePrompt("root:~# "));

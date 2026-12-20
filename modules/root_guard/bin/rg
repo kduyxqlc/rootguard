@@ -1413,17 +1413,49 @@ cmd_term() {
     done
     { for f_ in "$R_"/usr/share/nano/*.nanorc; do [ -f "$f_" ] && echo "include \"$f_\""; done; echo "set historylog"; } > "$R_/nanorc"
     printf 'set nocompatible\nsyntax on\nset backspace=indent,eol,start\nset viminfo+=n%s/home/.viminfo\n' "$R_" > "$R_/vimrc"
-    cat > "$R_/bashrc" <<'RC'
-PS1='\[\e[1;31m\]root\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]# '
-HISTSIZE=2000
-alias ls='ls --color=auto' ll='ls -l'
-RC
     : > "$R_/inputrc"; : > "$R_/home/.gitconfig"
     chmod -R go-rwx "$R_"
     # chỉ ghi dấu khi giải nén đủ (thiếu thì lần sau thử lại, không rơi về đường dịch sẵn trong thư mục app)
     if [ -f "$R_/usr/share/terminfo/x/xterm-256color" ] && [ -f "$R_/usr/share/vim/defaults.vim" ]; then echo "$st_" > "$R_/stamp"
     else rm -f "$R_/stamp"; say "Root Guard: chưa giải nén được dữ liệu công cụ từ APK (terminfo/vim) - thử lại ở phiên sau." "Root Guard: could not extract tool data from the APK (terminfo/vim) - will retry next session."; fi
   fi
+  # bashrc viết lại mỗi phiên (có hàm tiện ích x/pack/sha/scan/fm giống shell thường - bản gốc: Tools.HELPERS của app)
+  cat > "$R_/bashrc" <<'RC'
+PS1='\[\e[1;31m\]root\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]# '
+HISTSIZE=2000
+alias ls='ls --color=auto' ll='ls -l'
+# rg-helpers-begin
+x() { [ -f "$1" ] || { echo 'Dùng/Usage: x <tệp nén/archive> [thư mục/dir]' >&2; return 1; }
+  d_=${2:-.}; mkdir -p -- "$d_" || return 1
+  case $1 in
+    *.zip|*.ZIP|*.apk|*.jar) unzip -o "$1" -d "$d_";;
+    *.tar.gz|*.tgz) tar -xzf "$1" -C "$d_";;
+    *.tar.xz|*.txz) tar -xJf "$1" -C "$d_";;
+    *.tar.bz2|*.tbz2) tar -xjf "$1" -C "$d_";;
+    *.tar) tar -xf "$1" -C "$d_";;
+    *.gz) gzip -dkc -- "$1" > "$d_/$(basename -- "${1%.gz}")";;
+    *) echo 'x: không hỗ trợ / unsupported (zip, tar, tar.gz, tar.xz, tar.bz2, gz)' >&2; return 1;;
+  esac; }
+pack() { [ $# -ge 2 ] || { echo 'Dùng/Usage: pack <ra/out.tar.gz|.tar|.zip> <tệp/files...>' >&2; return 1; }
+  o_=$1; shift; { [ -e "$o_" ] || [ -L "$o_" ]; } && { echo "pack: đã có / exists: $o_" >&2; return 1; }
+  case $o_ in
+    *.tar.gz|*.tgz) tar -czf "$o_" -- "$@";;
+    *.tar) tar -cf "$o_" -- "$@";;
+    *.zip) if command -v zip >/dev/null 2>&1; then zip -r "$o_" -- "$@"
+      else echo 'pack: máy không có lệnh zip - dùng .tar.gz, hoặc tab Tệp › Nén / no zip command - use .tar.gz or Files › Compress' >&2; return 1; fi;;
+    *) echo 'pack: chọn đuôi .tar.gz, .tar hoặc .zip / use .tar.gz, .tar or .zip' >&2; return 1;;
+  esac; }
+sha() { [ $# -ge 1 ] || { echo 'Dùng/Usage: sha <tệp/file...>' >&2; return 1; }; sha256sum -- "$@"; }
+scan() { [ $# -ge 1 ] || { echo 'Dùng/Usage: scan <tệp/file .sh|.zip>' >&2; return 1; }; rguard scan "$1"; }
+fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
+  case $p_ in *"
+"*) echo 'fm: tên lạ / bad name' >&2; return 1;; esac
+  { [ -e "$p_" ] || [ -L "$p_" ]; } || { echo "fm: không thấy / not found: $p_" >&2; return 1; }
+  /system/bin/am start -n io.github.kduyxqlc.rootguard/.MainActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path "$p_" >/dev/null 2>&1 \
+    || echo 'fm: không mở được app / could not open the app' >&2; }
+# rg-helpers-end
+RC
+  chmod 600 "$R_/bashrc"
   rmdir "$R_/.lock" 2>/dev/null
   ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
   # đường thư viện thật có dấu '=' (/data/app/~~xx==/…): KHÔNG đưa nó làm đối số cho env (env hiểu thành biến)

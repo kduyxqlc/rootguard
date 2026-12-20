@@ -215,8 +215,47 @@ final class Tools {
         String q = "'" + hint.replace("'", "'\\''") + "'";
         write(f, "# Root Guard: tạo tự động mỗi phiên (shell không root). Sửa ~/.bashrc thay vì tệp này.\n"
                 + "[ -n \"$BASH_VERSION\" ] && [ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
-                + "rguard() { echo " + q + " >&2; return 1; }\n");
+                + "rguard() { echo " + q + " >&2; return 1; }\n"
+                + HELPERS);
     }
+
+    /**
+     * Hàm tiện ích cho CẢ HAI shell (giống tab Tệp): x, pack, sha, scan, fm. Shell root có bản y hệt trong
+     * modules/root_guard/bin/rg (cmd_term, giữa hai dòng rg-helpers); ToolsHelpersTest kiểm hai bản khớp nhau.
+     * POSIX sh (bash, mksh, dash). Không dùng gì trong thư mục app; đường dẫn luôn là đối số trong nháy kép.
+     */
+    static final String HELPERS = String.join("\n",
+            "# rg-helpers-begin",
+            "x() { [ -f \"$1\" ] || { echo 'Dùng/Usage: x <tệp nén/archive> [thư mục/dir]' >&2; return 1; }",
+            "  d_=${2:-.}; mkdir -p -- \"$d_\" || return 1",
+            "  case $1 in",
+            "    *.zip|*.ZIP|*.apk|*.jar) unzip -o \"$1\" -d \"$d_\";;",
+            "    *.tar.gz|*.tgz) tar -xzf \"$1\" -C \"$d_\";;",
+            "    *.tar.xz|*.txz) tar -xJf \"$1\" -C \"$d_\";;",
+            "    *.tar.bz2|*.tbz2) tar -xjf \"$1\" -C \"$d_\";;",
+            "    *.tar) tar -xf \"$1\" -C \"$d_\";;",
+            "    *.gz) gzip -dkc -- \"$1\" > \"$d_/$(basename -- \"${1%.gz}\")\";;",
+            "    *) echo 'x: không hỗ trợ / unsupported (zip, tar, tar.gz, tar.xz, tar.bz2, gz)' >&2; return 1;;",
+            "  esac; }",
+            "pack() { [ $# -ge 2 ] || { echo 'Dùng/Usage: pack <ra/out.tar.gz|.tar|.zip> <tệp/files...>' >&2; return 1; }",
+            "  o_=$1; shift; { [ -e \"$o_\" ] || [ -L \"$o_\" ]; } && { echo \"pack: đã có / exists: $o_\" >&2; return 1; }",
+            "  case $o_ in",
+            "    *.tar.gz|*.tgz) tar -czf \"$o_\" -- \"$@\";;",
+            "    *.tar) tar -cf \"$o_\" -- \"$@\";;",
+            "    *.zip) if command -v zip >/dev/null 2>&1; then zip -r \"$o_\" -- \"$@\"",
+            "      else echo 'pack: máy không có lệnh zip - dùng .tar.gz, hoặc tab Tệp › Nén / no zip command - use .tar.gz or Files › Compress' >&2; return 1; fi;;",
+            "    *) echo 'pack: chọn đuôi .tar.gz, .tar hoặc .zip / use .tar.gz, .tar or .zip' >&2; return 1;;",
+            "  esac; }",
+            "sha() { [ $# -ge 1 ] || { echo 'Dùng/Usage: sha <tệp/file...>' >&2; return 1; }; sha256sum -- \"$@\"; }",
+            "scan() { [ $# -ge 1 ] || { echo 'Dùng/Usage: scan <tệp/file .sh|.zip>' >&2; return 1; }; rguard scan \"$1\"; }",
+            "fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac",
+            "  case $p_ in *\"",
+            "\"*) echo 'fm: tên lạ / bad name' >&2; return 1;; esac",
+            "  { [ -e \"$p_\" ] || [ -L \"$p_\" ]; } || { echo \"fm: không thấy / not found: $p_\" >&2; return 1; }",
+            "  /system/bin/am start -n io.github.kduyxqlc.rootguard/.MainActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path \"$p_\" >/dev/null 2>&1 \\",
+            "    || echo 'fm: không mở được app / could not open the app' >&2; }",
+            "# rg-helpers-end",
+            "");
 
     // ---------- tiện ích ----------
     private static List<String> readLines(File f) throws Exception {
