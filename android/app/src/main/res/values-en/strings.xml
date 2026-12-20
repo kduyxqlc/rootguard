@@ -245,4 +245,5 @@
     <string name="a11y_msg">These apps have Accessibility access (can read the screen and tap for you):\n%1$s\nMalware often abuses this to steal PINs. If you do not recognise one, do not enter your PIN - turn it off in Settings > Accessibility first.</string>
     <string name="a11y_continue">Continue</string>
     <string name="a11y_trust">Trust these apps</string>
+    <string name="rules_state_nodata">Tap to download the latest scan rules (checksum-verified). Needs the root gate open.</string>
 </resources>

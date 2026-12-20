@@ -1145,7 +1145,7 @@ upd_check() {
     if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
-  l_=$(upd_line); { echo "$l_"; echo "time=$(date +%s)"; } > "$UPD_DIR/status" 2>/dev/null
+  l_=$(upd_line); mkdir -p "$UPD_DIR" 2>/dev/null; { echo "$l_"; echo "time=$(date +%s)"; } > "$UPD_DIR/status" 2>/dev/null
   echo "$l_"
   [ -z "$UERR" ]
 }
@@ -1773,7 +1773,6 @@ term_motd() {
     "  ${c_}rguard test chucnang -v$z_  $(M 'tự kiểm' 'self-test')" \
     "  ${c_}rguard update$z_            $(M 'cập nhật' 'update')" \
     "  ${c_}rguard pkg list|install$z_  $(M 'gói thêm' 'extra packages')" \
-    "  ${c_}rguard rules update$z_  $(M 'cập nhật phương thức bảo mật' 'update security methods')" \
     "  ${c_}x pack sha scan fm$z_       $(M 'tiện ích tệp' 'file helpers')" \
     "  ${c_}rguard help$z_              $(M 'mọi lệnh' 'all commands')" "" \
     "$(M 'Tài liệu' 'Docs'): https://github.com/kduyxqlc/rootguard" \
@@ -1807,7 +1806,7 @@ cmd_term() {
   # hai phiên mở cùng lúc: chờ phiên kia dựng xong (tối đa ~10 giây)
   i_=0; while ! mkdir "$R_/.lock" 2>/dev/null; do i_=$((i_+1)); [ $i_ -ge 50 ] && { rmdir "$R_/.lock" 2>/dev/null; i_=0; }; sleep 0.2; done
   if [ "$(cat "$R_/stamp" 2>/dev/null)" != "$st_" ]; then
-    rm -rf "$R_/usr" "$R_/x" "$R_/bin"; mkdir -p "$R_/x" "$R_/bin"
+    rm -rf "${R_:?}/usr" "${R_:?}/x" "${R_:?}/bin"; mkdir -p "$R_/x" "$R_/bin"
     ( cd "$R_/x" && { /system/bin/unzip -q -o "$A_" 'assets/usr/*' 2>/dev/null || "$L_/libbusybox.so" unzip -q -o "$A_" 'assets/usr/*'; } ) >/dev/null 2>&1
     [ -d "$R_/x/assets/usr" ] && mv "$R_/x/assets/usr" "$R_/usr"; rm -rf "$R_/x"; mkdir -p "$R_/usr/libexec/git-core" "$R_/usr/share/git-core/templates"
     for t_ in bash curl jq htop git busybox; do [ -f "$L_/lib$t_.so" ] && ln -s "$L_/lib$t_.so" "$R_/bin/$t_"; done

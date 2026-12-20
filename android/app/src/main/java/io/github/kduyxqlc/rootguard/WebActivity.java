@@ -123,7 +123,43 @@ public class WebActivity extends Activity {
 
     private String urlFrom(Intent it) {
         String u = it != null ? it.getStringExtra(WebBridge.EXTRA_URL) : null;
-        return u != null ? u : WebPolicy.HOME;
+        return u != null ? u : START;
+    }
+
+    /** trang chào cục bộ (không tải từ mạng): trình duyệt dùng để làm gì, vì sao lược bớt, lối tắt */
+    static final String START = "rg:start";
+    private boolean en() { return "en".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()); }
+    private static String esc(String x) { return x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
+    private void loadStart(Tab t) {
+        boolean e = en();
+        String wv = WebBridge.webViewVersion(this);
+        StringBuilder links = new StringBuilder();
+        for (String[] b : WebPolicy.BOOKMARKS)
+            links.append("<a class=b href=\"").append(esc(b[2])).append("\">").append(esc(e ? b[1] : b[0])).append("</a>");
+        String h = "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:22px 16px}"
+            + "h1{font-size:22px;margin:0 0 4px}h1 b{color:#ff4a3d}.s{color:#8b949e;font-size:13.5px;margin-bottom:16px}"
+            + ".c{background:#161b22;border:1px solid #30363d;border-radius:16px;padding:12px 14px;margin:10px 0}.c h2{font-size:15px;margin:0 0 6px}"
+            + "li{margin:5px 0;color:#c9d1d9;font-size:13.5px;line-height:1.45}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}"
+            + ".b{display:block;text-align:center;padding:13px 6px;border-radius:12px;background:#1f2630;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px}"
+            + ".f{color:#8b949e;font-size:12px;margin-top:14px}</style></head><body><main>"
+            + "<h1>\ud83d\udee1\ufe0f <b>Root Guard</b> " + (e ? "Browser" : "Trình duyệt") + "</h1>"
+            + "<div class=s>" + (e ? "A safer browser for finding, downloading and checking modules." : "Trình duyệt an toàn hơn để tìm, tải và kiểm tra module.") + "</div>"
+            + "<div class=c>\u2b06\ufe0f " + (e ? "Type an address or search words in the bar at the <b>top</b> to open another site."
+                                         : "Gõ địa chỉ hoặc từ khoá tìm kiếm vào thanh <b>trên cùng</b> để mở trang khác.") + "</div>"
+            + "<div class=g>" + links + "</div>"
+            + "<div class=c><h2>" + (e ? "What it is for" : "Dùng để làm gì") + "</h2><ul>"
+            + (e ? "<li>Browse any website and search (Google by default, DuckDuckGo in the menu).</li><li>Download modules from anywhere: tap <b>Scan</b> before installing - Root Guard checks them for you.</li><li>Copy commands into the root terminal safely (hidden characters removed, never auto-run).</li>"
+                 : "<li>Vào mọi trang web, tìm kiếm (mặc định Google, đổi DuckDuckGo trong menu).</li><li>Tải module từ bất kỳ đâu: bấm <b>Quét</b> trước khi cài - Root Guard kiểm giúp bạn.</li><li>Chép lệnh vào terminal root an toàn (bỏ ký tự ẩn, không tự chạy).</li>")
+            + "</ul></div><div class=c><h2>" + (e ? "Why it is safer" : "Vì sao an toàn hơn") + "</h2><ul>"
+            + (e ? "<li>Runs in its own process: web pages cannot reach your PIN, codes or the root terminal.</li><li>HTTPS only, no third-party cookies, no file access, no saved passwords, no extensions.</li><li>Fewer features = fewer places for malicious pages to hook in.</li><li>Logging in to important accounts (bank, email): better in your main browser.</li>"
+                 : "<li>Chạy ở tiến trình riêng: trang web không chạm được PIN, mã hay terminal root.</li><li>Chỉ HTTPS, chặn cookie bên thứ ba, không đọc tệp, không lưu mật khẩu, không tiện ích mở rộng.</li><li>Ít tính năng = ít chỗ cho trang độc bám vào.</li><li>Đăng nhập tài khoản quan trọng (ngân hàng, email): nên dùng trình duyệt chính.</li>")
+            + "</ul></div><div class=f>WebView: " + esc(wv != null ? wv : "?") + (e ? " · updated by Google Play (Android System WebView)" : " · cập nhật qua Google Play (Android System WebView)") + "</div>"
+            + "</main></body></html>";
+        t.url = START;
+        t.title = e ? "Start" : "Trang chào";
+        t.wv.loadDataWithBaseURL(null, h, "text/html", "utf-8", null);
+        if (t == cur) paintAddr();
     }
 
     @Override
@@ -220,7 +256,7 @@ public class WebActivity extends Activity {
     private void paintAddr() {
         if (cur == null || addr.hasFocus()) return;
         String h = WebPolicy.hostOf(cur.url);
-        addr.setText(h != null ? h : cur.url);
+        addr.setText(START.equals(cur.url) ? cur.title : h != null ? h : cur.url);
         boolean https = cur.url.startsWith("https://");
         addr.setCompoundDrawablesRelativeWithIntrinsicBounds(https ? R.drawable.ic_web_lock : 0, 0, 0, 0);
         if (https) addr.getCompoundDrawablesRelative()[0].setTint(Ui.OK);
@@ -286,7 +322,7 @@ public class WebActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         d[0] = dlg().setTitle(S(R.string.web_tabs)).setView(sv)
-                .setPositiveButton(S(R.string.web_tab_new), (x, y) -> newTab(WebPolicy.HOME))
+                .setPositiveButton(S(R.string.web_tab_new), (x, y) -> newTab(START))
                 .setNegativeButton(S(R.string.btn_close), null).create();
         return show(d[0]);
     }
@@ -325,6 +361,8 @@ public class WebActivity extends Activity {
 
     /** mở chữ trong thanh địa chỉ / url */
     void go(String input) {
+        WebPolicy.search = prefs.getBoolean("ddg", false) ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
+        if (START.equals(input)) { hideKeyboard(); loadStart(cur); return; }
         String u = WebPolicy.fromInput(input);
         if (u == null) return;
         hideKeyboard();
@@ -765,14 +803,15 @@ public class WebActivity extends Activity {
     // =================== menu ===================
     AlertDialog menu() {
         final boolean tpc = prefs.getBoolean("tpc", false), js = prefs.getBoolean("js", true);
+        final boolean ddg = prefs.getBoolean("ddg", false);
         String[] items = {
                 S(R.string.web_tab_new), S(R.string.web_bookmarks), S(R.string.web_bm_add),
                 S(R.string.web_clip_to_term), S(R.string.web_open_external),
                 S(tpc ? R.string.web_tpc_on : R.string.web_tpc_off), S(js ? R.string.web_js_on : R.string.web_js_off),
-                S(R.string.web_clear), S(R.string.web_about), S(R.string.web_quit)};
+                S(R.string.web_clear), S(R.string.web_about), S(ddg ? R.string.web_se_ddg : R.string.web_se_google), S(R.string.web_quit)};
         return show(dlg().setTitle(S(R.string.web_menu)).setItems(items, (x, w) -> {
             switch (w) {
-                case 0: newTab(WebPolicy.HOME); break;
+                case 0: newTab(START); break;
                 case 1: bookmarks(); break;
                 case 2: addBookmark(); break;
                 case 3: pasteClipToTerm(); break;
@@ -785,6 +824,9 @@ public class WebActivity extends Activity {
                     toast(S(!js ? R.string.web_js_on : R.string.web_js_off)); break;
                 case 7: clearData(); break;
                 case 8: about(); break;
+                case 9: prefs.edit().putBoolean("ddg", !ddg).apply();
+                    WebPolicy.search = !ddg ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
+                    toast(S(!ddg ? R.string.web_se_ddg : R.string.web_se_google)); break;
                 default: finish();
             }
         }).create());

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- hộp thoại tối, bo góc, khớp giao diện app (thay hộp xám mặc định của Android) -->
+    <style name="RgDialog" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/rg_dialog_bg</item>
+        <item name="android:colorBackground">#161b22</item>
+        <item name="android:colorAccent">#ff4a3d</item>
+        <item name="android:textColorPrimary">#e6edf3</item>
+        <item name="android:textColorSecondary">#8b949e</item>
+        <item name="android:textColorAlertDialogListItem">#e6edf3</item>
+    </style>
+    <style name="RgTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:alertDialogTheme">@style/RgDialog</item>
+        <item name="android:colorAccent">#ff4a3d</item>
+    </style>
+</resources>

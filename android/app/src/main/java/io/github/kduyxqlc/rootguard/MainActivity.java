@@ -260,7 +260,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         String[] f = t == null ? new String[0] : t.trim().split("\t", -1);
         String base = f.length > 1 && f[1].matches("[0-9]{1,5}") ? f[1] : "?";
         if (f.length < 3 || f[0].isEmpty() || !f[0].matches("rules-v[0-9A-Za-z._-]{1,30}") || !f[2].matches("[0-9]{1,5}"))
-            return getString(R.string.rules_state_base, base);
+            return "?".equals(base) ? getString(R.string.rules_state_nodata) : getString(R.string.rules_state_base, base);
         return getString(R.string.rules_state, f[0], base, f[2]);
     }
 

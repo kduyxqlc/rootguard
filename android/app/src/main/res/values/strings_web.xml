@@ -95,4 +95,6 @@
     <string name="web_about_msg">Dùng WebView của hệ thống: %1$s (cập nhật qua Play: Android System WebView).\nTiến trình riêng: %2$s - không chung bộ nhớ với PIN/khoá của app.\nChỉ https · Safe Browsing · không cookie bên thứ ba · không camera/micro/vị trí · chặn chụp màn hình.</string>
     <string name="web_quit">Đóng trình duyệt</string>
     <string name="web_cmd_rejected">Đã bỏ qua lệnh không đến từ trình duyệt của Root Guard.</string>
+    <string name="web_se_google">Tìm kiếm: Google (bấm để đổi sang DuckDuckGo)</string>
+    <string name="web_se_ddg">Tìm kiếm: DuckDuckGo (bấm để đổi sang Google)</string>
 </resources>

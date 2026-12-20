@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.5**: trình duyệt tìm kiếm mặc định bằng Google (đổi DuckDuckGo trong menu), vào mọi trang và tải module từ bất kỳ đâu (vẫn Quét trước khi cài); có **trang chào** cục bộ (dùng để làm gì, vì sao lược bớt, lối tắt GitHub/Releases/Tài liệu/Báo lỗi); hộp thoại toàn app tối, bo góc, nút đỏ (thay hộp xám mặc định).
 * **0.9.4**: chống lừa bấm khi nhập PIN (bỏ chạm khi bị lớp phủ che, cảnh báo app Trợ năng, Android 12+ ẩn lớp phủ); mở cổng xong tự bật báo app dùng root.
 * **0.9.3**: tab Quét › **Camera & micro**: chọn chế độ báo (Mỗi lần / Lần đầu / Tắt), thu hồi, duyệt app.
 * **0.9.2**: nút Cài module (tab Tệp, trình duyệt) dùng `rguard modinstall` (chống tráo tệp sau khi quét).
@@ -66,6 +67,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.31.1**: trang cứu hộ dùng phông thường (dấu tiếng Việt không lệch); lời chào terminal gọn lại ≤ 16 dòng.
 * **v2.31.0**: WebUI thành **trang cứu hộ** tối giản (7 KB thay 35 KB): xem trạng thái, đóng cổng, kiểm tra máy, mở app,
   hướng dẫn khi mất app. Bỏ nhập PIN/TOTP và mọi cài đặt khỏi WebUI (không chặn được quay màn hình, mỗi nút gọi lệnh
   root) - các việc đó nằm trong app hoặc `rguard sugate …`; mất app thì mở cổng bằng KPM › Điều khiển `su <PIN>`.

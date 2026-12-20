@@ -92,4 +92,6 @@
     <string name="web_about_msg">Uses the system WebView: %1$s (updated through Play: Android System WebView).\nSeparate process: %2$s - no shared memory with the app PIN/keys.\nhttps only · Safe Browsing · no third-party cookies · no camera/mic/location · screenshots blocked.</string>
     <string name="web_quit">Close browser</string>
     <string name="web_cmd_rejected">Ignored a command that did not come from the Root Guard browser.</string>
+    <string name="web_se_google">Search: Google (tap for DuckDuckGo)</string>
+    <string name="web_se_ddg">Search: DuckDuckGo (tap for Google)</string>
 </resources>
