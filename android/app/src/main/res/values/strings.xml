@@ -246,4 +246,5 @@
     <string name="a11y_msg">Các app sau đang có quyền Trợ năng (đọc màn hình, bấm thay bạn):\n%1$s\nMã độc hay mượn quyền này để lấy PIN. Nếu không nhận ra app nào, đừng nhập PIN - tắt nó trong Cài đặt > Trợ năng trước.</string>
     <string name="a11y_continue">Vẫn nhập</string>
     <string name="a11y_trust">Tin các app này</string>
+    <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm). Cần mở cổng root.</string>
 </resources>
