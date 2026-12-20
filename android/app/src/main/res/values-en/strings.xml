@@ -252,8 +252,17 @@
     <string name="al_balanced">Balanced</string>
     <string name="al_strict">Strict</string>
     <string name="al_relaxed_d">Camera/mic: first use only · no root-use alerts · only DANGER notifications</string>
-    <string name="al_balanced_d">Camera/mic: every time · root-use alerts (APatch skipped) · notify every change</string>
-    <string name="al_strict_d">Balanced + APatch root use, check on screen-on, hold module updates for approval (needs maintenance)</string>
+    <string name="al_balanced_d">Camera/mic: every time · root-use alerts while the gate is open · notify every change</string>
+    <string name="al_strict_d">Balanced + check on screen-on, hold module updates for approval (needs maintenance)</string>
     <string name="web_home">Home page &amp; search</string>
     <string name="web_guide">Browser guide</string>
+    <string name="ign_btn">Alert ignore list</string>
+    <string name="ign_title">Ignored alerts</string>
+    <string name="ign_hint">Apps here are not reported for using root while the gate is open or for turning on the camera/mic. The root manager this device uses is always skipped (impersonating it is blocked and its memory is protected).</string>
+    <string name="ign_mgr">%1$s · root manager (skipped automatically)</string>
+    <string name="ign_root">root use</string>
+    <string name="ign_cam">camera/mic</string>
+    <string name="ign_remove">Remove</string>
+    <string name="ign_add">Add app</string>
+    <string name="ign_empty">No apps yet.</string>
 </resources>

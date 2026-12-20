@@ -71,8 +71,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 ## Root Guard (module)
 
 * **v2.32.0**: **mức giám sát** `rguard alerts level relaxed|balanced|strict` (camera/micro, báo dùng root khi cổng mở, mức
-  thông báo, kiểm tra khi mở màn hình, nghiêm ngặt); `rguard alerts root allow <gói>`; mặc định không báo APatch dùng
-  root (trừ mức Nghiêm ngặt). Sửa: giám sát camera/micro chết khi khởi động (logd chưa sẵn sàng) - nay chờ máy lên và tự
+  thông báo, kiểm tra khi mở màn hình, nghiêm ngặt); `rguard alerts root allow <gói>`; mọi mức không báo trình quản lý root máy đang dùng (APatch/KernelSU/Magisk) dùng
+  root; Cài đặt › Danh sách bỏ qua thông báo. Sửa: giám sát camera/micro chết khi khởi động (logd chưa sẵn sàng) - nay chờ máy lên và tự
   chạy lại. Trang cứu hộ: Kiểm tra máy chạy ngầm, không còn đơ.
 * **v2.31.2**: Test toàn bộ kiểm thêm: giám sát camera/micro đang chạy, `rguard modinstall`, quyền cài app ngoài, WebUI không nhận PIN; `rguard update` luôn ghi trạng thái.
 * **v2.31.1**: trang cứu hộ dùng phông thường (dấu tiếng Việt không lệch); lời chào terminal gọn lại ≤ 16 dòng.

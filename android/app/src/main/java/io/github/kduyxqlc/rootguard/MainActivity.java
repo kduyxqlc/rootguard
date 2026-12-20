@@ -1356,6 +1356,10 @@ public class MainActivity extends Activity implements TermClient.Host {
             alc.addView(b, fullLp(8));
             alc.addView(note(l[2], Ui.DIM, 2));
         }
+        Button ign = Ui.secondary(this, S(R.string.ign_btn));
+        ign.setOnClickListener(v -> IgnoreUi.show(this, this::runInTerm));
+        if (!mod) { ign.setEnabled(false); ign.setAlpha(0.55f); }
+        alc.addView(ign, fullLp(10));
         settingsCol.addView(alc, Ui.cardLp(this));
 
         // --- Quét (rà quét thụ động) ---

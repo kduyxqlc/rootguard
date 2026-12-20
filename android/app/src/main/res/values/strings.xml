@@ -253,8 +253,17 @@
     <string name="al_balanced">Cân bằng</string>
     <string name="al_strict">Nghiêm ngặt</string>
     <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
-    <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root (bỏ qua APatch) · báo mọi thay đổi</string>
-    <string name="al_strict_d">Như Cân bằng + báo cả APatch dùng root, kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
+    <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
+    <string name="al_strict_d">Như Cân bằng + kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
     <string name="web_home">Trang chủ &amp; tìm kiếm</string>
     <string name="web_guide">Hướng dẫn trình duyệt</string>
+    <string name="ign_btn">Danh sách bỏ qua thông báo</string>
+    <string name="ign_title">Bỏ qua thông báo</string>
+    <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
+    <string name="ign_mgr">%1$s · trình quản lý root (tự bỏ qua)</string>
+    <string name="ign_root">dùng root</string>
+    <string name="ign_cam">camera/micro</string>
+    <string name="ign_remove">Bỏ</string>
+    <string name="ign_add">Thêm app</string>
+    <string name="ign_empty">Chưa có app nào.</string>
 </resources>

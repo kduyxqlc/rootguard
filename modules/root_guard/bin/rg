@@ -1476,10 +1476,16 @@ cmd_privacy() {
 GW_D="$RG_DATA/gatewatch"
 gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p' | head -n 1; }
 # app tin cậy không báo: trình quản lý root (APatch) ở mức Cân bằng/Thoải mái + app người dùng duyệt (rguard alerts root allow)
+# Trình quản lý root mà máy đang dùng (cài bằng gì thì bỏ qua cái đó): nó cần root để làm việc của nó;
+# giả danh nó đã bị RootGuardK chặn và bộ nhớ của nó được bảo vệ, nên báo nó dùng root chỉ gây phiền.
+gw_mgr_pkgs() {
+  [ -d /data/adb/ap ] && echo "me.bmax.apatch me.garfieldhan.apatch.next"
+  [ -d /data/adb/ksu ] && echo "me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra"
+  [ -d /data/adb/magisk ] && echo "com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk"
+}
 gw_trusted() {
   grep -qxF -- "$1" "$RG_DATA/gw_ok" 2>/dev/null && return 0
-  [ "$(al_level)" = strict ] && return 1
-  case "$1" in me.bmax.apatch|me.garfieldhan.apatch.next) return 0;; esac; return 1
+  for m_ in $(gw_mgr_pkgs); do [ "$1" = "$m_" ] && return 0; done; return 1
 }
 cmd_gatewatch() {
   [ "$(id -u)" = 0 ] || return 1
@@ -1517,7 +1523,8 @@ unk_src_apps() { cmd appops query-op REQUEST_INSTALL_PACKAGES allow 2>/dev/null 
 # ---- Mức giám sát (v2.32): một lựa chọn cho người không rành, chỉnh từng mục cho người rành ----
 #  relaxed  Thoải mái : camera/micro báo LẦN ĐẦU, không báo dùng root khi cổng mở, thông báo chỉ khi NGUY HIỂM
 #  balanced Cân bằng  : camera/micro báo MỖI LẦN, báo app dùng root (bỏ qua APatch), thông báo mọi thay đổi (mặc định)
-#  strict   Nghiêm ngặt: như Cân bằng + báo cả APatch dùng root, kiểm tra khi mở màn hình, chế độ nghiêm ngặt (cần maint)
+#  strict   Nghiêm ngặt: như Cân bằng + kiểm tra khi mở màn hình, chế độ nghiêm ngặt (cần maint)
+#  (Mọi mức: KHÔNG báo trình quản lý root máy đang dùng - APatch/KernelSU/Magisk; danh sách bỏ qua: rguard alerts root allow)
 al_level() { l_=$(cat "$RG_DATA/alert_level" 2>/dev/null); case "$l_" in relaxed|strict) echo "$l_";; *) echo balanced;; esac; }
 al_name() { case "$1" in relaxed) M "Thoải mái" "Relaxed";; strict) M "Nghiêm ngặt" "Strict";; *) M "Cân bằng" "Balanced";; esac; }
 cmd_alerts() {
@@ -1617,7 +1624,9 @@ app_sync_() {
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
-  { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"; } > "$at_/alerts.txt"
+  { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
+    grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'
+    for m_ in $(gw_mgr_pkgs); do [ -d "/data/data/$m_" ] && echo "mgr=$m_"; done; } > "$at_/alerts.txt"
   { echo "mode=$(cm_mode)"; sed 's/^/ok=/' "$RG_DATA/cammic_ok" 2>/dev/null; cm_granted 2>/dev/null | sed 's/^/g=/'; } > "$at_/cammic.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
