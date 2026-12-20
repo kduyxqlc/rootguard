@@ -97,4 +97,8 @@
     <string name="fm_no_app">Không có app nào mở được tệp này.</string>
     <string name="fm_imported">Đã nhận tệp: %s</string>
     <string name="fm_import_fail">Không nhận được tệp: %s</string>
+    <string name="fm_view_long">Dạng ls -l (Linux)</string>
+    <string name="fm_view_simple">Dạng đơn giản</string>
+    <string name="fm_dirsz_on">Tính dung lượng thư mục</string>
+    <string name="fm_dirsz_off">Tắt tính dung lượng thư mục</string>
 </resources>

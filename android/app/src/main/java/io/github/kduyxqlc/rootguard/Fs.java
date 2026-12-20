@@ -33,6 +33,7 @@ final class Fs {
         boolean linkDir;    // liên kết trỏ tới thư mục
         long size, mtime;   // mtime: giây
         String perm = "", owner = "", group = "";
+        String target;      // đích của liên kết (ls -l), null nếu không biết
         boolean isDir() { return type == 'd' || (type == 'l' && linkDir); }
     }
 
@@ -70,6 +71,8 @@ final class Fs {
             "    case $f in *\"$NL\"*) sk=$((sk+1)); continue;; esac",
             "    c=$((c+1)); if [ $c -gt \"$max\" ]; then echo MORE/; break; fi",
             "    set -- \"$@\" \"./$f\"; [ -L \"$f\" ] && [ -d \"$f\" ] && echo \"LD/$f\"",
+            // đích liên kết (dạng ls -l): LT/<tên>/<đích>; tên không chứa /, đích có xuống dòng thì bỏ
+            "    if [ -L \"$f\" ]; then t=$(readlink -- \"$f\" 2>/dev/null); case $t in *\"$NL\"*) ;; *) echo \"LT/$f/$t\";; esac; fi",
             "    if [ $# -ge 400 ]; then stat -c \"$F\" -- \"$@\"; set --; fi",
             "  done",
             "  [ $# -gt 0 ] && stat -c \"$F\" -- \"$@\"; echo \"SKIP/$sk\";;",
@@ -78,6 +81,8 @@ final class Fs {
             "  [ -L \"$1\" ] && echo \"LNK/$(readlink -- \"$1\")\"",
             "  [ -d \"$1\" ] && echo DIR/; true;;",
             "du) du -sk -- \"$1\" 2>/dev/null | cut -f1;;",
+            // dung lượng thư mục cho danh sách (nền): giới hạn giây, không đi sang phân vùng khác; hết giờ -> TO
+            "dus) T=; [ -x /system/bin/timeout ] && T=\"timeout $2\"; o=$($T du -skx -- \"$1\" 2>/dev/null); [ $? = 124 ] && { echo TO; exit 0; }; echo \"${o%%[!0-9]*}\";;",
             "sha) sha256sum -- \"$1\" | cut -d\" \" -f1;;",
             "mkdir) ex \"$1\" && { echo EXISTS >&2; exit 17; }; mkdir -- \"$1\";;",
             "touch) ex \"$1\" && { echo EXISTS >&2; exit 17; }; set -C; : > \"$1\";;",
@@ -191,11 +196,16 @@ final class Fs {
 
     // ---------------- chạy ----------------
     static Result run(boolean root, byte[] payload, int maxOut, String... args) {
+        return runCmd(command(root), payload, maxOut, args);
+    }
+
+    /** chạy một lệnh cố định (tập lệnh khác, vd Apps.SCRIPT) với đối số qua stdin như trên */
+    static Result runCmd(String[] cmd, byte[] payload, int maxOut, String... args) {
         Result r = new Result();
         Process p;
         try {
             byte[] in = request(payload, args);
-            p = new ProcessBuilder(command(root)).start();
+            p = new ProcessBuilder(cmd).start();
             Thread errT = drain(p.getErrorStream(), 16 * 1024, r, true);
             try (OutputStream o = p.getOutputStream()) { o.write(in); } catch (Exception ignored) { }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -243,9 +253,11 @@ final class Fs {
     static Listing parseLs(String out) {
         Listing l = new Listing();
         java.util.HashSet<String> linkDirs = new java.util.HashSet<>();
+        java.util.HashMap<String, String> targets = new java.util.HashMap<>();
         ArrayList<String> lines = new ArrayList<>();
         for (String s : out.split("\n")) {
             if (s.startsWith("LD/")) linkDirs.add(s.substring(3));
+            else if (s.startsWith("LT/")) { int i = s.indexOf('/', 3); if (i > 3) targets.put(s.substring(3, i), s.substring(i + 1)); }
             else if (s.equals("MORE/")) l.more = true;
             else if (s.startsWith("SKIP/")) { try { l.skipped = Integer.parseInt(s.substring(5).trim()); } catch (Exception ignored) { } }
             else lines.add(s);
@@ -254,6 +266,7 @@ final class Fs {
             Entry e = parseStat(s);
             if (e == null) continue;
             e.linkDir = e.type == 'l' && linkDirs.contains(e.name);
+            if (e.type == 'l') e.target = targets.get(e.name);
             l.entries.add(e);
         }
         return l;
@@ -308,7 +321,7 @@ final class Fs {
     /** rwx từ quyền bát phân ("755" -> rwxr-xr-x) */
     static String rwx(String oct) {
         try {
-            int m = Integer.parseInt(oct, 8);
+            int m = Integer.parseInt(oct, 8) & 0777;
             StringBuilder sb = new StringBuilder();
             for (int sh = 6; sh >= 0; sh -= 3) {
                 sb.append((m >> sh & 4) != 0 ? 'r' : '-').append((m >> sh & 2) != 0 ? 'w' : '-').append((m >> sh & 1) != 0 ? 'x' : '-');
@@ -317,6 +330,21 @@ final class Fs {
         } catch (Exception e) {
             return "?";
         }
+    }
+
+    /** chuỗi quyền kiểu ls -l: loại + rwx, kể cả setuid/setgid/sticky ("drwxrwx--x", "-rwsr-xr-x") */
+    static String lsMode(Entry e) {
+        char t = e.type == 'd' ? 'd' : e.type == 'l' ? 'l' : e.type == 'f' ? '-' : '?';
+        String r = rwx(e.perm);
+        if (r.length() != 9) return t + "?????????";
+        char[] c = r.toCharArray();
+        try {
+            int m = Integer.parseInt(e.perm, 8);
+            if ((m & 04000) != 0) c[2] = c[2] == 'x' ? 's' : 'S';
+            if ((m & 02000) != 0) c[5] = c[5] == 'x' ? 's' : 'S';
+            if ((m & 01000) != 0) c[8] = c[8] == 'x' ? 't' : 'T';
+        } catch (Exception ignored) { }
+        return t + new String(c);
     }
 
     /** kết quả op stat: là thư mục (kể cả liên kết tới thư mục) */

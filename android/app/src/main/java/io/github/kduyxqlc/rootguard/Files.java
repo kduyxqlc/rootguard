@@ -79,6 +79,10 @@ final class Files {
     String path = SDCARD;
     boolean root;
     private boolean hidden;
+    boolean longView;            // dạng ls -l: quyền, chủ, dung lượng, giờ, tên -> đích
+    boolean dirSizes;            // tính dung lượng thư mục ở nền (DirSizes)
+    final DirSizes sizes = new DirSizes(() -> { if (!this.destroyed) this.adapter.notifyDataSetChanged(); });
+    private Button longChip;
     private int sort;            // 0 tên A-Z, 1 tên Z-A, 2 lớn trước, 3 mới trước
     private String filter = "";
     private final List<Fs.Entry> all = new ArrayList<>();
@@ -96,6 +100,8 @@ final class Files {
         prefs = a.getSharedPreferences(PREFS, 0);
         hidden = prefs.getBoolean("hidden", false);
         sort = prefs.getInt("sort", 0);
+        longView = prefs.getBoolean("long", false);
+        dirSizes = prefs.getBoolean("dirsz", true);
         view = build();
     }
 
@@ -105,7 +111,7 @@ final class Files {
     private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
     private AlertDialog.Builder dlg() { return new AlertDialog.Builder(a); }
 
-    void destroy() { destroyed = true; io.shutdownNow(); ui.removeCallbacksAndMessages(null); }
+    void destroy() { destroyed = true; sizes.stop(); io.shutdownNow(); ui.removeCallbacksAndMessages(null); }
 
     // =================== GIAO DIỆN ===================
     private LinearLayout build() {
@@ -153,6 +159,10 @@ final class Files {
         hiddenChip = chip(".*");
         hiddenChip.setOnClickListener(v -> { hidden = !hidden; prefs.edit().putBoolean("hidden", hidden).apply(); load(); });
         tools.addView(hiddenChip, chipLp());
+        longChip = chip("-l");
+        longChip.setTypeface(Typeface.MONOSPACE);
+        longChip.setOnClickListener(v -> { longView = !longView; prefs.edit().putBoolean("long", longView).apply(); paintChips(); adapter.notifyDataSetChanged(); });
+        tools.addView(longChip, chipLp());
         Button bm = chip("★");
         bm.setOnClickListener(v -> bookmarks());
         tools.addView(bm, chipLp());
@@ -216,6 +226,7 @@ final class Files {
         modeChip.setTextColor(root ? 0xFFFFFFFF : Ui.TEXT);
         modeChip.setBackground(Ui.round(a, root ? Ui.RED : Ui.CARD2, 14));
         hiddenChip.setTextColor(hidden ? Ui.RED : Ui.TEXT);
+        if (longChip != null) longChip.setTextColor(longView ? Ui.RED : Ui.TEXT);
         sortChip.setText(S(new int[]{R.string.fm_sort_az, R.string.fm_sort_za, R.string.fm_sort_size, R.string.fm_sort_new}[sort]));
     }
 
@@ -319,6 +330,7 @@ final class Files {
 
     /** liệt kê ở luồng nền; kết quả cũ (bấm nhanh nhiều thư mục) bị bỏ qua nhờ gen */
     void load() {
+        sizes.cancel();   // việc tính dung lượng của thư mục cũ: bỏ
         final int g = ++gen;
         final String p = path;
         final boolean r = root;
@@ -535,7 +547,14 @@ final class Files {
         item(labels, acts, S(R.string.fm_term_cd), () -> host.runInTerm("cd " + Fs.sq(path)));
         item(labels, acts, S(R.string.fm_term_paste), () -> host.typeInTerm(Fs.sq(path) + " "));
         item(labels, acts, S(R.string.fm_props), () -> props(path));
-        item(labels, acts, S(R.string.fm_refresh), this::load);
+        item(labels, acts, S(longView ? R.string.fm_view_simple : R.string.fm_view_long), () -> longChip.performClick());
+        item(labels, acts, S(dirSizes ? R.string.fm_dirsz_off : R.string.fm_dirsz_on), () -> {
+            dirSizes = !dirSizes;
+            prefs.edit().putBoolean("dirsz", dirSizes).apply();
+            if (!dirSizes) sizes.cancel();
+            adapter.notifyDataSetChanged();
+        });
+        item(labels, acts, S(R.string.fm_refresh), () -> { sizes.forget(path); load(); });
         show(dlg().setTitle(path).setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
                 .setNegativeButton(S(R.string.btn_cancel), null).create());
     }
@@ -724,6 +743,7 @@ final class Files {
 
     private void done(String err) {
         if (destroyed) return;
+        sizes.forget(path);
         if (!err.isEmpty()) show(dlg().setTitle(S(R.string.fm_failed)).setMessage(err).setPositiveButton(S(R.string.btn_close), null).create());
         else toast(S(R.string.fm_done));
         load();
@@ -1106,6 +1126,39 @@ final class Files {
     }
 
     // =================== DANH SÁCH ===================
+    /** dòng phụ của một mục: dạng đơn giản, hoặc dạng ls -l (Linux) */
+    String meta(Fs.Entry e, Long dsz) {
+        String size = e.isDir() ? dirSizeText(dsz) : Fs.human(e.size);
+        if (longView) {
+            String when = DateFormat.format("yy-MM-dd HH:mm", e.mtime * 1000).toString();
+            return Fs.lsMode(e) + " " + pad(e.owner, 7) + " " + pad(e.group, 7) + " " + padL(size, 7) + " " + when;
+        }
+        String when = DateFormat.format("dd/MM/yy HH:mm", e.mtime * 1000).toString();
+        return (size.isEmpty() ? "" : size + " · ") + when + " · " + Fs.rwx(e.perm) + (root ? " · " + e.owner : "");
+    }
+
+    /** "…" đang tính, "?" quá giờ, rỗng = không tính */
+    String dirSizeText(Long v) {
+        if (!dirSizes || v == null) return dirSizes ? "…" : "";
+        if (v == DirSizes.SKIP) return "";
+        if (v == DirSizes.TIMEOUT) return "?";
+        return Fs.human(v);
+    }
+
+    private static String pad(String s, int n) {
+        s = s == null || s.isEmpty() ? "?" : s;
+        if (s.length() > n) return s.substring(0, n - 1) + "…";
+        StringBuilder b = new StringBuilder(s);
+        while (b.length() < n) b.append(' ');
+        return b.toString();
+    }
+
+    private static String padL(String s, int n) {
+        StringBuilder b = new StringBuilder();
+        for (int i = s.length(); i < n; i++) b.append(' ');
+        return b.append(s).toString();
+    }
+
     private final class Adapter extends BaseAdapter {
         @Override public int getCount() { return shown.size(); }
         @Override public Object getItem(int i) { return shown.get(i); }
@@ -1144,9 +1197,18 @@ final class Files {
             if (e.type == 'l') tint = 0xFF64B5F6;
             ic.setImageResource(icon);
             ic.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
-            n.setText(e.type == 'l' ? e.name + "  →" : e.name);
-            String when = DateFormat.format("dd/MM/yy HH:mm", e.mtime * 1000).toString();
-            s.setText((e.isDir() ? "" : Fs.human(e.size) + " · ") + when + " · " + Fs.rwx(e.perm) + (root ? " · " + e.owner : ""));
+            if (e.type == 'l' && longView && e.target != null) {
+                android.text.SpannableString ss = new android.text.SpannableString(e.name + " -> " + e.target);
+                ss.setSpan(new android.text.style.ForegroundColorSpan(0xFF64B5F6), e.name.length(), ss.length(), 0);
+                n.setText(ss);
+            } else n.setText(e.type == 'l' ? e.name + "  →" : e.name);
+            n.setTypeface(longView ? Typeface.MONOSPACE : Typeface.DEFAULT);
+            s.setTypeface(longView ? Typeface.MONOSPACE : Typeface.DEFAULT);
+            s.setTextSize(longView ? 11 : 12);
+            s.setSingleLine(!longView);   // ls -l trên máy hẹp: xuống dòng thay vì bị cắt
+            // liên kết tới thư mục: không tính (du -x không đi theo liên kết, dễ hiểu nhầm)
+            Long dsz = e.isDir() && e.type == 'd' && dirSizes ? sizes.get(full(e), root) : e.isDir() ? DirSizes.SKIP : null;
+            s.setText(meta(e, dsz));
             boolean on = sel.contains(e.name);
             row.setBackgroundColor(on ? 0x40E53935 : 0);
             return row;

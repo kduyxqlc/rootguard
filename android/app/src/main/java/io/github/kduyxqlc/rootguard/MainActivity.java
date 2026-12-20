@@ -501,6 +501,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         totpUi.setupGate = () -> runInTerm("rguard sugate setup");
         totpUi.addCard(homeCol, g, state, mode);
         addKpmCard(g, "open".equals(state));
+        AppManager.addHomeCard(this, homeCol, this::refreshAll);
 
         // cảnh báo
         if (st != null) {
@@ -618,9 +619,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         hint.setText((orphan ? S(R.string.apm_orphan_note) + (gateOpen ? "" : "\n") : "") + (gateOpen ? "" : S(R.string.apm_need_gate)));
         hint.setPadding(0, Ui.px(this, 8), 0, 0);
         if (hint.getText().length() > 0) c.addView(hint);
-        if (gateOpen && prot.size() < 16) {
+        if (prot.size() < 16) {
             Button add = Ui.secondary(this, S(R.string.btn_apm_add));
-            add.setOnClickListener(v -> apmPick());
+            // cổng đóng / ngoài bảo trì: vẫn mở được danh sách, dòng mờ + gợi ý
+            boolean canEdit = gateOpen && !maint.startsWith("KHOA");
+            java.util.HashSet<Integer> pu = new java.util.HashSet<>();
+            for (String u : prot.keySet()) try { pu.add(Integer.parseInt(u)); } catch (Exception ignored) { }
+            add.setOnClickListener(v -> AppManager.protectPicker(this, pu, canEdit,
+                    S(gateOpen ? R.string.apm_need_maint : R.string.apm_need_gate), (pkg, label, on) -> apmSet(on, pkg, label)));
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
             al.setMargins(0, Ui.px(this, 10), 0, 0);
             c.addView(add, al);
@@ -652,65 +658,6 @@ public class MainActivity extends Activity implements TermClient.Host {
                 refreshAll();
             });
         });
-    }
-
-    /** chọn app để bảo vệ: danh sách gói lấy bằng root (cổng đang mở) */
-    private void apmPick() {
-        bg.execute(() -> {
-            java.util.List<String> all = Gate.packagesAsRoot();
-            ui.post(() -> {
-                if (destroyed) return;
-                if (all.isEmpty()) {
-                    android.widget.Toast.makeText(this, S(R.string.apm_noroot), android.widget.Toast.LENGTH_LONG).show();
-                    return;
-                }
-                apmPickDialog(all);
-            });
-        });
-    }
-
-    AlertDialog apmPickDialog(java.util.List<String> all) {
-        LinearLayout col = Ui.col(this);
-        int pd = Ui.px(this, 20);
-        col.setPadding(pd, Ui.px(this, 8), pd, 0);
-        EditText q = new EditText(this);
-        q.setHint(S(R.string.apm_search));
-        q.setSingleLine(true);
-        q.setTextColor(Ui.TEXT);
-        q.setHintTextColor(Ui.DIM);
-        q.setMinHeight(Ui.px(this, 48));
-        col.addView(q, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.ListView lv = new android.widget.ListView(this);
-        final android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, new java.util.ArrayList<>(all)) {
-            @Override public View getView(int pos, View cv, ViewGroup parent) {
-                TextView tv = (TextView) super.getView(pos, cv, parent);
-                tv.setTextColor(Ui.TEXT);
-                tv.setTextSize(14);
-                tv.setMinHeight(Ui.px(MainActivity.this, 48));
-                return tv;
-            }
-        };
-        lv.setAdapter(ad);
-        col.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 380)));
-        final AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.apm_pick_title)).setView(col)
-                .setNegativeButton(S(R.string.btn_cancel), null).create();
-        secure(d);
-        q.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            @Override public void afterTextChanged(android.text.Editable e) {
-                String f = e.toString().trim().toLowerCase(java.util.Locale.ROOT);
-                ad.clear();
-                for (String p : all) if (f.isEmpty() || p.toLowerCase(java.util.Locale.ROOT).contains(f)) ad.add(p);
-            }
-        });
-        lv.setOnItemClickListener((parent, v, pos, id) -> {
-            String pkg = ad.getItem(pos);
-            d.dismiss();
-            if (pkg != null) apmSet(true, pkg, pkg);
-        });
-        d.show();
-        return d;
     }
 
     // ---------- báo lỗi / chẩn đoán (cuối Trang chủ, ít nổi bật) ----------

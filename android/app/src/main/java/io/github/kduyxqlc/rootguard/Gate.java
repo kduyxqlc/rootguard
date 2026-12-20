@@ -77,15 +77,6 @@ final class Gate {
         return last;
     }
 
-    /** danh sách tên gói đã cài (packages.list, cần root: app thường không thấy app khác từ Android 11) */
-    static java.util.List<String> packagesAsRoot() {
-        String out = runRoot(CLEAN + " /system/bin/cut -d' ' -f1 /data/system/packages.list", 256 * 1024);
-        java.util.ArrayList<String> l = new java.util.ArrayList<>();
-        if (out != null) for (String s : out.split("\n")) if (s.matches("[A-Za-z0-9._]{1,200}")) l.add(s);
-        java.util.Collections.sort(l);
-        return l;
-    }
-
     // ---------- mã 6 số tự động (TOTP trong app) ----------
     /** kết quả nạp khoá: key != null là được; err: "noroot" | "maint" | "nokey" | dòng lỗi của rguard */
     static final class TotpKey {
