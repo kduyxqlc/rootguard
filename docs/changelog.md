@@ -44,6 +44,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.22.3**: kiểm nhật ký phiên trước chịu được lỗi bit của pstore (RAM không ECC lật vài bit qua lần khởi động lại: trên máy thử, dòng neo lệch đúng 1 bit làm báo nhầm "bị sửa/xoá"). Sửa/xoá thật làm lệch khoảng 128/256 bit nên vẫn bị bắt. Selftest in mức printk và số dòng neo pstore giữ được.
 * **v2.22.2** (app 0.6.2): tắt bảo vệ bộ nhớ cho app cuối cùng báo nhầm "cần bảo trì" (đã xoá nhưng không nạp lại RootGuardK); tóm tắt selftest đếm cả [BẮT ĐƯỢC]/[CHẶN]/[LỌT]; selftest nhắc khi đang mở bảo trì; app không lặp tên gói.
 * **v2.22.1** (app 0.6.1): Sửa lỗi của v2.22.0 trên máy thật: `grep 'a\|b'` không chạy trên toybox (diễn tập cảnh báo 6/16, bộ đếm selftest bằng 0, thông báo NGUY HIỂM) → dùng `grep -E`. Kiểm pstore nhận phiên trước mất vài dòng neo cuối (không còn báo nhầm "bị sửa/xoá"). redteam #11 đọc cờ thật bằng lsattr. `check` ghi chú số lần chặn do bài diễn tập. guard.log luôn tiếng Việt. APM xoá được uid của app đã gỡ (`protect del <uid>`), `check` cảnh báo uid mồ côi. App: mở cổng bằng PIN cả khi mất trạng thái (cài lại) rồi tự `app sync`; module tự `app sync` lúc khởi động; thẻ RootGuardK + bảo vệ bộ nhớ app; nút `app sync`; gõ `rguard` khi không root sẽ có hướng dẫn.
 * **v2.22.0**: tiếng Anh cho `rguard`, thông báo, WebUI và màn cài đặt: `rguard lang vi|en|auto` (mặc định theo máy:
