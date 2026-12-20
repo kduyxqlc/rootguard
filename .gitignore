@@ -18,3 +18,5 @@ android/local.properties
 tools/android/out-pkgs/
 tools/av/out/
 tools/av/work/
+tools/clamav/out/
+tools/clamav/work/

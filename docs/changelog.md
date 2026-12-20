@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.9**: Quét virus thêm mục ClamAV (tải, cập nhật, xoá); trình duyệt tự rời màn đa nhiệm khi đóng.
 * **0.9.8**: nút Quét virus thành danh sách: Download, bật/tắt tự quét app mới.
 * **0.9.7**: tab Kiểm tra › **Quét virus (thử nghiệm)**; Cài đặt › Mức giám sát › **Danh sách bỏ qua thông báo**.
 * **0.9.6**: Cài đặt › **Mức giám sát** (Thoải mái / Cân bằng / Nghiêm ngặt). Đổi tên cho khỏi hiểu nhầm là diệt virus: tab
@@ -72,6 +73,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.35.0**: ClamAV tuỳ chọn (`rguard av clamav install|update|remove`; clamscan tĩnh GPLv2 không UnRAR, tải từ release av-v*; kho mẫu tải thẳng từ máy chủ ClamAV, không phát hành lại); terminal: khung **CÓ BẢN CẬP NHẬT** nổi bật trong lời chào, `rguard update install` hỏi y/n trước khi cài và hỏi khởi động lại sau khi cài.
 * **v2.34.1**: sửa báo nhầm mã độc (luật cộng đồng `android_meterpreter` quá lỏng, đã bỏ; luật cộng đồng chỉ còn mức nghi vấn); tiêu đề thông báo quét app mới bị thành "0"; chống chạy hai tiến trình tự quét; bài thử `rguard av`.
 * **v2.34.0**: quét virus mở rộng: xem cả `.so` arm64 trong APK; quét Download (`rguard av scan files`); tự quét app mới cài theo sự kiện (`rguard av watch on|off`). ClamAV để sau.
 * **v2.33.0** (CI 21/12: tải mã băm theo địa chỉ mới của abuse.ch): **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard

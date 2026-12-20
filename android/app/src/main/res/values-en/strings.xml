@@ -273,6 +273,9 @@
     <string name="av_files">Scan Download folder (APK, zip not installed)</string>
     <string name="av_watch_on">Auto-scan newly installed apps: on</string>
     <string name="av_watch_off">Auto-scan newly installed apps: off</string>
+    <string name="av_cv_install">ClamAV: download big scanner (~120 MB, Wi-Fi)</string>
+    <string name="av_cv_update">ClamAV: update signatures</string>
+    <string name="av_cv_remove">ClamAV: remove (frees ~300 MB)</string>
     <string name="av_update">Update the scanner</string>
     <string name="av_get">Download / update virus scanner</string>
     <string name="av_none">No virus scanner yet. Tap "Download / update" (from Root Guard\'s GitHub, checksum-verified; root gate must be open).</string>

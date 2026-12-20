@@ -1936,9 +1936,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button av = Ui.secondary(this, S(R.string.av_btn));
         av.setOnClickListener(v -> {
             final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
-                    "rguard av watch off", "rguard av update"};
+                    "rguard av watch off", "rguard av update", "rguard av clamav install", "rguard av clamav update", "rguard av clamav remove"};
             String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
-                    S(R.string.av_watch_off), S(R.string.av_update)};
+                    S(R.string.av_watch_off), S(R.string.av_update), S(R.string.av_cv_install), S(R.string.av_cv_update), S(R.string.av_cv_remove)};
             new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
                     .setItems(items, (x, i) -> runInTerm(cmds[i]))
                     .setNegativeButton(android.R.string.cancel, null).show();
@@ -1948,7 +1948,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         String avs = RgFiles.read(this, "av.txt");
         String[] avf = avs == null ? new String[0] : avs.trim().split("\t", -1);
         boolean avOk = avf.length >= 4 && avf[0].matches("av-v[0-9A-Za-z._-]{1,30}") && avf[1].matches("[0-9]{1,7}") && avf[2].matches("[0-9]{1,9}");
-        qc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) : S(R.string.av_none), Ui.DIM, 6));
+        qc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) + (avf.length >= 5 && "clamav".equals(avf[4]) ? " · ClamAV" : "") : S(R.string.av_none), Ui.DIM, 6));
         Button avg = Ui.secondary(this, S(R.string.av_get));
         avg.setOnClickListener(v -> runInTerm("rguard av update"));
         qc.addView(avg, fullLp(6));

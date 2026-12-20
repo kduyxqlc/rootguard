@@ -1039,7 +1039,7 @@ cmd_update() {
     nhac|reminder) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật trong APatch: BẬT (tắt: rguard update off)" "Update reminder in APatch: ON (turn off: rguard update off)"
        else say "Nhắc cập nhật trong APatch: TẮT (bật: rguard update on)" "Update reminder in APatch: OFF (turn on: rguard update on)"; fi;;
     install|caidat) shift; upd_install "$@";;
-    _apk) upd_apk "$2" "$3";;
+    _apk) upd_apk "$2" "$3" "$4";;
     ''|check|kiemtra) upd_check;;
     *) say "Dùng: rguard update [check|install [all|module|kpm|app]|on|off|nhac]" "Usage: rguard update [check|install [all|module|kpm|app]|on|off|reminder]"; return 1;;
   esac
@@ -1158,6 +1158,12 @@ upd_manual() { # chép tệp ra Download để cài tay qua APatch
   mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
     && say "     Tệp: Download/RootGuard_update/$1" "     File: Download/RootGuard_update/$1"
 }
+rg_yn() { # $1 câu hỏi vi, $2 en -> 0 nếu y; chỉ hỏi khi có terminal thật (app gọi ngầm thì không hỏi)
+  [ -t 0 ] && [ -t 1 ] || return 2
+  printf '%s [y/n] ' "$(M "$1" "$2")"; IFS= read -r a_ || return 1
+  case "$a_" in y|Y|yes|co|có|c|C) return 0;; *) return 1;; esac
+}
+rg_reboot() { log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot 2>/dev/null || /system/bin/reboot; }
 upd_install() {
   w_=${1:-all}; case "$w_" in all|module|kpm|app) ;; *) say "Dùng: rguard update install [all|module|kpm|app]" "Usage: rguard update install [all|module|kpm|app]"; return 1;; esac
   say "Đang hỏi GitHub..." "Asking GitHub..."
@@ -1166,6 +1172,13 @@ upd_install() {
   [ "$w_" = all ] || [ "$w_" = kpm ] || new_kpm=0
   [ "$w_" = all ] || [ "$w_" = app ] || new_app=0
   if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Không có gì cần cập nhật (release $U_TAG)." "Nothing to update (release $U_TAG)."; echo "UPDATE_DONE none"; return 0; fi
+  if [ -t 0 ] && [ -t 1 ]; then
+    say "Bản mới ($U_TAG):" "New release ($U_TAG):"
+    [ $new_mod = 1 ] && say "  module $cur_mod -> $U_MOD_V" "  module $cur_mod -> $U_MOD_V"
+    [ $new_kpm = 1 ] && say "  RootGuardK $cur_kpm -> $U_KPM_V" "  RootGuardK $cur_kpm -> $U_KPM_V"
+    [ $new_app = 1 ] && say "  app $cur_app -> $U_APP_V" "  app $cur_app -> $U_APP_V"
+    rg_yn "Cập nhật ngay?" "Update now?" || { say "Đã huỷ, chưa cài gì." "Cancelled, nothing installed."; echo "UPDATE_DONE cancelled"; return 0; }
+  fi
   [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
   rm -rf "$UPD_DIR/dl"; mkdir -m 700 "$UPD_DIR/dl" || return 1
   L_="SHA256SUMS.txt"; [ $new_mod = 1 ] && L_="$L_ $U_MOD_N"; [ $new_kpm = 1 ] && L_="$L_ $U_KPM_N"; [ $new_app = 1 ] && L_="$L_ $U_APP_N"
@@ -1203,17 +1216,24 @@ upd_install() {
       else r_mod=fail; say "  [!!] apd không cài được - cài tay: APatch > APModule > Cài từ bộ nhớ" "  [!!] apd could not install - install manually: APatch > APModule > Install from storage"; upd_manual "$U_MOD_N"; log "cập nhật: apd không cài được module $U_MOD_V"; fi
     else r_mod=manual; say "  [--] Module: không thấy apd - cài tay: APatch > APModule > Cài từ bộ nhớ (maint trước)" "  [--] Module: apd not found - install manually: APatch > APModule > Install from storage (maint first)"; upd_manual "$U_MOD_N"; fi
   fi
-  case "$r_mod$r_kpm" in *ok*) say "Không tự khởi động lại máy: khởi động lại khi bạn sẵn sàng (nhớ seal nếu đã maint)." "No automatic reboot: reboot when you are ready (remember seal if you used maint).";; esac
+  rb_=0
+  case "$r_mod$r_kpm" in *ok*)
+    if rg_yn "Module/RootGuardK cần khởi động lại máy để có hiệu lực. Khởi động lại ngay?" "Module/RootGuardK need a reboot to take effect. Reboot now?"; then rb_=1
+    else say "Chưa khởi động lại: khởi động lại khi bạn sẵn sàng (nhớ seal nếu đã maint)." "Not rebooting: reboot when you are ready (remember seal if you used maint)."; fi;;
+  esac
   if [ $new_app = 1 ]; then
     # làm sau cùng: cài đè app thì Android đóng app (cả terminal đang chạy lệnh này) -> cài trong tiến trình tách riêng,
     # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
     say "  Cài app $U_APP_V... app sẽ tự đóng rồi mở lại; kết quả ghi vào nhật ký và gửi thông báo." "  Installing app $U_APP_V... the app will close and reopen; the result goes to the log and a notification."
     echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"
-    sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" </dev/null >/dev/null 2>&1 &
+    [ $rb_ = 1 ] && say "  Sau khi cài app xong máy sẽ tự khởi động lại." "  The phone will reboot after the app is installed."
+    sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 &
     wait $! 2>/dev/null
     return 0
   fi
   echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=$r_app"
+  [ $rb_ = 1 ] && { say "Khởi động lại sau 3 giây..." "Rebooting in 3 seconds..."; sleep 3; rg_reboot; }
+  return 0
 }
 upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản - chạy tách khỏi nhóm tiến trình của app
   [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
@@ -1231,6 +1251,8 @@ upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản - chạy tách khỏi nh
         *DOWNGRADE*) h_="$(M "bản này cũ hơn bản đang cài" "this build is older than the installed one")";; *) h_=$e_;; esac
       post_note "Root Guard" "$(M "Không cài được app $2: $h_" "Could not install app $2: $h_")";;
   esac
+  [ "$3" = 1 ] && { sleep 3; rg_reboot; }
+  return 0
 }
 
 # ---- Thông báo (v2.13): báo mọi cảnh báo MỚI so với lần báo trước, kể cả mức CHÚ Ý ----
@@ -1596,6 +1618,57 @@ av_watch() {
   done
   rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null
 }
+# ---- ClamAV (tuỳ chọn, lớn): clamscan tĩnh từ release av-v* của Root Guard; kho mẫu tải THẲNG từ máy chủ ClamAV ----
+CV_D="$AV_D/clamav"; CV_UA="ClamAV/1.4.3 (OS: linux-android, ARCH: aarch64, CPU: aarch64) RootGuard"
+cv_ready() { [ -x "$CV_D/clamscan" ] && [ -s "$CV_D/db/main.cvd" ] && [ -s "$CV_D/db/daily.cvd" ]; }
+cv_get_db() { # $1 = tên .cvd; tải vào db/.dl rồi đổi tên (clamscan tự kiểm chữ ký số của .cvd khi nạp)
+  ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
+  "$UPC" -q -fsSL --proto '=https' --capath "$ca_" --max-time 1800 -A "$CV_UA" -o "$CV_D/db/.dl/$1" "https://database.clamav.net/$1" \
+    && [ "$(head -c 7 "$CV_D/db/.dl/$1")" = ClamAV- ] && mv -f "$CV_D/db/.dl/$1" "$CV_D/db/$1"
+}
+cv_install() {
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  upd_client; [ -n "$UPC" ] || { UERR=noclient; upd_err_text; return 1; }
+  fr_=$(df -k "$RG_DATA" 2>/dev/null | awk 'NR==2{print $4}'); [ "${fr_:-0}" -gt 600000 ] || { say "Cần trống ít nhất 600 MB." "Needs at least 600 MB free."; return 1; }
+  if [ -t 0 ] && [ -t 1 ]; then rg_yn "ClamAV tải khoảng 120 MB (kho mẫu, dùng Wi-Fi) và khi quét dùng khoảng 1 GB RAM. Tải?" "ClamAV downloads about 120 MB (signatures, use Wi-Fi) and uses about 1 GB RAM while scanning. Download?" || return 0; fi
+  [ -L "$CV_D" ] && rm -f "$CV_D"; mkdir -p "$CV_D/.dl" "$CV_D/db/.dl" && chmod 700 "$CV_D"
+  say "Đang hỏi GitHub..." "Asking GitHub..."
+  upd_get "$PKG_API" "$CV_D/.dl/rel.json" 30 || { UERR=net; upd_err_text; return 1; }
+  tg_=
+  for u_ in $(tr ',{}[]' '\n\n\n\n\n' < "$CV_D/.dl/rel.json" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p'); do
+    case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
+    r_=${u_#"$UPD_PFX"}; t_=${r_%%/*}; [ "$r_" = "$t_/clamscan-aarch64" ] || continue
+    case "$t_" in av-v[0-9]*) pk_ok "$t_" || continue;; *) continue;; esac
+    { [ -z "$tg_" ] || ver_gt "${t_#av-}" "${tg_#av-}"; } && tg_=$t_
+  done
+  [ -n "$tg_" ] || { say "Chưa có ClamAV trên GitHub của Root Guard." "No ClamAV build on Root Guard's GitHub yet."; return 1; }
+  say "Tải ClamAV ($tg_)..." "Downloading ClamAV ($tg_)..."
+  for f_ in SHA256SUMS-clamav.txt clamscan-aarch64; do upd_get "$UPD_PFX$tg_/$f_" "$CV_D/.dl/$f_" 600 || { UERR=net; upd_err_text; return 1; }; done
+  e_=$(awk '{f=$2; sub(/^\*/,"",f)} f=="clamscan-aarch64"{print $1; exit}' "$CV_D/.dl/SHA256SUMS-clamav.txt")
+  [ -n "$e_" ] && [ "$(sha256sum "$CV_D/.dl/clamscan-aarch64" | cut -c1-64)" = "$e_" ] || { say "[NGUY HIỂM] Mã băm ClamAV KHÔNG khớp - không cài." "[DANGER] ClamAV checksum does NOT match - not installed."; rm -f "$CV_D"/.dl/*; return 1; }
+  chmod 700 "$CV_D/.dl/clamscan-aarch64" && mv -f "$CV_D/.dl/clamscan-aarch64" "$CV_D/clamscan"; rm -f "$CV_D"/.dl/*
+  "$CV_D/clamscan" --version >/dev/null 2>&1 || { say "ClamAV không chạy được trên máy này." "ClamAV does not run on this device."; return 1; }
+  cv_db force
+}
+cv_db() { # tải/cập nhật kho mẫu; tối đa một lần mỗi 4 giờ (máy chủ ClamAV chặn tải quá dày)
+  [ -x "$CV_D/clamscan" ] || { say "Chưa cài ClamAV: rguard av clamav install" "ClamAV not installed: rguard av clamav install"; return 1; }
+  upd_client; [ -n "$UPC" ] || { UERR=noclient; upd_err_text; return 1; }
+  la_=$(cat "$CV_D/db/.last" 2>/dev/null); n_=$(date +%s)
+  [ "$1" != force ] && [ $((n_ - ${la_:-0})) -lt 14400 ] && { say "Kho mẫu ClamAV vừa cập nhật (cách nhau tối thiểu 4 giờ)." "ClamAV signatures were updated recently (min 4 hours apart)."; return 0; }
+  mkdir -p "$CV_D/db/.dl"; rc_=0
+  for d_ in main.cvd daily.cvd bytecode.cvd; do
+    [ "$d_" = main.cvd ] && [ -s "$CV_D/db/main.cvd" ] && [ "$1" != force ] && continue
+    say "  tải $d_..." "  downloading $d_..."; cv_get_db "$d_" || { rc_=1; say "  [!!] lỗi tải $d_" "  [!!] failed to download $d_"; }
+  done
+  rm -rf "$CV_D/db/.dl"; echo "$n_" > "$CV_D/db/.last"
+  v_=$("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null); log "ClamAV: kho mẫu $v_"
+  say "ClamAV: $v_" "ClamAV: $v_"; app_sync; return $rc_
+}
+cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<TAB>tên mẫu" cho mục bị phát hiện
+  cv_ready || return 0
+  nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --no-summary -i --stdout --max-filesize=200M --max-scansize=400M -f "$1" 2>/dev/null \
+    | awk '/ FOUND$/{l=$0; sub(/ FOUND$/,"",l); n=split(l,a,": "); m=a[n]; print substr(l,1,length(l)-length(m)-2) "\t" m}'
+}
 av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
   [ -f "$AV_D/watch_off" ] && return 0
   p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
@@ -1621,26 +1694,38 @@ cmd_av() {
 '
 
       say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
+      cvr_="$AV_D/.cv.$$"; : > "$cvr_"
+      if cv_ready; then say "ClamAV: đang nạp kho mẫu (khoảng 1 phút, 1 GB RAM)..." "ClamAV: loading signatures (about 1 minute, 1 GB RAM)..."
+        for e_ in $lst_; do echo "${e_#*|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
       for e_ in $lst_; do
         nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
         r_=$(av_one "$ap_")
+        c_=$(awk -F'\t' -v p="$ap_" '$1==p{print "D ClamAV:" $2}' "$cvr_"); [ -n "$c_" ] && r_="$r_
+$c_"
         r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || continue
         why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
         if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
         else nw_=$((nw_+1)); say "[CHÚ Ý] $nm_ (nghi vấn): $why_" "[WARN] $nm_ (suspicious): $why_"; fi
       done
-      IFS=$IFS_
+      IFS=$IFS_; rm -f "$cvr_"
       say "== Đã quét $n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $n_ items: $nd_ dangerous, $nw_ suspicious =="
       [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Kiểm tra > Quản lý app (hoặc rguard app uninstall <gói>)" "Remove dangerous apps: app > Check > Manage apps (or rguard app uninstall <pkg>)"
       [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
       log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; echo "AV_SCAN $n_ $nd_ $nw_";;
+    clamav) case "$1" in
+        install|cai) cv_install;;
+        update|capnhat) cv_db;;
+        remove|xoa) rm -rf "${CV_D:?}"; log "ClamAV: đã xoá"; say "Đã xoá ClamAV (giải phóng khoảng 300 MB)." "ClamAV removed (about 300 MB freed)."; app_sync;;
+        *) if cv_ready; then say "ClamAV: đã cài - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)" "ClamAV: installed - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)"
+           else say "ClamAV: chưa cài (tuỳ chọn, ~120 MB tải). Cài: rguard av clamav install" "ClamAV: not installed (optional, ~120 MB download). Install: rguard av clamav install"; fi;;
+      esac;;
     watch) case "$1" in
         on) rm -f "$AV_D/watch_off"; av_watch_start; say "Đã bật: tự quét app mới cài." "On: newly installed apps are scanned automatically.";;
         off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off.";;
         run) av_watch;;
         *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
       esac;;
-    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off"; return 1;;
+    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off | clamav install|update|remove" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off | clamav install|update|remove"; return 1;;
   esac
 }
 
@@ -1749,7 +1834,7 @@ app_sync_() {
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
   if [ -x "$RG_DATA/av/yara" ] && [ -s "$RG_DATA/av/rules.yarc" ]; then
-    printf '%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" > "$at_/av.txt"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" > "$at_/av.txt"
   else rm -f "$at_/av.txt"; fi
   { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
     grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'
@@ -1961,8 +2046,19 @@ term_motd() {
     "  ${c_}x pack sha scan fm$z_       $(M 'tiện ích tệp' 'file helpers')" \
     "  ${c_}rguard help$z_              $(M 'mọi lệnh' 'all commands')" "" \
     "$(M 'Tài liệu' 'Docs'): https://github.com/kduyxqlc/rootguard" \
-    "$(M 'Báo lỗi' 'Issues'): github.com/kduyxqlc/rootguard/issues" \
-    "$d_$(M 'Ẩn lời chào' 'Hide this'): rguard term motd off$z_" ""
+    "$d_$(M 'Ẩn lời chào' 'Hide this'): rguard term motd off$z_"
+  term_upd_box; echo
+}
+# Khung cập nhật nổi bật (đọc kết quả kiểm tra gần nhất, không chờ mạng); kết quả cũ > 12 giờ thì kiểm lại ngầm một lần
+term_upd_box() {
+  st_="$UPD_DIR/status"; l_=$(head -n 1 "$st_" 2>/dev/null); tm_=$(sed -n 's/^time=//p' "$st_" 2>/dev/null)
+  [ $(( $(date +%s) - ${tm_:-0} )) -gt 43200 ] && [ "$(id -u)" = 0 ] && ( sh "$RG_MOD/bin/rg" update check >/dev/null 2>&1 & )
+  case "$l_" in UPDATE_AVAILABLE*) ;; *) return 0;; esac
+  tg_=$(printf '%s' "$l_" | sed -n 's/.*tag=\([^ ]*\).*/\1/p'); mv_=$(printf '%s' "$l_" | sed -n 's/.*module=\([^ ]*\).*/\1/p')
+  cv_=$(sed -n 's/^version=//p' "$RG_MOD/module.prop" 2>/dev/null | head -n 1)
+  [ "$mv_" = "$cv_" ] && case "$l_" in *"kpm=- app=-"*) return 0;; esac
+  e_=$(printf '\033'); y_="$e_[1;30;43m"; z_="$e_[0m"
+  printf '%s\n' "" "$y_ $(M "CÓ BẢN CẬP NHẬT" "UPDATE AVAILABLE") ${tg_:-} $z_" "$y_ $(M "Gõ:" "Type:") rguard update install $z_"
 }
 
 cmd_term() {

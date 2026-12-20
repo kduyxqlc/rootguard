@@ -123,6 +123,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Cập nhật
 
+Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** khi có bản mới; `rguard update install` hỏi y/n trước khi cài và hỏi có khởi động lại không.
+
 * App › **Kiểm tra cập nhật**, hoặc `rguard update` *(v2.24)*: so module, RootGuardK và app với Release mới nhất trên
   GitHub (cần mạng; dùng `curl` của app). Dòng cuối cho máy đọc: `UPDATE_AVAILABLE module=… kpm=… app=…`
   (`-` = không có bản mới) hoặc `UPDATE_NONE`.
@@ -142,6 +144,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cộng dồn mã băm hằng ngày vào release `av-v*` mới nhất.
 * `rguard av scan files`: quét APK, zip, `.so`, `.dex` trong Download (chưa cài). Mọi lần quét APK đều xem cả `.so` arm64.
 * `rguard av watch on|off`: tự quét app mới cài (chờ sự kiện, không chạy vòng); thấy mã độc hoặc nghi vấn thì gửi thông báo.
+* `rguard av clamav install`: tải thêm ClamAV (tuỳ chọn; khoảng 120 MB kho mẫu, dùng khoảng 1 GB RAM khi quét). Kho mẫu tải thẳng từ máy chủ ClamAV. Có ClamAV thì `rguard av scan` dùng thêm ClamAV (tự quét app mới thì không, vì nặng). `rguard av clamav update` cập nhật kho mẫu (tối đa một lần mỗi 4 giờ), `rguard av clamav remove` xoá.
 
 ## Camera và micro
 
