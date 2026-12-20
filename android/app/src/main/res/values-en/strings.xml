@@ -222,4 +222,7 @@
     <string name="totp_state_off">A second layer for the root gate: after the PIN, the app makes the 6-digit code when you touch the sensor.</string>
     <string name="btn_app_check">Check app</string>
     <string name="btn_app_checking">Checking app…</string>
+    <string name="rules_btn">Update security methods</string>
+    <string name="rules_state_base">Using the module\'s built-in rules (%1$s). Tap to download new checksum-verified rules.</string>
+    <string name="rules_state">Security methods: %1$s · %2$s built-in + %3$s extra rules</string>
 </resources>

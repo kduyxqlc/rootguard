@@ -54,11 +54,21 @@ notify() { # $1 tiêu đề, $2 nội dung
 }
 
 # ---------------- QUÉT TĨNH ----------------
+# Luật = luật đóng gói trong module ($RULES) CỘNG luật tải thêm ($RL_X, rguard rules update). Chỉ cộng, không bớt:
+# sửa/xoá tệp tải thêm chỉ làm mất phần đã tải hoặc thêm báo nhầm, không làm yếu luật gốc của module.
+RL_D="${RG_DATA:?}/rules"; RL_X="$RL_D/rules.txt"
+rl_valid() { awk 'length($0) <= 600 && /^[123]\|.+\|[^|]+$/ && !/[\001-\037\177]/' "$1" 2>/dev/null; }
+rl_merged() { # in đường tệp luật dùng để quét
+  [ -s "$RL_X" ] && [ ! -L "$RL_X" ] || { echo "$RULES"; return; }
+  m_="$RL_D/.m.$$"
+  { cat "$RULES"; rl_valid "$RL_X" | awk 'NR==FNR {seen[$0]=1; next} !seen[$0]++' "$RULES" -; } > "$m_" 2>/dev/null && echo "$m_" || echo "$RULES"
+}
 is_elf() { [ "$(head -c 4 "$1" 2>/dev/null | tail -c 3)" = "ELF" ]; }
 
 # scan_dir <thư mục> -> in báo cáo, trả về điểm cao nhất (0-3) qua biến SCAN_MAX
 scan_dir() {
   dir=$1; SCAN_MAX=0; SCAN_HITS=0; out=""
+  RL_ALL=$(rl_merged)
   nrules=$(grep -c '^[123]|' "$RULES" 2>/dev/null)
   # Tự kiểm: tách một luật mẫu bằng đúng cách dùng khi quét, rồi thử khớp với một dòng độc đã biết
   selftest=0
@@ -98,8 +108,9 @@ scan_dir() {
       out="$out
   [$(lvl "$sev")] $desc
         $rel:$first"
-    done < "$RULES"
+    done < "$RL_ALL"
   done
+  [ "$RL_ALL" = "$RULES" ] || rm -f "$RL_ALL"
   # sepolicy.rule rộng quá mức
   if [ -f "$dir/sepolicy.rule" ] && grep -qE '(^|[[:space:]])(permissive|allow[[:space:]]+\*|allow[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+\*[[:space:]]+\*)' "$dir/sepolicy.rule"; then
     SCAN_MAX=3; SCAN_HITS=$((SCAN_HITS + 1))
@@ -626,6 +637,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     ok\ *|liền*) add "[OK] Nhật ký lần chạy trước: $(plc_text)" "[OK] Log of the previous run: $(plc_text)";;
   esac
   [ -f "$LOG" ] && ! lg_append_only && add "[THÔNG TIN] guard.log chưa ở chế độ chỉ-ghi-thêm (bật từ lần khởi động sau)" "[INFO] guard.log is not append-only yet (enabled from next boot)"
+  rt_=$(rl_tag); [ -n "$rt_" ] && add "[THÔNG TIN] Phương thức bảo mật: $rt_ ($(rl_extra) luật thêm)" "[INFO] Security methods: $rt_ ($(rl_extra) extra rules)" || add "[THÔNG TIN] Phương thức bảo mật: luật gốc của module (cập nhật: app > Quét, hoặc rguard rules update)" "[INFO] Security methods: module's built-in rules (update: app > Scan, or rguard rules update)"
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" "[OK] Strict mode: every module update must be approved by you" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)" "[INFO] Strict mode is off (enable: rguard strict on)"
   aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
@@ -1384,6 +1396,7 @@ app_sync_() {
   } > "$at_/gate.txt"
   tail -n 300 "$LOG" > "$at_/log.txt"
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
+  rl_status > "$at_/rules.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
@@ -1587,6 +1600,7 @@ term_motd() {
     "  ${c_}rguard test chucnang -v$z_  $(M 'tự kiểm' 'self-test')" \
     "  ${c_}rguard update$z_            $(M 'cập nhật' 'update')" \
     "  ${c_}rguard pkg list|install$z_  $(M 'gói thêm' 'extra packages')" \
+    "  ${c_}rguard rules update$z_  $(M 'cập nhật phương thức bảo mật' 'update security methods')" \
     "  ${c_}x pack sha scan fm$z_       $(M 'tiện ích tệp' 'file helpers')" \
     "  ${c_}rguard help$z_              $(M 'mọi lệnh' 'all commands')" "" \
     "$(M 'Tài liệu' 'Docs'): https://github.com/kduyxqlc/rootguard" \
@@ -1808,7 +1822,8 @@ st_perf() {
     v_=${r_#*:}; d_=$(( (v_-b0_) )); [ "$d_" -lt 0 ] && d_=0
     say "${r_%%:*}: $((d_/N_)).$(( (d_%N_)*10/N_ )) µs (tổng $((v_/1000)) ms, vòng rỗng $((b0_/1000)) ms)" "${r_%%:*}: $((d_/N_)).$(( (d_%N_)*10/N_ )) µs (total $((v_/1000)) ms, empty loop $((b0_/1000)) ms)"
   done
-  pv_ open_us "$(( (bo_-b0_)/N_ ))"; pv_ devnull_us "$(( (bn_-b0_)/N_ ))"; pv_ stat_us "$(( (bs_-b0_)/N_ ))"
+  ps_() { v_=$(( ($1-b0_)/N_ )); [ "$v_" -lt 0 ] && v_=0; echo $v_; }
+  pv_ open_us "$(ps_ $bo_)"; pv_ devnull_us "$(ps_ $bn_)"; pv_ stat_us "$(ps_ $bs_)"
 
   echo; say "-- tải, nhiệt, bộ nhớ" "-- load, thermal, memory"
   la_=$(cat /proc/loadavg 2>/dev/null); echo "loadavg: $la_"; pv_ load "${la_%% *}"
@@ -2067,7 +2082,7 @@ test_sugate() {
   [ "$(id -u)" = 0 ] || { say "Cần chạy bằng sudo (cổng root đang mở)." "Must run with sudo (root gate open)."; return 1; }
   [ -x "$H" ] && [ -x "$RP" ] || { say "Thiếu rgsut/rgpin - cài lại Root Guard." "rgsut/rgpin missing - reinstall Root Guard."; return 1; }
   mode=$(sed -n 's/^mode=//p' "$SGF" 2>/dev/null); th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null)
-  [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "Bài này dành cho chế độ Bảo mật cao (PIN + mã từ app xác thực)." "This test is for High security mode (PIN + authenticator code)."; return 1; }
+  [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "[BỎ QUA] Bài này dành cho chế độ Bảo mật cao (PIN + mã TOTP) - bạn đang dùng chế độ khác." "[SKIP] This test is for High security mode (PIN + TOTP code) - you use another mode."; return 0; }
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   f() { kpm_dump | grep '^sugate' | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
   hexs() { pin_out "$1" | tr -d '\n' | od -An -tx1 | tr -d ' \n'; }
@@ -2469,6 +2484,8 @@ test_chucnang() {
   [ -d "/data/user/0/$APP_PKG" ] && fe_ "app nhận trạng thái mới (files/rg.*)" '[ -n "$a_" ] && [ "$a_" != "$b_" ] && [ -s "$a_/gate.txt" ]'
   for b in rgpin rgsut rgsplash; do fe_ "công cụ bin/$b chạy được" "[ -x '$RG_MOD/bin/$b' ]"; done
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
+  fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
+  m_t=$(rl_merged); fe_ "luật quét gộp (gốc + tải thêm) đủ" "[ \$(grep -c '^[123]|' '$m_t') -ge \$(grep -c '^[123]|' '$RULES') ]"; [ "$m_t" = "$RULES" ] || rm -f "$m_t"
   fe_ "WebUI (webroot/index.html)" "[ -s '$RG_MOD/webroot/index.html' ]"
   fe_ "thư mục dữ liệu ghi được" "( : > '$RG_DATA/.cn_w' ) 2>/dev/null && rm -f '$RG_DATA/.cn_w'"
   [ -e "$RG_DATA/term/bin/bash" ] && fe_ "shell root của app (rguard term)" "'$RG_DATA/term/bin/bash' -c 'exit 0'"
@@ -2597,6 +2614,72 @@ test_boot_result() {
   test_clean
 }
 test_clean() { rm -rf "$MODS/rg_test_intruder" "$MODS_UPD/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder" "$RG_DATA/test_intruder_ran" "$RG_DATA/testkit"; say "Đã dọn mẫu thử." "Test samples cleaned up."; }
+
+# ---- Phương thức bảo mật (rguard rules) ----
+# Nguồn DUY NHẤT: release tag rules-v* của kduyxqlc/rootguard (CI rules.yml, pre-release, có chứng thực).
+# Tải rules.txt + SHA256SUMS.txt từ UPD_PFX, kiểm mã băm và dạng từng dòng, rồi đặt vào $RL_X (root, 0600).
+rl_count() { rl_valid "$1" | wc -l | tr -d ' '; }
+rl_extra() { [ -s "$RL_X" ] || { echo 0; return; }; rl_valid "$RL_X" | awk 'NR==FNR {s[$0]=1; next} !s[$0]++' "$RULES" - | wc -l | tr -d ' '; }
+rl_tag() { cat "$RL_D/tag" 2>/dev/null | head -n 1; }
+rl_status() { # cho app: tag<TAB>luật gốc<TAB>luật thêm
+  printf '%s\t%s\t%s\n' "$(rl_tag)" "$(grep -c '^[123]|' "$RULES" 2>/dev/null)" "$(rl_extra)"
+}
+rl_prep() { [ -L "$RL_D" ] && rm -f "${RL_D:?}"; mkdir -p "$RL_D/.dl" && chown 0:0 "$RL_D" 2>/dev/null; chmod 700 "$RL_D"; }
+cmd_rules() {
+  a_=$1
+  case "$a_" in ''|show|xem) ;;
+    update|capnhat|check|kiem) ;;
+    *) say "Dùng: rguard rules [show] | check | update" "Usage: rguard rules [show] | check | update"
+       say "Phương thức bảo mật = luật quét. Luật mới do CI của kho phát hành (release rules-v*), kiểm SHA256 trước khi dùng; chỉ CỘNG thêm vào luật gốc của module." \
+         "Security methods = scan rules. New rules are published by the repo CI (rules-v* releases) and SHA256-checked before use; they only ADD to the module's built-in rules."
+       [ "$a_" = help ]; return;;
+  esac
+  if [ "$a_" = '' ] || [ "$a_" = show ] || [ "$a_" = xem ]; then
+    t_=$(rl_tag)
+    say "== Phương thức bảo mật (luật quét) ==" "== Security methods (scan rules) =="
+    say "  Luật gốc trong module: $(grep -c '^[123]|' "$RULES" 2>/dev/null)" "  Built-in module rules: $(grep -c '^[123]|' "$RULES" 2>/dev/null)"
+    if [ -n "$t_" ]; then say "  Luật tải thêm: $(rl_extra) (bản $t_)" "  Downloaded extra rules: $(rl_extra) (release $t_)"
+    else say "  Luật tải thêm: chưa có. Cập nhật: rguard rules update (hoặc nút trong app > Quét)" "  Downloaded extra rules: none. Update: rguard rules update (or the button in app > Scan)"; fi
+    return 0
+  fi
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root: chạy trong terminal của app (cổng root mở) hoặc sudo rguard rules update" "Needs root: run it in the app terminal (root gate open) or sudo rguard rules update"; echo "RULES_ERROR root"; return 1; }
+  upd_client; [ -n "$UPC" ] || { UERR=noclient; upd_err_text; echo "RULES_ERROR noclient"; return 1; }
+  rl_prep || { say "Không tạo được $RL_D." "Could not create $RL_D."; echo "RULES_ERROR dir"; return 1; }
+  say "Đang hỏi GitHub..." "Asking GitHub..."
+  rm -f "${RL_D:?}"/.dl/*
+  upd_get "$PKG_API" "$RL_D/.dl/rel.json" 30 || { UERR=net; upd_err_text; echo "RULES_ERROR net"; return 1; }
+  tg_=
+  for u_ in $(tr ',{}[]' '\n\n\n\n\n' < "$RL_D/.dl/rel.json" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p'); do
+    case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
+    r_=${u_#"$UPD_PFX"}; t_=${r_%%/*}
+    [ "$r_" = "$t_/rules.txt" ] || continue
+    case "$t_" in rules-v[0-9]*) pk_ok "$t_" || continue;; *) continue;; esac
+    { [ -z "$tg_" ] || ver_gt "${t_#rules-}" "${tg_#rules-}"; } && tg_=$t_
+  done
+  [ -n "$tg_" ] || { say "Chưa có bản phương thức bảo mật nào (release rules-v*) trên GitHub." "No security-method release (rules-v*) on GitHub yet."; echo "RULES_NONE"; return 0; }
+  cur_=$(rl_tag)
+  if [ "$cur_" = "$tg_" ] && [ -s "$RL_X" ]; then
+    say "Đã là bản mới nhất ($tg_, $(rl_extra) luật thêm)." "Already up to date ($tg_, $(rl_extra) extra rules)."; echo "RULES_NONE $tg_"; return 0; fi
+  if [ "$a_" = check ] || [ "$a_" = kiem ]; then
+    say "Có bản mới: $tg_ (đang dùng: ${cur_:-chưa có}). Cập nhật: rguard rules update" "New release: $tg_ (current: ${cur_:-none}). Update: rguard rules update"; echo "RULES_AVAILABLE $tg_"; return 0; fi
+  b_="$UPD_PFX$tg_/"
+  upd_get "${b_}rules.txt" "$RL_D/.dl/rules.txt" 60 && upd_get "${b_}SHA256SUMS.txt" "$RL_D/.dl/SHA256SUMS.txt" 30 || { UERR=net; upd_err_text; echo "RULES_ERROR net"; return 1; }
+  e_=$(awk '{f=$2; sub(/^\*/,"",f)} f=="rules.txt" {print $1; exit}' "$RL_D/.dl/SHA256SUMS.txt")
+  h_=$(sha256sum "$RL_D/.dl/rules.txt" | cut -d' ' -f1)
+  [ -n "$e_" ] && [ "$e_" = "$h_" ] || { say "Mã băm rules.txt KHÔNG khớp - không dùng bản tải về." "rules.txt checksum does NOT match - download discarded."; rm -f "${RL_D:?}"/.dl/*; echo "RULES_ERROR sha"; return 1; }
+  n_=$(rl_count "$RL_D/.dl/rules.txt")
+  [ "${n_:-0}" -ge 10 ] || { say "Tệp luật tải về không hợp lệ ($n_ luật) - giữ nguyên bản cũ." "Downloaded rules file is invalid ($n_ rules) - keeping the old one."; echo "RULES_ERROR json"; return 1; }
+  # mọi regex phải dịch được bằng grep của máy (toybox), luật hỏng bị bỏ
+  rl_valid "$RL_D/.dl/rules.txt" | while IFS= read -r l_; do
+    re_=$(printf '%s' "$l_" | sed 's/^[^|]*|//; s/|[^|]*$//')
+    echo x | grep -qiE -- "$re_" 2>/dev/null; [ $? -le 1 ] && printf '%s\n' "$l_"
+  done > "$RL_D/.dl/ok.txt"
+  chmod 600 "$RL_D/.dl/ok.txt"; mv -f "$RL_D/.dl/ok.txt" "$RL_X" && printf '%s\n' "$tg_" > "$RL_D/tag"
+  rm -f "${RL_D:?}"/.dl/*
+  log "phương thức bảo mật: cập nhật ${cur_:-gốc} -> $tg_ ($(rl_extra) luật thêm)"
+  say "Đã cập nhật phương thức bảo mật: $tg_ (luật gốc $(grep -c '^[123]|' "$RULES"), luật thêm $(rl_extra))." "Security methods updated: $tg_ (built-in $(grep -c '^[123]|' "$RULES"), extra $(rl_extra))."
+  echo "RULES_DONE $tg_"; app_sync
+}
 
 # ---- Kho gói thêm cho terminal root (rguard pkg) ----
 # Nguồn DUY NHẤT: release tag pkgs-v* của kduyxqlc/rootguard (do CI của kho dựng từ mã nguồn ghim, packages.yml).
@@ -2888,6 +2971,7 @@ Cài module
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard pkg list|search|info|install|remove|update  Gói thêm cho terminal root (tree, zstd, xz, sqlite, tmux) - docs/packages.md
+  rguard rules [check|update] Phương thức bảo mật: xem / cập nhật luật quét (release rules-v*)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
@@ -3010,6 +3094,7 @@ Installing modules
   rguard log [lines]        Show the Root Guard log; rguard log verify: check the log was not edited/deleted
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
   rguard pkg list|search|info|install|remove|update  Extra packages for the root terminal (tree, zstd, xz, sqlite, tmux) - docs/packages.md
+  rguard rules [check|update] Security methods: show / update scan rules (rules-v* releases)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
@@ -3089,6 +3174,7 @@ case "$1" in
   app) shift; cmd_app "$@";;
   term) shift; cmd_term "$@";;
   pkg) shift; cmd_pkg "$@";;
+  rules) shift; cmd_rules "$@";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;

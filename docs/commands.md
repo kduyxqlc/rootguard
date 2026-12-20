@@ -133,6 +133,15 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
+## Phương thức bảo mật (luật quét)
+
+* `rguard rules`: xem số luật gốc và luật tải thêm. `rguard rules check`: có bản mới không. `rguard rules update`:
+  tải `rules.txt` từ release `rules-v*` mới nhất, kiểm SHA256 và từng dòng, rồi dùng **thêm** cùng luật gốc.
+  Dòng cuối cho máy đọc: `RULES_DONE <tag>` / `RULES_NONE` / `RULES_AVAILABLE <tag>` / `RULES_ERROR <lý do>`.
+  Trong app: tab **Quét** > **Cập nhật phương thức bảo mật**.
+* Phát hành luật mới (người bảo trì): sửa `modules/root_guard/bin/rules.txt` trên `main`, tạo tag `rules-vN`
+  (pre-release, không đặt latest); CI `rules.yml` kiểm luật và gắn tệp.
+
 ## Gói thêm cho terminal root
 
 * `rguard pkg list|search <chữ>|info <gói>|install <gói...>|remove <gói>|update`: tree, zstd, xz, sqlite3, tmux từ

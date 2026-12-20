@@ -21,17 +21,19 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (app xác thực, ngân hàng…), chặn cả từ app có root.
 * **0.9.x**: mở cổng bằng PIN + mã TOTP dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
-* **0.9.0**: giao diện mới + trang **Cài đặt** (bật/tắt quét thụ động); tab **Quét**; **quản lý app** (buộc dừng, gỡ, cách ly,
-  xoá dữ liệu, quyền, theo dõi); chọn app bảo vệ theo tên + biểu tượng; Tệp kiểu `ls -l`, dung lượng thư mục tính dần;
-  **trình duyệt** trong tiến trình riêng `:web` (app có quyền **Internet** từ bản này, chỉ cho trình duyệt; tiến trình chính
-  tắt WebView); **tường lửa theo app**; terminal: lướt chậm lại, thanh cuộn, bôi đen, phím to có vạch, xoá màn, lời chào,
-  chữ từ trên xuống; công tắc mờ kèm gợi ý; thẻ **Thành phần** (thiếu phần nào tắt gì); tự kiểm app trong log; **Gói thêm**.
 
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
 * **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
 
 ## App Root Guard
 
+* **0.9.1**: nút **Cập nhật phương thức bảo mật** ở tab Quét (chạy `rguard rules update`) kèm dòng cho biết đang dùng
+  bản luật nào.
+* **0.9.0**: giao diện mới + trang **Cài đặt** (bật/tắt quét thụ động); tab **Quét**; **quản lý app** (buộc dừng, gỡ, cách ly,
+  xoá dữ liệu, quyền, theo dõi); chọn app bảo vệ theo tên + biểu tượng; Tệp kiểu `ls -l`, dung lượng thư mục tính dần;
+  **trình duyệt** trong tiến trình riêng `:web` (app có quyền **Internet** từ bản này, chỉ cho trình duyệt; tiến trình chính
+  tắt WebView); **tường lửa theo app**; terminal: lướt chậm lại, thanh cuộn, bôi đen, phím to có vạch, xoá màn, lời chào,
+  chữ từ trên xuống; công tắc mờ kèm gợi ý; thẻ **Thành phần** (thiếu phần nào tắt gì); tự kiểm app trong log; **Gói thêm**.
 * **0.8.0**: tab **Tệp** (duyệt thường/root, sao chép/cắt/đổi tên/xoá, phân quyền, thuộc tính + SHA-256, nén/giải nén zip/tar.gz,
   sửa văn bản, quét/cài module/chạy an toàn bằng Root Guard, đưa đường dẫn vào terminal, nhận tệp chia sẻ); **mã 6 số tự động**
   sau vân tay (không cần app xác thực), tạo/nạp khoá, **sao lưu mã hoá** `.rgbak` (mật khẩu, PBKDF2 + AES-GCM, mặc định không có PIN).
@@ -59,6 +61,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.27.0**: `rguard rules [check|update]` - **phương thức bảo mật** tải từ release `rules-v*` (CI `rules.yml`,
+  có chứng thực), kiểm SHA256 + dạng từng luật + regex dịch được bằng grep của máy; luật tải về chỉ **cộng thêm**
+  vào luật gốc của module (sửa/xoá tệp tải về không làm yếu luật gốc). `check` báo bản luật đang dùng.
+  `test sugate` bỏ qua (mã 0) khi không dùng chế độ Bảo mật cao; số đo móc nhân không còn ra số âm.
 * **v2.26.0**: `rguard pkg` (kho gói từ release `pkgs-v*`, kiểm SHA256, chặn tar độc); `rguard fw` (tường lửa iptables
   theo app, nạp lại một lần lúc khởi động); `rguard app stop|uninstall|quarantine|perms|watch`; `rguard passive`; `check`
   xếp NGUY HIỂM xuống cuối, báo proxy HTTP; selftest có mục thành phần + `test fw`; bảo vệ app chung uid với Termux
