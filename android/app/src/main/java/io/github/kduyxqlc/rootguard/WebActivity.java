@@ -144,16 +144,16 @@ public class WebActivity extends Activity {
             + ".b{display:block;text-align:center;padding:13px 6px;border-radius:12px;background:#1f2630;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px}"
             + ".f{color:#8b949e;font-size:12px;margin-top:14px}</style></head><body><main>"
             + "<h1>\ud83d\udee1\ufe0f <b>Root Guard</b> " + (e ? "Browser" : "Trình duyệt") + "</h1>"
-            + "<div class=s>" + (e ? "A small, locked-down browser for Root Guard work." : "Trình duyệt nhỏ, khoá chặt, dành cho việc của Root Guard.") + "</div>"
+            + "<div class=s>" + (e ? "A safer browser for finding, downloading and checking modules." : "Trình duyệt an toàn hơn để tìm, tải và kiểm tra module.") + "</div>"
             + "<div class=c>\u2b06\ufe0f " + (e ? "Type an address or search words in the bar at the <b>top</b> to open another site."
                                          : "Gõ địa chỉ hoặc từ khoá tìm kiếm vào thanh <b>trên cùng</b> để mở trang khác.") + "</div>"
             + "<div class=g>" + links + "</div>"
             + "<div class=c><h2>" + (e ? "What it is for" : "Dùng để làm gì") + "</h2><ul>"
-            + (e ? "<li>Read Root Guard releases, docs and issues.</li><li>Download modules: tap <b>Scan</b> before installing.</li><li>Copy commands into the root terminal safely (hidden characters removed, never auto-run).</li>"
-                 : "<li>Xem bản phát hành, tài liệu, báo lỗi của Root Guard.</li><li>Tải module: bấm <b>Quét</b> trước khi cài.</li><li>Chép lệnh vào terminal root an toàn (bỏ ký tự ẩn, không tự chạy).</li>")
-            + "</ul></div><div class=c><h2>" + (e ? "Why it is stripped down" : "Vì sao lược bớt") + "</h2><ul>"
-            + (e ? "<li>Runs in its own process: web pages cannot reach your PIN, codes or the root terminal.</li><li>HTTPS only, no third-party cookies, no file access, no saved passwords, no extensions.</li><li>Fewer features = fewer places for malicious pages to hook in.</li><li>For everyday browsing and logins, keep using your main browser.</li>"
-                 : "<li>Chạy ở tiến trình riêng: trang web không chạm được PIN, mã hay terminal root.</li><li>Chỉ HTTPS, chặn cookie bên thứ ba, không đọc tệp, không lưu mật khẩu, không tiện ích mở rộng.</li><li>Ít tính năng = ít chỗ cho trang độc bám vào.</li><li>Lướt web và đăng nhập hằng ngày: vẫn dùng trình duyệt chính của bạn.</li>")
+            + (e ? "<li>Browse any website and search (Google by default, DuckDuckGo in the menu).</li><li>Download modules from anywhere: tap <b>Scan</b> before installing - Root Guard checks them for you.</li><li>Copy commands into the root terminal safely (hidden characters removed, never auto-run).</li>"
+                 : "<li>Vào mọi trang web, tìm kiếm (mặc định Google, đổi DuckDuckGo trong menu).</li><li>Tải module từ bất kỳ đâu: bấm <b>Quét</b> trước khi cài - Root Guard kiểm giúp bạn.</li><li>Chép lệnh vào terminal root an toàn (bỏ ký tự ẩn, không tự chạy).</li>")
+            + "</ul></div><div class=c><h2>" + (e ? "Why it is safer" : "Vì sao an toàn hơn") + "</h2><ul>"
+            + (e ? "<li>Runs in its own process: web pages cannot reach your PIN, codes or the root terminal.</li><li>HTTPS only, no third-party cookies, no file access, no saved passwords, no extensions.</li><li>Fewer features = fewer places for malicious pages to hook in.</li><li>Logging in to important accounts (bank, email): better in your main browser.</li>"
+                 : "<li>Chạy ở tiến trình riêng: trang web không chạm được PIN, mã hay terminal root.</li><li>Chỉ HTTPS, chặn cookie bên thứ ba, không đọc tệp, không lưu mật khẩu, không tiện ích mở rộng.</li><li>Ít tính năng = ít chỗ cho trang độc bám vào.</li><li>Đăng nhập tài khoản quan trọng (ngân hàng, email): nên dùng trình duyệt chính.</li>")
             + "</ul></div><div class=f>WebView: " + esc(wv != null ? wv : "?") + (e ? " · updated by Google Play (Android System WebView)" : " · cập nhật qua Google Play (Android System WebView)") + "</div>"
             + "</main></body></html>";
         t.url = START;
@@ -361,6 +361,7 @@ public class WebActivity extends Activity {
 
     /** mở chữ trong thanh địa chỉ / url */
     void go(String input) {
+        WebPolicy.search = prefs.getBoolean("ddg", false) ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
         if (START.equals(input)) { hideKeyboard(); loadStart(cur); return; }
         String u = WebPolicy.fromInput(input);
         if (u == null) return;
@@ -802,11 +803,12 @@ public class WebActivity extends Activity {
     // =================== menu ===================
     AlertDialog menu() {
         final boolean tpc = prefs.getBoolean("tpc", false), js = prefs.getBoolean("js", true);
+        final boolean ddg = prefs.getBoolean("ddg", false);
         String[] items = {
                 S(R.string.web_tab_new), S(R.string.web_bookmarks), S(R.string.web_bm_add),
                 S(R.string.web_clip_to_term), S(R.string.web_open_external),
                 S(tpc ? R.string.web_tpc_on : R.string.web_tpc_off), S(js ? R.string.web_js_on : R.string.web_js_off),
-                S(R.string.web_clear), S(R.string.web_about), S(R.string.web_quit)};
+                S(R.string.web_clear), S(R.string.web_about), S(ddg ? R.string.web_se_ddg : R.string.web_se_google), S(R.string.web_quit)};
         return show(dlg().setTitle(S(R.string.web_menu)).setItems(items, (x, w) -> {
             switch (w) {
                 case 0: newTab(START); break;
@@ -822,6 +824,9 @@ public class WebActivity extends Activity {
                     toast(S(!js ? R.string.web_js_on : R.string.web_js_off)); break;
                 case 7: clearData(); break;
                 case 8: about(); break;
+                case 9: prefs.edit().putBoolean("ddg", !ddg).apply();
+                    WebPolicy.search = !ddg ? WebPolicy.SEARCH_DDG : WebPolicy.SEARCH;
+                    toast(S(!ddg ? R.string.web_se_ddg : R.string.web_se_google)); break;
                 default: finish();
             }
         }).create());

@@ -16,7 +16,10 @@ final class WebPolicy {
     enum Kind { LOAD, UPGRADE, EXTERNAL, BLOCK }
 
     static final String HOME = "https://github.com/kduyxqlc/rootguard";
-    static final String SEARCH = "https://duckduckgo.com/?q=";
+    static final String SEARCH = "https://www.google.com/search?q=";        // mặc định (đổi trong menu)
+    static final String SEARCH_DDG = "https://duckduckgo.com/?q=";
+    /** công cụ tìm kiếm đang chọn (WebActivity đặt theo menu) */
+    static String search = SEARCH;
     /** thư mục tải về (dưới Download của bộ nhớ trong) */
     static final String DL_SUBDIR = "RootGuard";
     static final String[] SDCARDS = {"/storage/emulated/0/", "/sdcard/"};
@@ -92,7 +95,7 @@ final class WebPolicy {
         }
         if (t.indexOf(' ') < 0 && t.matches("(?i)([a-z0-9-]{1,63}\\.)+[a-z][a-z0-9-]{1,62}(:[0-9]{1,5})?([/?#].*)?")) return "https://" + t;
         try {
-            return SEARCH + URLEncoder.encode(t, "UTF-8");
+            return search + URLEncoder.encode(t, "UTF-8");
         } catch (UnsupportedEncodingException e) {
             return null;
         }

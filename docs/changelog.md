@@ -29,7 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.9.5**: trình duyệt có **trang chào** cục bộ (dùng để làm gì, vì sao lược bớt, lối tắt GitHub/Releases/Tài liệu/Báo lỗi); hộp thoại toàn app tối, bo góc, nút đỏ (thay hộp xám mặc định).
+* **0.9.5**: trình duyệt tìm kiếm mặc định bằng Google (đổi DuckDuckGo trong menu), vào mọi trang và tải module từ bất kỳ đâu (vẫn Quét trước khi cài); có **trang chào** cục bộ (dùng để làm gì, vì sao lược bớt, lối tắt GitHub/Releases/Tài liệu/Báo lỗi); hộp thoại toàn app tối, bo góc, nút đỏ (thay hộp xám mặc định).
 * **0.9.4**: chống lừa bấm khi nhập PIN (bỏ chạm khi bị lớp phủ che, cảnh báo app Trợ năng, Android 12+ ẩn lớp phủ); mở cổng xong tự bật báo app dùng root.
 * **0.9.3**: tab Quét › **Camera & micro**: chọn chế độ báo (Mỗi lần / Lần đầu / Tắt), thu hồi, duyệt app.
 * **0.9.2**: nút Cài module (tab Tệp, trình duyệt) dùng `rguard modinstall` (chống tráo tệp sau khi quét).
