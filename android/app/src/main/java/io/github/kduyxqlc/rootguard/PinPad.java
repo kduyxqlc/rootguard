@@ -44,6 +44,7 @@ final class PinPad extends FrameLayout {
 
     PinPad(Context c, String mode, Listener l) {
         super(c);
+        setFilterTouchesWhenObscured(true);
         this.l = l;
         needPin = !"totp".equals(mode);
         needCode = mode != null && mode.contains("totp");
@@ -325,5 +326,21 @@ final class PinPad extends FrameLayout {
         pin = null;
         fromBio = false;
         autoCode = false;
+    }
+
+    /** chống tapjacking: app khác phủ lớp trong suốt lên bàn phím PIN -> bỏ chạm, báo một lần */
+    private boolean warnedObscured;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int f = e.getFlags();
+        boolean obscured = (f & android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0
+                || (android.os.Build.VERSION.SDK_INT >= 29 && (f & android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0);
+        if (obscured) {
+            if (!warnedObscured) {
+                warnedObscured = true;
+                android.widget.Toast.makeText(getContext(), R.string.pin_obscured, android.widget.Toast.LENGTH_LONG).show();
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
     }
 }
