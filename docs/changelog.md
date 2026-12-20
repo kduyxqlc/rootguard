@@ -67,6 +67,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.31.2**: Test toàn bộ kiểm thêm: giám sát camera/micro đang chạy, `rguard modinstall`, quyền cài app ngoài, WebUI không nhận PIN; `rguard update` luôn ghi trạng thái.
 * **v2.31.1**: trang cứu hộ dùng phông thường (dấu tiếng Việt không lệch); lời chào terminal gọn lại ≤ 16 dòng.
 * **v2.31.0**: WebUI thành **trang cứu hộ** tối giản (7 KB thay 35 KB): xem trạng thái, đóng cổng, kiểm tra máy, mở app,
   hướng dẫn khi mất app. Bỏ nhập PIN/TOTP và mọi cài đặt khỏi WebUI (không chặn được quay màn hình, mỗi nút gọi lệnh

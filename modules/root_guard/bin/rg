@@ -2658,6 +2658,11 @@ test_chucnang() {
   fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
   fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
+  [ "$(cm_mode)" = off ] || fe_ "giám sát camera/micro đang chạy (chế độ $(cm_mode))" '[ -f "$CM_D/pid" ] && kill -0 "$(cat "$CM_D/pid")" 2>/dev/null'
+  printf 'x' > "$RG_DATA/.cn_mi.txt"
+  fc_ "rguard modinstall từ chối tệp không phải zip" 'zip' sh "$R_" modinstall "$RG_DATA/.cn_mi.txt"; rm -f "$RG_DATA/.cn_mi.txt"
+  fe_ "kiểm quyền cài app ngoài (appops)" 'cmd appops query-op REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1'
+  fe_ "WebUI là trang cứu hộ (không nhận PIN)" "! grep -qiE 'sugate (setpin|pin |totp-new)|execSecret' '$RG_MOD/webroot/index.html'"
   fe_ "chữ ký app Root Guard = bản chính thức ($(app_sig_now))" '[ "$(app_sig_now)" = "$RG_APP_SIG" ]'
   m_t=$(rl_merged); fe_ "luật quét gộp (gốc + tải thêm) đủ" "[ \$(grep -c '^[123]|' '$m_t') -ge \$(grep -c '^[123]|' '$RULES') ]"; [ "$m_t" = "$RULES" ] || rm -f "$m_t"
   fe_ "WebUI (webroot/index.html)" "[ -s '$RG_MOD/webroot/index.html' ]"
