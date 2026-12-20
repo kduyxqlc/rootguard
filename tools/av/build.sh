@@ -19,7 +19,9 @@ git clone -q --depth 1 https://github.com/Yara-Rules/rules.git "$W/yr"
 mkdir -p "$W/rules"; cp "$HERE"/rules/*.yar "$W/rules/"
 n_ext=0
 for f in "$W"/yr/deprecated/Android/*.yar; do
-  if "$W/yara-host/yarac" "$f" "$W/t.yarc" 2>/dev/null; then cp "$f" "$W/rules/yr_$(basename "$f")"; n_ext=$((n_ext+1)); fi
+  # bỏ luật quá lỏng (android_meterpreter khớp chữ "eval"/"base64_decode" -> báo nhầm app thường)
+  awk '/^rule android_meterpreter/{skip=1} skip&&/^}/{skip=0;next} !skip' "$f" > "$W/t.yar"
+  if "$W/yara-host/yarac" "$W/t.yar" "$W/t.yarc" 2>/dev/null; then cp "$W/t.yar" "$W/rules/yr_$(basename "$f")"; n_ext=$((n_ext+1)); fi
 done
 "$W/yara-host/yarac" "$W"/rules/*.yar "$OUT/rules.yarc"
 n_rules=$(grep -hcE '^\s*(private\s+)?rule\s' "$W"/rules/*.yar | awk '{s+=$1} END{print s}')

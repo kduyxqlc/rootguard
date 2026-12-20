@@ -72,6 +72,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.34.1**: sửa báo nhầm mã độc (luật cộng đồng `android_meterpreter` quá lỏng, đã bỏ; luật cộng đồng chỉ còn mức nghi vấn); tiêu đề thông báo quét app mới bị thành "0"; chống chạy hai tiến trình tự quét; bài thử `rguard av`.
 * **v2.34.0**: quét virus mở rộng: xem cả `.so` arm64 trong APK; quét Download (`rguard av scan files`); tự quét app mới cài theo sự kiện (`rguard av watch on|off`). ClamAV để sau.
 * **v2.33.0** (CI 21/12: tải mã băm theo địa chỉ mới của abuse.ch): **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
   + Yara-Rules Android) + danh sách mã băm APK độc (MalwareBazaar, khi có khoá abuse.ch) do CI `av.yml` dựng, phát hành
