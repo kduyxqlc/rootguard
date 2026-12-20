@@ -10,7 +10,7 @@ CC=aarch64-linux-android$API-clang; CXX=aarch64-linux-android$API-clang++
 CAV_V=${CAV_V:-1.4.3}; OSSL_V=3.0.15; BZ_V=1.0.8; XML_V=2.13.5; PCRE_V=10.44; JC_V=0.18; CURL_V=8.11.1
 mkdir -p "$W" "$P" "$OUT"; cd "$W"
 TCF="-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API \
- -DCMAKE_INSTALL_PREFIX=$P -DCMAKE_PREFIX_PATH=$P -DCMAKE_FIND_ROOT_PATH=$P -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -G Ninja"
+ -DCMAKE_INSTALL_PREFIX=$P -DCMAKE_PREFIX_PATH=$P -DCMAKE_FIND_ROOT_PATH=$P -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -G Ninja"
 get() { [ -d "$2" ] || { curl -fsSL "$1" -o t.tgz; mkdir "$2"; tar xf t.tgz -C "$2" --strip-components=1; rm t.tgz; }; }
 
 [ -f $P/lib/libssl.a ] || { get https://github.com/openssl/openssl/releases/download/openssl-$OSSL_V/openssl-$OSSL_V.tar.gz ossl
@@ -25,12 +25,14 @@ get() { [ -d "$2" ] || { curl -fsSL "$1" -o t.tgz; mkdir "$2"; tar xf t.tgz -C "
 [ -f $P/lib/libpcre2-8.a ] || { get https://github.com/PCRE2Project/pcre2/releases/download/pcre2-$PCRE_V/pcre2-$PCRE_V.tar.gz pcre
   cmake -S pcre -B pcre/b $TCF -DPCRE2_BUILD_PCRE2GREP=OFF -DPCRE2_BUILD_TESTS=OFF >/dev/null && cmake --build pcre/b >/dev/null && cmake --install pcre/b >/dev/null; }
 [ -f $P/lib/libjson-c.a ] || { get https://s3.amazonaws.com/json-c_releases/releases/json-c-$JC_V.tar.gz jc
-  cmake -S jc -B jc/b $TCF -DBUILD_TESTING=OFF -DDISABLE_EXTRA_LIBS=ON -DBUILD_STATIC_LIBS=ON >/dev/null && cmake --build jc/b >/dev/null && cmake --install jc/b >/dev/null; }
+  cmake -S jc -B jc/b $TCF -DBUILD_TESTING=OFF -DBUILD_APPS=OFF -DDISABLE_EXTRA_LIBS=ON -DBUILD_STATIC_LIBS=ON >/dev/null && cmake --build jc/b >/dev/null && cmake --install jc/b >/dev/null; }
 [ -f $P/lib/libcurl.a ] || { get https://curl.se/download/curl-$CURL_V.tar.xz curl
   cmake -S curl -B curl/b $TCF -DCURL_USE_OPENSSL=ON -DOPENSSL_ROOT_DIR=$P -DCURL_DISABLE_LDAP=ON -DUSE_LIBIDN2=OFF -DCURL_USE_LIBPSL=OFF \
     -DCURL_USE_LIBSSH2=OFF -DCURL_ZSTD=OFF -DCURL_BROTLI=OFF -DUSE_NGHTTP2=OFF -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF -DENABLE_MANUAL=OFF -DBUILD_LIBCURL_DOCS=OFF >/dev/null \
     && cmake --build curl/b >/dev/null && cmake --install curl/b >/dev/null; }
 
+for f in lib/libssl.a lib/libbz2.a lib/libxml2.a lib/libpcre2-8.a lib/libjson-c.a include/json-c/json.h lib/libcurl.a; do
+  [ -f "$P/$f" ] || { echo "THIẾU $f (phụ thuộc dựng lỗi)"; exit 1; }; done
 [ -d cav ] || git clone -q --depth 1 -b clamav-$CAV_V https://github.com/Cisco-Talos/clamav.git cav
 # Android không có ncurses: bỏ clamdtop (chỉ cần clamscan)
 sed -i -e 's/^\( *\)find_package(CURSES REQUIRED)/\1# (rootguard) bỏ curses/' -e 's/^\( *\)add_subdirectory( clamdtop )/\1# (rootguard) bỏ clamdtop/' cav/CMakeLists.txt
