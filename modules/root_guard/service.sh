@@ -21,6 +21,8 @@ desc=${desc% ==}
 newprop=$(sed "s|^description=.*|description=$desc|" "$MODDIR/module.prop") && printf '%s\n' "$newprop" > "$MODDIR/module.prop"
 # thông báo mọi cảnh báo MỚI so với lần báo trước (kể cả mức CHÚ Ý)
 sh "$MODDIR/bin/rg" notify
+# gửi trạng thái cho app Root Guard một lần (app cài lại/xoá dữ liệu thì có trạng thái sau lần khởi động này)
+sh "$MODDIR/bin/rg" app sync >/dev/null 2>&1
 sh "$MODDIR/bin/rg" bt-mark svc_done
 # báo ngay app mới được cấp root: chỉ chờ sự kiện (inotifyd + dmesg -w), tắt: rguard suwatch off
 [ -f "$R/suwatch_off" ] || nohup sh "$MODDIR/bin/rg" suwatch run >/dev/null 2>&1 &

@@ -207,6 +207,17 @@ final class Tools {
             write(curlrc, "capath = /apex/com.android.conscrypt/cacerts\n");
     }
 
+    /**
+     * rc của shell THƯỜNG (không root): nạp ~/.bashrc rồi thêm hàm rguard báo cần mở cổng. Viết lại mỗi phiên
+     * (đổi ngôn ngữ thì theo). Shell root không dùng tệp này (xem newSession: rguard term dựng môi trường riêng).
+     */
+    static void writeNoRootRc(File f, String hint) {
+        String q = "'" + hint.replace("'", "'\\''") + "'";
+        write(f, "# Root Guard: tạo tự động mỗi phiên (shell không root). Sửa ~/.bashrc thay vì tệp này.\n"
+                + "[ -n \"$BASH_VERSION\" ] && [ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
+                + "rguard() { echo " + q + " >&2; return 1; }\n");
+    }
+
     // ---------- tiện ích ----------
     private static List<String> readLines(File f) throws Exception {
         try (InputStream in = new java.io.FileInputStream(f)) {

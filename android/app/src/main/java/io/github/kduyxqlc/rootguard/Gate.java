@@ -49,26 +49,57 @@ final class Gate {
         }
     }
 
+    /** môi trường sạch cho su và lệnh bên trong: không mang PATH/HOME… của app vào tiến trình root */
+    private static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
+    private static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
+
     /** Có root lúc này không (cổng mở và app được cấp root). Chạy ở luồng nền. */
     static boolean hasRoot() {
-        try {
-            Process p = new ProcessBuilder("/system/bin/su", "-c", "true").redirectErrorStream(true).start();
-            return p.waitFor() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+        return runRoot("true", 0) != null;
     }
 
-    /** Nhờ rguard gửi lại trạng thái cho app (cần root). Chạy ở luồng nền. */
-    static void syncAsRoot() {
+    /** Nhờ rguard gửi lại trạng thái cho app (cần root). Chạy ở luồng nền. Trả false nếu không có root. */
+    static boolean syncAsRoot() {
+        return runRoot(CLEAN + " " + RG + " app sync", 2048) != null;
+    }
+
+    /**
+     * rguard protect add|del <gói|uid> bằng root. Trả dòng cuối (OK / KHOA / LOI …), null nếu không có root.
+     * Đối số chỉ nhận tên gói hoặc số (kiểm trước khi ghép vào lệnh).
+     */
+    static String protect(boolean add, String target) {
+        if (target == null || !target.matches("[A-Za-z0-9._]{1,200}")) return "LOI";
+        // "; true": lỗi của rguard (KHOA/LOI, mã 1) vẫn trả đầu ra; null chỉ khi su không chạy (không có root)
+        String out = runRoot(CLEAN + " " + RG + " protect " + (add ? "add " : "del ") + target + " 2>&1; true", 4096);
+        if (out == null) return null;
+        String last = "";
+        for (String l : out.split("\n")) if (!l.trim().isEmpty()) last = l.trim();
+        return last;
+    }
+
+    /** danh sách tên gói đã cài (packages.list, cần root: app thường không thấy app khác từ Android 11) */
+    static java.util.List<String> packagesAsRoot() {
+        String out = runRoot(CLEAN + " /system/bin/cut -d' ' -f1 /data/system/packages.list", 256 * 1024);
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        if (out != null) for (String s : out.split("\n")) if (s.matches("[A-Za-z0-9._]{1,200}")) l.add(s);
+        java.util.Collections.sort(l);
+        return l;
+    }
+
+    /** su -c <lệnh> với môi trường sạch, đường tuyệt đối. Trả đầu ra (tối đa max byte) hoặc null nếu su thất bại. */
+    private static String runRoot(String cmd, int max) {
         try {
-            Process p = new ProcessBuilder("/system/bin/su", "-c",
-                    "sh /data/adb/modules/root_guard/bin/rg app sync >/dev/null 2>&1").redirectErrorStream(true).start();
+            Process p = new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", cmd)
+                    .redirectErrorStream(true).start();
+            p.getOutputStream().close();
             java.io.InputStream in = p.getInputStream();
-            byte[] b = new byte[512];
-            while (in.read(b) > 0) { }
-            p.waitFor();
-        } catch (Exception ignored) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = in.read(b)) > 0) if (o.size() < max) o.write(b, 0, Math.min(n, max - o.size()));
+            return p.waitFor() == 0 ? o.toString("UTF-8") : null;
+        } catch (Exception e) {
+            return null;
         }
     }
 }
