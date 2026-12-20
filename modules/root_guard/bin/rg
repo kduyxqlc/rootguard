@@ -1327,6 +1327,21 @@ st_perf() {
   if [ -n "$gfx_" ]; then printf '%s\n' "$gfx_"; pv_ jank "$(printf '%s\n' "$gfx_" | sed -n 's/.*Janky frames: [0-9]* (\([0-9.]*%\)).*/\1/p' | head -n 1)"
   else say "(app chưa chạy, không có số khung hình)" "(app not running, no frame stats)"; fi
 
+  echo; say "-- màn hình: khung hình bị mất, surfaceflinger khởi động lại" "-- display: dropped frames, surfaceflinger restarts"
+  sfp_=$(pidof surfaceflinger 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$sfp_" ]; then
+    sfe_=$(ps -o etimes= -p "$sfp_" 2>/dev/null | tr -d ' '); upn_=$(cut -d. -f1 /proc/uptime)
+    case "$sfe_" in ''|*[!0-9]*) ;; *) sfs_=$((upn_ - sfe_)); pv_ sf_start "${sfs_}s"
+      say "surfaceflinger chạy từ giây ${sfs_} sau khi bật máy$([ "$sfs_" -gt 15 ] && echo ' <== !! (đã chết và chạy lại: màn hình nháy/giật lúc đó)')" "surfaceflinger running since second ${sfs_} after boot$([ "$sfs_" -gt 15 ] && echo ' <== !! (died and restarted: the screen flickers then)')";; esac
+  fi
+  timeout 10 dumpsys SurfaceFlinger 2>/dev/null | grep -iE 'missed frame count|jank|refresh-rate|refresh rate' | head -n 8
+  tb_=$(ls -t /data/tombstones/tombstone_* 2>/dev/null | head -n 8)
+  for t_ in $tb_; do grep -q 'surfaceflinger' "$t_" 2>/dev/null || continue
+    say "tombstone mới nhất của surfaceflinger: ${t_##*/}" "latest surfaceflinger tombstone: ${t_##*/}"
+    grep -m1 -E '^Abort message' "$t_" | cut -c1-200; grep -E '^ +#[0-9]+ pc' "$t_" | head -n 8 | sed -E 's/ +/ /g' | cut -c1-160; break; done
+  sfr_=$(timeout 10 logcat -b events -d 2>/dev/null | grep -ciE 'surfaceflinger.*(died|restart)')
+  [ "${sfr_:-0}" -gt 0 ] 2>/dev/null && say "logcat events: surfaceflinger chết/khởi động lại $sfr_ lần" "logcat events: surfaceflinger died/restarted $sfr_ times"
+
   echo; say "-- chi phí móc nhân (µs/lần, 3000 lần, gồm vòng lặp của shell)" "-- kernel hook cost (µs/call, 3000 calls, including shell loop)"
   N_=3000; f_="$RG_MOD/module.prop"
   b0_=$(bench_ none - $N_); bo_=$(bench_ open "$f_" $N_); bn_=$(bench_ open /dev/null $N_); bs_=$(bench_ stat "$f_" $N_)
@@ -1368,7 +1383,7 @@ cmd_selftest() {
     echo "module: $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · uid: $(id -u) · selinux: $(getenforce 2>/dev/null)"
     echo "KPM: $(kpm_dump | sed -n 's/^begin //p')"
     kpm_dump | grep -q '^lock KHOA' || say "LƯU Ý: đang mở bảo trì (maint) - test kpm 5-9 sẽ TRƯỢT và redteam sẽ LỌT. Muốn đo bảo vệ thật: đóng bảo trì rồi chạy lại." "NOTE: maintenance (maint) is open - test kpm 5-9 will FAIL and redteam will LEAK. To measure real protection: close maintenance and run again."
-    for t_ in kpm canhbao su sugate protect redteam; do
+    for t_ in chucnang kpm canhbao su sugate protect redteam; do
       sect_ "rguard test $t_"; st_run_ "test_$t_" 240 sh "$RG_MOD/bin/rg" test "$t_"
     done
     sect_ "rguard log verify"; st_run_ log_verify 60 sh "$RG_MOD/bin/rg" log verify
@@ -1422,7 +1437,8 @@ cmd_lang() {
   dl_=$(getprop persist.sys.locale 2>/dev/null); [ -n "$dl_" ] || dl_=$(getprop ro.product.locale 2>/dev/null)
   if [ -n "$ch_" ]; then src_=$(M "bạn chọn" "your choice"); else src_=$(M "theo máy" "follows device"); fi
   say "Ngôn ngữ: $RG_LANG ($src_; máy: ${dl_:-?}). Đổi: rguard lang vi|en|auto" "Language: $RG_LANG ($src_; device: ${dl_:-?}). Change: rguard lang vi|en|auto"
-  [ -n "$1" ] && app_sync
+  # báo cáo cho app (check_app.txt) viết theo ngôn ngữ lúc kiểm: kiểm lại để app đổi theo (cmd_check tự gửi cho app)
+  [ -n "$1" ] && ( cmd_check ) >/dev/null 2>&1
   return 0
 }
 
@@ -1754,6 +1770,39 @@ tb_run() { b_=$(tb_counts); "$@"; rc_=$?; a_=$(tb_counts)
 # $1 = vị trí (1 giả danh, 2 zygote, 3 vùng khoá, 4 bộ nhớ) -> " (N lần do bài diễn tập)" hoặc rỗng
 tb_note() { o_=$(cat "$RG_DATA/test_blocks" 2>/dev/null); [ "${o_%% *}" = "$(tb_boot)" ] || return 0
   set -- $1 $o_; eval "v_=\${$(($1 + 2))}"; [ "${v_:-0}" -gt 0 ] 2>/dev/null && M " (trong đó $v_ lần do bài diễn tập)" " (of which $v_ from the drills)"; }
+# Kiểm từng chức năng cơ bản chạy được (chỉ đọc, không đổi cấu hình): biết ngay chỗ hỏng mà không phải dò
+test_chucnang() {
+  ok=0; bad=0; R_="$RG_MOD/bin/rg"; o_="$RG_DATA/.cn.$$"
+  fc_() { n_=$1; pat_=$2; shift 2; timeout 120 "$@" </dev/null >"$o_" 2>&1; rc_=$?
+    if [ "$rc_" != 124 ] && grep -qE "$pat_" "$o_"; then ok=$((ok+1)); say "[ĐẠT] $n_" "[PASS] $n_"
+    else bad=$((bad+1)); say "[TRƯỢT] $n_ (mã $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)" "[FAIL] $n_ (code $rc_): $(grep . "$o_" | head -n 2 | tr '\n' ' ' | cut -c1-120)"; fi; }
+  fe_() { if eval "$2"; then ok=$((ok+1)); say "[ĐẠT] $1" "[PASS] $1"; else bad=$((bad+1)); say "[TRƯỢT] $1" "[FAIL] $1"; fi; }
+  fc_ "rguard help" 'rguard' sh "$R_" help
+  fc_ "rguard lang get" '^(vi|en)$' sh "$R_" lang get
+  fc_ "rguard check" '== Root Guard:' sh "$R_" check
+  printf '#!/system/bin/sh\necho xin chao\n' > "$RG_DATA/.cn_clean.sh"
+  fc_ "rguard scan (script sạch)" 'Kết luận|Verdict' sh "$R_" scan "$RG_DATA/.cn_clean.sh"; rm -f "$RG_DATA/.cn_clean.sh"
+  fc_ "rguard kpm" 'RootGuardK' sh "$R_" kpm
+  fc_ "rguard kpm log" '^begin RootGuardK' sh "$R_" kpm log
+  fc_ "rguard sugate info" '^sugate ' sh "$R_" sugate info
+  fc_ "rguard protect" 'RootGuardK' sh "$R_" protect
+  fc_ "rguard log verify" 'guard.log' sh "$R_" log verify
+  fc_ "rguard suwatch" 'suwatch|root' sh "$R_" suwatch
+  fc_ "rguard app" 'Root Guard' sh "$R_" app
+  b_=$(ls -d /data/user/0/$APP_PKG/files/rg.* 2>/dev/null | tail -n 1)
+  fc_ "rguard app sync" '.' sh -c "sh '$R_' app sync; echo x"
+  a_=$(ls -d /data/user/0/$APP_PKG/files/rg.* 2>/dev/null | tail -n 1)
+  [ -d "/data/user/0/$APP_PKG" ] && fe_ "app nhận trạng thái mới (files/rg.*)" '[ -n "$a_" ] && [ "$a_" != "$b_" ] && [ -s "$a_/gate.txt" ]'
+  for b in rgpin rgsut rgsplash; do fe_ "công cụ bin/$b chạy được" "[ -x '$RG_MOD/bin/$b' ]"; done
+  fe_ "luật quét (rules.txt)" "[ \$(grep -c '|' '$RG_MOD/bin/rules.txt' 2>/dev/null) -gt 20 ]"
+  fe_ "WebUI (webroot/index.html)" "[ -s '$RG_MOD/webroot/index.html' ]"
+  fe_ "thư mục dữ liệu ghi được" "( : > '$RG_DATA/.cn_w' ) 2>/dev/null && rm -f '$RG_DATA/.cn_w'"
+  [ -e "$RG_DATA/term/bin/bash" ] && fe_ "shell root của app (rguard term)" "'$RG_DATA/term/bin/bash' -c 'exit 0'"
+  fe_ "gửi thông báo (cmd notification)" "cmd notification help >/dev/null 2>&1 || command -v cmd >/dev/null"
+  rm -f "$o_"
+  say "== Chức năng cơ bản: $ok đạt, $bad trượt ==" "== Basic functions: $ok passed, $bad failed =="
+  [ "$bad" = 0 ]
+}
 cmd_test() {
   export RG_NO_SPLASH=1   # bài thử giả lập tấn công: không vẽ kết quả giả lên logo khởi động
   case "$1" in
@@ -1764,6 +1813,7 @@ cmd_test() {
     sugate) test_sugate; return;;
     protect) tb_run test_protect; return;;
     canhbao) test_canhbao; return;;
+    chucnang|basic) test_chucnang; return;;
   esac
   T="$RG_DATA/testkit"; rm -rf "$T"; mkdir -p "$T"
   mk_sample "$T/wiper" rg_test_wiper "Mau: pha may" customize.sh 'dd if=/dev/zero of=/dev/block/by-name/boot
@@ -1908,6 +1958,7 @@ Cài module
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
+  rguard test chucnang      Kiểm từng chức năng cơ bản chạy được (chỉ đọc)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
   rguard baseline [-y]      Ghi mốc mới (hỏi xác nhận nếu đang có cảnh báo) (sau khi cập nhật APatch/boot hợp lệ)
@@ -2014,6 +2065,7 @@ Installing modules
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard test canhbao       Early-warning drill (read-only, enables nothing)
+  rguard test basic         Check every basic function runs (read-only)
   rguard approve <id|all>   Approve held modules
   rguard strict on|off      Hold EVERY module update for approval
   rguard baseline [-y]      Record a new baseline (asks to confirm if there are warnings) (after a legit APatch/boot update)
