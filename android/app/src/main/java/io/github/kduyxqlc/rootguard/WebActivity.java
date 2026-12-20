@@ -108,8 +108,9 @@ public class WebActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         App.installCrashHandler(this);
-        MainActivity.secure(getWindow());
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
+        // Trình duyệt là thẻ đa nhiệm riêng: đặt tên/màu khác để nhận ra, và cho xem trước như trình duyệt thường
+        // (PIN và khoá nằm ở tiến trình chính, vẫn FLAG_SECURE).
+        try { setTaskDescription(new android.app.ActivityManager.TaskDescription(S(R.string.web_task_label), null, 0xFF1F6FEB)); } catch (Throwable ignored) { }
         // WebView không bao giờ được chạy chung tiến trình với PIN/khoá: sai tiến trình thì đóng ngay
         if (!allowAnyProcessForTest && !WebBridge.inWebProcess(this)) { finish(); return; }
         getWindow().setStatusBarColor(Ui.BG);

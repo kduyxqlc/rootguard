@@ -94,4 +94,5 @@
     <string name="web_cmd_rejected">Ignored a command that did not come from the Root Guard browser.</string>
     <string name="web_se_google">Search: Google (tap for DuckDuckGo)</string>
     <string name="web_se_ddg">Search: DuckDuckGo (tap for Google)</string>
+    <string name="web_task_label">Root Guard Browser</string>
 </resources>

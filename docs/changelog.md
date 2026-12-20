@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.11**: trình duyệt có thẻ đa nhiệm riêng tên "Trình duyệt Root Guard" (màu xanh) và cho xem trước; màn PIN/khoá vẫn bị che.
 * **0.9.10**: nút "Soát tệp trước khi cài" đổi thành "Soát tệp" (chữ cuối bị xuống dòng).
 * **0.9.9**: Quét virus thêm mục ClamAV (tải, cập nhật, xoá); trình duyệt tự rời màn đa nhiệm khi đóng.
 * **0.9.8**: nút Quét virus thành danh sách: Download, bật/tắt tự quét app mới.

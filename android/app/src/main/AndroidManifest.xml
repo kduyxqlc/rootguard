@@ -66,6 +66,7 @@
         </activity>
         <!-- Trình duyệt: tiến trình riêng, không export (chỉ app này mở, bằng intent nội bộ ...WEB + url) -->
         <activity android:name=".WebActivity"
+            android:label="@string/web_task_label"
             android:process=":web"
             android:exported="false"
             android:taskAffinity="io.github.kduyxqlc.rootguard.web"

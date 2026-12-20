@@ -97,4 +97,5 @@
     <string name="web_cmd_rejected">Đã bỏ qua lệnh không đến từ trình duyệt của Root Guard.</string>
     <string name="web_se_google">Tìm kiếm: Google (bấm để đổi sang DuckDuckGo)</string>
     <string name="web_se_ddg">Tìm kiếm: DuckDuckGo (bấm để đổi sang Google)</string>
+    <string name="web_task_label">Trình duyệt Root Guard</string>
 </resources>
