@@ -223,4 +223,7 @@
     <string name="totp_state_off">Lớp thứ hai cho cổng root: sau PIN, app tự tạo mã 6 số khi bạn chạm vân tay.</string>
     <string name="btn_app_check">Kiểm app</string>
     <string name="btn_app_checking">Đang kiểm app…</string>
+    <string name="rules_btn">Cập nhật phương thức bảo mật</string>
+    <string name="rules_state_base">Đang dùng luật gốc của module (%1$s luật). Bấm để tải luật mới đã kiểm mã băm.</string>
+    <string name="rules_state">Phương thức bảo mật: %1$s · %2$s luật gốc + %3$s luật thêm</string>
 </resources>

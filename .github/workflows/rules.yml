@@ -1,0 +1,50 @@
+# Phương thức bảo mật (rguard rules): phát hành luật quét modules/root_guard/bin/rules.txt riêng, không cần bản module mới.
+# Tag rules-v* (vd rules-v1) -> kiểm luật, chứng thực nguồn gốc, đưa vào Release (luôn pre-release, KHÔNG latest).
+# PR sửa rules.txt -> chỉ kiểm luật.
+name: Phương thức bảo mật
+on:
+  push:
+    tags: ['rules-v*']
+  pull_request:
+    paths: ['modules/root_guard/bin/rules.txt', '.github/workflows/rules.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm luật (dạng mức|regex|mô tả, regex dịch được)
+        run: |
+          mkdir -p out && f=modules/root_guard/bin/rules.txt
+          bad=$(grep -vE '^(#|$)' "$f" | grep -vE '^[123]\|[^|]+\|[^|]+$' || true)
+          [ -z "$bad" ] || { echo "::error::dòng sai dạng:"; echo "$bad"; exit 1; }
+          grep -E '^[123]\|' "$f" | while IFS= read -r l; do
+            re=$(printf '%s' "$l" | sed 's/^[^|]*|//; s/|[^|]*$//')
+            echo x | grep -qiE -- "$re"; [ $? -le 1 ] || { echo "::error::regex hỏng: $re"; exit 1; }
+          done
+          n=$(grep -cE '^[123]\|' "$f"); [ "$n" -ge 10 ] || { echo "::error::quá ít luật ($n)"; exit 1; }
+          cp "$f" out/rules.txt && cd out && sha256sum rules.txt > SHA256SUMS.txt && cat SHA256SUMS.txt && echo "$n luật"
+
+      - name: Chứng thực nguồn gốc
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'out/rules.txt'
+
+      - name: Đưa vào Release ${{ github.ref_name }}
+        if: startsWith(github.ref, 'refs/tags/rules-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd out
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" --prerelease
+          else gh release create "$TAG" --prerelease --title "Phương thức bảo mật $TAG" --notes "Luật quét cho rguard rules update (app > Quét > Cập nhật phương thức bảo mật). Kiểm: gh attestation verify rules.txt -R ${{ github.repository }}"; fi
+          gh release upload "$TAG" rules.txt SHA256SUMS.txt --clobber

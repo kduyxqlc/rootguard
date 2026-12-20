@@ -251,6 +251,15 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     /** lệnh fm (mở tab Tệp tại đường dẫn) và tệp app khác gửi tới (Chia sẻ / Mở bằng) */
+    /** files/rg…/rules.txt: tag<TAB>luật gốc<TAB>luật thêm (do rguard app_sync ghi) */
+    private String rulesState(String t) {
+        String[] f = t == null ? new String[0] : t.trim().split("\t", -1);
+        String base = f.length > 1 && f[1].matches("[0-9]{1,5}") ? f[1] : "?";
+        if (f.length < 3 || f[0].isEmpty() || !f[0].matches("rules-v[0-9A-Za-z._-]{1,30}") || !f[2].matches("[0-9]{1,5}"))
+            return getString(R.string.rules_state_base, base);
+        return getString(R.string.rules_state, f[0], base, f[2]);
+    }
+
     private void handleIntent(android.content.Intent it) {
         if (it == null || files == null) return;
         String act = it.getAction();
@@ -1879,6 +1888,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
+        // phương thức bảo mật (luật quét tải thêm): rguard rules update
+        Button rules = Ui.secondary(this, S(R.string.rules_btn));
+        rules.setOnClickListener(v -> runInTerm("rguard rules update"));
+        qc.addView(rules, fullLp(8));
+        qc.addView(note(rulesState(RgFiles.read(this, "rules.txt")), Ui.DIM, 6));
         if (g.get("rg") == null) qc.addView(note(S(R.string.scan_need_module), Ui.WARN, 10));
         else if (!hasApps) qc.addView(note(S(R.string.scan_apps_soon), Ui.DIM, 10));
         moduleCol.addView(qc, Ui.cardLp(this));
