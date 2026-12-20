@@ -53,7 +53,7 @@
     <string name="unit_min">%d min</string>
     <string name="unit_sec">%d s</string>
     <string name="mode_pintotp">PIN + 6-digit code</string>
-    <string name="mode_totp">6-digit code (Aegis)</string>
+    <string name="mode_totp">6-digit code (authenticator)</string>
     <string name="mode_pin">PIN</string>
     <string name="err_not_ready">RootGuardK has not loaded the gate config yet. Try again in a few seconds.</string>
     <string name="err_wrong">Wrong code. 5 wrong tries lock for 5 minutes, 10 lock until reboot.</string>
@@ -81,8 +81,8 @@
     <string name="lang_not_pushed">Changed in the app. To change rguard too: open the gate and type rguard lang %s</string>
     <string name="pp_cancel">‹  Cancel</string>
     <string name="pp_title">Open root gate</string>
-    <string name="pp_step2">Step 2/2 · 6-digit code from Aegis</string>
-    <string name="pp_code">6-digit code from Aegis</string>
+    <string name="pp_step2">Step 2/2 · 6-digit code from your authenticator</string>
+    <string name="pp_code">6-digit code from your authenticator</string>
     <string name="pp_step1">Step 1/2 · Enter PIN</string>
     <string name="pp_pin">Enter PIN</string>
     <string name="pp_hint">PIN (letters and digits)</string>

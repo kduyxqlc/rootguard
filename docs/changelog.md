@@ -26,6 +26,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.7.0**: chặn chụp/quay màn hình (FLAG_SECURE); mở cổng bằng vân tay (tuỳ chọn, PIN mã hoá trong Keystore, huỷ khi thêm vân tay mới);
+  đổi ngôn ngữ không ngắt terminal; lệnh chờ shell sẵn sàng (bấm lần đầu chạy ngay); nút Kiểm tra/Cài cập nhật; bỏ chữ Aegis.
+
 * **0.6.0** (beta): tiếng Anh. Chọn ở nút 🌐 trên Trang chủ: Tiếng Việt / English / Theo máy (mặc định: máy đặt tiếng
   Việt thì tiếng Việt, còn lại tiếng Anh). Đổi trong app thì rguard đổi theo (nếu cổng đang mở); gõ `rguard lang` thì
   app theo. Đọc kết quả `rguard check` của cả hai ngôn ngữ. Hàng lệnh nhanh của terminal cao 44dp.

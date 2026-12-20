@@ -184,7 +184,7 @@ static int cur_is_zygote_domain(char* out, int cap) {
 }
 
 /* pid cần bảo vệ: 1 = miền zygote/installd, 2 = app APatch (bộ nhớ giữ superkey),
- * 3 = app người dùng chọn bảo vệ (Aegis, ngân hàng...), 0 = không */
+ * 3 = app người dùng chọn bảo vệ (ví, ngân hàng...), 0 = không */
 static int pid_guard(int pid, uint32_t* tu_out) {
   if (!find_task_fn || !rcu_lock_fn || !rcu_unlock_fn || pid <= 0) return 0;
   uint32_t sid = 0, len = 0, tuid = (uint32_t)-1;

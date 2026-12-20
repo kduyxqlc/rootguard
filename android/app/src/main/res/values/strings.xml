@@ -54,7 +54,7 @@
     <string name="unit_min">%d phút</string>
     <string name="unit_sec">%d giây</string>
     <string name="mode_pintotp">PIN + mã 6 số</string>
-    <string name="mode_totp">mã 6 số (Aegis)</string>
+    <string name="mode_totp">mã 6 số (app xác thực)</string>
     <string name="mode_pin">PIN</string>
     <string name="err_not_ready">RootGuardK chưa nạp cấu hình cổng. Thử lại sau ít giây.</string>
     <string name="err_wrong">Sai mã. Sai 5 lần khoá 5 phút, sai 10 lần khoá tới khi khởi động lại.</string>
@@ -82,8 +82,8 @@
     <string name="lang_not_pushed">Đổi trong app. Muốn rguard cũng đổi: mở cổng rồi gõ rguard lang %s</string>
     <string name="pp_cancel">‹  Huỷ</string>
     <string name="pp_title">Mở cổng root</string>
-    <string name="pp_step2">Bước 2/2 · Mã 6 số trong Aegis</string>
-    <string name="pp_code">Mã 6 số trong Aegis</string>
+    <string name="pp_step2">Bước 2/2 · Mã 6 số trong app xác thực</string>
+    <string name="pp_code">Mã 6 số trong app xác thực</string>
     <string name="pp_step1">Bước 1/2 · Nhập PIN</string>
     <string name="pp_pin">Nhập PIN</string>
     <string name="pp_hint">PIN (chữ và số)</string>
