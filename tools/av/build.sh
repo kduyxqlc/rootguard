@@ -28,7 +28,8 @@ n_hash=0
 if [ -n "${ABUSECH_AUTH_KEY:-}" ]; then
   # abuse.ch (2025+): khoá nằm trong đường dẫn; địa chỉ cũ /export/csv/full/ trả 410. Thử bản đầy đủ rồi tới bản 48 giờ.
   got=
-  for u in "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv.zip" \
+  for u in "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full_csv.zip" \
+           "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv.zip" \
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.zip" \
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/full.csv" \
            "https://mb-api.abuse.ch/v2/files/exports/$ABUSECH_AUTH_KEY/recent.csv"; do
@@ -50,6 +51,9 @@ PY
   else echo "::warning::không tải được danh sách mã băm (khoá sai hoặc abuse.ch đổi địa chỉ) - chỉ phát hành luật YARA"; fi
 fi
 [ -f "$OUT/hashes.txt" ] || : > "$OUT/hashes.txt"
+# danh sách gốc trong kho (tools/av/seed, MalwareBazaar CC0, chỉ mã băm APK) - luôn gộp vào
+for sd in "$HERE"/seed/*.txt.gz; do [ -s "$sd" ] || continue
+  { gzip -dc "$sd" | grep -E '^[0-9a-f]{64}$'; cat "$OUT/hashes.txt"; } | sort -u > "$OUT/h.all" && mv "$OUT/h.all" "$OUT/hashes.txt"; done
 # cộng dồn với danh sách của release av-v* hiện có (bản 48 giờ chạy hằng ngày -> danh sách lớn dần)
 if [ -n "${PREV_HASHES:-}" ] && [ -s "$PREV_HASHES" ]; then
   { gzip -dc "$PREV_HASHES" 2>/dev/null | grep -E '^[0-9a-f]{64}$'; cat "$OUT/hashes.txt"; } | sort -u > "$OUT/h.all" && mv "$OUT/h.all" "$OUT/hashes.txt"
