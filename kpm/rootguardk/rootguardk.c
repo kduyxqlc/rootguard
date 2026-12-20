@@ -1305,8 +1305,9 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
             enforce ? "CHAN" : "THEO_DOI", lock_active() ? "KHOA" : "MO", maint_left(),
             !sg_loaded || !SG_SET() ? "TAT" : sg_hard ? "KHOA_TOI_KHI_KHOI_DONG" : (sg_open_left() > 0 ? "MO" : "DONG"), sg_open_left(), kpver);
     pos = append(buf, pos, sizeof(buf), line);
+    /* KHÔNG in lại lệnh lạ: gõ nhầm "su1234" (thiếu dấu cách) sẽ làm lộ PIN vào dmesg/pstore */
     if (a && a[0]) {
-      sprintf(line, "(khong hieu lenh '%s' - lenh: maint seal lock unlock su dong reset)\n", a);
+      sprintf(line, "(khong hieu lenh - lenh: maint seal lock unlock su dong reset)\n");
     } else line[0] = 0;
     pos = append(buf, pos, sizeof(buf), line);
     for (int i = 1; i < EV_MAX; i++) {
@@ -1320,6 +1321,11 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
               e->path);
       pos = append(buf, pos, sizeof(buf), line);
     }
+  }
+  /* xoá bản sao lệnh (có thể chứa PIN) khỏi ngăn xếp */
+  for (int i = 0; i < (int)sizeof(cmd); i++) {
+    cmd[i] = 0;
+    asm volatile("" ::: "memory");
   }
   if (out && outlen > 0) {
     int n = pos + 1 < outlen ? pos + 1 : outlen;
