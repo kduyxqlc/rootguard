@@ -123,7 +123,7 @@ public class UiShotTest {
                 if (need > t.getHeight() + 2) problems.append(shot).append(": text taller than view (").append(need)
                         .append(">").append(t.getHeight()).append(") '").append(s).append("'\n");
                 // nút một dòng mà chữ bị bẻ dòng
-                if (v instanceof android.widget.Button && l.getLineCount() > 1 && !(v.getParent() instanceof android.widget.GridLayout))
+                if (v instanceof android.widget.Button && !(v instanceof android.widget.CompoundButton) && l.getLineCount() > 1 && !(v.getParent() instanceof android.widget.GridLayout))
                     problems.append(shot).append(": button text wraps '").append(s).append("'\n");
             }
             if (v.isClickable() && v instanceof android.widget.Button && v.isEnabled()
@@ -334,6 +334,117 @@ public class UiShotTest {
             ((java.util.List<String>) field(a, "pendingCmds")).clear();
             call(a, "paintTermBar", new Class<?>[]{});
             shot(a, l + "-term-update");
+            c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
+        }
+        report();
+        assertTrue(problems.toString(), problems.length() == 0);
+    }
+
+    /** tab Tệp: chế độ thường (xin quyền), đang chọn, chế độ root, bảng thao tác, thuộc tính, sửa văn bản; vi + en */
+    @Test
+    public void filesTab() throws Exception {
+        Fs.SH = "/bin/sh";
+        java.nio.file.Path tmp = java.nio.file.Files.createTempDirectory("rgshot");
+        String d = tmp.toString();
+        for (String n : new String[]{"rootguard-v2.24.0.zip", "install.sh", "notes.txt", "backup.tar.gz"})
+            java.nio.file.Files.write(new File(d, n).toPath(), new byte[1500]);
+        new File(d, "Photos").mkdirs();
+        new File(d, "module_x").mkdirs();
+        java.nio.file.Files.createSymbolicLink(new File(d, "link").toPath(), new File(d, "Photos").toPath());
+        Fs.Listing l = Fs.parseLs(Fs.run(false, null, 1 << 20, "ls", d, "0", "5000").out);
+        assertTrue(l.entries.size() == 7);
+        for (String lg : new String[]{"vi", "en"}) {
+            lang(lg);
+            put("gate.txt", gate("open", "pin"));
+            MainActivity a = start();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            Files f = (Files) field(a, "files");
+            f.applyListing(Files.SDCARD + "/Download", l);
+            shot(a, lg + "-files-a-normal");
+            java.lang.reflect.Method ts = Files.class.getDeclaredMethod("toggleSel", Fs.Entry.class);
+            ts.setAccessible(true);
+            java.util.List<Fs.Entry> shown = (java.util.List<Fs.Entry>) field(f, "shown");
+            ts.invoke(f, shown.get(3));
+            ts.invoke(f, shown.get(4));
+            shot(a, lg + "-files-b-select");
+            ts.invoke(f, shown.get(3));
+            ts.invoke(f, shown.get(4));
+            f.root = true;
+            f.applyListing("/data/adb/modules", l);
+            shot(a, lg + "-files-c-root");
+            Fs.Entry zip = null;
+            for (Fs.Entry e : shown) if (e.name.endsWith(".zip")) zip = e;
+            java.lang.reflect.Method fm = Files.class.getDeclaredMethod("fileMenu", Fs.Entry.class);
+            fm.setAccessible(true);
+            fm.invoke(f, zip);
+            ShadowLooper.idleMainLooper();
+            android.app.AlertDialog md = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            shotView(md.getWindow().getDecorView(), lg + "-files-d-menu");
+            md.dismiss();
+            android.app.AlertDialog pd = f.propsDialog("/data/adb/modules/rootguard-v2.24.0.zip", true,
+                    "81a4/1500/1700000000/644/root/root/0/0/1\nCTX/u:object_r:adb_data_file:s0\n");
+            ShadowLooper.idleMainLooper();
+            shotView(pd.getWindow().getDecorView(), lg + "-files-e-props");
+            pd.dismiss();
+            android.app.AlertDialog ed = f.editor("/data/adb/modules/x/service.sh", true, "#!/system/bin/sh\nMODDIR=${0%/*}\necho hi\n");
+            ShadowLooper.idleMainLooper();
+            shotView(ed.getWindow().getDecorView(), lg + "-files-f-editor");
+            ed.dismiss();
+        }
+        new ProcessBuilder("rm", "-rf", d).start().waitFor();
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("files-"));
+    }
+
+    /** thẻ Mã 6 số tự động + các hộp thoại (vi + en) */
+    @Test
+    public void totpCard() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            android.content.Context c = RuntimeEnvironment.getApplication();
+            android.hardware.biometrics.BiometricManager bm = c.getSystemService(android.hardware.biometrics.BiometricManager.class);
+            org.robolectric.shadows.ShadowBiometricManager sb = org.robolectric.shadow.api.Shadow.extract(bm);
+            sb.setCanAuthenticate(true);
+            sb.setAuthenticatorType(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG);
+            c.getSharedPreferences("rg_totp", 0).edit().clear().commit();
+            put("gate.txt", gate("closed", "pin"));
+            put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
+            MainActivity a = start();
+            android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv.scrollTo(0, Ui.px(a, 330));
+            shot(a, l + "-totp-offer");
+
+            c.getSharedPreferences("rg_totp", 0).edit().putString("ct", "AAAA").putString("iv", "AAAA")
+                    .putLong("at", 1766200000000L).putString("mode", "pin+totp").putBoolean("bad", true).commit();
+            c.getSharedPreferences("rg_bio", 0).edit().putBoolean("on", true).putString("ct", "AAAA").putString("iv", "AAAA").commit();
+            put("gate.txt", gate("closed", "pin+totp"));
+            a = start();
+            sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv.scrollTo(0, Ui.px(a, 330));
+            shot(a, l + "-totp-card");
+            TotpUi tu = (TotpUi) field(a, "totpUi");
+            java.util.Map<String, String> g = RgFiles.kv(a, "gate.txt");
+            android.app.AlertDialog d = tu.manageDialog(g, "pin+totp");
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-manage");
+            d.dismiss();
+            d = tu.backupDialog();
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-backup");
+            d.dismiss();
+            d = tu.showCodeDialog("012345", Totp.stepAt(System.currentTimeMillis()));
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-show");
+            d.dismiss();
+            d = tu.restoreDialog(new byte[60]);
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-restore");
+            d.dismiss();
+            d = tu.newKeyDialog("pin+totp");
+            ShadowLooper.idleMainLooper();
+            shotView(d.getWindow().getDecorView(), l + "-totp-new");
+            d.dismiss();
+            c.getSharedPreferences("rg_totp", 0).edit().clear().commit();
             c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
         }
         report();

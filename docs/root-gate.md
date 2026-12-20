@@ -33,6 +33,24 @@ WebUI › ⚙ › **Đặt PIN** (6–64 số) › nhập lại › Lưu. PIN l�
 4. Quay lại WebUI, nhập mã 6 số app đang hiện › **Xác nhận**. Chế độ chỉ được bật khi mã khớp, nên dán sai khoá
    cũng không khoá bạn ở ngoài. Xong gõ `seal`.
 
+## Mã 6 số do app Root Guard tạo (không cần app xác thực)
+
+Từ app 0.8: Trang chủ › **Mã 6 số tự động** › **Quản lý khoá**:
+* **Nạp khoá đang dùng** (cổng mở + `maint`): app lấy khoá qua `rguard sugate totp-app`, lưu mã hoá trong
+  AndroidKeyStore (khoá riêng, chỉ vân tay mạnh mở được, tự huỷ khi thêm vân tay mới). Khoá không hiện lên màn hình,
+  không ghi log; lệnh từ chối in ra terminal.
+* **Tạo khoá mới** (cổng mở + `maint`): Root Guard tạo khoá, app lưu rồi tự xác nhận bằng mã đầu tiên.
+* Mở cổng: chạm vân tay một lần, app điền PIN đã lưu và tự tạo mã. Hai lớp lúc này là **PIN + vân tay trên đúng máy
+  này**. Bị từ chối một lần thì app thôi tự gửi (tránh tốn lượt sai) tới khi nạp lại khoá.
+* **Hiện mã**: để gõ ở chỗ khác (ô Điều khiển của RootGuardK).
+* **Sao lưu khoá** › tệp `RootGuard_backup_<ngày>.rgbak` (chọn nơi lưu, mặc định Download): PBKDF2-HMAC-SHA256
+  310 000 vòng + AES-256-GCM, mật khẩu ≥ 8 ký tự. Mặc định **không** kèm PIN. Quên mật khẩu là mất. Đưa lên đám mây hay
+  không là tuỳ bạn (một số app đám mây từ chối máy root). **Khôi phục** chỉ cần tệp + mật khẩu + vân tay.
+
+Giới hạn: ai đã có root **và** mở được bảo trì thì vốn đọc được tệp `sugate` - lệnh `totp-app` không thêm quyền nào.
+Khoá TOTP trong app dùng được 5 giây sau mỗi lần xác thực vân tay (để một lần chạm mở được cả PIN lẫn khoá); trong
+khoảng đó chỉ mã chạy trong chính app mới dùng được.
+
 ## Mở cổng hằng ngày
 
 WebUI › nhập **PIN** › *Tiếp* › sang app xác thực xem mã › mở lại thẻ Root Guard › nhập **mã 6 số**. KPM nhớ "PIN đúng" trong

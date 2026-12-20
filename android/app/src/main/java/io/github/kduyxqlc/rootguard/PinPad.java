@@ -25,13 +25,15 @@ final class PinPad extends FrameLayout {
         /** pin có thể null (chế độ chỉ mã), code có thể null (chế độ chỉ PIN) */
         void onSubmit(char[] pin, String code, int minutes, PinPad pad);
         void onCancel();
+        /** vừa chuyển sang bước mã 6 số (có thể tự tạo mã bằng vân tay) */
+        default void onCodeStep(PinPad pad) {}
     }
 
     private final Listener l;
     private final boolean needPin, needCode;
     private final StringBuilder val = new StringBuilder();
     private char[] pin;
-    private boolean codeStep, textMode, busy, fromBio;
+    private boolean codeStep, textMode, busy, fromBio, autoCode;
     private final LinearLayout top;
     private int minutes = 15;
     private final TextView step, disp, msg;
@@ -228,7 +230,7 @@ final class PinPad extends FrameLayout {
             pin = new char[val.length()];
             val.getChars(0, val.length(), pin, 0);
             clearVal();
-            if (needCode) { codeStep = true; msg.setText(""); buildKeys(); paint(); return; }
+            if (needCode) { codeStep = true; msg.setText(""); buildKeys(); paint(); l.onCodeStep(this); return; }
             send(null);
         } else {
             String code = val.toString();
@@ -263,7 +265,7 @@ final class PinPad extends FrameLayout {
         View sp = new View(c);
         top.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
         Button f = Ui.chip(c, c.getString(R.string.pp_finger));
-        f.setOnClickListener(v -> { if (!busy && !codeStep) onTap.run(); });
+        f.setOnClickListener(v -> { if (!busy) onTap.run(); });
         top.addView(f, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(c, 44)));
     }
 
@@ -274,9 +276,37 @@ final class PinPad extends FrameLayout {
         if (pin != null) java.util.Arrays.fill(pin, '\0');
         pin = p;
         fromBio = true;
-        if (needCode) { codeStep = true; msg.setTextColor(Ui.DIM); msg.setText(getContext().getString(R.string.pp_bio_ok)); buildKeys(); paint(); return; }
+        if (needCode) { codeStep = true; msg.setTextColor(Ui.DIM); msg.setText(getContext().getString(R.string.pp_bio_ok)); buildKeys(); paint(); l.onCodeStep(this); return; }
         send(null);
     }
+
+    /** đã có PIN (bước mã) hoặc chế độ không cần PIN */
+    boolean hasPin() { return !needPin || pin != null; }
+
+    boolean isCodeStep() { return codeStep; }
+
+    boolean isBusy() { return busy; }
+
+    /** mã 6 số do app tạo (vân tay): gửi luôn. p: PIN từ vân tay (PinPad giữ và xoá) hoặc null nếu đã có / không cần. */
+    void useAuto(char[] p, String code) {
+        boolean okPin = p != null || hasPin();
+        if (busy || code == null || !okPin) { if (p != null) java.util.Arrays.fill(p, '\0'); return; }
+        clearVal();
+        if (p != null) {
+            if (pin != null) java.util.Arrays.fill(pin, '\0');
+            pin = p;
+            fromBio = true;
+        }
+        if (!codeStep) { codeStep = true; buildKeys(); }
+        autoCode = true;
+        val.append(code);
+        paint();
+        clearVal();
+        send(code);
+    }
+
+    /** mã vừa gửi do app tự tạo */
+    boolean codeFromAuto() { return autoCode; }
 
     /** PIN vừa gửi lấy từ vân tay (không phải gõ tay) */
     boolean pinFromBio() { return fromBio; }
@@ -294,5 +324,6 @@ final class PinPad extends FrameLayout {
         if (pin != null) java.util.Arrays.fill(pin, '\0');
         pin = null;
         fromBio = false;
+        autoCode = false;
     }
 }

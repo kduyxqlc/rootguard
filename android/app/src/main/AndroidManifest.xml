@@ -4,20 +4,48 @@
     <!-- tuỳ chọn mở cổng bằng vân tay (mặc định tắt) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- tab Tệp: bộ nhớ trong (Android 11+: Quản lý mọi tệp; cũ hơn: quyền bộ nhớ) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
     <application
         android:name=".App"
         android:label="Root Guard"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- lệnh fm trong terminal: mở tab Tệp tại đường dẫn -->
+            <intent-filter>
+                <action android:name="io.github.kduyxqlc.rootguard.FILES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- nhận tệp từ app khác (Chia sẻ / Mở bằng) để quét, giải nén, cài module -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-sh" />
+                <data android:mimeType="text/x-sh" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
             </intent-filter>
         </activity>
         <!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
@@ -29,5 +57,10 @@
                 <action android:name="io.github.kduyxqlc.rootguard.NOTE" />
             </intent-filter>
         </receiver>
+        <!-- Mở bằng / Chia sẻ từ tab Tệp: chỉ đọc, chỉ URI được cấp quyền tạm -->
+        <provider android:name=".ShareProvider"
+            android:authorities="io.github.kduyxqlc.rootguard.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
