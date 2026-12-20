@@ -148,7 +148,7 @@ rootguard/
 
 ## Bản xem trước
 
-> Root Guard đang trong giai đoạn **thử nghiệm, quét và sửa lỗi**. Ảnh dựng từ bản app 0.9 (dữ liệu mẫu, không phải máy
+> Root Guard đang trong giai đoạn **thử nghiệm, quét và sửa lỗi**. Ảnh dựng từ bản app 0.9.5 (dữ liệu mẫu, không phải máy
 > thật); giao diện có thể còn đổi trước bản chính thức.
 
 <p align="center">
@@ -157,11 +157,11 @@ rootguard/
 <img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 </p>
 <p align="center">
-<img src="docs/screenshots/apps.jpg" width="250" alt="Quản lý ứng dụng">
+<img src="docs/screenshots/browser.jpg" width="250" alt="Trình duyệt an toàn: tìm, tải và quét module">
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Trang chủ · Quét · Tệp · Quản lý app · Tường lửa · Terminal</sub></p>
+<p align="center"><sub>Trang chủ · Quét · Tệp · Trình duyệt · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 
