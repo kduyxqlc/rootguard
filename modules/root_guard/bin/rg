@@ -1335,6 +1335,7 @@ app_sync_() {
     echo "langat=$(stat -c %Y "$RG_DATA/lang" 2>/dev/null || echo 0)"
   } > "$at_/gate.txt"
   tail -n 300 "$LOG" > "$at_/log.txt"
+  [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/update/status" ] && cat "$RG_DATA/update/status" > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
@@ -1475,7 +1476,7 @@ RC
   [ -e "$R_/bin/bash" ] || ln -s "$L_/libbash.so" "$R_/bin/bash"
   cd "$R_/home" || cd /
   exec env -i HOME="$R_/home" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR="$R_/tmp" \
-    PATH="/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin:$R_/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
+    PATH="/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin:$R_/bin:$RG_DATA/pkgs/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
     TERMINFO="$R_/usr/share/terminfo" VIM="$R_/usr/share/vim" VIMRUNTIME="$R_/usr/share/vim" \
     GIT_EXEC_PATH="$R_/usr/libexec/git-core" GIT_TEMPLATE_DIR="$R_/usr/share/git-core/templates" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
     GIT_CONFIG_GLOBAL="$R_/home/.gitconfig" GIT_SSL_CAPATH="$ca_" CURL_HOME="$R_/home" INPUTRC="$R_/inputrc" \
@@ -2166,6 +2167,234 @@ test_boot_result() {
 }
 test_clean() { rm -rf "$MODS/rg_test_intruder" "$MODS_UPD/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder" "$RG_DATA/test_intruder_ran" "$RG_DATA/testkit"; say "Đã dọn mẫu thử." "Test samples cleaned up."; }
 
+# ---- Kho gói thêm cho terminal root (rguard pkg) ----
+# Nguồn DUY NHẤT: release tag pkgs-v* của kduyxqlc/rootguard (do CI của kho dựng từ mã nguồn ghim, packages.yml).
+# Chỉ nhận URL bắt đầu bằng UPD_PFX; index.txt (cùng release) ghi sha256 + cỡ từng gói, kiểm TRƯỚC khi giải nén.
+# Tệp tar: chỉ tệp thường/thư mục/symlink tới tên cùng thư mục, dưới bin/ lib/ share/ (không /, .., tên lạ).
+# Cài vào $RG_DATA/pkgs/<tên> (root, 0700); lệnh qua $RG_DATA/pkgs/bin, nằm SAU thư mục hệ thống trong PATH của
+# shell root (rguard term) -> gói không che được lệnh hệ thống. Shell thường (uid app) không thấy gói: xem docs/packages.md.
+PKG_API=${RG_PKG_API:-https://api.github.com/repos/kduyxqlc/rootguard/releases?per_page=50}
+PKG_D="${RG_DATA:?}/pkgs"
+PKG_MAX=67108864
+pk_ok() { case "$1" in ''|[.+-]*|*[!A-Za-z0-9._+-]*) return 1;; esac; [ ${#1} -le 64 ]; }
+pk_prep() {
+  [ -L "$PKG_D" ] && rm -f "${PKG_D:?}"
+  mkdir -p "$PKG_D" && chown 0:0 "$PKG_D" 2>/dev/null; chmod 700 "$PKG_D" || return 1
+  for d_ in bin .db .dl; do [ -L "$PKG_D/$d_" ] && rm -f "${PKG_D:?}/${d_:?}"; mkdir -p "$PKG_D/$d_" || return 1; done
+}
+pk_lock() {
+  if ! mkdir "$PKG_D/.lock" 2>/dev/null; then
+    p_=$(cat "$PKG_D/.lock/pid" 2>/dev/null)
+    if [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null; then say "Một lệnh rguard pkg khác đang chạy (pid $p_) - chờ nó xong." "Another rguard pkg command is running (pid $p_) - wait for it."; return 1; fi
+    rm -rf "${PKG_D:?}/.lock"; mkdir "$PKG_D/.lock" || return 1
+  fi
+  echo $$ > "$PKG_D/.lock/pid"
+}
+pk_unlock() { rm -rf "${PKG_D:?}/.lock"; }
+# hỏi GitHub -> PK_TAG, PK_BASE, $PKG_D/index.txt (chỉ giữ dòng hợp lệ). PERR: root|noclient|dir|net|norel|json
+pk_fetch() {
+  PERR=
+  [ "$(id -u)" = 0 ] || { PERR=root; return 1; }
+  upd_client; [ -n "$UPC" ] || { PERR=noclient; return 1; }
+  pk_prep || { PERR=dir; return 1; }
+  rm -f "${PKG_D:?}/.dl/rel.json" "${PKG_D:?}/.dl/index.new"
+  upd_get "$PKG_API" "$PKG_D/.dl/rel.json" 30 || { PERR=net; return 1; }
+  PK_TAG=
+  for u_ in $(tr ',{}[]' '\n\n\n\n\n' < "$PKG_D/.dl/rel.json" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p'); do
+    case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
+    r_=${u_#"$UPD_PFX"}; t_=${r_%%/*}
+    [ "$r_" = "$t_/index.txt" ] || continue
+    case "$t_" in pkgs-v[0-9]*) pk_ok "$t_" || continue;; *) continue;; esac
+    { [ -z "$PK_TAG" ] || ver_gt "${t_#pkgs-}" "${PK_TAG#pkgs-}"; } && PK_TAG=$t_
+  done
+  [ -n "$PK_TAG" ] || { PERR=norel; return 1; }
+  PK_BASE="$UPD_PFX$PK_TAG/"
+  upd_get "${PK_BASE}index.txt" "$PKG_D/.dl/index.new" 60 || { PERR=net; return 1; }
+  # tên phiên-bản sha256 cỡ phụ-thuộc mô-tả; dòng sai dạng bị bỏ, tên trùng lấy dòng đầu
+  awk -v max=$PKG_MAX 'function ok(s){return s ~ /^[A-Za-z0-9_][A-Za-z0-9._+-]*$/ && length(s) <= 64}
+    /^#/ || NF < 5 {next}
+    { if (!ok($1) || !ok($2) || $3 !~ /^[0-9a-f]+$/ || length($3) != 64 || $4 !~ /^[0-9]+$/ || $4+0 > max || $4+0 < 1) next
+      if ($5 != "-") { n = split($5, d, ","); for (i = 1; i <= n; i++) if (!ok(d[i])) next }
+      if (seen[$1]++) next
+      gsub(/[\001-\037\177]/, "?"); print }' "$PKG_D/.dl/index.new" > "$PKG_D/.dl/index.ok"
+  [ -s "$PKG_D/.dl/index.ok" ] || { PERR=json; return 1; }
+  { echo "# tag=$PK_TAG"; cat "$PKG_D/.dl/index.ok"; } > "$PKG_D/index.txt"
+  rm -f "${PKG_D:?}/.dl/index.new" "${PKG_D:?}/.dl/index.ok" "${PKG_D:?}/.dl/rel.json"
+}
+pk_err() {
+  case "$PERR" in
+    norel) say "Chưa có kho gói (release pkgs-v*) trên GitHub." "No package repository (pkgs-v* release) on GitHub yet.";;
+    dir) say "Không tạo được thư mục $PKG_D." "Could not create $PKG_D.";;
+    *) UERR=$PERR; upd_err_text;;
+  esac
+}
+pk_f() { awk -v n="$1" -v f="$2" '!/^#/ && $1==n {print $f; exit}' "$PKG_D/index.txt" 2>/dev/null; }
+pk_desc() { d_=$(awk -v n="$1" '!/^#/ && $1==n {$1=$2=$3=$4=$5=""; sub(/^ +/,""); print; exit}' "$PKG_D/index.txt")
+  case "$d_" in *' / '*) if [ "$RG_LANG" = en ]; then echo "${d_#* / }"; else echo "${d_%% / *}"; fi;; *) echo "$d_";; esac; }
+pk_deps() { d_=$(pk_f "$1" 5); [ "$d_" = - ] || echo "$d_" | tr ',' ' '; }
+pk_iv() { [ -f "$PKG_D/.db/$1" ] && cut -d' ' -f1 "$PKG_D/.db/$1"; }   # phiên bản đang cài
+# thứ tự cài cho các gói $@ (phụ thuộc trước) -> PK_ORDER
+pk_order() {
+  all_=" "; todo_="$*"
+  while [ -n "$(echo $todo_)" ]; do nx_=
+    for n_ in $todo_; do case "$all_" in *" $n_ "*) continue;; esac
+      [ -n "$(pk_f "$n_" 1)" ] || { PERR="missing:$n_"; return 1; }
+      all_="$all_$n_ "; nx_="$nx_ $(pk_deps "$n_")"; done
+    todo_=$nx_; done
+  PK_ORDER=" "; left_=$all_
+  while [ -n "$(echo $left_)" ]; do pr_=0; nl_=" "
+    for n_ in $left_; do ok_=1
+      for d_ in $(pk_deps "$n_"); do case "$PK_ORDER" in *" $d_ "*) ;; *) ok_=0;; esac; done
+      if [ $ok_ = 1 ]; then PK_ORDER="$PK_ORDER$n_ "; pr_=1; else nl_="$nl_$n_ "; fi; done
+    [ $pr_ = 1 ] || { PERR=cycle; return 1; }; left_=$nl_; done
+}
+# kiểm danh sách trong tar ($1) trước khi giải nén: 0 = an toàn
+pk_tar_ok() {
+  # toybox tar -t in cả "tên -> đích" cho symlink: bỏ phần đích (tên không có dấu cách; dạng dài kiểm đích bên dưới)
+  tar -tf "$1" 2>/dev/null | sed 's/ -> .*//' > "$PKG_D/.dl/t.names" && tar -tvf "$1" > "$PKG_D/.dl/t.long" 2>/dev/null || return 1
+  [ -s "$PKG_D/.dl/t.names" ] || return 1
+  # mọi thành phần đường: chữ/số/._+- , không rỗng, không . hay .., gốc là bin|lib|share
+  awk -F/ '{ p = $0; sub(/\/$/, "", p); n = split(p, c, "/"); if (n < 1) exit 1
+      if (c[1] != "bin" && c[1] != "lib" && c[1] != "share") exit 1
+      for (i = 1; i <= n; i++) if (c[i] !~ /^[A-Za-z0-9_][A-Za-z0-9._+-]*$/ || c[i] == "." || c[i] == "..") exit 1 }' \
+      "$PKG_D/.dl/t.names" || return 1
+  [ -z "$(sed 's#/$##' "$PKG_D/.dl/t.names" | sort | uniq -d)" ] || return 1
+  # loại mục: chỉ - d l; symlink chỉ tới tên cùng thư mục; tên ở dạng dài phải khớp danh sách ngắn (chặn hardlink…)
+  awk '{ t = substr($1, 1, 1)
+      if (t == "l") { if ($(NF-1) != "->" || $NF !~ /^[A-Za-z0-9_][A-Za-z0-9._+-]*$/) exit 1; n = $(NF-2) }
+      else if (t == "-" || t == "d") n = $NF
+      else exit 1
+      sub(/\/$/, "", n); print n }' "$PKG_D/.dl/t.long" > "$PKG_D/.dl/t.n2" || return 1
+  sed 's#/$##' "$PKG_D/.dl/t.names" | cmp -s - "$PKG_D/.dl/t.n2"
+}
+pk_gunzip() { gzip -dc "$1" 2>/dev/null || bb gzip -dc "$1"; }
+pk_bad_after() { # tệp lạ sau giải nén trong $1?
+  [ -n "$(find "$1" ! -type f ! -type d ! -type l)" ] && return 0
+  find "$1" -type l | while read -r l_; do case "$(readlink "$l_")" in */*|.|..|'') echo x;; esac; done | grep -q x
+}
+# cài một gói (đã có trong index). 0 = cài/đã có, 1 = lỗi
+pk_install1() {
+  n_=$1; v_=$(pk_f "$n_" 2); s_=$(pk_f "$n_" 3); z_=$(pk_f "$n_" 4); dp_=$(pk_f "$n_" 5)
+  if [ "$(cut -d' ' -f1-2 "$PKG_D/.db/$n_" 2>/dev/null)" = "$v_ $s_" ] && [ -d "$PKG_D/$n_" ]; then
+    say "  [OK] $n_ $v_ đã cài" "  [OK] $n_ $v_ already installed"; return 0; fi
+  f_="$n_-$v_-aarch64.tar.gz"; pk_ok "$f_" || return 1
+  dl_="${PKG_D:?}/.dl/$f_"; rm -f "$dl_"
+  say "  tải $f_ ($((z_/1024)) KB)..." "  downloading $f_ ($((z_/1024)) KB)..."
+  upd_get "$PK_BASE$f_" "$dl_" 600 || { say "  [!!] Lỗi tải $f_." "  [!!] Download of $f_ failed."; rm -f "$dl_"; return 1; }
+  g_=$(sha256sum "$dl_" 2>/dev/null | cut -c1-64); gz_=$(wc -c < "$dl_" | tr -d ' ')
+  if [ "$g_" != "$s_" ] || [ "$gz_" != "$z_" ]; then
+    say "[NGUY HIỂM] $f_ KHÔNG khớp sha256/cỡ trong index - xoá, không cài." "[DANGER] $f_ does NOT match the sha256/size in the index - deleted, not installed."
+    log "gói: $n_ $v_ sai sha256 - huỷ"; rm -f "$dl_"; return 1; fi
+  t_="${PKG_D:?}/.dl/$n_.tar"
+  pk_gunzip "$dl_" | head -c $((PKG_MAX * 4)) > "$t_"; rm -f "$dl_"
+  if ! pk_tar_ok "$t_"; then
+    say "[NGUY HIỂM] $f_ chứa đường dẫn/loại tệp không cho phép - không cài." "[DANGER] $f_ contains forbidden paths/file types - not installed."
+    log "gói: $n_ $v_ tar không an toàn - huỷ"; rm -f "$t_"; return 1; fi
+  st_="${PKG_D:?}/.new.$n_"; rm -rf "$st_"; mkdir -m 700 "$st_" || return 1
+  ( cd "$st_" && tar -xf "$t_" ) >/dev/null 2>&1 || { rm -rf "$st_" "$t_"; say "  [!!] Không giải nén được $f_." "  [!!] Could not extract $f_."; return 1; }
+  rm -f "$t_"
+  # kiểm lại sau giải nén + đặt chủ/quyền (bỏ setuid…)
+  if pk_bad_after "$st_"; then
+    rm -rf "$st_"; say "[NGUY HIỂM] $f_: tệp lạ sau giải nén - không cài." "[DANGER] $f_: unexpected files after extraction - not installed."; log "gói: $n_ $v_ tệp lạ - huỷ"; return 1; fi
+  chown -R 0:0 "$st_" 2>/dev/null
+  find "$st_" -type d | while read -r d_; do chmod 755 "$d_"; done
+  find "$st_" -type f | while read -r e_; do if [ -x "$e_" ]; then chmod 755 "$e_"; else chmod 644 "$e_"; fi; done
+  chmod 700 "$st_"
+  # lệnh trong bin/: không đè lệnh của gói khác
+  for b_ in $(ls "$st_/bin" 2>/dev/null); do
+    pk_ok "$b_" || continue
+    if [ -L "$PKG_D/bin/$b_" ] || [ -e "$PKG_D/bin/$b_" ]; then
+      case "$(readlink "$PKG_D/bin/$b_")" in "../$n_/bin/$b_") ;; *)
+        rm -rf "$st_"; say "  [!!] Lệnh $b_ đã thuộc gói khác - không cài $n_." "  [!!] Command $b_ already belongs to another package - $n_ not installed."; return 1;; esac
+    fi
+  done
+  pk_unlink "$n_"; rm -rf "${PKG_D:?}/${n_:?}"; mv "$st_" "$PKG_D/$n_" || { rm -rf "$st_"; return 1; }
+  for b_ in $(ls "$PKG_D/$n_/bin" 2>/dev/null); do pk_ok "$b_" && ln -s "../$n_/bin/$b_" "$PKG_D/bin/$b_"; done
+  echo "$v_ $s_ $dp_ $PK_TAG" > "$PKG_D/.db/$n_"
+  log "gói: đã cài $n_ $v_ ($PK_TAG, sha256 $(echo "$s_" | cut -c1-12))"
+  say "  [OK] Đã cài $n_ $v_ - lệnh: $(ls "$PKG_D/$n_/bin" 2>/dev/null | tr '\n' ' ')" "  [OK] Installed $n_ $v_ - commands: $(ls "$PKG_D/$n_/bin" 2>/dev/null | tr '\n' ' ')"
+}
+pk_unlink() { for l_ in "$PKG_D"/bin/*; do [ -L "$l_" ] || continue; case "$(readlink "$l_")" in "../$1/bin/"*) rm -f "$l_";; esac; done; }
+pk_inst_list() { ls "$PKG_D/.db" 2>/dev/null | while read -r n_; do pk_ok "$n_" && echo "$n_"; done; }
+# tệp cho app (nút Gói thêm): tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả
+pk_app() {
+  { awk '!/^#/ {print $1}' "$PKG_D/index.txt" 2>/dev/null | while read -r pa_; do
+      printf '%s\t%s\t%s\t%s\n' "$pa_" "$(pk_f "$pa_" 2)" "$(pk_iv "$pa_")" "$(pk_desc "$pa_")"; done
+    for pa_ in $(pk_inst_list); do [ -n "$(pk_f "$pa_" 1)" ] || printf '%s\t-\t%s\t-\n' "$pa_" "$(pk_iv "$pa_")"; done
+  } > "$PKG_D/app.txt"; app_sync
+}
+pk_row() { iv_=$(pk_iv "$1"); m_=
+  [ -n "$iv_" ] && { if [ "$iv_" = "$(pk_f "$1" 2)" ]; then m_=" [$(M "đã cài" "installed")]"; else m_=" [$(M "đang cài" "installed") $iv_, $(M "có bản mới" "update available")]"; fi; }
+  printf '  %-10s %-9s %s%s\n' "$1" "$(pk_f "$1" 2)" "$(pk_desc "$1")" "$m_"; }
+cmd_pkg() {
+  a_=$1; [ $# -gt 0 ] && shift
+  case "$a_" in list|ds|search|tim|info|install|cai|remove|go|update|capnhat) ;;
+    *) say "Dùng: rguard pkg list | search <chữ> | info <gói> | install <gói...> | remove <gói> | update" \
+         "Usage: rguard pkg list | search <text> | info <pkg> | install <pkg...> | remove <pkg> | update"
+       say "Gói do CI của kho Root Guard dựng từ mã nguồn ghim, kiểm SHA256 trước khi cài; chỉ có trong terminal root của app (chi tiết: docs/packages.md)." \
+         "Packages are built by the Root Guard repo CI from pinned sources and SHA256-checked before install; available only in the app's root terminal (details: docs/packages.md)."
+       [ -z "$a_" ] || [ "$a_" = help ]; return;;
+  esac
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root: chạy trong terminal của app (cổng root mở) hoặc sudo rguard pkg ..." "Needs root: run it in the app terminal (root gate open) or sudo rguard pkg ..."; return 1; }
+  pk_prep || { PERR=dir; pk_err; return 1; }
+  case "$a_" in
+    list|ds|search|tim|info)
+      if [ "$a_" = list ] || [ "$a_" = ds ] || [ ! -s "$PKG_D/index.txt" ]; then
+        say "Đang hỏi GitHub..." "Asking GitHub..."
+        pk_fetch || { pk_err; [ -s "$PKG_D/index.txt" ] || return 1; say "(dùng danh sách lưu lần trước)" "(using the previously saved list)"; }
+      fi
+      tg_=$(sed -n 's/^# tag=//p' "$PKG_D/index.txt" | head -n 1)
+      case "$a_" in
+        info) pk_ok "$1" && [ -n "$(pk_f "$1" 1)" ] || { say "Không có gói '$1' (xem: rguard pkg list)." "No package '$1' (see: rguard pkg list)."; return 1; }
+          say "Gói $1 ($tg_)" "Package $1 ($tg_)"; pk_row "$1"
+          say "  sha256: $(pk_f "$1" 3)  cỡ: $(pk_f "$1" 4) byte  phụ thuộc: $(pk_f "$1" 5)" "  sha256: $(pk_f "$1" 3)  size: $(pk_f "$1" 4) bytes  depends: $(pk_f "$1" 5)"
+          [ -d "$PKG_D/$1" ] && { say "  Tệp đã cài:" "  Installed files:"; ( cd "$PKG_D/$1" && find . ! -type d | sed 's#^\./#    #' ); }
+          return 0;;
+        search|tim) [ -n "$1" ] || { say "Dùng: rguard pkg search <chữ>" "Usage: rguard pkg search <text>"; return 1; }
+          f_=0; for n_ in $(awk '!/^#/ {print $1}' "$PKG_D/index.txt"); do
+            printf '%s %s\n' "$n_" "$(pk_desc "$n_")" | grep -qiF -- "$1" && { pk_row "$n_"; f_=1; }; done
+          [ $f_ = 1 ] || say "Không tìm thấy gói nào." "No matching package.";;
+        *) say "== Gói thêm cho terminal root ($tg_) ==" "== Extra packages for the root terminal ($tg_) =="
+          for n_ in $(awk '!/^#/ {print $1}' "$PKG_D/index.txt"); do pk_row "$n_"; done
+          say "Cài: rguard pkg install <gói>   Gỡ: rguard pkg remove <gói>" "Install: rguard pkg install <pkg>   Remove: rguard pkg remove <pkg>"
+          pk_app;;
+      esac;;
+    install|cai)
+      [ $# -ge 1 ] || { say "Dùng: rguard pkg install <gói...>" "Usage: rguard pkg install <pkg...>"; return 1; }
+      for n_ in "$@"; do pk_ok "$n_" || { say "Tên gói không hợp lệ: $n_" "Invalid package name: $n_"; return 1; }; done
+      pk_lock || return 1
+      say "Đang hỏi GitHub..." "Asking GitHub..."
+      pk_fetch || { pk_err; pk_unlock; echo "PKG_ERROR $PERR"; return 1; }
+      pk_order "$@" || { case "$PERR" in missing:*) say "Không có gói '${PERR#missing:}' trong kho $PK_TAG." "No package '${PERR#missing:}' in repository $PK_TAG.";;
+          *) say "Phụ thuộc vòng tròn trong index - không cài." "Circular dependencies in the index - not installing.";; esac; pk_unlock; echo "PKG_ERROR deps"; return 1; }
+      say "Kho $PK_TAG - thứ tự cài:$PK_ORDER" "Repository $PK_TAG - install order:$PK_ORDER"
+      rc_=0; for n_ in $PK_ORDER; do pk_install1 "$n_" || { rc_=1; say "Dừng ở gói $n_: các gói sau chưa cài." "Stopped at $n_: the remaining packages were not installed."; break; }; done
+      pk_unlock; pk_app
+      if [ $rc_ = 0 ]; then say "Xong. Lệnh mới có ngay trong terminal root." "Done. New commands are available in the root terminal right away."; echo "PKG_DONE"
+      else echo "PKG_ERROR install"; fi
+      return $rc_;;
+    remove|go)
+      n_=$1; pk_ok "$n_" && [ -f "$PKG_D/.db/$n_" ] || { say "Gói '$1' chưa cài." "Package '$1' is not installed."; return 1; }
+      for o_ in $(pk_inst_list); do [ "$o_" = "$n_" ] && continue
+        cut -d' ' -f3 "$PKG_D/.db/$o_" | tr ',' '\n' | grep -qx "$n_" && { say "Gói $o_ cần $n_: gỡ $o_ trước." "Package $o_ needs $n_: remove $o_ first."; return 1; }; done
+      pk_lock || return 1
+      v_=$(pk_iv "$n_"); pk_unlink "$n_"; rm -rf "${PKG_D:?}/${n_:?}" "${PKG_D:?}/.db/${n_:?}"
+      pk_unlock; log "gói: đã gỡ $n_ $v_"; pk_app
+      say "Đã gỡ $n_ $v_." "Removed $n_ $v_."; echo "PKG_DONE";;
+    update|capnhat)
+      pk_lock || return 1
+      say "Đang hỏi GitHub..." "Asking GitHub..."
+      pk_fetch || { pk_err; pk_unlock; echo "PKG_ERROR $PERR"; return 1; }
+      u_=; for n_ in $(pk_inst_list); do
+        [ -n "$(pk_f "$n_" 1)" ] || { say "  [--] $n_: không còn trong kho $PK_TAG (giữ nguyên; gỡ: rguard pkg remove $n_)" "  [--] $n_: no longer in repository $PK_TAG (kept; remove: rguard pkg remove $n_)"; continue; }
+        [ "$(cut -d' ' -f1-2 "$PKG_D/.db/$n_")" = "$(pk_f "$n_" 2) $(pk_f "$n_" 3)" ] || u_="$u_ $n_"; done
+      if [ -z "$u_" ]; then pk_unlock; pk_app; say "Mọi gói đã là bản mới nhất ($PK_TAG)." "All packages are up to date ($PK_TAG)."; echo "PKG_DONE"; return 0; fi
+      pk_order $u_ || { pk_unlock; say "Index lỗi phụ thuộc - không cập nhật." "Index has broken dependencies - not updating."; echo "PKG_ERROR deps"; return 1; }
+      rc_=0; for n_ in $PK_ORDER; do pk_install1 "$n_" || rc_=1; done
+      pk_unlock; pk_app; if [ $rc_ = 0 ]; then echo "PKG_DONE"; else echo "PKG_ERROR install"; fi; return $rc_;;
+  esac
+}
+
 usage() {
   [ "$RG_LANG" = en ] && { usage_en "$1"; return; }
   case "$1" in
@@ -2226,6 +2455,7 @@ Cài module
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
   rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
+  rguard pkg list|search|info|install|remove|update  Gói thêm cho terminal root (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard test chucnang [-v] Kiểm từng chức năng cơ bản chạy được (chỉ đọc; -v in chi tiết)
@@ -2336,6 +2566,7 @@ Installing modules
   rguard suwatch on|off     Alert IMMEDIATELY when an app is newly granted root (event-driven; default ON)
   rguard log [lines]        Show the Root Guard log; rguard log verify: check the log was not edited/deleted
   rguard app [link|unlink|sync]  Root Guard app: add to/remove from the root gate, send status to the app
+  rguard pkg list|search|info|install|remove|update  Extra packages for the root terminal (tree, zstd, xz, sqlite, tmux) - docs/packages.md
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard test canhbao       Early-warning drill (read-only, enables nothing)
   rguard test basic [-v]    Check every basic function runs (read-only; -v shows details)
@@ -2404,6 +2635,7 @@ case "$1" in
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$1";;
   term) shift; cmd_term "$1";;
+  pkg) shift; cmd_pkg "$@";;
   selftest) cmd_selftest;;
   notify) case "$2" in test) post_note "Root Guard" "$(M "Thông báo hoạt động bình thường." "Notifications are working.")"; say "Đã gửi thông báo thử - xem thanh thông báo." "Test notification sent - check the notification shade.";; *) notify_new;; esac;;
   run) shift; cmd_run "$@"; exit $?;;
