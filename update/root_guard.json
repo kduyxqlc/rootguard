@@ -1,6 +1,6 @@
 {
-  "version": "v2.14.2",
-  "versionCode": 30,
-  "zipUrl": "https://github.com/kduyxqlc/rootguard/releases/download/v0.14.1/root_guard_v2.14.2.zip",
+  "version": "v2.26.0",
+  "versionCode": 47,
+  "zipUrl": "https://github.com/kduyxqlc/rootguard/releases/download/v0.19.0/root_guard_v2.26.0.zip",
   "changelog": "https://raw.githubusercontent.com/kduyxqlc/rootguard/main/docs/changelog.md"
 }
