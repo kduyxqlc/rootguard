@@ -36,6 +36,8 @@ final class Report {
         final List<Sum> sums = new ArrayList<>();
         final Map<String, String> perf = new LinkedHashMap<>();
         String total, when;
+        /** dòng lỗi để người không rành lệnh thấy ngay chỗ hỏng ([TRƯỢT]/[FAIL]/[LỌT]/[LEAK]), tối đa 6 */
+        final List<String> fails = new ArrayList<>();
         int ok() { int n = 0; for (Sum s : sums) n += s.ok; return n; }
         int bad() { int n = 0; for (Sum s : sums) n += s.bad; return n; }
     }
@@ -51,6 +53,7 @@ final class Report {
                 if (m.find()) p.when = m.group(1);
             }
             if (l.startsWith("### ")) { inSum = l.equals("### tóm tắt") || l.equals("### summary"); continue; }
+            if (!inSum && p.fails.size() < 6 && l.matches("^\\[(TRƯỢT|FAIL|LỌT|LEAK)\\].*")) p.fails.add(l.length() > 140 ? l.substring(0, 140) + "…" : l);
             if (!inSum) continue;
             Matcher m = SUM.matcher(l);
             if (m.matches()) {

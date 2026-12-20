@@ -17,7 +17,7 @@ import java.util.Map;
 final class Lang {
     private Lang() {}
 
-    static final String PREFS = "rg", KEY = "lang", KEY_SEEN = "lang_module_seen";
+    static final String PREFS = "rg", KEY = "lang", KEY_SEEN = "lang_module_seen", KEY_AT = "lang_at";
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -54,35 +54,33 @@ final class Lang {
     }
 
     static void save(Context c, String v) {
-        prefs(c).edit().putString(KEY, v).apply();
+        prefs(c).edit().putString(KEY, v).putLong(KEY_AT, System.currentTimeMillis() / 1000).apply();
+    }
+
+    private static long num(String s) {
+        try { return Long.parseLong(s == null ? "0" : s.trim()); } catch (Exception e) { return 0; }
     }
 
     /**
-     * gate.txt có langset= (lựa chọn trong module). Nếu khác lần trước app thấy (người dùng gõ rguard lang trong
-     * terminal), hoặc app chưa từng thấy mà vẫn để mặc định: app theo. Trả true nếu ngôn ngữ đang dùng đổi.
+     * Bên nào đổi sau thì thắng: module (rguard lang trong terminal, giờ sửa tệp = langat) mới hơn lần app chọn thì app theo.
+     * Trả true nếu ngôn ngữ đang dùng đổi.
      */
     static boolean followModule(Context c, Map<String, String> gate) {
         String m = gate.get("langset");
         if (!"vi".equals(m) && !"en".equals(m) && !"auto".equals(m)) return false;
-        SharedPreferences p = prefs(c);
-        String seen = p.getString(KEY_SEEN, null);
-        if (m.equals(seen)) return false;
-        boolean adopt = seen != null || !p.contains(KEY);
-        p.edit().putString(KEY_SEEN, m).apply();
-        if (!adopt || m.equals(choice(c))) return false;
+        if (m.equals(choice(c))) return false;
+        long mAt = num(gate.get("langat")), aAt = prefs(c).getLong(KEY_AT, 0);
+        if (mAt == 0 || mAt <= aAt) return false;      // module cũ hơn: app sẽ đẩy sang khi có root
         String before = current(c);
-        save(c, m);
+        prefs(c).edit().putString(KEY, m).putLong(KEY_AT, mAt).apply();
         return !before.equals(current(c));
     }
 
-    /**
-     * Module chưa theo lựa chọn của app (app đổi lúc không có root): đẩy sang. Chỉ khi module vẫn là giá trị app thấy lần
-     * trước (người dùng không tự đổi bằng rguard lang trong terminal), để không ghi đè lựa chọn mới hơn. Luồng nền.
-     */
+    /** app chọn sau module (đổi lúc không có root): đẩy sang khi có root. Luồng nền. */
     static void pushIfPending(Context c, Map<String, String> gate) {
-        String m = gate.get("langset"), mine = choice(c), seen = prefs(c).getString(KEY_SEEN, null);
+        String m = gate.get("langset"), mine = choice(c);
         if (m == null || m.equals(mine)) return;
-        if (seen != null && !seen.equals(m)) return;
+        if (num(gate.get("langat")) > prefs(c).getLong(KEY_AT, 0)) return;
         pushToModule(c, mine);
     }
 

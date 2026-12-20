@@ -3,6 +3,10 @@
 Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, trong nhân) + module **Root Guard** (shell).
 Ý tưởng và thử nghiệm: kduyxqlc; mã viết với Claude; chưa kiểm định độc lập. GPL-3.0.
 
+## Mục tiêu tối thượng
+* Người **không biết lệnh** dùng được cả hệ sinh thái bằng nút trong app (mọi tính năng có nút, lỗi hiện ngay bằng chữ dễ hiểu);
+  người **rành** có thêm lệnh `rguard …` chi tiết hơn (vd `rguard test chucnang -v`). Tính năng mới: làm cả hai lớp.
+
 ## Luôn tuân thủ
 * Trả lời người dùng **bằng tiếng Việt**, ngắn gọn, đi thẳng vào việc.
 * **Không** viết/phát hành nội dung ẩn root, vượt kiểm tra ngân hàng/VNeID, giả attestation/keybox, giả khoá

@@ -46,6 +46,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.23.1** (app 0.6.4): sửa ngôn ngữ không đổi trong terminal (rguard tin biến RG_LANG thừa hưởng từ shell cũ); app và
+  module đồng bộ ngôn ngữ theo bên đổi sau (langat); `rguard test chucnang -v` in chi tiết; app hiện ngay dòng lỗi của lần test
+  gần nhất trên Trang chủ; sửa bài thử `kpm log` báo trượt nhầm.
 * **v2.23.0** (app 0.6.3): `rguard test chucnang` kiểm từng chức năng cơ bản (chạy đầu tiên trong Test toàn bộ); log có
   mục màn hình: surfaceflinger chạy lại lúc nào, khung hình mất, tombstone mới nhất; đổi ngôn ngữ thì báo cáo viết lại
   theo ngôn ngữ mới, app đổi lúc chưa có root thì đẩy sang module khi mở cổng. README theo app.
