@@ -210,17 +210,14 @@ public class FsTest {
     public void installCommandQuotesPath() throws Exception {
         String p = "/sdcard/Download/$(id) it's.zip";
         String cmd = io.github.kduyxqlc.rootguard.Files.installCmd(p, "Cài? ", "lỗi 'x'");
-        assertTrue(cmd.startsWith("rguard scan " + Fs.sq(p) + " && "));
-        // chạy thử với rguard/apd giả: đường dẫn đến nguyên vẹn, không bị shell phân tích
-        String stub = "rguard() { printf 'SCAN<%s>\\n' \"$2\"; }\n" + cmd.replace("/data/adb/apd", "apd")
-                + "\n";
-        stub = "apd() { printf 'APD<%s>\\n' \"$3\"; }\n" + stub;
+        // v2.28: chép vào thư mục chỉ root đọc, quét và cài đúng bản chép (rguard modinstall)
+        assertEquals("rguard modinstall " + Fs.sq(p), cmd);
+        // chạy thử với rguard giả: đường dẫn đến nguyên vẹn, không bị shell phân tích
+        String stub = "rguard() { printf 'MI<%s>\\n' \"$2\"; }\n" + cmd + "\n";
         Process pr = new ProcessBuilder("/bin/sh", "-c", stub).start();
-        pr.getOutputStream().write("cai\n".getBytes(StandardCharsets.UTF_8));
-        pr.getOutputStream().close();
         String out = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         pr.waitFor();
-        assertTrue(out, out.contains("SCAN<" + p + ">") && out.contains("APD<" + p + ">"));
+        assertTrue(out, out.contains("MI<" + p + ">"));
     }
 
     /** hàm tiện ích terminal: bản trong app (shell thường) và trong rg (shell root) phải giống hệt */

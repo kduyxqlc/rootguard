@@ -958,7 +958,7 @@ final class Files {
             rb.setMinHeight(px(48));
             rg.addView(rb);
         }
-        rg.check(1000);
+        rg.check(rg.getChildAt(0).getId());
         rg.setOnCheckedChangeListener((g, id) -> {
             String n = t.getText().toString();
             for (String e : ext) if (n.endsWith(e)) { n = n.substring(0, n.length() - e.length()); break; }
