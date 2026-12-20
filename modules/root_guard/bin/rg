@@ -1571,20 +1571,6 @@ av_one() {
   done | sort -u | while read -r r_; do case "$r_" in RG_SUSPECT_*) echo "W $r_";; *) echo "D $r_";; esac; done
   rm -rf "$t_"
 }
-# ---- VirusTotal (tuỳ chọn, khoá của người dùng; CHỈ gửi SHA-256, không gửi tệp) ----
-VT_K="$AV_D/vt.key"
-vt_on() { [ -s "$VT_K" ]; }
-vt_last=0
-vt_check() { # $1 sha256 -> in "D vt N/T" | "W vt N/T" | "" ; tôn trọng giới hạn gói miễn phí (~4 lượt/phút)
-  vt_on || return 0; upd_client; [ -n "$UPC" ] || return 0
-  n_=$(date +%s); [ $((n_ - vt_last)) -lt 16 ] && sleep $((16 - (n_ - vt_last))); vt_last=$(date +%s)
-  r_=$("$UPC" -s --proto '=https' --max-time 30 -H "x-apikey: $(cat "$VT_K")" "https://www.virustotal.com/api/v3/files/$1" 2>/dev/null) || return 0
-  ma_=$(printf '%s' "$r_" | tr -d ' \n' | sed -n 's/.*"last_analysis_stats":{[^}]*"malicious":\([0-9]*\).*/\1/p')
-  su_=$(printf '%s' "$r_" | tr -d ' \n' | sed -n 's/.*"last_analysis_stats":{[^}]*"suspicious":\([0-9]*\).*/\1/p')
-  [ -n "$ma_" ] || return 0
-  tt_=$(printf '%s' "$r_" | tr -d ' \n' | sed -n 's/.*"last_analysis_stats":{\([^}]*\)}.*/\1/p' | tr ',' '\n' | sed 's/.*://' | awk '{s+=$1} END{print s+0}')
-  if [ "$ma_" -ge 3 ]; then echo "D VirusTotal $ma_/$tt_"; elif [ $((ma_+${su_:-0})) -ge 1 ]; then echo "W VirusTotal $((ma_+${su_:-0}))/$tt_"; fi
-}
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
@@ -1596,8 +1582,7 @@ av_watch() {
     sleep 3; av_new_pkgs > "$AV_D/pkgs.new"
     for p_ in $(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new"); do
       ap_=$(pm path "$p_" 2>/dev/null | sed -n 's/^package://p' | head -n 1); [ -f "$ap_" ] || continue
-      r_=$(av_one "$ap_"); h_=$(sha256sum "$ap_" | cut -c1-64); v_=$(vt_check "$h_"); [ -n "$v_" ] && r_="$r_
-$v_"
+      r_=$(av_one "$ap_")
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
       if printf '%s\n' "$r_" | grep -q '^D '; then t_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else t_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
@@ -1635,9 +1620,6 @@ cmd_av() {
       for e_ in $lst_; do
         nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
         r_=$(av_one "$ap_")
-        # VirusTotal (nếu bật): chỉ tra mục nghi vấn, hoặc mọi mục khi quét một tệp/Download (giới hạn lượt miễn phí)
-        if vt_on && { [ -n "$r_" ] || [ "$w_" = files ] || [ -f "$w_" ]; }; then v_=$(vt_check "$(sha256sum "$ap_" | cut -c1-64)"); [ -n "$v_" ] && r_="$r_
-$v_"; fi
         r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || continue
         why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
         if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
@@ -1654,20 +1636,7 @@ $v_"; fi
         run) av_watch;;
         *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
       esac;;
-    vt) case "$1" in
-        key) [ "$(id -u)" = 0 ] || { say "Cần quyền root." "Needs root."; return 1; }
-          say "Dán khoá API VirusTotal (virustotal.com > tài khoản > API key) rồi Enter. Khoá chỉ lưu trên máy, root mới đọc được:" "Paste your VirusTotal API key (virustotal.com > account > API key) then Enter. Stored on this device only, root-readable:"
-          stty -echo 2>/dev/null; IFS= read -r k_; stty echo 2>/dev/null; echo
-          case "$k_" in *[!0-9a-fA-F]*|'') say "Khoá không hợp lệ (phải là chuỗi hex)." "Invalid key (must be hex)."; return 1;; esac
-          mkdir -p "$AV_D" && ( umask 077; printf '%s' "$k_" > "$VT_K" ); k_=; log "VirusTotal: đã lưu khoá"; say "Đã bật tra VirusTotal (chỉ gửi mã băm SHA-256)." "VirusTotal lookups on (only SHA-256 hashes are sent).";;
-        off) rm -f "$VT_K"; say "Đã tắt VirusTotal và xoá khoá." "VirusTotal off, key deleted.";;
-        ''|status) vt_on && say "VirusTotal: BẬT (chỉ gửi mã băm, tra mục nghi vấn/mới cài/tệp)" "VirusTotal: ON (hashes only; checks suspicious/new/file items)" || say "VirusTotal: TẮT. Bật: rguard av vt key" "VirusTotal: OFF. Enable: rguard av vt key";;
-        *) [ -f "$1" ] && h_=$(sha256sum "$1" | cut -c1-64) || h_=$1
-           case "$h_" in *[!0-9a-f]*) say "Cần tệp hoặc mã SHA-256." "Need a file or SHA-256 hash."; return 1;; esac
-           vt_on || { say "Chưa bật VirusTotal: rguard av vt key" "VirusTotal not enabled: rguard av vt key"; return 1; }
-           r_=$(vt_check "$h_"); [ -n "$r_" ] && say "$(printf '%s' "$r_" | sed 's/^D /[NGUY HIỂM] /; s/^W /[CHÚ Ý] /')" "$(printf '%s' "$r_" | sed 's/^D /[DANGER] /; s/^W /[WARN] /')" || say "VirusTotal: không bộ nào báo độc (hoặc chưa có trong VirusTotal)." "VirusTotal: no engine flags it (or it is not in VirusTotal).";;
-      esac;;
-    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off | vt key|off|<tệp>" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off | vt key|off|<file>"; return 1;;
+    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off"; return 1;;
   esac
 }
 

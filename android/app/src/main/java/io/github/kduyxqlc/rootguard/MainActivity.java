@@ -1936,9 +1936,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button av = Ui.secondary(this, S(R.string.av_btn));
         av.setOnClickListener(v -> {
             final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
-                    "rguard av watch off", "rguard av vt key", "rguard av vt off", "rguard av update"};
+                    "rguard av watch off", "rguard av update"};
             String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
-                    S(R.string.av_watch_off), S(R.string.av_vt_on), S(R.string.av_vt_off), S(R.string.av_update)};
+                    S(R.string.av_watch_off), S(R.string.av_update)};
             new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
                     .setItems(items, (x, i) -> runInTerm(cmds[i]))
                     .setNegativeButton(android.R.string.cancel, null).show();
