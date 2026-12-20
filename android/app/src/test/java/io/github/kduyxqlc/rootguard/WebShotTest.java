@@ -92,7 +92,8 @@ public class WebShotTest {
             lang(l);
             WebActivity a = Robolectric.buildActivity(WebActivity.class).setup().get();
             ShadowLooper.idleMainLooper();
-            assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
+            // trình duyệt cho xem trước trong đa nhiệm (theo yêu cầu người dùng); PIN/khoá vẫn ở MainActivity (FLAG_SECURE)
+            assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) == 0);
             a.newTab("https://github.com/kduyxqlc/rootguard/releases");
             full(a.getWindow().getDecorView(), l + "-web-a-browser");
             AlertDialog dl = a.askDownload("https://github.com/kduyxqlc/rootguard/releases/download/v2.26.0/root_guard-v2.26.0.zip",
