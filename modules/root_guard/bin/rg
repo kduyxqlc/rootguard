@@ -324,6 +324,10 @@ lg_now() { # -> "OK n" | "LECH n" | "THIEU n" | "" (RootGuardK chưa nạp / b�
 }
 lg_append_only() { lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a || bb lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a; }
 # lúc khởi động, trước dòng nhật ký đầu tiên: kiểm phiên trước bằng pstore, xoay vòng, đặt cờ chỉ-ghi-thêm
+# số bit khác nhau giữa 2 chuỗi hex cùng độ dài (pstore là RAM không ECC: qua lần khởi động lại hay lật vài bit)
+lg_hd() { printf '%s %s\n' "$1" "$2" | awk 'function v(c){return index("0123456789abcdef",c)-1}
+  {if(length($1)!=length($2)){print 999;exit} n=0; for(i=1;i<=length($1);i++){x=v(substr($1,i,1));y=v(substr($2,i,1))
+   if(x<0||y<0){n+=4;continue} for(k=0;k<4;k++){if(int(x/2^k)%2!=int(y/2^k)%2)n++}} print n}'; }
 lg_boot() {
   [ -e /dev/.rg_lgboot ] && return 0; : > /dev/.rg_lgboot 2>/dev/null
   # dòng neo thật có dấu thời gian của nhân ở đầu: "[ 12.345] rgk: loghead ..." (dòng chèn bằng ký tự xuống dòng thì không có)
@@ -337,7 +341,9 @@ lg_boot() {
     hs_=$(grep -n 'chốt chặn khởi động chạy (.*nguồn: hook)' "$LOG" 2>/dev/null | tail -n 1 | cut -d: -f1)
     ms_=$(grep -n 'chốt chặn khởi động chạy (.*nguồn: module)' "$LOG" 2>/dev/null | tail -n 1 | cut -d: -f1)
     for e_ in $end_ $((end_ - 1)) ${hs_:+$((hs_ + n_ - 1))} ${ms_:+$((ms_ + n_ - 1))}; do
-      [ "$e_" -ge "$n_" ] && [ "$e_" -le "$end_" ] && [ "$(head -n "$e_" "$LOG" | tail -n "$n_" | lg_fold)" = "$h_" ] && { ok_=1; break; }
+      [ "$e_" -ge "$n_" ] && [ "$e_" -le "$end_" ] || continue
+      # sửa/xoá thật làm lệch ~128/256 bit; lệch <= 8 bit chỉ có thể là lỗi bit của pstore
+      bd_=$(lg_hd "$(head -n "$e_" "$LOG" | tail -n "$n_" | lg_fold)" "$h_"); [ "${bd_:-999}" -le 8 ] 2>/dev/null && { ok_=1; break; }
     done
     if [ $ok_ = 1 ]; then pr_="ok $n_"; [ "$e_" -lt "$end_" ] && pr_="ok $n_ +$((end_ - e_))"
     else pr_="bad neo=$n_ cuoi=$end_"; fi   # số dòng để chẩn đoán
@@ -1370,6 +1376,7 @@ cmd_selftest() {
     sect_ "$(M "môi trường" "environment")"
     timeout 2 dmesg -w >/dev/null 2>&1; r_=$?; say "dmesg -w: $( [ $r_ = 124 ] && echo 'chạy được (chờ sự kiện)' || echo "KHÔNG dùng được (mã $r_)")" "dmesg -w: $( [ $r_ = 124 ] && echo 'works (waits for events)' || echo "NOT usable (code $r_)")"
     echo "pstore: $(ls /sys/fs/pstore 2>/dev/null | tr '\n' ' ')"
+    echo "printk: $(cat /proc/sys/kernel/printk 2>/dev/null) · neo trong pstore: $(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | grep -c 'rgk: loghead')"
     echo "lsattr guard.log: $(lsattr "$LOG" 2>/dev/null || bb lsattr "$LOG" 2>/dev/null)"
     say "busybox APatch: ${BB:-không có} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo có || echo không)" "busybox APatch: ${BB:-none} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo yes || echo no)"
     echo "awk: $(command -v awk) · unzip: $(command -v unzip) · timeout: $(command -v timeout)"
