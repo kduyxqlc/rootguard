@@ -4,10 +4,13 @@
 
 <p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
 
+<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard - bản xem trước"></p>
+
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
 <a href="#tài-liệu"><b>Tài liệu</b></a> ·
 <a href="#cài-đặt"><b>Cài đặt</b></a> ·
+<a href="#bản-xem-trước"><b>Ảnh</b></a> ·
 <a href="#ủng-hộ-tác-giả"><b>Ủng hộ</b></a>
 </p>
 
@@ -131,22 +134,22 @@ rootguard/
      tự dựng trên Linux
 ```
 
-## Ảnh demo
+## Bản xem trước
 
-Ảnh chụp màn hình thật trên Red Magic 5G, RootGuardK 0.12.0 (đã che vài mã định danh của máy).
+> Root Guard đang trong giai đoạn **thử nghiệm, quét và sửa lỗi**. Ảnh dựng từ bản app 0.9 (dữ liệu mẫu, không phải máy
+> thật); giao diện có thể còn đổi trước bản chính thức.
 
 <p align="center">
-<img src="assets/demo/webui_closed.png" width="300" alt="WebUI: cổng root đóng, nhập PIN (bước 1/2)">
-<img src="assets/demo/webui_open.png" width="300" alt="WebUI: cổng root đang mở">
+<img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, thành phần, cổng root">
+<img src="docs/screenshots/scan.jpg" width="250" alt="Quét: kiểm tra máy, quét tệp, quét app">
+<img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 </p>
-<p align="center"><sub>WebUI: nhập PIN mở cổng root · cổng đang mở</sub></p>
 <p align="center">
-<img src="assets/demo/test_kpm_su_protect_real.png" width="380" alt="rguard test kpm 8/8, su, protect">
-<img src="assets/demo/test_canhbao_real.png" width="380" alt="rguard test canhbao (ảnh chụp từ bản v2.9)">
+<img src="docs/screenshots/apps.jpg" width="250" alt="Quản lý ứng dụng">
+<img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
+<img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Diễn tập: lớp chặn của KPM, cổng root, bảo vệ bộ nhớ · cảnh báo sớm</sub></p>
-<p align="center"><img src="assets/demo/notify_real.png" width="460" alt="Thông báo cảnh báo sớm của Root Guard sau khi khởi động"></p>
-<p align="center"><sub>Thông báo tự bật sau khi khởi động khi có cảnh báo mới</sub></p>
+<p align="center"><sub>Trang chủ · Quét · Tệp · Quản lý app · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 
