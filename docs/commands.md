@@ -140,6 +140,9 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Luật `RG_SUSPECT_*` chỉ là nghi vấn (app thật cũng có thể làm vậy).
 * Người bảo trì: tạo tag `av-v1` (pre-release). Muốn có danh sách mã băm: tạo tài khoản miễn phí ở abuse.ch, dán Auth-Key
   vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cộng dồn mã băm hằng ngày vào release `av-v*` mới nhất.
+* `rguard av scan files`: quét APK, zip, `.so`, `.dex` trong Download (chưa cài). Mọi lần quét APK đều xem cả `.so` arm64.
+* `rguard av watch on|off`: tự quét app mới cài (chờ sự kiện, không chạy vòng); thấy mã độc hoặc nghi vấn thì gửi thông báo.
+* `rguard av vt key`: bật tra VirusTotal bằng khoá miễn phí của bạn (gõ ẩn, lưu trên máy, chỉ root đọc). Chỉ gửi mã băm SHA-256, không gửi tệp; chỉ tra mục nghi vấn, app mới cài, tệp và Download (gói miễn phí khoảng 4 lượt/phút). `rguard av vt <tệp|mã>` tra một mục; `rguard av vt off` tắt và xoá khoá.
 
 ## Camera và micro
 

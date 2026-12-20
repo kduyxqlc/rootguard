@@ -29,6 +29,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.9.8**: nút Quét virus thành danh sách: Download, bật/tắt tự quét app mới, bật/tắt VirusTotal.
 * **0.9.7**: tab Kiểm tra › **Quét virus (thử nghiệm)**; Cài đặt › Mức giám sát › **Danh sách bỏ qua thông báo**.
 * **0.9.6**: Cài đặt › **Mức giám sát** (Thoải mái / Cân bằng / Nghiêm ngặt). Đổi tên cho khỏi hiểu nhầm là diệt virus: tab
   **Kiểm tra**, "Kiểm tra cấu hình máy", "Soát tệp trước khi cài", "Quản lý app". Trình duyệt: trang chủ Google (đổi
@@ -71,6 +72,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.34.0**: quét virus mở rộng: xem cả `.so` arm64 trong APK; quét Download (`rguard av scan files`); tự quét app mới cài theo sự kiện (`rguard av watch on|off`); tra VirusTotal tuỳ chọn bằng khoá của người dùng, chỉ gửi mã băm (`rguard av vt key|off|<tệp>`).
 * **v2.33.0** (CI 21/12: tải mã băm theo địa chỉ mới của abuse.ch): **quét virus (thử nghiệm)** `rguard av update|scan [user|all|<tệp>]`: bộ quét YARA aarch64 + luật (Root Guard
   + Yara-Rules Android) + danh sách mã băm APK độc (MalwareBazaar, khi có khoá abuse.ch) do CI `av.yml` dựng, phát hành
   `av-v*` (pre-release), cộng dồn mã băm hằng ngày; máy tải về, kiểm SHA256 rồi quét APK (mã băm + YARA trên classes.dex).
