@@ -74,6 +74,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.35.2**: ClamAV báo được kết quả với tệp trong bộ nhớ trong (so đường dẫn thật `/storage/emulated/0`); thư mục tạm riêng; lỗi của ClamAV hiện ra và ghi nhật ký.
 * **v2.35.1**: terminal không còn báo "CÓ BẢN CẬP NHẬT" khi đã cài bản mới nhất (kết quả kiểm cũ).
 * **v2.35.0**: ClamAV tuỳ chọn (`rguard av clamav install|update|remove`; clamscan tĩnh GPLv2 không UnRAR, tải từ release av-v*; kho mẫu tải thẳng từ máy chủ ClamAV, không phát hành lại); terminal: khung **CÓ BẢN CẬP NHẬT** nổi bật trong lời chào, `rguard update install` hỏi y/n trước khi cài và hỏi khởi động lại sau khi cài.
 * **v2.34.1**: sửa báo nhầm mã độc (luật cộng đồng `android_meterpreter` quá lỏng, đã bỏ; luật cộng đồng chỉ còn mức nghi vấn); tiêu đề thông báo quét app mới bị thành "0"; chống chạy hai tiến trình tự quét; bài thử `rguard av`.
