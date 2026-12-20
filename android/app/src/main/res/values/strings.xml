@@ -272,4 +272,7 @@
     <string name="av_user">Quét app tôi đã cài</string>
     <string name="av_all">Quét cả app hệ thống (lâu hơn)</string>
     <string name="av_update">Cập nhật bộ quét</string>
+    <string name="av_get">Tải / cập nhật bộ quét virus</string>
+    <string name="av_none">Chưa có bộ quét virus. Bấm "Tải / cập nhật" (tải từ GitHub của Root Guard, kiểm mã băm; cần cổng root mở).</string>
+    <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
 </resources>

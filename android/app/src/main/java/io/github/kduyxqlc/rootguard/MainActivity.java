@@ -1939,6 +1939,14 @@ public class MainActivity extends Activity implements TermClient.Host {
                 .setNeutralButton(R.string.av_all, (x, y) -> runInTerm("rguard av scan all"))
                 .setNegativeButton(R.string.av_update, (x, y) -> runInTerm("rguard av update")).show());
         qc.addView(av, fullLp(8));
+        // chỗ nạp bộ quét: trạng thái + nút tải/cập nhật (bộ quét tải riêng từ GitHub, app giữ nhẹ)
+        String avs = RgFiles.read(this, "av.txt");
+        String[] avf = avs == null ? new String[0] : avs.trim().split("\t", -1);
+        boolean avOk = avf.length >= 4 && avf[0].matches("av-v[0-9A-Za-z._-]{1,30}") && avf[1].matches("[0-9]{1,7}") && avf[2].matches("[0-9]{1,9}");
+        qc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) : S(R.string.av_none), Ui.DIM, 6));
+        Button avg = Ui.secondary(this, S(R.string.av_get));
+        avg.setOnClickListener(v -> runInTerm("rguard av update"));
+        qc.addView(avg, fullLp(6));
         Button cm = Ui.secondary(this, S(R.string.cm_btn));
         cm.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
         qc.addView(cm, fullLp(8));
