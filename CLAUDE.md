@@ -50,4 +50,6 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Shell root trong terminal của app sống lâu hơn cổng: app tự kiểm `su` định kỳ và đóng phiên khi cổng đóng.
 * Shell root KHÔNG được dùng gì trong thư mục app (PATH, HOME, rc, TMPDIR): app ghi được → mã độc cùng uid cài sẵn.
   Mọi `su -c` từ app phải `env -i` và gọi bằng đường tuyệt đối.
+* Đường nativeLibraryDir thật có dấu `=` (`/data/app/~~xx==/pkg-yy==/lib/arm64`): không đưa làm đối số lệnh cho `env`;
+  khi thử phải dùng đường giả có `==`.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

@@ -38,6 +38,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.20.1**: sửa shell root của app không chạy (đường thư viện của Android có dấu `=`, `env` hiểu nhầm thành biến).
 * **v2.20.0**: `rguard selftest` (tự kiểm toàn bộ, ghi log để gửi). `rguard term` dựng shell root sạch cho terminal của app: công cụ lấy từ thư viện của APK và base.apk
   (hệ thống sở hữu), HOME/PATH/cấu hình nằm trong `/data/adb/root_guard/term` (root, 0700).
 * **v2.19.0**: sửa lỗi do rà soát: đổi PIN/TOTP không còn làm mất liên kết app; `app_sync` chống symlink (dựng trong

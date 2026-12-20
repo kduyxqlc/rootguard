@@ -1162,6 +1162,8 @@ RC
   fi
   rmdir "$R_/.lock" 2>/dev/null
   ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
+  # đường thư viện thật có dấu '=' (/data/app/~~xx==/…): KHÔNG đưa nó làm đối số cho env (env hiểu thành biến)
+  [ -e "$R_/bin/bash" ] || ln -s "$L_/libbash.so" "$R_/bin/bash"
   cd "$R_/home" || cd /
   exec env -i HOME="$R_/home" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR="$R_/tmp" \
     PATH="/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin:$R_/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
@@ -1169,7 +1171,7 @@ RC
     GIT_EXEC_PATH="$R_/usr/libexec/git-core" GIT_TEMPLATE_DIR="$R_/usr/share/git-core/templates" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
     GIT_CONFIG_GLOBAL="$R_/home/.gitconfig" GIT_SSL_CAPATH="$ca_" CURL_HOME="$R_/home" INPUTRC="$R_/inputrc" \
     LESSKEY_SYSTEM=/dev/null LESSKEYIN_SYSTEM=/dev/null HISTFILE="$R_/home/.bash_history" EDITOR="$R_/bin/nano" PAGER="$R_/bin/less" \
-    "$L_/libbash.so" --noprofile --rcfile "$R_/bashrc" -i
+    "$R_/bin/bash" --noprofile --rcfile "$R_/bashrc" -i
 }
 
 # ---- Tự kiểm toàn bộ (v2.20, cho bản app "test"): chạy mọi bài diễn tập + kiểm môi trường, ghi một tệp log để gửi ----
