@@ -1888,6 +1888,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
+        Button cm = Ui.secondary(this, S(R.string.cm_btn));
+        cm.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
+        qc.addView(cm, fullLp(8));
         // phương thức bảo mật (luật quét tải thêm): rguard rules update
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));

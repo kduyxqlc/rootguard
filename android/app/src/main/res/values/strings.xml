@@ -226,4 +226,19 @@
     <string name="rules_btn">Cập nhật phương thức bảo mật</string>
     <string name="rules_state_base">Đang dùng luật gốc của module (%1$s luật). Bấm để tải luật mới đã kiểm mã băm.</string>
     <string name="rules_state">Phương thức bảo mật: %1$s · %2$s luật gốc + %3$s luật thêm</string>
+    <string name="cm_btn">Camera &amp; micro</string>
+    <string name="cm_title">Camera &amp; micro</string>
+    <string name="cm_hint">Báo khi app bật camera/micro. Không phải bạn dùng thì bấm Thu hồi. Thấy phiền: chọn \"Lần đầu\" hoặc Duyệt app đó.</string>
+    <string name="cm_mode_now">Mỗi lần</string>
+    <string name="cm_mode_change">Lần đầu</string>
+    <string name="cm_mode_off">Tắt</string>
+    <string name="cm_cam">camera</string>
+    <string name="cm_mic">micro</string>
+    <string name="cm_allowed">đã duyệt</string>
+    <string name="cm_revoke">Thu hồi</string>
+    <string name="cm_revoke_q">Thu hồi camera và micro của %1$s? App sẽ bị buộc dừng; xin lại thì Android hỏi bạn.</string>
+    <string name="cm_allow">Duyệt</string>
+    <string name="cm_unallow">Bỏ duyệt</string>
+    <string name="cm_empty">Chưa có dữ liệu - bấm Chi tiết (cần mở cổng root).</string>
+    <string name="cm_details">Chi tiết</string>
 </resources>

@@ -133,6 +133,12 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
+## Camera và micro
+
+* `rguard privacy`: app có quyền camera/micro, lần dùng gần nhất. `rguard privacy revoke <gói>`: thu hồi cả hai và buộc
+  dừng. `rguard privacy allow|unallow <gói>`: tắt/bật báo cho app đó. `rguard privacy mode now|change|off`: báo mỗi
+  lần / chỉ lần đầu / tắt. `rguard privacy probe`: dòng log liên quan (gửi kèm khi báo micro bị sót).
+
 ## Phương thức bảo mật (luật quét)
 
 * `rguard rules`: xem số luật gốc và luật tải thêm. `rguard rules check`: có bản mới không. `rguard rules update`:

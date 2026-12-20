@@ -29,6 +29,8 @@ sh "$MODDIR/bin/rg" app sync >/dev/null 2>&1
 sh "$MODDIR/bin/rg" bt-mark svc_done
 # báo ngay app mới được cấp root: chỉ chờ sự kiện (inotifyd + dmesg -w), tắt: rguard suwatch off
 [ -f "$R/suwatch_off" ] || nohup sh "$MODDIR/bin/rg" suwatch run >/dev/null 2>&1 &
+# báo ngay khi app bật camera/micro: chờ dòng log (không hỏi vòng); chế độ off -> không chạy
+[ "$(cat "$R/cammic_mode" 2>/dev/null)" = off ] || nohup sh "$MODDIR/bin/rg" privacy run >/dev/null 2>&1 &
 # kiểm tra lại khi mở màn hình (nếu người dùng bật: rguard watch on)
 [ -f "$R/watch_on" ] && nohup sh "$MODDIR/bin/rg" watch run >/dev/null 2>&1 &
 # giữ lựa chọn tắt nhắc cập nhật (bản cập nhật mới mang lại dòng updateJson)

@@ -225,4 +225,19 @@
     <string name="rules_btn">Update security methods</string>
     <string name="rules_state_base">Using the module\'s built-in rules (%1$s). Tap to download new checksum-verified rules.</string>
     <string name="rules_state">Security methods: %1$s · %2$s built-in + %3$s extra rules</string>
+    <string name="cm_btn">Camera &amp; mic</string>
+    <string name="cm_title">Camera &amp; mic</string>
+    <string name="cm_hint">Alerts when an app turns on the camera/mic. Not you? Tap Revoke. Too noisy: pick \"First time\" or Approve that app.</string>
+    <string name="cm_mode_now">Every time</string>
+    <string name="cm_mode_change">First time</string>
+    <string name="cm_mode_off">Off</string>
+    <string name="cm_cam">camera</string>
+    <string name="cm_mic">mic</string>
+    <string name="cm_allowed">approved</string>
+    <string name="cm_revoke">Revoke</string>
+    <string name="cm_revoke_q">Revoke camera and mic for %1$s? The app will be force-stopped; if it asks again Android will prompt you.</string>
+    <string name="cm_allow">Approve</string>
+    <string name="cm_unallow">Unapprove</string>
+    <string name="cm_empty">No data yet - tap Details (root gate must be open).</string>
+    <string name="cm_details">Details</string>
 </resources>
