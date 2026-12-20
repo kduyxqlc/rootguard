@@ -151,6 +151,12 @@ và người đóng góp biết nên tập trung vào đâu.
     nguồn nên chỉ chống tệp hỏng/bị tráo trên đường truyền, **không** chống tài khoản GitHub bị chiếm; máy không tự kiểm
     attestation (kiểm tay bằng `gh attestation verify`). APK còn được Android buộc cùng chữ ký; module/KPM mới chỉ cài
     được khi mở bảo trì.
+25. **Gói thêm cho terminal root** (`rguard pkg`): gói chạy bằng root nên là đường cung ứng mới. Chỉ tải từ Release
+    `pkgs-v*` của kho (CI dựng từ mã nguồn ghim sha256, có attestation), chỉ URL của kho, kiểm sha256 + cỡ theo
+    `index.txt` trước khi giải nén, từ chối tar có đường tuyệt đối/`..`/hardlink/symlink ra ngoài thư mục, bỏ setuid.
+    `index.txt` cùng nguồn nên **không** chống tài khoản GitHub bị chiếm (như mục 17, 24). Lệnh gói nằm cuối PATH của
+    shell root (không che lệnh hệ thống) và không có trong shell thường (thư mục app ghi được → giả được gói).
+    Xem [docs/packages.md](docs/packages.md).
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.

@@ -64,6 +64,8 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
 * 🔄 **Cập nhật trong app**: kiểm tra và cài bản mới của module, RootGuardK và app (đối chiếu SHA256, không tự
   khởi động lại).
+* 📦 **Gói thêm cho terminal root** (tree, zstd, xz, sqlite3, tmux): chỉ từ Release `pkgs-v*` do CI của kho dựng,
+  kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động

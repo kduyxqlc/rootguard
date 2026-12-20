@@ -761,6 +761,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             l5.setMargins(0, Ui.px(this, 8), 0, 0);
             c.addView(ins, l5);
         }
+        PkgUi.addButton(this, c, this::runInTerm);   // gói thêm cho terminal root (rguard pkg)
         homeCol.addView(c, Ui.cardLp(this));
     }
 

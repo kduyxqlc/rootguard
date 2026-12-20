@@ -104,6 +104,12 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
 
+## Gói thêm cho terminal root
+
+* `rguard pkg list|search <chữ>|info <gói>|install <gói...>|remove <gói>|update`: tree, zstd, xz, sqlite3, tmux từ
+  Release `pkgs-v*` của kho, kiểm SHA256 trước khi cài; chỉ dùng trong terminal root. Dòng cuối cho máy đọc:
+  `PKG_DONE` / `PKG_ERROR <lý do>`. Chi tiết: [packages.md](packages.md).
+
 ## Logo trạng thái (beta, chỉ Red Magic 5G/5S)
 
 * `rguard splash tao` *(v2.8, beta)*: tạo nền từ splash gốc của máy và bật.

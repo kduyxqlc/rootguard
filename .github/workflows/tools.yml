@@ -4,9 +4,9 @@ name: Bộ công cụ Android
 on:
   push:
     branches: [main]
-    paths: ['tools/android/**', '.github/workflows/tools.yml']
+    paths: ['tools/android/**', '!tools/android/pkgs.sh', '!tools/android/packages.txt', '.github/workflows/tools.yml']
   pull_request:
-    paths: ['tools/android/**', '.github/workflows/tools.yml']
+    paths: ['tools/android/**', '!tools/android/pkgs.sh', '!tools/android/packages.txt', '.github/workflows/tools.yml']
   workflow_dispatch:
   workflow_call:
 
