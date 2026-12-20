@@ -55,4 +55,6 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Song ngữ (v2.22/app 0.6): chuỗi trong `rg` viết `say 'vi' 'en'`, `add 'vi' 'en'`, `"$(M 'vi' 'en')"`; app dùng
   `res/values` (vi) + `values-en`. Mọi chỗ đọc đầu ra rguard phải nhận cả hai bộ nhãn ([NGUY HIỂM]/[DANGER],
   [CHÚ Ý]/[WARN], [ĐẠT]/[PASS], [TRƯỢT]/[FAIL]); `guard.log` và tệp mốc giữ tiếng Việt.
+* toybox grep/sed (regex bionic) KHÔNG hiểu `\|` trong BRE: luôn `grep -E 'a|b'`. busybox `chattr` trả 0 cả khi bị
+  chặn: kiểm cờ bằng `lsattr`. Kiểm thử trên máy dựng (GNU) không bắt được lỗi này.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

@@ -377,6 +377,9 @@ $("b-prot").onclick = async () => {
   show("prot"); say("msg-prot", t("Đang đọc danh sách app…", "Reading the app list…"));
   const r = await exec("pm list packages -3 -U");
   pkgs = (r.out || "").split("\n").map(l => { const m = l.match(/package:(\S+)\s+uid:(\d+)/); return m ? { p: m[1], u: String(+m[2] % 100000) } : null; }).filter(Boolean);
+  // uid còn trong danh sách bảo vệ mà không còn gói nào (app đã gỡ): hiện để tắt được (protect del <uid>)
+  const all = new Set(((await exec("cut -d' ' -f2 /data/system/packages.list")).out || "").split("\n").map(s => s.trim()).filter(Boolean));
+  if (all.size) st.prot.filter(u => !all.has(u)).forEach(u => pkgs.push({ p: t("(đã gỡ) uid ", "(uninstalled) uid ") + u, u, id: u }));
   const top = ["com.beemdevelopment.aegis", "com.vnid"];
   pkgs.sort((a, b) => (st.prot.includes(b.u) - st.prot.includes(a.u)) || (top.includes(b.p) - top.includes(a.p)) || a.p.localeCompare(b.p));
   say("msg-prot", st.maint > 0 ? "" : t("Đang xem – mở bảo trì (maint) để bật/tắt", "View only – open maintenance (maint) to toggle"), st.maint > 0 ? "" : "err");
@@ -384,13 +387,13 @@ $("b-prot").onclick = async () => {
 };
 function drawProt() {
   const q = $("p-search").value.trim().toLowerCase(), box = $("p-list"); box.innerHTML = "";
-  pkgs.filter(x => !q || x.p.toLowerCase().includes(q)).slice(0, 80).forEach(x => {
+  pkgs.filter(x => (!x.id || st.prot.includes(x.u)) && (!q || x.p.toLowerCase().includes(q))).slice(0, 80).forEach(x => {
     const on = st.prot.includes(x.u), d = document.createElement("div");
     d.className = "app" + (on ? " on" : ""); d.innerHTML = "<span></span><span class=sw></span>"; d.firstChild.textContent = x.p;
     d.onclick = async () => {
       if (needMaint("msg-prot")) return;
       say("msg-prot", t("Đang lưu…", "Saving…"));
-      const o = last(await exec(RG + " protect " + (on ? "del " : "add ") + x.p));
+      const o = last(await exec(RG + " protect " + (on ? "del " : "add ") + (x.id || x.p)));
       if (o === "OK") { await refresh(); say("msg-prot", (on ? t("Đã tắt bảo vệ ", "Protection off for ") : t("Đã bảo vệ ", "Now protecting ")) + x.p, "ok"); drawProt(); }
       else say("msg-prot", o === "KHOA" ? t("Đang khoá – mở bảo trì trước", "Locked – open maintenance first") : o.replace(/^LOI /, ""), "err");
     };

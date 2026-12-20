@@ -227,26 +227,51 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout ht = Ui.col(this);
         ht.setPadding(Ui.px(this, 12), 0, 0, 0);
         ht.addView(Ui.title(this, "Root Guard", 22));
+        // dòng phiên bản đặt dưới cả hàng (không chung hàng với nút 🌐, kẻo bị bẻ dòng)
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
                 + S(R.string.ver_app, BuildConfigInfo.version(this)));
-        ht.addView(ver);
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Button lang = Ui.chip(this, S(R.string.lang_chip));
         lang.setOnClickListener(v -> langDialog());
         head.addView(lang, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44)));
         homeCol.addView(head);
+        ver.setPadding(p, 0, p, 0);
+        homeCol.addView(ver);
 
         if (st == null && g.isEmpty()) {
+            // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
+            // (app=), nên vẫn cho mở bằng PIN: nhân trả lời bằng mã lỗi, mở được thì app tự xin rguard gửi trạng thái.
             LinearLayout c = Ui.card(this);
             c.addView(Ui.title(this, S(R.string.nc_title), 17));
             TextView t = Ui.text(this, 14, Ui.DIM);
-            t.setText(S(R.string.nc_steps));
-            t.setPadding(0, Ui.px(this, 8), 0, 0);
+            t.setText(S(R.string.nc_relink));
+            t.setPadding(0, Ui.px(this, 8), 0, Ui.px(this, 10));
             c.addView(t);
+            LinearLayout r = new LinearLayout(this);
+            Button o1 = Ui.primary(this, S(R.string.btn_open));
+            o1.setOnClickListener(v -> pinDialog("pin"));
+            r.addView(o1, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
+            Button o2 = Ui.secondary(this, S(R.string.btn_open_pintotp));
+            o2.setOnClickListener(v -> pinDialog("pin+totp"));
+            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
+            l2.setMargins(Ui.px(this, 8), 0, 0, 0);
+            r.addView(o2, l2);
+            c.addView(r);
+            TextView n = Ui.text(this, 13, Ui.DIM);
+            n.setText(S(R.string.nc_root_note));
+            n.setPadding(0, Ui.px(this, 12), 0, 0);
+            c.addView(n);
             homeCol.addView(c, Ui.cardLp(this));
+            LinearLayout c2 = Ui.card(this);
+            c2.addView(Ui.title(this, S(R.string.nc_first), 16));
+            TextView t2 = Ui.text(this, 14, Ui.DIM);
+            t2.setText(S(R.string.nc_steps));
+            t2.setPadding(0, Ui.px(this, 8), 0, 0);
+            c2.addView(t2);
+            homeCol.addView(c2, Ui.cardLp(this));
             addDiagCard();
             return;
         }
@@ -320,6 +345,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         gc.addView(gb);
         homeCol.addView(gc, Ui.cardLp(this));
+        addKpmCard(g, "open".equals(state));
 
         // cảnh báo
         if (st != null) {
@@ -352,6 +378,180 @@ public class MainActivity extends Activity implements TermClient.Host {
             homeCol.addView(wc, Ui.cardLp(this));
         }
         addDiagCard();
+    }
+
+    // ---------- RootGuardK + bảo vệ bộ nhớ app (từ kpm.txt, protect.txt do rguard gửi) ----------
+    private void addKpmCard(Map<String, String> g, boolean gateOpen) {
+        String kv = g.get("kpm");
+        String kt = RgFiles.read(this, "kpm.txt");
+        LinearLayout c = Ui.card(this);
+        if (kv == null || kv.isEmpty()) {
+            c.addView(Ui.title(this, "RootGuardK", 16));
+            TextView t = Ui.text(this, 13, Ui.DIM);
+            t.setText(S(R.string.kpm_none));
+            t.setPadding(0, Ui.px(this, 4), 0, 0);
+            c.addView(t);
+            homeCol.addView(c, Ui.cardLp(this));
+            return;
+        }
+        c.addView(Ui.title(this, "RootGuardK " + kv, 16));
+        String mode = null, lock = null, apps = null;
+        if (kt != null) for (String l : kt.split("\n")) {
+            if (l.startsWith("mode ")) mode = l.split(" ")[1];
+            else if (l.startsWith("lock ")) lock = l.split(" ")[1];
+            else if (l.startsWith("protect ")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("apps=([0-9,]+)").matcher(l);
+                if (m.find()) apps = m.group(1);
+            }
+        }
+        String maint = g.getOrDefault("maint", "");
+        long ml = parseLong(maint.replaceAll("[^0-9]", ""));
+        TextView t = Ui.text(this, 13, Ui.DIM);
+        t.setText(S(R.string.kpm_line, S("CHAN".equals(mode) ? R.string.kpm_mode_block : R.string.kpm_mode_watch),
+                S("KHOA".equals(lock) ? R.string.kpm_lock_on : R.string.kpm_lock_off))
+                + "\n" + (maint.startsWith("MO") && ml > 0 ? S(R.string.kpm_maint_left, secs(String.valueOf(ml)))
+                        : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed)));
+        t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 6));
+        c.addView(t);
+
+        // app được bảo vệ: protect.txt (uid<TAB>gói, gói trống = đã gỡ); bản module cũ chỉ có uid trong kpm.txt
+        java.util.LinkedHashMap<String, String> prot = new java.util.LinkedHashMap<>();
+        String pt = RgFiles.read(this, "protect.txt");
+        if (pt != null) for (String l : pt.split("\n")) {
+            String[] a = l.split("\t", -1);
+            if (a.length >= 1 && a[0].matches("[0-9]{1,9}")) prot.put(a[0], a.length > 1 ? a[1].trim() : "");
+        } else if (apps != null) for (String u : apps.split(",")) if (!u.isEmpty()) prot.put(u, null);
+        c.addView(Ui.title(this, S(R.string.apm_title, prot.size()), 15));
+        if (prot.isEmpty()) {
+            TextView n = Ui.text(this, 13, Ui.DIM);
+            n.setText(S(R.string.apm_none));
+            n.setPadding(0, Ui.px(this, 4), 0, 0);
+            c.addView(n);
+        }
+        boolean orphan = false;
+        for (Map.Entry<String, String> e : prot.entrySet()) {
+            final String uid = e.getKey(), pkg = e.getValue();
+            boolean gone = pkg != null && pkg.isEmpty();
+            orphan |= gone;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, Ui.px(this, 6), 0, 0);
+            TextView name = Ui.text(this, 14, gone ? Ui.WARN : Ui.TEXT);
+            name.setText(gone ? S(R.string.apm_orphan, uid) : pkg == null ? "uid " + uid : appLabel(pkg) + "\n" + pkg);
+            if (!gone && pkg != null) {
+                android.text.SpannableString ss = new android.text.SpannableString(name.getText());
+                int i = ss.toString().indexOf('\n');
+                ss.setSpan(new android.text.style.ForegroundColorSpan(Ui.DIM), i, ss.length(), 0);
+                ss.setSpan(new android.text.style.RelativeSizeSpan(0.85f), i, ss.length(), 0);
+                name.setText(ss);
+            }
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (gateOpen) {
+                Button off = Ui.secondary(this, S(R.string.btn_apm_off));
+                off.setOnClickListener(v -> apmSet(false, gone || pkg == null ? uid : pkg, gone ? S(R.string.apm_orphan, uid) : pkg == null ? uid : pkg));
+                LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
+                ol.setMargins(Ui.px(this, 8), 0, 0, 0);
+                off.setMinWidth(Ui.px(this, 72));
+                row.addView(off, ol);
+            }
+            c.addView(row);
+        }
+        TextView hint = Ui.text(this, 13, orphan ? Ui.WARN : Ui.DIM);
+        hint.setText((orphan ? S(R.string.apm_orphan_note) + (gateOpen ? "" : "\n") : "") + (gateOpen ? "" : S(R.string.apm_need_gate)));
+        hint.setPadding(0, Ui.px(this, 8), 0, 0);
+        if (hint.getText().length() > 0) c.addView(hint);
+        if (gateOpen && prot.size() < 16) {
+            Button add = Ui.secondary(this, S(R.string.btn_apm_add));
+            add.setOnClickListener(v -> apmPick());
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
+            al.setMargins(0, Ui.px(this, 10), 0, 0);
+            c.addView(add, al);
+        }
+        homeCol.addView(c, Ui.cardLp(this));
+    }
+
+    /** tên hiển thị của app (Android 11+ có thể ẩn app khác: khi đó dùng tên gói) */
+    private String appLabel(String pkg) {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    /** rguard protect add|del qua su; KHOA = ngoài bảo trì */
+    private void apmSet(boolean add, String target, String shown) {
+        android.widget.Toast.makeText(this, S(R.string.apm_busy), android.widget.Toast.LENGTH_SHORT).show();
+        bg.execute(() -> {
+            String r = Gate.protect(add, target);
+            if (r != null && "OK".equals(r)) Gate.syncAsRoot();
+            ui.post(() -> {
+                if (destroyed) return;
+                String msg = r == null ? S(R.string.apm_noroot) : "OK".equals(r) ? S(add ? R.string.apm_done_on : R.string.apm_done_off, shown)
+                        : "KHOA".equals(r) ? S(R.string.apm_need_maint) : S(R.string.apm_err, r.replaceFirst("^LOI ", ""));
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                refreshAll();
+            });
+        });
+    }
+
+    /** chọn app để bảo vệ: danh sách gói lấy bằng root (cổng đang mở) */
+    private void apmPick() {
+        bg.execute(() -> {
+            java.util.List<String> all = Gate.packagesAsRoot();
+            ui.post(() -> {
+                if (destroyed) return;
+                if (all.isEmpty()) {
+                    android.widget.Toast.makeText(this, S(R.string.apm_noroot), android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                apmPickDialog(all);
+            });
+        });
+    }
+
+    AlertDialog apmPickDialog(java.util.List<String> all) {
+        LinearLayout col = Ui.col(this);
+        int pd = Ui.px(this, 20);
+        col.setPadding(pd, Ui.px(this, 8), pd, 0);
+        EditText q = new EditText(this);
+        q.setHint(S(R.string.apm_search));
+        q.setSingleLine(true);
+        q.setTextColor(Ui.TEXT);
+        q.setHintTextColor(Ui.DIM);
+        q.setMinHeight(Ui.px(this, 48));
+        col.addView(q, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.ListView lv = new android.widget.ListView(this);
+        final android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, new java.util.ArrayList<>(all)) {
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                TextView tv = (TextView) super.getView(pos, cv, parent);
+                tv.setTextColor(Ui.TEXT);
+                tv.setTextSize(14);
+                tv.setMinHeight(Ui.px(MainActivity.this, 48));
+                return tv;
+            }
+        };
+        lv.setAdapter(ad);
+        col.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 380)));
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.apm_pick_title)).setView(col)
+                .setNegativeButton(S(R.string.btn_cancel), null).create();
+        q.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                String f = e.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                ad.clear();
+                for (String p : all) if (f.isEmpty() || p.toLowerCase(java.util.Locale.ROOT).contains(f)) ad.add(p);
+            }
+        });
+        lv.setOnItemClickListener((parent, v, pos, id) -> {
+            String pkg = ad.getItem(pos);
+            d.dismiss();
+            if (pkg != null) apmSet(true, pkg, pkg);
+        });
+        d.show();
+        return d;
     }
 
     // ---------- báo lỗi / chẩn đoán (cuối Trang chủ, ít nổi bật) ----------
@@ -513,10 +713,11 @@ public class MainActivity extends Activity implements TermClient.Host {
                 bg.execute(() -> {
                     Gate.Result r = Gate.unlock(pc, code, minutes);
                     if (pc != null) java.util.Arrays.fill(pc, '\0');
-                    if (r == Gate.Result.OPENED) Gate.syncAsRoot();
+                    final boolean synced = r == Gate.Result.OPENED && Gate.syncAsRoot();
                     ui.post(() -> {
                         if (destroyed) return;
                         if (r == Gate.Result.OPENED) {
+                            if (!synced) android.widget.Toast.makeText(MainActivity.this, S(R.string.toast_opened_noroot), android.widget.Toast.LENGTH_LONG).show();
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
@@ -668,7 +869,12 @@ public class MainActivity extends Activity implements TermClient.Host {
                 "ANDROID_DATA=/data", "ANDROID_ROOT=/system"));
         envl.addAll(Tools.env(this));   // PATH=files/bin:/data/adb/ap/bin:/system/bin…, HOME, TERMINFO, GIT_*…
         String bash = Tools.hasBash(this) ? new File(Tools.bin(this), "bash").getAbsolutePath() : null;
-        String shell = bash != null ? sq(bash) + " -i" : "/system/bin/sh";
+        // Shell thường (không root, dùng thư mục app được): tệp rc do app viết lại mỗi phiên, nạp ~/.bashrc của người
+        // dùng rồi thêm hàm rguard báo cần mở cổng (rguard thật nằm trong /data/adb, app không chạy được khi không root).
+        File rgrc = new File(getFilesDir(), ".rg_norootrc");
+        Tools.writeNoRootRc(rgrc, S(R.string.term_rguard_hint));
+        String shell = bash != null ? sq(bash) + " --rcfile " + sq(rgrc.getAbsolutePath()) + " -i"
+                : "/system/bin/sh -i";
         // Shell root: KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc… app ghi được, mã độc cùng uid
         // có thể cài sẵn). rguard (tệp của root trong module) dựng môi trường sạch từ nativeLibraryDir + base.apk.
         // Xoá môi trường của app ngay khi vào su, gọi bằng đường tuyệt đối.
@@ -684,6 +890,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
                 "echo " + sq(S(R.string.term_noroot1)) + "\n" +
                 "echo " + sq(S(R.string.term_noroot2)) + "\n" +
+                "export ENV=" + sq(rgrc.getAbsolutePath()) + "\n" +   // mksh đọc ENV; bash dùng --rcfile
                 "exec " + shell;
         String[] env = envl.toArray(new String[0]);
         sessionStart = System.currentTimeMillis();
