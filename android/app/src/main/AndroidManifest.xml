@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Không xin quyền Internet: app chỉ nói chuyện với rguard trên máy. -->
     <application
+        android:name=".App"
         android:label="Root Guard"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

@@ -1,10 +1,15 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
+# mốc thời gian khởi động (rguard selftest in ra): $R/boot_timing
+sh "$MODDIR/bin/rg" bt-mark svc_start
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 5; done
+sh "$MODDIR/bin/rg" bt-mark svc_ready
 sleep 30
 R=/data/adb/root_guard
+sh "$MODDIR/bin/rg" bt-mark svc_check_start
 sh "$MODDIR/bin/rg" boot-ok
 sh "$MODDIR/bin/rg" check > "$R/last_check.txt" 2>&1
+sh "$MODDIR/bin/rg" bt-mark svc_check_end
 head=$(head -n1 "$R/last_check.txt")
 pend=$(ls "$R/pending" 2>/dev/null | grep -v '\.' | tr '\n' ' ')
 case "$head" in *" 0 nguy hiểm"*) high=0;; *) high=1;; esac
@@ -14,6 +19,7 @@ desc=${desc% ==}
 newprop=$(sed "s|^description=.*|description=$desc|" "$MODDIR/module.prop") && printf '%s\n' "$newprop" > "$MODDIR/module.prop"
 # thông báo mọi cảnh báo MỚI so với lần báo trước (kể cả mức CHÚ Ý)
 sh "$MODDIR/bin/rg" notify
+sh "$MODDIR/bin/rg" bt-mark svc_done
 # báo ngay app mới được cấp root: chỉ chờ sự kiện (inotifyd + dmesg -w), tắt: rguard suwatch off
 [ -f "$R/suwatch_off" ] || nohup sh "$MODDIR/bin/rg" suwatch run >/dev/null 2>&1 &
 # kiểm tra lại khi mở màn hình (nếu người dùng bật: rguard watch on)

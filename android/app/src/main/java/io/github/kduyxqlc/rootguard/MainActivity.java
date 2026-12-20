@@ -89,7 +89,9 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     @Override
     protected void onCreate(Bundle b) {
+        final long createAt = android.os.SystemClock.uptimeMillis();
         super.onCreate(b);
+        App.installCrashHandler(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
         NoteReceiver.ensureChannel(this);
@@ -128,6 +130,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         root.addView(nav);
         setContentView(root);
         show(0);
+        // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
+        root.post(() -> App.recordStartup(this, createAt));
     }
 
     @Override
@@ -192,31 +196,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         b2.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
         actions.addView(drill, b2);
         page.addView(actions);
-        if ("diag".equals(BuildConfig.FLAVOR)) {
-            // bản test: chạy mọi bài kiểm + xuất log để gửi
-            LinearLayout d = new LinearLayout(this);
-            d.setPadding(p, 0, p, Ui.px(this, 8));
-            Button all = Ui.primary(this, "Test toàn bộ");
-            all.setOnClickListener(v -> runInTerm("rguard selftest"));
-            Button copy = Ui.secondary(this, "Sao chép log");
-            copy.setOnClickListener(v -> {
-                String t = RgFiles.read(this, "selftest.txt");
-                if (t == null || t.isEmpty()) {
-                    android.widget.Toast.makeText(this, "Chưa có log: bấm Test toàn bộ (cần cổng root đang mở)", android.widget.Toast.LENGTH_LONG).show();
-                    return;
-                }
-                android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
-                android.widget.Toast.makeText(this, "Đã sao chép log (" + t.length() + " ký tự). Dán vào chat gửi Claude.", android.widget.Toast.LENGTH_LONG).show();
-            });
-            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.px(this, 48), 1);
-            l1.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
-            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 48), 1);
-            l2.setMargins(Ui.px(this, 4), 0, Ui.px(this, 4), 0);
-            d.addView(all, l1);
-            d.addView(copy, l2);
-            page.addView(d);
-        }
         return page;
     }
 
@@ -258,6 +237,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setPadding(0, Ui.px(this, 8), 0, 0);
             c.addView(t);
             homeCol.addView(c, Ui.cardLp(this));
+            addDiagCard();
             return;
         }
 
@@ -364,6 +344,114 @@ public class MainActivity extends Activity implements TermClient.Host {
             wc.addView(full, fl);
             homeCol.addView(wc, Ui.cardLp(this));
         }
+        addDiagCard();
+    }
+
+    // ---------- báo lỗi / chẩn đoán (cuối Trang chủ, ít nổi bật) ----------
+    private void addDiagCard() {
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "Báo lỗi / chẩn đoán", 16));
+        TextView t = Ui.text(this, 13, Ui.DIM);
+        Report.Parsed p = Report.parse(RgFiles.read(this, "selftest.txt"));
+        t.setText(p.sums.isEmpty()
+                ? "Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút, cần cổng root đang mở), rồi gửi log cho nhà phát triển."
+                : "Lần test gần nhất" + (p.when != null ? " " + p.when : "") + ": " + p.ok() + " đạt, " + p.bad() + " trượt"
+                        + (p.total != null ? " · " + p.total : ""));
+        t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
+        c.addView(t);
+        LinearLayout r1 = new LinearLayout(this);
+        Button all = Ui.secondary(this, "Test toàn bộ");
+        all.setOnClickListener(v -> runInTerm("rguard selftest"));
+        Button copy = Ui.secondary(this, "Sao chép log");
+        copy.setOnClickListener(v -> copyLog());
+        r1.addView(all, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
+        l2.setMargins(Ui.px(this, 8), 0, 0, 0);
+        r1.addView(copy, l2);
+        c.addView(r1);
+        Button gh = Ui.secondary(this, "Báo lỗi trên GitHub");
+        gh.setOnClickListener(v -> issueDialog());
+        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
+        l3.setMargins(0, Ui.px(this, 8), 0, 0);
+        c.addView(gh, l3);
+        homeCol.addView(c, Ui.cardLp(this));
+    }
+
+    /** phần thêm của app vào log (chỉ ở máy, khi sao chép) */
+    private String appSection() {
+        String st = App.lastStartup(this), cr = App.crash(this);
+        return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
+                + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n";
+    }
+
+    private void copyLog() {
+        String t = RgFiles.read(this, "selftest.txt");
+        if (t == null || t.isEmpty()) {
+            android.widget.Toast.makeText(this, "Chưa có log: bấm Test toàn bộ (cần cổng root đang mở)", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        t = t + appSection();
+        android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
+        android.widget.Toast.makeText(this, "Đã sao chép log (" + t.length() + " ký tự).", android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    Report.Info reportInfo() {
+        Report.Info i = new Report.Info();
+        Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        i.model = Build.MODEL;
+        i.android = Build.VERSION.RELEASE;
+        i.sdk = Build.VERSION.SDK_INT;
+        i.module = g.get("rg");
+        i.kpm = g.get("kpm");
+        i.app = BuildConfigInfo.version(this);
+        String st = App.lastStartup(this);
+        i.startup = st;
+        i.crash = App.crash(this);
+        String log = RgFiles.read(this, "selftest.txt");
+        if (log != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("RootGuard_test_[0-9_]+\\.txt").matcher(log);
+            if (m.find()) i.logName = m.group();
+        }
+        return i;
+    }
+
+    /** Xem trước đúng nội dung sẽ đăng CÔNG KHAI, rồi mới mở trình duyệt. */
+    AlertDialog issueDialog() {
+        Report.Info info = reportInfo();
+        Report.Parsed p = Report.parse(RgFiles.read(this, "selftest.txt"));
+        final String title = Report.title(info, p), body = Report.fitBody(info, p);
+        LinearLayout col = Ui.col(this);
+        int pad = Ui.px(this, 20);
+        col.setPadding(pad, Ui.px(this, 8), pad, 0);
+        TextView warn = Ui.text(this, 14, Ui.WARN);
+        warn.setText("Issue trên GitHub là CÔNG KHAI: ai cũng đọc được. Nội dung dưới đây đã lọc tên app, đường dẫn, "
+                + "IP/MAC, số máy và mã; xem lại trước khi gửi. Cần tài khoản GitHub. Không bao giờ dán PIN, superkey hay mã 6 số.");
+        col.addView(warn);
+        TextView pre = Ui.text(this, 12, Ui.TEXT);
+        pre.setTypeface(Typeface.MONOSPACE);
+        pre.setTextIsSelectable(true);
+        pre.setText("Tiêu đề: " + title + "\n\n" + body);
+        pre.setPadding(Ui.px(this, 10), Ui.px(this, 10), Ui.px(this, 10), Ui.px(this, 10));
+        pre.setBackground(Ui.round(this, Ui.CARD2, 8));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(pre);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 340));
+        sl.setMargins(0, Ui.px(this, 12), 0, 0);
+        col.addView(sv, sl);
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Báo lỗi trên GitHub").setView(col)
+                .setNegativeButton("Huỷ", null)
+                .setPositiveButton("Mở GitHub", (x, y) -> {
+                    android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(Report.url(title, body)));
+                    try {
+                        startActivity(it);
+                    } catch (android.content.ActivityNotFoundException e) {
+                        android.widget.Toast.makeText(this, "Không có trình duyệt để mở GitHub.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }).create();
+        d.show();
+        return d;
     }
 
     private static long parseLong(String s) {

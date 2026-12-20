@@ -203,6 +203,7 @@ approve_mod() { # $1 = id
 # Chạy sớm lúc khởi động (post-fs-data.d), trước script của các module
 cmd_boot_guard() {
   [ -f "$MODS/root_guard/disable" ] && return 0
+  [ "$1" = hook ] || [ "$1" = module ] && bt_mark "bg_start_$1"
   lg_boot
   log "chốt chặn khởi động chạy (uptime $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s, nguồn: ${1:-tay})"
   [ "$1" = hook ] && boot_safety
@@ -238,6 +239,8 @@ cmd_boot_guard() {
       log "CẢNH BÁO $id ($kind, $(verdict "$max")) - vẫn để chạy"
     fi
   done
+  [ "$1" = hook ] || [ "$1" = module ] && bt_mark "bg_end_$1"
+  return 0
 }
 
 # ---------------- LỚP DỰ PHÒNG KHI APATCH CẬP NHẬT / BOOTLOOP ----------------
@@ -1176,21 +1179,134 @@ RC
 
 # ---- Tự kiểm toàn bộ (v2.20, cho bản app "test"): chạy mọi bài diễn tập + kiểm môi trường, ghi một tệp log để gửi ----
 # Không in bí mật: lọc dòng pin/totp/superkey/hash khỏi log.
+# ---------------- ĐO THỜI GIAN / HIỆU NĂNG (selftest) ----------------
+# mksh tính số 32 bit: chỉ dùng phần trăm giây từ /proc/uptime, hoặc hiệu giây + nano giây
+up_cs() { u_=$(cut -d' ' -f1 /proc/uptime 2>/dev/null); case "$u_" in *.*) ;; *) echo 0; return;; esac
+  f2_="${u_#*.}00"; f2_=${f2_%"${f2_#??}"}; u_=${u_%.*}$f2_; u_=${u_#"${u_%%[!0]*}"}; echo "${u_:-0}"; }
+cs_fmt() { c_=${1:-0}; [ "$c_" -lt 0 ] 2>/dev/null && c_=0; printf '%d.%02ds' $((c_/100)) $((c_%100)); }
+# bt_mark <nhãn>: ghi mốc khởi động (uptime) vào boot_timing; lần khởi động mới (boot_id khác) thì ghi lại từ đầu
+bt_mark() {
+  bid_=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null); f_="$RG_DATA/boot_timing"
+  [ "$(head -n 1 "$f_" 2>/dev/null)" = "boot $bid_" ] || echo "boot $bid_" > "$f_" 2>/dev/null
+  echo "$1 $(cut -d' ' -f1 /proc/uptime 2>/dev/null)" >> "$f_" 2>/dev/null; return 0
+}
+# micro giây hiện tại dạng "giây nano" (toybox date có %N); không có thì dùng uptime
+now_sn() { d_=$(date '+%s %N' 2>/dev/null); case "$d_" in *' '[0-9]*[0-9]) echo "$d_";; *) c_=$(up_cs); echo "$((c_/100)) $(( (c_%100)*10000000 ))";; esac; }
+us_since() { set -- $1 $(now_sn); n1_=${2#"${2%%[!0]*}"}; n2_=${4#"${4%%[!0]*}"}; echo $(( ($3-$1)*1000000 + (${n2_:-0}-${n1_:-0})/1000 )); }
+bench_() { # $1 kiểu, $2 tệp, $3 số lần -> in µs tổng
+  t0_=$(now_sn); i_=0
+  case $1 in
+    open) while [ $i_ -lt $3 ]; do : < "$2"; i_=$((i_+1)); done;;
+    stat) while [ $i_ -lt $3 ]; do [ -e "$2" ]; i_=$((i_+1)); done;;
+    *) while [ $i_ -lt $3 ]; do :; i_=$((i_+1)); done;;
+  esac 2>/dev/null
+  us_since "$t0_"
+}
+# dropbox: mỗi mục in 1 dòng đầu + tiến trình + dòng lỗi đầu tiên; đánh dấu mục liên quan Root Guard/Termux/system_server
+dropbox_sum() { # $1 mốc giờ "YYYY-MM-DD HH:MM:SS" (bỏ trống = mọi mục)
+  for tg_ in data_app_crash data_app_anr system_app_crash system_app_anr system_server_watchdog SYSTEM_TOMBSTONE SYSTEM_LAST_KMSG; do
+    timeout 15 dumpsys dropbox --print "$tg_" 2>/dev/null
+  done | awk -v since="$1" '
+    function flush() { if (h != "") { print h (p != "" ? " | " p : "") (x != "" ? " | " x : "") (f ? "  <== CHÚ Ý" : ""); n++ } h=""; p=""; x=""; f=0 }
+    /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ [A-Za-z_]+ \(/ {
+      flush(); if (since != "" && substr($0, 1, 19) < since) { skip=1; next } skip=0
+      h=substr($0, 1, 20) $3; next }
+    skip || h == "" { next }
+    p == "" && /^Process: / { p=substr($0, 1, 80) }
+    p == "" && />>> .* <<</ { s=$0; sub(/.*>>> /, "", s); sub(/ <<<.*/, "", s); p="Process: " substr(s, 1, 60) }
+    x == "" && /(Exception|Error|signal [0-9]|Abort message|Subject:|panic|Watchdog)/ && !/^Process:/ { x=substr($0, 1, 120) }
+    /io\.github\.kduyxqlc\.rootguard|com\.termux|system_server|rgk|RootGuard/ { f=1 }
+    END { flush() }' | tail -n 40
+}
+st_perf() {
+  P_="$RG_DATA/.perf.$$"; : > "$P_"
+  pv_() { echo "$1=$2" >> "$P_"; }
+  echo "-- khởi động"
+  for k_ in ro.boottime.init ro.boottime.init.first_stage ro.boottime.zygote ro.boottime.zygote_secondary ro.boottime.init.selinux; do
+    v_=$(getprop "$k_" 2>/dev/null); [ -n "$v_" ] && echo "$k_=$v_"
+  done
+  # ro.boottime.* tính bằng ns từ lúc nhân chạy; đổi sang giây
+  z_=$(getprop ro.boottime.zygote 2>/dev/null)
+  case "$z_" in ????????*[0-9]) z_=${z_%???????}; echo "zygote lúc ~$(cs_fmt "$z_")"; pv_ zygote "$(cs_fmt "$z_")";; esac
+  bc_=$(getprop sys.boot_completed 2>/dev/null); echo "sys.boot_completed=$bc_ · uptime hiện tại $(cs_fmt "$(up_cs)")"
+  if [ -s "$RG_DATA/boot_timing" ] && [ "$(head -n 1 "$RG_DATA/boot_timing")" = "boot $(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" ]; then
+    echo "Root Guard lúc khởi động (giây từ lúc bật):"; sed 1d "$RG_DATA/boot_timing" | head -n 30 | sed 's/^/  /'
+    awk '{t[$1]=$2} END {
+      split("hook module", K, " ")
+      for (i = 1; i <= 2; i++) if (t["bg_start_" K[i]] != "" && t["bg_end_" K[i]] != "") printf "chốt chặn khởi động (%s): %.2fs\n", K[i], t["bg_end_" K[i]]-t["bg_start_" K[i]]
+      if (t["svc_ready"] != "") printf "máy lên (boot_completed thấy ở service.sh): %.1fs\n", t["svc_ready"]
+      if (t["svc_check_start"] != "" && t["svc_check_end"] != "") printf "rguard check lúc khởi động: %.2fs\n", t["svc_check_end"]-t["svc_check_start"]
+      if (t["svc_ready"] != "") print "perf_ready=" t["svc_ready"]
+      if (t["svc_check_start"] != "" && t["svc_check_end"] != "") printf "perf_bootcheck=%.2fs\n", t["svc_check_end"]-t["svc_check_start"] }' "$RG_DATA/boot_timing" 2>/dev/null \
+      | while read -r l_; do case "$l_" in perf_ready=*) pv_ boot_ready "${l_#*=}s";; perf_bootcheck=*) pv_ boot_check "${l_#*=}";; *) echo "$l_";; esac; done
+  else echo "chưa có mốc thời gian khởi động của Root Guard (có sau lần khởi động tới với module v2.21+)"; fi
+
+  echo; echo "-- văng/ANR 48 giờ qua (dropbox)"
+  now_=$(date +%s 2>/dev/null); since_=$(date -d "@$((now_-172800))" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+  db_=$(dropbox_sum "$since_")
+  if [ -n "$db_" ]; then printf '%s\n' "$db_"; else echo "(không có mục nào, hoặc không đọc được dropbox)"; fi
+  pv_ crash48h "$(printf '%s\n' "$db_" | grep -c 'crash\|TOMBSTONE\|watchdog\|KMSG')"
+  pv_ anr48h "$(printf '%s\n' "$db_" | grep -c '_anr')"
+  pv_ flagged "$(printf '%s\n' "$db_" | grep -c 'CHÚ Ý')"
+  pv_ rg_crash "$(printf '%s\n' "$db_" | grep -c 'kduyxqlc\.rootguard')"
+
+  echo; echo "-- logcat -b crash (cuối)"
+  lc_=$(timeout 10 logcat -b crash -d -t 200 2>/dev/null | grep -E 'FATAL EXCEPTION|Process: |Exception|Error|signal [0-9]|Abort message|>>> ' | cut -c1-160 \
+    | sed -E '/kduyxqlc\.rootguard|com\.termux|system_server|rgk|RootGuard/s/$/  <== CHÚ Ý/' | tail -n 30)
+  [ -n "$lc_" ] && printf '%s\n' "$lc_" || echo "(trống)"
+
+  echo; echo "-- app Root Guard: khởi chạy, khung hình"
+  # Không dùng "am start -S" (giết app, mà selftest thường chạy trong terminal của app): lấy thời gian mở từ logcat
+  timeout 10 logcat -d -t 4000 2>/dev/null | grep -E 'Displayed (io\.github\.kduyxqlc\.rootguard|com\.termux)/' | sed -E 's/.*Displayed /Displayed /' | tail -n 4
+  ds_=$(timeout 10 logcat -d -t 4000 2>/dev/null | grep 'Displayed io\.github\.kduyxqlc\.rootguard/' | tail -n 1 | sed -n 's/.*: +\([0-9a-z]*\).*/\1/p'); [ -n "$ds_" ] && pv_ app_displayed "$ds_"
+  gfx_=$(timeout 10 dumpsys gfxinfo "$APP_PKG" 2>/dev/null | grep -E 'Total frames rendered|Janky frames|percentile|Number (Missed|Slow|Frozen)' | head -n 12)
+  if [ -n "$gfx_" ]; then printf '%s\n' "$gfx_"; pv_ jank "$(printf '%s\n' "$gfx_" | sed -n 's/.*Janky frames: [0-9]* (\([0-9.]*%\)).*/\1/p' | head -n 1)"
+  else echo "(app chưa chạy, không có số khung hình)"; fi
+
+  echo; echo "-- chi phí móc nhân (µs/lần, 3000 lần, gồm vòng lặp của shell)"
+  N_=3000; f_="$RG_MOD/module.prop"
+  b0_=$(bench_ none - $N_); bo_=$(bench_ open "$f_" $N_); bn_=$(bench_ open /dev/null $N_); bs_=$(bench_ stat "$f_" $N_)
+  for r_ in "open tệp thường:$bo_" "open /dev/null:$bn_" "stat tệp thường:$bs_"; do
+    v_=${r_#*:}; d_=$(( (v_-b0_) )); [ "$d_" -lt 0 ] && d_=0
+    echo "${r_%%:*}: $((d_/N_)).$(( (d_%N_)*10/N_ )) µs (tổng $((v_/1000)) ms, vòng rỗng $((b0_/1000)) ms)"
+  done
+  pv_ open_us "$(( (bo_-b0_)/N_ ))"; pv_ devnull_us "$(( (bn_-b0_)/N_ ))"; pv_ stat_us "$(( (bs_-b0_)/N_ ))"
+
+  echo; echo "-- tải, nhiệt, bộ nhớ"
+  la_=$(cat /proc/loadavg 2>/dev/null); echo "loadavg: $la_"; pv_ load "${la_%% *}"
+  for p_ in cpu memory io; do [ -r "/proc/pressure/$p_" ] && echo "pressure $p_: $(head -n 1 "/proc/pressure/$p_")"; done
+  timeout 10 dumpsys thermalservice 2>/dev/null | grep -iE 'status|Temperature\{' | head -n 8 | cut -c1-160
+  th_=$(timeout 10 dumpsys thermalservice 2>/dev/null | sed -n 's/.*[Ss]tatus[: ]*\([0-9]\).*/\1/p' | head -n 1); pv_ thermal "${th_:-?}"
+  ma_=$(sed -n 's/^MemAvailable: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null); mt_=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null)
+  echo "MemAvailable: $((${ma_:-0}/1024)) MB / $((${mt_:-0}/1024)) MB"; pv_ memavail_mb "$((${ma_:-0}/1024))"
+  echo "top 5 CPU:"; timeout 10 top -b -n 1 -m 5 2>/dev/null | grep -v '^$' | head -n 12 | cut -c1-120
+  mv -f "$P_" "$RG_DATA/.perf.last" 2>/dev/null
+}
 cmd_selftest() {
   ts_=$(date +%Y%m%d_%H%M%S); out_="/sdcard/Download/RootGuard_test_$ts_.txt"; tmp_="$RG_DATA/selftest.txt"
   sec_() { sed -E 's/(pin2?|totp|superkey|key|secret|h)=[^ ]{12,}/\1=<ẩn>/g'; }
   sect_() { echo; echo "### $*"; }
+  SUM_="$RG_DATA/.stsum.$$"; : > "$SUM_"
+  # st_run_ <tên> <giây tối đa> <lệnh…>: chạy, đếm ĐẠT/TRƯỢT, đo thời gian, in tối đa 80 dòng cuối
+  st_run_() {
+    n_=$1; to_=$2; shift 2; o_="$RG_DATA/.stout.$$"; a_=$(up_cs)
+    timeout "$to_" "$@" </dev/null > "$o_" 2>&1; rc_=$?; d_=$(( $(up_cs) - a_ ))
+    tail -n 80 "$o_"; echo "(mã thoát $rc_, $(cs_fmt "$d_"))"
+    ok_=$(grep -c '\[ĐẠT' "$o_"); bad_=$(grep -c '\[TRƯỢT\|\[NGUY HIỂM\]\|LỖI' "$o_"); q_=$(grep -c '\[?\]\|\[BỎ QUA\]' "$o_")
+    [ "$rc_" = 124 ] && bad_=$((bad_+1))
+    echo "sum $n_ dat=$ok_ truot=$bad_ khac=$q_ ma=$rc_ t=$(cs_fmt "$d_")" >> "$SUM_"; rm -f "$o_"
+  }
   say "Đang tự kiểm (vài phút, sẽ có nhiều thông báo thử)…"
+  T0_=$(up_cs)
   {
     echo "== Root Guard selftest $(date '+%d/%m/%Y %H:%M:%S') =="
     echo "máy: $(getprop ro.product.model) · Android $(getprop ro.build.version.release) · nhân $(uname -r)"
     echo "module: $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · uid: $(id -u) · selinux: $(getenforce 2>/dev/null)"
     echo "KPM: $(kpm_dump | sed -n 's/^begin //p')"
     for t_ in kpm canhbao su sugate protect redteam; do
-      sect_ "rguard test $t_"
-      timeout 240 sh "$RG_MOD/bin/rg" test "$t_" </dev/null 2>&1 | tail -n 80; echo "(mã thoát $?)"
+      sect_ "rguard test $t_"; st_run_ "test_$t_" 240 sh "$RG_MOD/bin/rg" test "$t_"
     done
-    sect_ "rguard log verify"; timeout 60 sh "$RG_MOD/bin/rg" log verify 2>&1
+    sect_ "rguard log verify"; st_run_ log_verify 60 sh "$RG_MOD/bin/rg" log verify
     sect_ "rguard suwatch / app"; sh "$RG_MOD/bin/rg" suwatch 2>&1; sh "$RG_MOD/bin/rg" app 2>&1
     sect_ "môi trường"
     timeout 2 dmesg -w >/dev/null 2>&1; r_=$?; echo "dmesg -w: $( [ $r_ = 124 ] && echo 'chạy được (chờ sự kiện)' || echo "KHÔNG dùng được (mã $r_)")"
@@ -1211,13 +1327,20 @@ cmd_selftest() {
       echo "git https: $(GIT_EXEC_PATH="$RG_DATA/term/usr/libexec/git-core" GIT_CONFIG_NOSYSTEM=1 HOME="$RG_DATA/term/home" timeout 30 "$T_/git" ls-remote https://github.com/kduyxqlc/rootguard HEAD 2>&1 | head -n 1 | cut -c1-60)"
       echo "nhị phân chạy từ: $(readlink "$T_/bash")"
     else echo "chưa có (mở terminal của app khi cổng đang mở để rguard dựng)"; fi
-    sect_ "rguard check"; timeout 180 sh "$RG_MOD/bin/rg" check 2>&1 | tail -n 70
+    sect_ "rguard check"; st_run_ check 180 sh "$RG_MOD/bin/rg" check
+    sect_ "hiệu năng / ổn định"; a_=$(up_cs); st_perf; echo "(đo trong $(cs_fmt $(( $(up_cs) - a_ ))))"
     sect_ "nhật ký 40 dòng cuối"; tail -n 40 "$LOG"
+    # tóm tắt máy đọc được (app dùng để soạn báo lỗi): chỉ số đếm và số đo, không có tên app/đường dẫn
+    sect_ "tóm tắt"
+    cat "$SUM_"
+    echo "perf $(tr '\n' ' ' < "$RG_DATA/.perf.last" 2>/dev/null)"
+    echo "total t=$(cs_fmt $(( $(up_cs) - T0_ )))"
     echo; echo "== hết =="
   } 2>&1 | sec_ > "$tmp_"
+  rm -f "$SUM_" "$RG_DATA/.perf.last"
   mkdir -p /sdcard/Download 2>/dev/null; cp "$tmp_" "$out_" 2>/dev/null && say "Đã ghi log: $out_" || say "Không ghi được vào /sdcard/Download."
   app_sync
-  say "Bản app test: Trang chủ › Sao chép log, rồi dán gửi cho Claude."
+  say "Trong app: Trang chủ › Báo lỗi / chẩn đoán › Sao chép log hoặc Báo lỗi trên GitHub."
 }
 
 cmd_status() {
@@ -1726,6 +1849,7 @@ case "$1" in
   baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
   boot-ok) boot_ok;;
+  bt-mark) shift; bt_mark "$1";;
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$1";;
