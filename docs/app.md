@@ -76,7 +76,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 * **Shell root** (cổng mở): `rguard` dựng môi trường riêng trong `/data/adb/root_guard/term`, lấy công cụ thẳng từ APK
   đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
   để chờ bạn mở cổng.
-* **Mạng**: app không có quyền Internet, nên `curl`/`git` qua mạng chỉ chạy trong shell root.
+* **Mạng**: shell thường của app nay có mạng (app có quyền Internet từ 0.9, xem *Trình duyệt*); `curl`/`git` dùng được ở cả hai shell.
 
 ## Tab Tệp
 
@@ -95,6 +95,31 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
 `sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
 
+## Mạng & trình duyệt (thẻ ở Trang chủ)
+
+**Trình duyệt** trong app, để tải tệp/module và chép lệnh từ GitHub mà không rời app:
+
+* Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), lùi/tiến/tải lại, nhiều thẻ (tối đa 8), dấu trang có sẵn (GitHub Root
+  Guard, Bản phát hành, Tài liệu, Báo lỗi) + của bạn (giữ lâu để xoá).
+* **Tải về**: hỏi tên tệp, lưu vào `Download/RootGuard/`, bảng Tải về có tiến độ; xong thì **Mở trong Tệp**, **Quét**,
+  **Cài module** (quét trước, gõ `cai`).
+* Giữ lâu liên kết: sao chép, mở thẻ mới, tải. Bôi đen chữ → **Gửi vào Terminal**; hoặc bấm Copy trên GitHub rồi Menu ›
+  **Dán lệnh từ bộ nhớ tạm**. Lệnh được hiện trước, gộp thành **một dòng** (bỏ dòng trống, chú thích, ký tự ẩn) và chỉ
+  **dán**, không bao giờ tự chạy: bạn đọc rồi tự bấm Enter.
+* An toàn: chạy ở **tiến trình riêng** (`:web`), tiến trình chính (PIN, khoá TOTP) tắt hẳn WebView. Chỉ https (http tự
+  thử bản https, không có thì báo và gợi ý trình duyệt ngoài); chứng chỉ lỗi là dừng, không có nút "vẫn vào"; không tin
+  CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được); không camera/micro/vị trí; không tự điền; chặn chụp
+  màn hình; không cầu nối JavaScript ↔ app; không đọc `file:`/`content:`. Trang muốn mở app khác (`intent://`,
+  `market://`, `mailto:`…) phải hỏi bạn, và không bao giờ được mở chính Root Guard. Menu: **Xoá dữ liệu duyệt web**.
+* Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Thẻ
+  Mạng và log chẩn đoán hiện phiên bản; WebView cũ thì nhắc cập nhật. Đăng nhập Google trong WebView có thể bị Google từ
+  chối (chính sách của Google, Root Guard không lách).
+
+**Tường lửa theo app** (cần module Root Guard v2.26+, đổi cần cổng root mở; cổng đóng thì chỉ xem): danh sách app có
+quyền Internet kèm biểu tượng và tên, công tắc **Chặn** từng app (Wi-Fi + di động, IPv4 + IPv6), công tắc bật/tắt cả
+tường lửa, tìm kiếm, "Hiện cả app hệ thống". App đang bị chặn nằm đầu danh sách. Lệnh tương ứng: `rguard fw …`
+(xem [commands](commands.md)). Không cho chặn app hệ thống (uid < 10000) và chính Root Guard (trừ `-f`).
+
 ## Báo lỗi / chẩn đoán
 
 Thẻ cuối **Trang chủ**, có trong mọi bản:
@@ -108,7 +133,7 @@ Thẻ cuối **Trang chủ**, có trong mọi bản:
   nhật). Tự chạy khi Test toàn bộ xong; dòng trượt hiện ngay trên thẻ. Thành phần `### app` trong log và báo lỗi.
 * **Sao chép log**: chép log (kèm phần `### app`, thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
 * **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
-  (cần tài khoản GitHub; app không có quyền Internet nên không tự gửi). Nội dung chỉ gồm tên máy, phiên bản Android/
+  (cần tài khoản GitHub; app không tự gửi gì). Nội dung chỉ gồm tên máy, phiên bản Android/
   module/KPM/app, số đạt/trượt từng bài, vài số đo hiệu năng và lỗi văng của app đã lọc. Không có tên app khác, đường
   dẫn, IP/MAC, số máy, mã băm hay dòng PIN/mã. Đính kèm tệp log đầy đủ nếu muốn: xem lại trước, tệp có thể có tên app.
 
@@ -123,5 +148,6 @@ gửi được: bộ nhận đòi một quyền mà app thường không có.
 
 ## Riêng tư
 
-App không xin quyền Internet. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
+Quyền Internet (từ 0.9) chỉ dùng cho trình duyệt (tiến trình riêng) và trình tải xuống của hệ thống; app không gửi
+dữ liệu đi đâu. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
 `/data/adb` (trừ tab Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).

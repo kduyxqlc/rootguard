@@ -254,6 +254,11 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void handleIntent(android.content.Intent it) {
         if (it == null || files == null) return;
         String act = it.getAction();
+        // trình duyệt (tiến trình :web) gửi việc: quét / cài module / dán lệnh (có mã bí mật, xem WebBridge)
+        if (WebBridge.handle(this, it, new Files.Host() {
+            @Override public void runInTerm(String cmd) { MainActivity.this.runInTerm(cmd); }
+            @Override public void typeInTerm(String text) { MainActivity.this.typeInTerm(text); }
+        })) { setIntent(new android.content.Intent(this, MainActivity.class)); return; }
         if ("io.github.kduyxqlc.rootguard.FILES".equals(act)) {
             String p = it.getStringExtra("rg_fm_path");
             show(PAGE_FILES);
@@ -533,6 +538,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             wc.addView(full, fl);
             homeCol.addView(wc, Ui.cardLp(this));
         }
+        NetUi.addCard(this, homeCol);   // mạng & trình duyệt (NetUi.java)
         addDiagCard();
     }
 
@@ -826,8 +832,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
     private String fullLog(String selftest) {
         String a = AppCheck.last(this);
-        if (selftest == null || selftest.isEmpty()) return a;
-        return a == null ? selftest : selftest + a;
+        String x = (a == null ? "" : a) + appSection();   // + webview, tường lửa, văng gần nhất
+        if (selftest == null || selftest.isEmpty()) return x;
+        return selftest + x;
     }
 
     private AppCheck.State appState() {
@@ -865,6 +872,14 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (stamp.equals(sp.getString("appcheck_for", null)) && AppCheck.last(this) != null) return;
         sp.edit().putString("appcheck_for", stamp).apply();
         ui.post(() -> runAppCheck(null));
+    }
+
+    private String appSection() {
+        String st = App.lastStartup(this), cr = App.crash(this);
+        String wv = WebBridge.webViewVersion(this);
+        return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
+                + "\nwebview: " + (wv != null ? wv : "không thấy") + " · tường lửa: " + Fw.state(this)
+                + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n";
     }
 
     private void copyLog() {

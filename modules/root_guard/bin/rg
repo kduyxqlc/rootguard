@@ -574,6 +574,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   watch_list ime "$(M "Bàn phím được bật / mặc định" "Keyboards enabled / default")" "$(snap_ime)" W
   watch_list admin "$(M "App quản trị thiết bị" "Device admin apps")" "$(snap_admin)" H
   watch_list net "$(M "VPN luôn bật / DNS riêng" "Always-on VPN / private DNS")" "$(snap_net)" W
+  fw_check_net
   pv=$(settings get global package_verifier_enable 2>/dev/null); [ "$pv" = 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Play Protect (xác minh app) đang bị tắt" "[WARN] Play Protect (app verification) is turned off"; }
   # 8. file mồi
   if [ -f "$RG_DATA/baseline/canary" ]; then
@@ -1391,6 +1392,8 @@ app_sync_() {
   cmd_passive state > "$at_/passive.txt"
   # Quản lý ứng dụng (cổng đóng vẫn hiện đúng nhãn): app có root, đang theo dõi, đang cách ly
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
+  # tường lửa: uid<TAB>gói<TAB>nhãn (q = cách ly) và trạng thái (một từ, xem fw_state)
+  fw_rows | awk '{printf "%s\t%s\t%s\n", $1, $2, $3}' > "$at_/fw.txt"; fw_state > "$at_/fw_state.txt"
   chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
   [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
   rn_=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
@@ -1470,7 +1473,7 @@ cmd_appmgr() {
       am_res pm unsuspend --user 0 "$p_" || { am_fail; return 1; }
       if [ -f "$q_" ]; then
         sed -n 's/^perm //p' "$q_" | while read -r n_; do am_pkg_ok "$n_" && pm grant "$p_" "$n_" >/dev/null 2>&1; done
-        u_=$(sed -n 's/^fw //p' "$q_" | head -n 1); [ -n "$u_" ] && type cmd_fw >/dev/null 2>&1 && cmd_fw unblock "$u_" >/dev/null 2>&1
+        u_=$(sed -n 's/^fw //p' "$q_" | head -n 1); [ -n "$u_" ] && type cmd_fw >/dev/null 2>&1 && cmd_fw allow "$u_" >/dev/null 2>&1
         rm -f "${AQD:?}/${p_:?}"; fi
       log "app: bỏ cách ly $p_"; am_ok "Đã bỏ cách ly $p_" "Released $p_ from quarantine";;
     perms) say "Quyền khi chạy của $p_:" "Runtime permissions of $p_:"
@@ -1862,7 +1865,7 @@ cmd_selftest() {
     echo "KPM: $(kpm_dump | sed -n 's/^begin //p')"
     kpm_dump | grep -q '^lock KHOA' || say "LƯU Ý: đang mở bảo trì (maint) - test kpm 5-9 sẽ TRƯỢT và redteam sẽ LỌT. Muốn đo bảo vệ thật: đóng bảo trì rồi chạy lại." "NOTE: maintenance (maint) is open - test kpm 5-9 will FAIL and redteam will LEAK. To measure real protection: close maintenance and run again."
     st_parts_
-    for t_ in chucnang kpm canhbao su sugate protect redteam; do
+    for t_ in chucnang kpm canhbao su sugate protect fw redteam; do
       sect_ "rguard test $t_"; st_run_ "test_$t_" 240 sh "$RG_MOD/bin/rg" test "$t_"
     done
     sect_ "rguard log verify"; st_run_ log_verify 60 sh "$RG_MOD/bin/rg" log verify
@@ -2207,6 +2210,180 @@ test_protect() {
   [ "$bad" = 0 ]
 }
 
+# ---------------- TƯỜNG LỬA THEO APP (v2.26, cần root) ----------------
+# iptables/ip6tables bảng filter: chuỗi riêng RG_FW, nhảy từ đầu OUTPUT; mỗi app bị chặn = một luật
+# "-m owner --uid-owner <uid> -j REJECT" cho mọi người dùng (0, hồ sơ công việc...). Gói tin qua lo (127.0.0.1) vẫn đi.
+# Danh sách: $RG_DATA/fw, mỗi dòng "<uid> <gói|-> [q]" (q = cách ly mạng). Khởi động: service.sh gọi "fw restore"
+# một lần (không chạy nền). Giới hạn: app nhờ tiến trình khác tải hộ (Trình tải xuống của hệ thống, Play...) không bị chặn.
+FWF="$RG_DATA/fw"
+FW_CH=RG_FW
+FW_PKGL=${RG_PKGLIST:-/data/system/packages.list}
+FW_UDIR=${RG_FW_UDIR:-/data/user}
+FW_W=-w
+fw_bin() { if [ "$1" = 6 ]; then echo "${RG_IP6T:-/system/bin/ip6tables}"; else echo "${RG_IPT:-/system/bin/iptables}"; fi; }
+fw_x() { wfv_=$1; shift; "$(fw_bin "$wfv_")" $FW_W "$@"; }
+# $1 4|6 -> 0 nếu dùng được (có lệnh, có quyền). Bản iptables cũ không hiểu -w thì bỏ -w.
+fw_have() { wfb_=$(fw_bin "$1"); [ -x "$wfb_" ] || return 1
+  "$wfb_" -w -S OUTPUT >/dev/null 2>&1 && { FW_W=-w; return 0; }
+  "$wfb_" -S OUTPUT >/dev/null 2>&1 && { FW_W=; return 0; }
+  return 1; }
+fw_pkg_uid() { awk -v p="$1" '$1==p{print $2; exit}' "$FW_PKGL" 2>/dev/null; }
+fw_uid_pkg() { awk -v u="$1" '$2==u{print $1; exit}' "$FW_PKGL" 2>/dev/null; }
+fw_users() { wu_=$(ls "$FW_UDIR" 2>/dev/null | grep -xE '[0-9]{1,4}'); echo "${wu_:-0}"; }
+fw_rows() { [ -f "$FWF" ] && grep -E '^[0-9]{1,9} ' "$FWF"; }
+fw_on() { [ ! -f "$RG_DATA/fw_off" ]; }
+# dựng lại RG_FW từ danh sách (v4 và v6); in số luật đã nạp mỗi bên, vd "4:2 6:2" (- = không có iptables)
+fw_apply() {
+  wfr_=""
+  for wv_ in 4 6; do
+    if ! fw_have $wv_; then wfr_="$wfr_ $wv_:-"; continue; fi
+    fw_x $wv_ -N $FW_CH >/dev/null 2>&1; fw_x $wv_ -F $FW_CH >/dev/null 2>&1
+    fw_x $wv_ -A $FW_CH -o lo -j RETURN >/dev/null 2>&1
+    wfn_=0
+    for wa_ in $(fw_rows | awk '{print $1 % 100000}' | sort -un); do
+      [ "$wa_" -ge 10000 ] 2>/dev/null || continue
+      for wn_ in $(fw_users); do
+        wfu_=$((wn_ * 100000 + wa_))
+        fw_x $wv_ -A $FW_CH -m owner --uid-owner $wfu_ -j REJECT >/dev/null 2>&1 \
+          || fw_x $wv_ -A $FW_CH -m owner --uid-owner $wfu_ -j DROP >/dev/null 2>&1 && wfn_=$((wfn_+1))
+      done
+    done
+    # bỏ mọi lối nhảy cũ rồi đặt lại đúng một (bật và có app bị chặn)
+    wi_=0; while fw_x $wv_ -D OUTPUT -j $FW_CH >/dev/null 2>&1 && [ $wi_ -lt 20 ]; do wi_=$((wi_+1)); done
+    if fw_on && [ "$wfn_" -gt 0 ]; then fw_x $wv_ -I OUTPUT 1 -j $FW_CH >/dev/null 2>&1 || wfn_=E; fi
+    wfr_="$wfr_ $wv_:$wfn_"
+  done
+  echo "${wfr_# }"
+}
+# lối nhảy OUTPUT -> RG_FW đang có? $1 4|6
+fw_live() { fw_have "$1" && fw_x "$1" -C OUTPUT -j $FW_CH >/dev/null 2>&1; }
+# $1 gói|uid -> đặt FU_ (uid), FP_ (gói hoặc -); 1 nếu không thấy
+fw_target() {
+  FU_=""; FP_=-
+  case "$1" in
+    '') return 1;;
+    *[!0-9]*) case "$1" in *[!A-Za-z0-9._]*) return 1;; esac
+      FU_=$(fw_pkg_uid "$1"); [ -n "$FU_" ] || return 1; FP_=$1;;
+    *) [ ${#1} -le 9 ] || return 1; FU_=$1; wp_=$(fw_uid_pkg "$1"); FP_=${wp_:--};;
+  esac
+  return 0
+}
+# $1 uid, $2 = 1 khi người dùng ép (-f). In lý do (LOI ...) và trả 1 nếu không được chặn
+fw_guard() {
+  wa_=$(( $1 % 100000 ))
+  if [ "$wa_" -lt 10000 ]; then say "LOI Không chặn uid hệ thống ($1: root, system, dịch vụ mạng...) - máy có thể mất mạng hoặc treo." "LOI Refusing to block a system uid ($1: root, system, network services...) - the device could lose network or hang."; return 1; fi
+  wru_=$(fw_pkg_uid "$APP_PKG")
+  if [ -n "$wru_" ] && [ "$wa_" = $(( wru_ % 100000 )) ] && [ "$2" != 1 ]; then
+    say "LOI Đây là app Root Guard (trình duyệt, cập nhật cần mạng). Vẫn muốn chặn: rguard fw block $APP_PKG -f" "LOI This is the Root Guard app (browser and updates need network). To block anyway: rguard fw block $APP_PKG -f"; return 1; fi
+  return 0
+}
+# ghi danh sách mới (nguyên tử, trong $RG_DATA); $1 nội dung
+fw_save() { wt_="$FWF.tmp.$$"; ( printf '%s\n' "$1" | grep -E '^[0-9]{1,9} ' > "$wt_"; exit 0 ) 2>/dev/null
+  [ -f "$wt_" ] && chmod 600 "$wt_" && mv -f "$wt_" "$FWF" || { rm -f "$wt_"; return 1; }; }
+fw_name() { [ "$2" != - ] && [ -n "$2" ] && echo "$2 ($1)" || echo "uid $1"; }
+fw_list_h() {
+  wrows_=$(fw_rows)
+  [ -n "$wrows_" ] || { say "  (chưa chặn app nào)" "  (no apps blocked)"; return 0; }
+  printf '%s\n' "$wrows_" | while read -r wu_ wp_ wt_; do
+    [ "$wp_" = - ] && { wnp_=$(fw_uid_pkg "$wu_"); [ -n "$wnp_" ] && wp_=$wnp_; }
+    if [ "$wt_" = q ]; then say "  - $(fw_name "$wu_" "$wp_") [cách ly mạng]" "  - $(fw_name "$wu_" "$wp_") [network quarantine]"; else echo "  - $(fw_name "$wu_" "$wp_")"; fi
+  done
+}
+cmd_fw() {
+  case "$1" in
+    block|allow|quarantine-net|unblock)
+      wac_=$1; [ "$wac_" = unblock ] && wac_=allow
+      wfo_=0; [ "$3" = -f ] && wfo_=1
+      if ! fw_target "$2"; then say "LOI Không thấy gói/uid: $2 (xem tên gói: cmd package list packages)" "LOI Package/uid not found: $2 (list packages: cmd package list packages)"; return 1; fi
+      [ "$wac_" = allow ] || fw_guard "$FU_" "$wfo_" || return 1
+      fa_=$(( FU_ % 100000 ))
+      wrest_=$(fw_rows | awk -v a="$fa_" '($1 % 100000) != a')
+      case "$wac_" in
+        block) wnew_=$(printf '%s\n%s %s\n' "$wrest_" "$FU_" "$FP_");;
+        quarantine-net) wnew_=$(printf '%s\n%s %s q\n' "$wrest_" "$FU_" "$FP_");;
+        allow) wnew_=$wrest_;;
+      esac
+      fw_save "$wnew_" || { say "LOI Không ghi được $FWF" "LOI Could not write $FWF"; return 1; }
+      wap_=$(fw_apply)
+      wnm_=$(fw_name "$FU_" "$FP_")
+      case "$wac_" in
+        block) log "tường lửa: chặn mạng $wnm_ ($wap_)"; say "Đã chặn mạng của $wnm_ (Wi-Fi và dữ liệu di động, IPv4/IPv6: $wap_)." "Blocked network for $wnm_ (Wi-Fi and mobile data, IPv4/IPv6: $wap_).";;
+        quarantine-net) [ "$FP_" != - ] && am force-stop "$FP_" >/dev/null 2>&1
+          log "tường lửa: cách ly mạng $wnm_ ($wap_)"; say "Đã cách ly mạng $wnm_: chặn mọi kết nối và buộc dừng app ($wap_)." "Network-quarantined $wnm_: all connections blocked and the app force-stopped ($wap_).";;
+        allow) log "tường lửa: cho phép mạng $wnm_ ($wap_)"; say "Đã cho $wnm_ dùng mạng trở lại." "$wnm_ can use the network again.";;
+      esac
+      case "$wap_" in *4:-*6:-*) say "CHÚ Ý: máy không có iptables dùng được (hoặc không chạy bằng root): đã lưu danh sách nhưng CHƯA chặn được." "WARNING: no usable iptables (or not running as root): the list is saved but NOTHING is blocked yet.";; esac
+      fw_on || say "CHÚ Ý: tường lửa đang TẮT - bật: rguard fw on" "WARNING: the firewall is OFF - turn on: rguard fw on"
+      app_sync; echo OK;;
+    on) rm -f "$RG_DATA/fw_off"; wap_=$(fw_apply); log "tường lửa: bật ($wap_)"; say "Tường lửa: BẬT ($wap_)." "Firewall: ON ($wap_)."; app_sync; echo OK;;
+    off) : > "$RG_DATA/fw_off"; wap_=$(fw_apply); log "tường lửa: tắt (giữ danh sách)"; say "Tường lửa: TẮT (vẫn giữ danh sách; bật lại: rguard fw on)." "Firewall: OFF (list kept; turn back on: rguard fw on)."; app_sync; echo OK;;
+    restore) [ -n "$(fw_rows)" ] || return 0; wap_=$(fw_apply); log "tường lửa: nạp lúc khởi động $(fw_rows | grep -c .) app ($wap_)";;
+    list) fw_list_h;;
+    ls) fw_rows;;
+    state) fw_state;;
+    ''|status)
+      say "Tường lửa theo app (Root Guard)" "Per-app firewall (Root Guard)"
+      for wv_ in 4 6; do
+        if [ $wv_ = 4 ]; then wnv_=iptables; else wnv_=ip6tables; fi
+        if ! fw_have $wv_; then say "  $wnv_: không dùng được (thiếu lệnh hoặc chưa có root)" "  $wnv_: not usable (missing or not root)"
+        elif fw_live $wv_; then say "  $wnv_: đang chặn ($(fw_x $wv_ -S $FW_CH 2>/dev/null | grep -c -- '--uid-owner') luật)" "  $wnv_: blocking ($(fw_x $wv_ -S $FW_CH 2>/dev/null | grep -c -- '--uid-owner') rules)"
+        else say "  $wnv_: không có luật nào đang chạy" "  $wnv_: no rules active"; fi
+      done
+      fw_on && say "  trạng thái: BẬT" "  state: ON" || say "  trạng thái: TẮT (rguard fw on)" "  state: OFF (rguard fw on)"
+      say "  app bị chặn:" "  blocked apps:"; fw_list_h
+      say "Lệnh: rguard fw block|allow <gói|uid>, quarantine-net <gói>, on|off, list" "Commands: rguard fw block|allow <package|uid>, quarantine-net <package>, on|off, list";;
+    *) say "Dùng: rguard fw [status|list|block <gói|uid> [-f]|allow <gói|uid>|quarantine-net <gói>|on|off]" "Usage: rguard fw [status|list|block <package|uid> [-f]|allow <package|uid>|quarantine-net <package>|on|off]"; return 1;;
+  esac
+}
+# một từ cho app/check: on (đang chặn) | off | idle (bật, chưa chặn app nào) | broken (có danh sách mà luật mất) | na
+fw_state() {
+  fw_have 4 || fw_have 6 || { echo na; return; }
+  fw_on || { echo off; return; }
+  [ -n "$(fw_rows)" ] || { echo idle; return; }
+  if fw_live 4 || fw_live 6; then echo on; else echo broken; fi
+}
+# mục mạng trong rguard check (gọi từ cmd_check: dùng add/HIGH/WARN của nó)
+fw_check_net() {
+  wpx_=$(settings get global http_proxy 2>/dev/null); wph_=$(settings get global global_http_proxy_host 2>/dev/null)
+  case "$wpx_" in ''|null|:0) wpx_="";; esac; case "$wph_" in ''|null) wph_="";; esac
+  [ -z "$wpx_" ] && [ -n "$wph_" ] && wpx_="$wph_:$(settings get global global_http_proxy_port 2>/dev/null)"
+  if [ -n "$wpx_" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] Máy đang đặt proxy HTTP toàn hệ thống: $wpx_ - mọi app duyệt web đi qua máy này (có thể bị theo dõi). Không phải bạn đặt: Cài đặt > Wi-Fi/mạng > Proxy: Không" "[WARN] A system-wide HTTP proxy is set: $wpx_ - all web traffic goes through it (it may be monitored). If you did not set it: Settings > Wi-Fi/network > Proxy: None"
+  else add "[OK] Không có proxy HTTP toàn hệ thống" "[OK] No system-wide HTTP proxy"; fi
+  wfn_=$(fw_rows | grep -c .)
+  case "$(fw_state)" in
+    on) add "[OK] Tường lửa theo app: đang chặn mạng $wfn_ app" "[OK] Per-app firewall: blocking network for $wfn_ apps";;
+    broken) WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: có $wfn_ app trong danh sách chặn nhưng luật không chạy (hệ thống mạng vừa khởi động lại?) - nạp lại: rguard fw on" "[WARN] Per-app firewall: $wfn_ apps are on the block list but the rules are not active (network stack restarted?) - reload: rguard fw on";;
+    off) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app đang TẮT ($wfn_ app trong danh sách không bị chặn) - bật: rguard fw on" "[WARN] Per-app firewall is OFF ($wfn_ listed apps are not blocked) - turn on: rguard fw on"; };;
+    na) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: máy không có iptables dùng được, $wfn_ app trong danh sách KHÔNG bị chặn" "[WARN] Per-app firewall: no usable iptables, $wfn_ listed apps are NOT blocked"; };;
+    *) add "[THÔNG TIN] Tường lửa theo app: chưa chặn app nào (app Root Guard > Tường lửa, hoặc rguard fw block <gói>)" "[INFO] Per-app firewall: no apps blocked (Root Guard app > Firewall, or rguard fw block <package>)";;
+  esac
+}
+# rguard test fw: dùng uid giả không thuộc app nào (19999), không đụng app thật; dọn sạch sau khi thử
+test_fw() {
+  tok_=0; tbad_=0
+  tp_() { tok_=$((tok_+1)); say "[ĐẠT] $1" "[PASS] $2"; }
+  tf_() { tbad_=$((tbad_+1)); say "[TRƯỢT] $1" "[FAIL] $2"; }
+  [ "$(id -u)" = 0 ] || [ -n "$RG_IPT" ] || { say "Cần chạy bằng sudo." "Must run with sudo."; return 1; }
+  whv_=0; for wv_ in 4 6; do fw_have $wv_ && whv_=$((whv_+1)); done
+  [ $whv_ -gt 0 ] || { say "[BỎ QUA] Máy không có iptables dùng được" "[SKIP] No usable iptables on this device"; return 0; }
+  wbk_="$RG_DATA/.fw_bak.$$"; [ -f "$FWF" ] && cp "$FWF" "$wbk_"; wof_=0; fw_on || wof_=1; rm -f "$RG_DATA/fw_off"
+  fw_guard 1000 0 >/dev/null 2>&1 && tf_ "không từ chối chặn uid 1000 (system)" "did not refuse to block uid 1000 (system)" || tp_ "từ chối chặn uid hệ thống (1000)" "refused to block a system uid (1000)"
+  fw_guard 0 0 >/dev/null 2>&1 && tf_ "không từ chối chặn uid 0 (root)" "did not refuse to block uid 0 (root)" || tp_ "từ chối chặn root (uid 0)" "refused to block root (uid 0)"
+  fw_save "$(fw_rows | awk '($1 % 100000) != 19999'; echo '19999 - t')" >/dev/null 2>&1
+  fw_apply >/dev/null
+  for wv_ in 4 6; do fw_have $wv_ || continue
+    if fw_live $wv_ && fw_x $wv_ -S $FW_CH 2>/dev/null | grep -q -- '--uid-owner 19999'; then tp_ "IPv$wv_: luật chặn uid thử nằm trong RG_FW, OUTPUT nhảy vào" "IPv$wv_: block rule for the test uid is in RG_FW, OUTPUT jumps to it"
+    else tf_ "IPv$wv_: không thấy luật chặn uid thử" "IPv$wv_: block rule for the test uid not found"; fi
+  done
+  if [ -f "$wbk_" ]; then mv -f "$wbk_" "$FWF"; else rm -f "$FWF"; fi
+  [ $wof_ = 1 ] && : > "$RG_DATA/fw_off"
+  fw_apply >/dev/null
+  wlk_=0; for wv_ in 4 6; do fw_have $wv_ && fw_x $wv_ -S $FW_CH 2>/dev/null | grep -q -- '--uid-owner 19999' && wlk_=1; done
+  [ $wlk_ = 0 ] && tp_ "đã gỡ luật thử, danh sách thật giữ nguyên" "test rule removed, real list kept" || tf_ "luật thử còn sót" "test rule left behind"
+  say "== Tường lửa: $tok_ đạt, $tbad_ trượt ==" "== Firewall: $tok_ passed, $tbad_ failed =="
+  [ $tbad_ = 0 ]
+}
+
 # Diễn tập cảnh báo sớm (v2.9): CHỈ ĐỌC - không bật quyền nào, không đổi mốc thật.
 # Phần 1 quét mẫu độc trong thư mục tạm; phần 2 giả "mốc cũ" thiếu một mục để xem cảnh báo có bật lên không.
 test_canhbao() {
@@ -2282,6 +2459,7 @@ test_chucnang() {
   fc_ "rguard kpm log" '^(mode|loghead|counts) ' sh "$R_" kpm log
   fc_ "rguard sugate info" '^sugate ' sh "$R_" sugate info
   fc_ "rguard protect" 'RootGuardK' sh "$R_" protect
+  fc_ "rguard fw" 'iptables|ip6tables' sh "$R_" fw status
   fc_ "rguard log verify" 'guard.log' sh "$R_" log verify
   fc_ "rguard suwatch" 'suwatch|root' sh "$R_" suwatch
   fc_ "rguard app" 'Root Guard' sh "$R_" app
@@ -2334,6 +2512,7 @@ cmd_test() {
     sugate) test_sugate; return;;
     protect) tb_run test_protect; return;;
     canhbao) test_canhbao; return;;
+    fw) test_fw; return;;
     chucnang|basic) shift; test_chucnang "$@"; return;;
   esac
   T="$RG_DATA/testkit"; rm -rf "$T"; mkdir -p "$T"
@@ -2730,6 +2909,10 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
   rguard sugate totp-app    (cho app) giao khoá TOTP để app tạo mã bằng vân tay (cần maint, không in ra màn hình)
   rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (app xác thực, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
+  rguard fw [status|list]   Tường lửa theo app: xem app đang bị chặn mạng
+  rguard fw block|allow <gói|uid>   Chặn / cho lại mạng (Wi-Fi + di động) của một app
+  rguard fw quarantine-net <gói>    Cách ly mạng: chặn và buộc dừng app
+  rguard fw on|off          Bật / tắt tường lửa (giữ danh sách); rguard test fw: tự kiểm
   Hoặc mở cổng bằng WebUI: APatch > APModule > chạm vào thẻ Root Guard
   Mở cổng: APatch > KPModule > RootGuardK > Control: su <PIN> [phút]
 
@@ -2848,6 +3031,10 @@ Password-protected root gate (Termux, adb shell)
   rguard sugate mode pin|totp|pin+totp   Choose how the gate opens (needs maint)
   rguard sugate totp-app    (for the app) hand the TOTP key to the app for fingerprint codes (needs maint, never on screen)
   rguard protect [add|del <package>]  Protect app memory (authenticator, banking...) from every other process (needs maint)
+  rguard fw [status|list]   Per-app firewall: see which apps have network blocked
+  rguard fw block|allow <package|uid>   Block / restore network (Wi-Fi + mobile) for one app
+  rguard fw quarantine-net <package>    Network quarantine: block and force-stop the app
+  rguard fw on|off          Turn the firewall on / off (list kept); rguard test fw: self-test
   Or open the gate in the WebUI: APatch > APModule > tap the Root Guard card
   Open the gate: APatch > KPModule > RootGuardK > Control: su <PIN> [minutes]
 
@@ -2909,6 +3096,7 @@ case "$1" in
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
   passive) shift; cmd_passive "$@";;
+  fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;

@@ -50,8 +50,8 @@ final class Gate {
     }
 
     /** môi trường sạch cho su và lệnh bên trong: không mang PATH/HOME… của app vào tiến trình root */
-    private static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
-    private static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
+    static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
+    static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
 
     /** Có root lúc này không (cổng mở và app được cấp root). Chạy ở luồng nền. */
     static boolean hasRoot() {
@@ -159,7 +159,7 @@ final class Gate {
     }
 
     /** su -c <lệnh> với môi trường sạch, đường tuyệt đối. Trả đầu ra (tối đa max byte) hoặc null nếu su thất bại. */
-    private static String runRoot(String cmd, int max) {
+    static String runRoot(String cmd, int max) {
         byte[] b = runRootRaw(cmd, null, max);
         return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8);
     }
@@ -190,5 +190,13 @@ final class Gate {
             o.write(new byte[sz], 0, sz);   // ghi đè mảng nội bộ
             if (stdin != null) java.util.Arrays.fill(stdin, (byte) 0);
         }
+    }
+
+    static java.util.List<String> packagesAsRoot() {
+        String out = runRoot(CLEAN + " /system/bin/cut -d' ' -f1 /data/system/packages.list", 256 * 1024);
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        if (out != null) for (String s : out.split("\n")) if (s.matches("[A-Za-z0-9._]{1,200}")) l.add(s);
+        java.util.Collections.sort(l);
+        return l;
     }
 }

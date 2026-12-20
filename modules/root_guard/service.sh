@@ -4,6 +4,8 @@ MODDIR=${0%/*}
 sh "$MODDIR/bin/rg" bt-mark svc_start
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 5; done
 sh "$MODDIR/bin/rg" bt-mark svc_ready
+# tường lửa theo app: nạp danh sách chặn một lần (không chạy nền)
+sh "$MODDIR/bin/rg" fw restore >/dev/null 2>&1
 sleep 30
 R=/data/adb/root_guard
 sh "$MODDIR/bin/rg" bt-mark svc_check_start
