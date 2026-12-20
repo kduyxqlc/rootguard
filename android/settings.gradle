@@ -4,7 +4,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google(); mavenCentral()
+        google()
+        // bản sao Maven Central của Google (repo.maven.apache.org hay trả 429 khi tải Robolectric cho test)
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        mavenCentral()
         // chỉ lấy thư viện terminal của Termux (Apache-2.0) từ JitPack
         exclusiveContent {
             forRepository { maven { url 'https://jitpack.io' } }
