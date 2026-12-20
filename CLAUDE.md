@@ -43,4 +43,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * KPM 0.12 khoá `baseline/`, `approved/`, `su_allowed`, `strict`: mọi đường ghi phải kiểm `RG_LOCKED`/`need_maint`.
 * CSDL LSPosed là nhị phân: lọc tên bằng so tiền tố, không dựa `pm list` (app bị ẩn sẽ mất).
 * Biến trong `test_*` có thể bị hàm khác ghi đè (đã gặp `T`), đặt tên riêng.
+* `cmd_sugate` viết lại tệp `sugate` bằng cách chọn dòng giữ lại: thêm khoá mới (như `app=`) vào MỌI regex giữ dòng.
+* Root ghi vào thư mục app (`app_sync`) phải chống symlink: dựng trong `$RG_DATA`, đổi tên vào app với tên ngẫu nhiên.
+* Shell root trong terminal của app sống lâu hơn cổng: app tự kiểm `su` định kỳ và đóng phiên khi cổng đóng.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.

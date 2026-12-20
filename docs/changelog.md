@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.16.0**: lọc ký tự điều khiển trong sự kiện (chống chèn dòng neo giả vào pstore); luôn in neo nhật ký; app chưa nạp
+  được cấu hình cổng thì nhận EAGAIN; đọc tệp cổng tới 1 KB.
 * **0.15.0**: app Root Guard (uid trong dòng `app=`) gửi được PIN mở/đóng cổng; kết quả trả về bằng mã lỗi.
 * **0.14.0**: neo nhật ký (#4): giữ đầu chuỗi băm của `guard.log` trong nhân, in ra dmesg để pstore giữ qua lần khởi
   động lại. Chặn gỡ cờ chỉ-ghi-thêm của `guard.log` và đổi tên/xoá thư mục Root Guard sau khi máy lên.
@@ -22,12 +24,18 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.3.0** (beta): màn mở cổng giống WebUI (bàn phím số riêng, ABC để gõ chữ, nhập theo bước, 5/15/30/60 phút);
+  hàng phím terminal: Dừng (Ctrl+C), CTRL, TAB, mũi tên, Dán, Enter. Shell root trong terminal tự đóng khi cổng đóng;
+  trạng thái cổng ở Trang chủ tính theo thời gian thực; không mở lại terminal sau khi thoát app.
 * **0.2.0** (beta): giao diện mới theo logo, thanh điều hướng dưới (Trang chủ, Terminal, Module, Nhật ký), mở cổng
   bằng PIN trong app, terminal có hàng lệnh nhanh và phím phụ 2 dòng, dấu nhắc sát hàng phím.
 * **0.1.0** (beta): trạng thái, thông báo, duyệt module, terminal thay Termux; root chỉ qua cổng root. Xem [app](app.md).
 
 ## Root Guard (module)
 
+* **v2.19.0**: sửa lỗi do rà soát: đổi PIN/TOTP không còn làm mất liên kết app; `app_sync` chống symlink (dựng trong
+  thư mục của root, đổi tên vào app với tên ngẫu nhiên); `suwatch off` tắt hẳn; kiểm nhật ký lần trước không báo giả;
+  `rguard app unlink`.
 * **v2.18.0**: `rguard app link` ghi `app=<uid>` vào cổng root; trạng thái cổng, nhật ký, sự kiện KPM gửi sang app.
 * **v2.17.0**: hỗ trợ app Root Guard: `rguard app [link|sync]`, gửi trạng thái và thông báo qua app.
 * **v2.16.0**: nhật ký chống sửa/xoá (#4): `rguard log`, `rguard log verify`; `rguard check` báo nhật ký bị sửa trong

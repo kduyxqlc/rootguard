@@ -101,7 +101,6 @@ static int lock_active(void);
  * h = sha256(hex(h) || hex(băm dòng)) và số dòng. Tiến trình root thêm được dòng nhưng không lùi/xoá được. */
 static char lg_head[65] = "0000000000000000000000000000000000000000000000000000000000000000";
 static uint32_t lg_n;
-static int lg_print_budget = 1000;
 static void rg_tohex(const unsigned char* b, int n, char* o) {
   static const char hx[] = "0123456789abcdef";
   for (int i = 0; i < n; i++) { o[2 * i] = hx[b[i] >> 4]; o[2 * i + 1] = hx[b[i] & 15]; }
@@ -277,11 +276,13 @@ static void record(uint8_t kind, uint32_t uid, uint32_t extra, const char* path)
   e->extra = extra;
   const char* c = cur_comm();
   int i;
-  for (i = 0; i < 15 && c[i]; i++) e->comm[i] = c[i];
+  /* ký tự điều khiển (\n…) thành '?': tên tệp/tiến trình do kẻ tấn công đặt không chèn được dòng giả vào dmesg */
+  for (i = 0; i < 15 && c[i]; i++) e->comm[i] = (unsigned char)c[i] < 0x20 || c[i] == 0x7f ? '?' : c[i];
   e->comm[i] = 0;
   i = 0;
   if (path)
-    for (; i < (int)sizeof(e->path) - 1 && path[i]; i++) e->path[i] = path[i];
+    for (; i < (int)sizeof(e->path) - 1 && path[i]; i++)
+      e->path[i] = (unsigned char)path[i] < 0x20 || path[i] == 0x7f ? '?' : path[i];
   e->path[i] = 0;
   int pr = 0;
   if (ev_loud[kind]) {
@@ -455,7 +456,16 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
     int n = rg_unhex(&q, (unsigned char*)arg, sizeof(arg) - 1);
     arg[n] = 0;
     char m[96];
-    if (!sg_loaded) sg_load();
+    if (!sg_loaded && !is_app) sg_load();
+    if (!sg_loaded && is_app) {
+      for (int i = 0; i < n; i++) {
+        arg[i] = 0;
+        asm volatile("" ::: "memory");
+      }
+      args->skip_origin = 1;
+      args->ret = (uint64_t)(long)-11; /* EAGAIN: chưa nạp cấu hình cổng */
+      return;
+    }
     int rc = sg_unlock(arg, m, sizeof(m));
     for (int i = 0; i < n; i++) {
       arg[i] = 0;
@@ -499,7 +509,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
       rg_tohex(d, 32, lg_head);
       lg_n++;
       /* in ra dmesg để console-ramoops (pstore) giữ đầu chuỗi qua lần khởi động lại */
-      if (lg_print_budget > 0) { lg_print_budget--; logk("loghead n=%u h=%s\n", lg_n, lg_head); }
+      logk("loghead n=%u h=%s\n", lg_n, lg_head);
     }
     return;
   }
@@ -939,11 +949,12 @@ static void sg_load(void) {
     if (sg_lerr == -2) { sg_n = 0; sg_pin = 0; sg_loaded = 1; } /* chưa cài cổng root */
     return;
   }
-  char buf[512];
+  char buf[1024];
   loff_t pos = 0;
   ssize_t n = kernel_read_fn(f, buf, sizeof(buf) - 1, &pos);
   filp_close_fn(f, 0);
   if (n <= 0) return;
+  if (n >= (ssize_t)sizeof(buf) - 1) logk("CANH BAO: tep sugate dai hon %d byte - co the mat dong cuoi\n", (int)sizeof(buf) - 1);
   buf[n] = 0;
   sg_n = 0;
   sg_pin = 0;

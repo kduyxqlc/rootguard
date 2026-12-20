@@ -75,7 +75,8 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
         if (ctrl || alt) { ctrl = false; alt = false; if (onModifiersChanged != null) onModifiersChanged.run(); }
         return false;
     }
-    @Override public void onEmulatorSet() {}
+    Runnable onEmulatorReady;
+    @Override public void onEmulatorSet() { if (onEmulatorReady != null) onEmulatorReady.run(); }
 
     // ---- nhật ký (bỏ qua) ----
     @Override public void logError(String tag, String m) {}

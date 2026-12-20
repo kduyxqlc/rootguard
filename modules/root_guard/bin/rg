@@ -23,7 +23,10 @@ bb() { if [ -n "$BB" ]; then "$BB" "$@"; else "$@"; fi; }
 # Nhật ký chống sửa (v2.16, #4): mỗi dòng gửi mã băm cho RootGuardK, nhân giữ đầu chuỗi (xem lg_verify).
 # guard.log còn được đặt cờ chỉ-ghi-thêm lúc khởi động; RootGuardK chặn gỡ cờ sau khi máy lên.
 LG0=0000000000000000000000000000000000000000000000000000000000000000
-lg_lock() { i_=0; while ! mkdir "$RG_DATA/.loglock" 2>/dev/null; do i_=$((i_+1)); [ $i_ -ge 30 ] && break; sleep 0.1; done; }
+lg_lock() { i_=0; t_=0; while ! mkdir "$RG_DATA/.loglock" 2>/dev/null; do i_=$((i_+1))
+    # khoá bỏ lại quá 3 giây: giành lại; tối đa 3 lần rồi đi tiếp (không treo nếu không tạo được khoá)
+    [ $i_ -ge 30 ] && { t_=$((t_+1)); [ $t_ -ge 3 ] && return 0; rmdir "$RG_DATA/.loglock" 2>/dev/null; i_=0; }
+    sleep 0.1; done; }
 lg_unlock() { rmdir "$RG_DATA/.loglock" 2>/dev/null; }
 log() {
   l_="$(date '+%m-%d %H:%M:%S') $(printf '%s' "$*" | tr '\n\r' '  ')"
@@ -298,9 +301,15 @@ lg_append_only() { lsattr "$LOG" 2>/dev/null | cut -d' ' -f1 | grep -q a || bb l
 # lúc khởi động, trước dòng nhật ký đầu tiên: kiểm phiên trước bằng pstore, xoay vòng, đặt cờ chỉ-ghi-thêm
 lg_boot() {
   [ -e /dev/.rg_lgboot ] && return 0; : > /dev/.rg_lgboot 2>/dev/null
-  pl_=$(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | sed -n 's/.*rgk: loghead n=\([0-9]*\) h=\([0-9a-f]*\).*/\1 \2/p' | tail -n 1)
+  # dòng neo thật có dấu thời gian của nhân ở đầu: "[ 12.345] rgk: loghead ..." (dòng chèn bằng ký tự xuống dòng thì không có)
+  pl_=$(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | sed -n 's/^\[[^]]*\].\{0,24\}rgk: loghead n=\([0-9]*\) h=\([0-9a-f]\{64\}\)[[:space:]]*$/\1 \2/p' | tail -n 1)
   if [ -n "$pl_" ]; then
-    if lg_verify $pl_; then pr_="liền mạch (${pl_% *} dòng, đối chiếu pstore)"; else pr_="BỊ SỬA/XOÁ (đối chiếu pstore)"; fi
+    # phiên trước kết thúc ở dòng cuối hiện có (phiên này chưa ghi gì); thử thêm trường hợp mất 1 dòng chưa kịp gửi neo
+    end_=$(wc -l < "$LOG" 2>/dev/null); end_=$(( ${end_:-0} + 0 )); n_=${pl_% *}; h_=${pl_#* }; ok_=0
+    for e_ in $end_ $((end_ - 1)); do
+      [ "$e_" -ge "$n_" ] && [ "$(head -n "$e_" "$LOG" | tail -n "$n_" | lg_fold)" = "$h_" ] && { ok_=1; break; }
+    done
+    if [ $ok_ = 1 ]; then pr_="liền mạch ($n_ dòng, đối chiếu pstore)"; else pr_="BỊ SỬA/XOÁ (đối chiếu pstore)"; fi
   elif ls /sys/fs/pstore/console-ramoops* >/dev/null 2>&1; then pr_="không kiểm được (pstore không có dòng neo)"
   else pr_="không kiểm được (máy không giữ pstore)"; fi
   echo "$pr_" > "$RG_DATA/prev_log_check"
@@ -531,7 +540,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   fi
   sucur=$(su_allowed)
   echo "$sucur" > "$RG_DATA/.su_cur" 2>/dev/null; cat "$RG_DATA/su_allowed" >> "$RG_DATA/.su_cur" 2>/dev/null
-  sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && uid_name "$u_"; done | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
+  sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && uid_name "$u_"; done | tr ',' '\n' | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
   [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của APatch: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT"; }
   if [ -f "$RG_DATA/su_allowed" ]; then
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
@@ -711,7 +720,9 @@ cmd_sugate() {
         say "Thiếu bin/rgpin - không cài được (cài lại Root Guard)."; return 1
       fi
       p1=; p2=
-      pk_=$(grep -E '^(totp|mode|protect)=' "$SGF" 2>/dev/null); if ! ( printf '%s\nuids=%s\n%s\n' "$line" "$uids" "$pk_" | grep . > "$SGF" ) 2>/dev/null; then
+      pk_=$(grep -E '^(totp|mode|protect|app)=' "$SGF" 2>/dev/null)
+      au_=$(sed -n 's/^app=//p' "$SGF" 2>/dev/null); case ",$uids," in *",$au_,"*) ;; *) [ -n "$au_" ] && uids="$uids,$au_";; esac
+      if ! ( printf '%s\nuids=%s\n%s\n' "$line" "$uids" "$pk_" | grep . > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: APatch > KPModule > RootGuardK > Control: maint, rồi chạy lại."; return 1; fi
       chmod 600 "$SGF"; cat /dev/.rgk_sgreload >/dev/null 2>&1
       say "Đã bật cổng root cho UID: $uids (Termux${tu:+=$tu}, adb shell=2000)."
@@ -726,7 +737,7 @@ cmd_sugate() {
       mode=pin+totp; grep -qE '^pin2?=' "$SGF" 2>/dev/null || mode=totp
       [ -n "$2" ] && mode=$2
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
-      keep=$(grep -E '^(pin2?|uids|protect)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+      keep=$(grep -E '^(pin2?|uids|protect|app)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
 uids=${tu:+$tu,}2000"
       if ! ( printf '%s\ntotp=%s\nmode=%s\n' "$keep" "$th" "$mode" | grep . > "$SGF" ) 2>/dev/null; then
         say "Bị khoá. Mở bảo trì trước: Control: maint, rồi chạy lại."; return 1; fi
@@ -791,7 +802,7 @@ uids=${tu:+$tu,}2000"
       line=$(echo "$SX" | "$RP" hash -x) || line=""; SX=
       case "$line" in pin2=*) ;; *) echo "LOI rgpin"; return 1;; esac
       tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2)
-      keep=$(grep -E '^(totp|mode|uids|protect)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
+      keep=$(grep -E '^(totp|mode|uids|protect|app)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
 uids=${tu:+$tu,}2000"
       if ( printf '%s\n%s\n' "$line" "$keep" | grep . > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo OK
@@ -802,7 +813,7 @@ uids=${tu:+$tu,}2000"
       th=$(echo "$out" | sed -n 's/^totp=//p'); tb=$(echo "$out" | sed -n 's/^base32=//p')
       # khoá mới chưa được xác nhận bằng một mã đúng: tạm dùng chế độ PIN để không bị khoá ngoài
       cur=pin
-      body=$(grep -E '^(pin2?|uids|protect)=' "$SGF" 2>/dev/null)
+      body=$(grep -E '^(pin2?|uids|protect|app)=' "$SGF" 2>/dev/null)
       if ( printf '%s\ntotp=%s\nmode=%s\n' "$body" "$th" "$cur" | grep . > "$SGF" ) 2>/dev/null; then
         chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "B32 $tb"
       else echo KHOA; return 1; fi;;
@@ -967,7 +978,7 @@ su_scan() {
   base_="$RG_DATA/su_allowed"; [ -f "$base_" ] || return 0   # chưa có mốc: rguard check sẽ ghi
   cur_=$(su_allowed); ls_=$(cat "$SU_ST/seq" 2>/dev/null); case "$ls_" in ''|*[!0-9]*) ls_=0;; esac
   kg_=$(su_kpm_grants)
-  kp_=$(echo "$kg_" | while read -r s_ u_; do [ -n "$u_" ] && [ "$s_" -gt "$ls_" ] && uid_name "$u_"; done)
+  kp_=$(echo "$kg_" | while read -r s_ u_; do [ -n "$u_" ] && [ "$s_" -gt "$ls_" ] && uid_name "$u_"; done | tr ',' '\n')
   hi_=$(echo "$kg_" | awk -v m="$ls_" '$1+0>m{m=$1+0} END{print m}')
   # app đã báo nhưng nay bị thu hồi thì bỏ khỏi danh sách đã báo (cấp lại sẽ báo lại)
   echo "$cur_" | grep -xF -f "$SU_ST/seen" > "$SU_ST/seen.k" 2>/dev/null
@@ -980,22 +991,34 @@ su_scan() {
 Không phải bạn cấp: thu hồi ngay trong APatch > Siêu người dùng. Đúng là bạn: mở bảo trì rồi rguard baseline"
 }
 # gom các sự kiện sát nhau (apd vừa ghi tệp vừa gọi su_add) thành một lần quét
-su_kick() { : > "$SU_ST/again"; mkdir "$SU_ST/lock" 2>/dev/null || return 0
-  while [ -f "$SU_ST/again" ]; do rm -f "$SU_ST/again"; sleep 2; ( su_scan ); done; rmdir "$SU_ST/lock" 2>/dev/null; }
+su_kick() { [ -f "$RG_DATA/suwatch_off" ] && return 0
+  : > "$SU_ST/again"
+  while mkdir "$SU_ST/lock" 2>/dev/null; do
+    while [ -f "$SU_ST/again" ]; do rm -f "$SU_ST/again"; sleep 2; ( su_scan ); done
+    rmdir "$SU_ST/lock" 2>/dev/null
+    [ -f "$SU_ST/again" ] || break   # có sự kiện tới đúng lúc nhả khoá: quét thêm
+  done; }
 su_watch() {
   [ -f "$RG_DATA/suwatch_off" ] && return 0
-  mkdir -p "$SU_ST"; rmdir "$SU_ST/lock" 2>/dev/null; echo $$ > "$SU_ST/pid"
+  mkdir -p "$SU_ST"; rmdir "$SU_ST/lock" 2>/dev/null; echo $$ > "$SU_ST/pid"; : > "$SU_ST/pids"
   su_kick   # các lần cấp root từ lúc máy lên tới giờ
   if [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd; then
     ( "$BB" inotifyd - "$ADB/ap:wmn" 2>/dev/null | while read -r ev_ d_ f_; do [ "$f_" = package_config ] && su_kick; done ) &
+    echo $! >> "$SU_ST/pids"
   fi
   if [ -n "$(kpm_dump)" ]; then
     ( dmesg -w 2>/dev/null | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; esac; done ) &
+    echo $! >> "$SU_ST/pids"
   fi
   wait; rm -f "$SU_ST/pid"
 }
-su_watch_stop() { [ -f "$SU_ST/pid" ] && kill "$(cat "$SU_ST/pid")" 2>/dev/null
-  pkill -f "inotifyd - $ADB/ap:wmn" 2>/dev/null; rm -f "$SU_ST/pid"; }
+su_watch_stop() {
+  # giết vòng chờ, cả tiến trình con của nó (inotifyd, dmesg -w) - không giết dmesg -w của người khác
+  for p_ in $(cat "$SU_ST/pids" 2>/dev/null) $(cat "$SU_ST/pid" 2>/dev/null); do
+    for c_ in $(ps -o pid= --ppid "$p_" 2>/dev/null) $(ps -A -o pid,ppid 2>/dev/null | awk -v p="$p_" '$2==p{print $1}'); do kill "$c_" 2>/dev/null; done
+    kill "$p_" 2>/dev/null
+  done
+  pkill -f "inotifyd - $ADB/ap:wmn" 2>/dev/null; rm -f "$SU_ST/pid" "$SU_ST/pids"; }
 cmd_suwatch() {
   case "$1" in
     on) rm -f "$RG_DATA/suwatch_off"; [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null \
@@ -1012,41 +1035,56 @@ cmd_suwatch() {
 # ---- App Root Guard (v2.17): đẩy trạng thái vào thư mục riêng của app (app không cần root để đọc) ----
 APP_PKG=io.github.kduyxqlc.rootguard
 sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx "$1"; }
-app_sync() {
-  d_=/data/user/0/$APP_PKG; [ -d "$d_" ] || return 0
-  u_=$(stat -c %u "$d_" 2>/dev/null); c_=$(stat -c %C "$d_" 2>/dev/null); [ -n "$u_" ] || return 0
-  [ -n "$c_" ] || c_=$(ls -Zd "$d_" 2>/dev/null | awk '{print $1}')
-  if [ ! -d "$d_/files" ]; then mkdir "$d_/files" && chown "$u_:$u_" "$d_/files" && chmod 771 "$d_/files"; [ -n "$c_" ] && chcon "$c_" "$d_/files" 2>/dev/null; fi
-  o_="$d_/files/rg"; mkdir -p "$o_" 2>/dev/null || return 0
-  if [ -f "$RG_DATA/check_app.txt" ]; then cp "$RG_DATA/check_app.txt" "$o_/status.txt"; else cp "$RG_DATA/last_check.txt" "$o_/status.txt" 2>/dev/null; fi
+# Root ghi vào thư mục của app (app ghi được) -> chống symlink: dựng và đặt quyền xong trong thư mục chỉ root chạm được,
+# rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
+# trước để giăng symlink. App đọc thư mục rg.* mới nhất. Không chown/chmod qua đường dẫn nằm trong thư mục của app.
+app_sync() { ( app_sync_ ) >/dev/null 2>&1; return 0; }
+app_sync_() {
+  ad_=/data/user/0/$APP_PKG; [ -d "$ad_" ] && [ ! -L "$ad_" ] || return 0
+  au_=$(stat -c %u "$ad_" 2>/dev/null); [ "${au_:-0}" -ge 10000 ] 2>/dev/null || return 0
+  ac_=$(stat -c %C "$ad_" 2>/dev/null); [ -n "$ac_" ] || ac_=$(ls -Zd "$ad_" 2>/dev/null | awk '{print $1}')
+  af_="$ad_/files"
+  # vào hẳn thư mục rồi kiểm đường thật: từ đây chỉ dùng đường tương đối, app có đổi files/ thành symlink cũng vô ích
+  cd "$af_" 2>/dev/null || return 0
+  [ "$(pwd -P)" = "$(cd "$ad_" && pwd -P)/files" ] && [ "$(stat -c %u .)" = "$au_" ] || return 0
+  ak_=$(kpm_dump)
+  st_="$RG_DATA/app_out.$$"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
+  at_="$st_/x"
+  for f_ in "$RG_DATA/check_app.txt" "$RG_DATA/last_check.txt"; do [ -s "$f_" ] && { cat "$f_" > "$at_/status.txt"; break; }; done
   for id in $(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.'); do
-    printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id" 2>/dev/null)"; done > "$o_/pending.txt"
-  kd_=$(kpm_dump)
-  # máy đọc: trạng thái cổng cho màn nhập PIN của app
-  sl_=$(echo "$kd_" | grep '^sugate ')
-  gv_() { echo "$sl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
-  { if [ -z "$sl_" ] || [ "$(gv_ uids)" = 0 ]; then echo "state=off"; elif [ "$(gv_ open_left)" -gt 0 ] 2>/dev/null; then echo "state=open"; else echo "state=closed"; fi
-    echo "left=$(gv_ open_left)"; echo "mode=$(gv_ mode)"; echo "wait=$(gv_ cho)"; echo "hard=$(gv_ khoa_cung)"
-    [ "$(gv_ app)" = "$u_" ] && echo "linked=1" || echo "linked=0"
-    echo "kpm=$(echo "$kd_" | sed -n 's/^begin RootGuardK //p')"
-    echo "maint=$(echo "$kd_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
+    printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id")"; done > "$at_/pending.txt"
+  asl_=$(printf '%s\n' "$ak_" | grep '^sugate ')
+  agv_() { printf '%s\n' "$asl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
+  { if [ -z "$asl_" ] || [ "$(agv_ uids)" = 0 ]; then echo "state=off"; elif [ "$(agv_ open_left)" -gt 0 ] 2>/dev/null; then echo "state=open"; else echo "state=closed"; fi
+    echo "left=$(agv_ open_left)"; echo "mode=$(agv_ mode)"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
+    [ "$(agv_ app)" = "$au_" ] && echo "linked=1" || echo "linked=0"
+    echo "kpm=$(printf '%s\n' "$ak_" | sed -n 's/^begin RootGuardK //p')"
+    echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
-  } > "$o_/gate.txt"
-  tail -n 300 "$LOG" > "$o_/log.txt" 2>/dev/null
-  echo "$kd_" | grep -v '^begin\|^end' > "$o_/kpm.txt"
-  { echo "Root Guard $(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
-    v_=$(echo "$kd_" | sed -n 's/^begin RootGuardK /RootGuardK /p'); echo "${v_:-RootGuardK: chưa nạp}"
-    sg_=$(echo "$kd_" | sed -n 's/^sugate .* uids=\([0-9]*\) .* open_left=\([0-9]*\) .*/\1 \2/p')
-    case "$sg_" in ''|"0 "*) echo "Cổng root: tắt";; *" 0") echo "Cổng root: ĐÓNG";; *) echo "Cổng root: MỞ (còn ${sg_#* }s)";; esac
-  } > "$o_/info.txt"
-  chown -R "$u_:$u_" "$o_"; chmod 700 "$o_"; chmod 600 "$o_"/* 2>/dev/null
-  [ -n "$c_" ] && chcon -R "$c_" "$o_" 2>/dev/null
+    echo "time=$(date +%s)"
+  } > "$at_/gate.txt"
+  tail -n 300 "$LOG" > "$at_/log.txt"
+  printf '%s\n' "$ak_" | grep -v '^begin\|^end' > "$at_/kpm.txt"
+  chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
+  [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
+  rn_=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
+  mv "$at_" "./$nm_" || { rm -rf "$st_"; return 0; }
+  rm -rf "$st_"
+  # dọn bản cũ (đường tương đối trong thư mục đã kiểm; rm trên symlink chỉ xoá chính symlink)
+  for o_ in rg rg.*; do [ "$o_" = "$nm_" ] || rm -rf "./$o_"; done
   return 0
 }
 cmd_app() {
   d_=/data/user/0/$APP_PKG
   case "$1" in
     sync) app_sync; say "Đã gửi trạng thái cho app.";;
+    unlink)
+      [ -f "$SGF" ] || { say "Chưa bật cổng root."; return 0; }
+      ou_=$(sed -n 's/^app=//p' "$SGF"); [ -n "$ou_" ] || { say "App chưa được link."; return 0; }
+      nu_=$(sed -n 's/^uids=//p' "$SGF" | tr ',' '\n' | grep -vx "$ou_" | tr '\n' ',' | sed 's/,$//')
+      nf_=$(grep -v '^uids=\|^app=' "$SGF"; echo "uids=$nu_")
+      if ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã bỏ app (uid $ou_) khỏi cổng root."
+      else say "Bị khoá. Mở bảo trì trước (Control: maint), rồi chạy lại."; return 1; fi;;
     link)
       [ -d "$d_" ] || { say "Chưa cài app Root Guard ($APP_PKG)."; return 1; }
       u_=$(stat -c %u "$d_")
@@ -1518,7 +1556,7 @@ Cài module
   rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard log [số dòng]      Xem nhật ký Root Guard; rguard log verify: kiểm nhật ký có bị sửa/xoá
-  rguard app [link|sync]    App Root Guard: đưa vào cổng root, gửi trạng thái cho app
+  rguard app [link|unlink|sync]  App Root Guard: đưa vào/bỏ khỏi cổng root, gửi trạng thái cho app
   rguard test canhbao       Diễn tập cảnh báo sớm (chỉ đọc, không bật quyền nào)
   rguard approve <id|all>   Duyệt module bị giữ lại
   rguard strict on|off      Giữ lại MỌI bản cập nhật module chờ duyệt
