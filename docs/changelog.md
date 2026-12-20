@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.17.1**: vá rò PIN: lệnh Control gõ nhầm (vd `su1234` thiếu dấu cách) không còn bị in lại vào dmesg/pstore; xoá bản
+  sao lệnh khỏi bộ nhớ sau khi xử lý.
 * **0.17.0**: in dòng neo nhật ký ở mức KERN_ERR để pstore (console-ramoops) giữ được cả phiên; trước đây máy có
   `printk 4 4 1 4` chỉ giữ neo đầu phiên nên chỉ đối chiếu được 1 dòng.
 * **0.16.0**: lọc ký tự điều khiển trong sự kiện (chống chèn dòng neo giả vào pstore); luôn in neo nhật ký; app chưa nạp
