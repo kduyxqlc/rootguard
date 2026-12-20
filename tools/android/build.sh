@@ -190,6 +190,8 @@ b_bash() {
     b_ncurses
     local s; s=$(fetch bash); cd "$s"
     # bionic không có getpwent ổn định trước API 26; tắt NLS, dùng readline kèm theo, termcap từ ncurses tĩnh
+    # chương trình phụ (mkbuiltins…) dựng bằng gcc của máy dựng: gcc 15 mặc định C23 (bool là từ khoá) -> ép C17
+    CC_FOR_BUILD="${CC_FOR_BUILD:-gcc} -std=gnu17" \
     bash_cv_getcwd_malloc=yes bash_cv_func_sigsetjmp=present bash_cv_job_control_missing=present \
     bash_cv_sys_named_pipes=present bash_cv_unusable_rtsigs=no bash_cv_func_ctype_nonascii=yes \
     bash_cv_wcwidth_broken=no bash_cv_dev_fd=standard bash_cv_termcap_lib=libncursesw \
