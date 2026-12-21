@@ -289,4 +289,5 @@
     <string name="q_cm">Camera &amp; mic</string>
     <string name="q_pkg">Packages</string>
     <string name="btn_report_short">Report</string>
+    <string name="term_copy">Copy</string>
 </resources>

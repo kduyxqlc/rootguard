@@ -21,7 +21,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
-* **0.11.0**: Trang chủ gọn một màn hình: trạng thái máy thu gọn (2 cảnh báo + nút Báo cáo), cổng root, lưới **Công cụ** (Quản lý app, Tường lửa, Quét virus, Camera & mic, Soát tệp, Gói terminal); nút **con bọ** (nhật ký) và nút cập nhật ở góc trên; **Web** trên thanh dưới; thẻ thông tin (Thành phần, KPM, Mạng, Quản lý app) và Báo lỗi / chẩn đoán gộp vào Cài đặt, bỏ nút trùng. Terminal: **Chọn** chạm 2 lần = chọn tất cả, chạm lại = bỏ chọn; phím mũi tên kéo vùng chọn.
+* **0.11.0**: Trang chủ gọn một màn hình: trạng thái máy thu gọn (2 cảnh báo + nút Báo cáo), cổng root, lưới **Công cụ** (Quản lý app, Tường lửa, Quét virus, Camera & mic, Soát tệp, Gói terminal); nút **con bọ** (nhật ký) và nút cập nhật ở góc trên; **Web** trên thanh dưới; thẻ thông tin (Thành phần, KPM, Mạng, Quản lý app) và Báo lỗi / chẩn đoán gộp vào Cài đặt, bỏ nút trùng. Terminal: **Chọn** chạm 2 lần = chọn tất cả, chạm lại = bỏ chọn; phím mũi tên kéo vùng chọn; nút **Sao chép** (chép vùng chọn, không chọn thì chép cả màn hình).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (app xác thực, ngân hàng…), chặn cả từ app có root.
 * **0.9.x**: mở cổng bằng PIN + mã TOTP dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
 

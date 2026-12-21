@@ -1544,9 +1544,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         qs.addView(q);
         Button sel = Ui.chip(this, S(R.string.term_select));
         sel.setOnClickListener(v -> startSelect());
+        Button cpy = Ui.chip(this, S(R.string.term_copy));
+        cpy.setOnClickListener(v -> copyTerm());
         Button clr = Ui.chip(this, S(R.string.key_clear));
         clr.setOnClickListener(v -> clearScreen());
-        for (Button b : new Button[]{sel, clr}) {
+        for (Button b : new Button[]{sel, cpy, clr}) {
             b.setTextColor(Ui.RED);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
@@ -1727,6 +1729,22 @@ public class MainActivity extends Activity implements TermClient.Host {
         try { Object c = selCtl(); c.getClass().getMethod("render").invoke(c); } catch (Throwable ignored) { }
         termView.invalidate();
     }
+    /** Sao chép: đang chọn thì chép vùng chọn, không thì chép cả màn hình + lịch sử cuộn */
+    private void copyTerm() {
+        if (termView == null || termView.mEmulator == null) return;
+        String t = null;
+        try {
+            if (termView.isSelectingText()) {
+                t = termView.mEmulator.getSelectedText(selGet("mSelX1"), selGet("mSelY1"), selGet("mSelX2"), selGet("mSelY2"));
+                termView.stopTextSelectionMode();
+            } else t = termView.mEmulator.getScreen().getTranscriptText();
+        } catch (Throwable ignored) { }
+        if (t == null || t.trim().isEmpty()) return;
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", t.trim()));
+        android.widget.Toast.makeText(this, S(R.string.term_copied), android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private void selectAll() {
         try {
             int top = -termView.mEmulator.getScreen().getActiveTranscriptRows();

@@ -290,4 +290,5 @@
     <string name="q_cm">Camera &amp; mic</string>
     <string name="q_pkg">Gói terminal</string>
     <string name="btn_report_short">Báo cáo</string>
+    <string name="term_copy">Sao chép</string>
 </resources>
