@@ -60,6 +60,11 @@ public class MainActivity extends Activity implements TermClient.Host {
     static final int PAGE_FILES = 4;
     // Cài đặt: trang số 5, mở bằng nút bánh răng ở Trang chủ (không nằm trên thanh dưới)
     static final int PAGE_SETTINGS = 5;
+    // mục Web trên thanh dưới: mở trình duyệt (tiến trình riêng), không phải một trang
+    static final int NAV_WEB = 6;
+    // thẻ thông tin dựng chung cho Trang chủ (khi chưa có dữ liệu) và Cài đặt
+    private LinearLayout cardTarget;
+    private LinearLayout cardInto() { return cardTarget != null ? cardTarget : homeCol; }
     private LinearLayout settingsCol;
     // terminal: thanh cuộn + nút xuống cuối (đè lên TerminalView)
     private View termThumb;
@@ -194,11 +199,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(Ui.px(this, 4), Ui.px(this, 2), Ui.px(this, 4), Ui.px(this, 2));
         // kiểu APatch (0.10): Cài đặt ở thanh dưới; Nhật ký mở từ thẻ trên Trang chủ hoặc Cài đặt
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings};
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title), S(R.string.nav_web)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings, R.drawable.ic_nav_web};
         navItems = new LinearLayout[names.length];
         // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Kiểm tra, Tệp, Cài đặt
-        for (int i : new int[]{0, 1, 2, PAGE_FILES, PAGE_SETTINGS}) {
+        for (int i : new int[]{0, 1, 2, PAGE_FILES, NAV_WEB, PAGE_SETTINGS}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -214,7 +219,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setText(names[i]);
             t.setGravity(Gravity.CENTER);
             it.addView(t);
-            it.setOnClickListener(v -> show(idx));
+            it.setOnClickListener(v -> { if (idx == NAV_WEB) WebBridge.openUrl(this, null); else show(idx); });
             nav.addView(it, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             navItems[i] = it;
         }
@@ -385,9 +390,16 @@ public class MainActivity extends Activity implements TermClient.Host {
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
                 + S(R.string.ver_app, BuildConfigInfo.version(this)));
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button lang = Ui.chip(this, S(R.string.lang_chip));
-        lang.setOnClickListener(v -> langDialog());
-        head.addView(lang, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44)));
+        ImageView bug = new ImageView(this);
+        bug.setImageResource(R.drawable.ic_bug);
+        bug.setImageTintList(ColorStateList.valueOf(Ui.TEXT));
+        int bp = Ui.px(this, 11);
+        bug.setPadding(bp, bp, bp, bp);
+        bug.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, Ui.LINE, Ui.R_CHIP)));
+        bug.setContentDescription(S(R.string.nav_log));
+        bug.setClickable(true);
+        bug.setOnClickListener(v -> show(3));
+        head.addView(bug, new LinearLayout.LayoutParams(Ui.px(this, 44), Ui.px(this, 44)));
         ImageView gear = new ImageView(this);
         gear.setImageResource(R.drawable.ic_update);
         gear.setImageTintList(ColorStateList.valueOf(updAvail ? Ui.RED : Ui.TEXT));
@@ -446,21 +458,37 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout sc = Ui.card(this);
         // thẻ trạng thái: nền ánh màu trạng thái, viền cùng màu
         sc.setBackground(Ui.outlined(this, blend(Ui.CARD, color, 0.13f), Ui.alpha(color, 0x66), Ui.R_CARD));
-        TextView kick = Ui.text(this, 12, color);
-        kick.setText(S(R.string.st_kicker).toUpperCase(java.util.Locale.ROOT));
-        kick.setTypeface(Ui.MEDIUM);
-        kick.setLetterSpacing(0.1f);
-        sc.addView(kick);
-        TextView big = Ui.title(this, S(st == null ? R.string.st_unchecked : high > 0 ? R.string.st_danger : warn > 0 ? R.string.st_warn : R.string.st_safe), 24);
+        // gọn: một hàng tiêu đề + nút Báo cáo, một dòng số liệu, tối đa 2 cảnh báo (vừa một màn hình cùng cổng root và công cụ)
+        LinearLayout tr = new LinearLayout(this);
+        tr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView big = Ui.title(this, S(st == null ? R.string.st_unchecked : high > 0 ? R.string.st_danger : warn > 0 ? R.string.st_warn : R.string.st_safe), 21);
         big.setTextColor(color);
-        sc.addView(big);
-        TextView sum = Ui.text(this, 15, Ui.TEXT);
+        tr.addView(big, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (st != null) {
+            Button full = Ui.chip(this, S(R.string.btn_report_short));
+            full.setOnClickListener(v -> secure(new AlertDialog.Builder(this).setTitle(S(R.string.report_title)).setMessage(st)
+                    .setPositiveButton(S(R.string.btn_close), null).create()).show());
+            tr.addView(full, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 48)));
+        }
+        sc.addView(tr);
+        TextView sum = Ui.text(this, 14, Ui.TEXT);
         sum.setText(st == null ? S(R.string.st_hint) : S(R.string.st_counts, high, warn)
-                + (stf.isFile() ? "\n" + S(R.string.st_checked_at, DateFormat.format("HH:mm dd/MM", stf.lastModified())) : ""));
-        sum.setPadding(0, Ui.px(this, 6), 0, 0);
+                + (stf.isFile() ? " · " + DateFormat.format("HH:mm dd/MM", stf.lastModified()) : ""));
+        sum.setPadding(0, Ui.px(this, 2), 0, 0);
         sc.addView(sum);
+        if (st != null) {
+            int n = 0;
+            for (String line : st.split("\n")) {
+                int lv = Report.level(line);
+                if (lv < 1 || n >= 2) continue;
+                n++;
+                TextView t = Ui.text(this, 13, lv == 2 ? Ui.RED : Ui.TEXT);
+                t.setText((lv == 2 ? "✖ " : "⚠ ") + line.substring(line.indexOf(']') + 1).trim());
+                t.setPadding(0, Ui.px(this, 6), 0, 0);
+                sc.addView(t);
+            }
+        }
         homeCol.addView(sc, Ui.cardLp(this));
-        addPartsCard(g);
 
         // thẻ cổng root
         LinearLayout gc = Ui.card(this);
@@ -517,45 +545,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         gc.addView(gb);
         addBioToggle(gc, state, mode);
         homeCol.addView(gc, Ui.cardLp(this));
-        addLogCard();
-        if (totpUi == null) totpUi = new TotpUi(this, this::refreshAll);
-        totpUi.setupGate = () -> runInTerm("rguard sugate setup");
-        totpUi.addCard(homeCol, g, state, mode);
-        addKpmCard(g, "open".equals(state));
-        AppManager.addHomeCard(this, homeCol, this::refreshAll);
+        addQuickGrid();
 
-        // cảnh báo
-        if (st != null) {
-            LinearLayout wc = Ui.card(this);
-            wc.addView(Ui.title(this, S(R.string.warn_title), 16));
-            int n = 0;
-            for (String line : st.split("\n")) {
-                int lv = Report.level(line);
-                boolean h = lv == 2, w = lv == 1;
-                if (!h && !w) continue;
-                n++;
-                TextView t = Ui.text(this, 14, Ui.TEXT);
-                t.setText((h ? "✖ " : "⚠ ") + line.substring(line.indexOf(']') + 1).trim());
-                t.setTextColor(h ? Ui.RED : Ui.TEXT);
-                t.setPadding(0, Ui.px(this, 8), 0, 0);
-                wc.addView(t);
-            }
-            if (n == 0) {
-                TextView t = Ui.text(this, 14, Ui.DIM);
-                t.setText(S(R.string.warn_none));
-                t.setPadding(0, Ui.px(this, 8), 0, 0);
-                wc.addView(t);
-            }
-            Button full = Ui.secondary(this, S(R.string.btn_full_report));
-            full.setOnClickListener(v -> secure(new AlertDialog.Builder(this).setTitle(S(R.string.report_title)).setMessage(st)
-                    .setPositiveButton(S(R.string.btn_close), null).create()).show());
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
-            fl.setMargins(0, Ui.px(this, 12), 0, 0);
-            wc.addView(full, fl);
-            homeCol.addView(wc, Ui.cardLp(this));
-        }
-        NetUi.addCard(this, homeCol);   // mạng & trình duyệt (NetUi.java)
-        addDiagCard();
     }
 
     // ---------- RootGuardK + bảo vệ bộ nhớ app (từ kpm.txt, protect.txt do rguard gửi) ----------
@@ -569,7 +560,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setText(S(R.string.kpm_none));
             t.setPadding(0, Ui.px(this, 4), 0, 0);
             c.addView(t);
-            homeCol.addView(c, Ui.cardLp(this));
+            cardInto().addView(c, Ui.cardLp(this));
             return;
         }
         c.addView(Ui.title(this, "RootGuardK " + kv, 16));
@@ -653,7 +644,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             al.setMargins(0, Ui.px(this, 10), 0, 0);
             c.addView(add, al);
         }
-        homeCol.addView(c, Ui.cardLp(this));
+        cardInto().addView(c, Ui.cardLp(this));
     }
 
     /** tên hiển thị của app (Android 11+ có thể ẩn app khác: khi đó dùng tên gói) */
@@ -717,21 +708,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
         l3.setMargins(0, Ui.px(this, 8), 0, 0);
         c.addView(gh, l3);
-        // kiểm app, kiểm cập nhật: Cài đặt › Báo lỗi / Cập nhật. Có bản mới thì nút Cài hiện luôn ở đây.
-        Button more = Ui.secondary(this, S(R.string.set_more_diag));
-        more.setOnClickListener(v -> show(PAGE_SETTINGS));
-        LinearLayout.LayoutParams l4 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
-        l4.setMargins(0, Ui.px(this, 8), 0, 0);
-        c.addView(more, l4);
-        if (updAvail) {
-            Button ins = Ui.primary(this, S(R.string.btn_update_install));
-            ins.setOnClickListener(v -> installUpdate());
-            LinearLayout.LayoutParams l5 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
-            l5.setMargins(0, Ui.px(this, 8), 0, 0);
-            c.addView(ins, l5);
-        }
-        PkgUi.addButton(this, c, this::runInTerm);   // gói thêm cho terminal root (rguard pkg)
-        homeCol.addView(c, Ui.cardLp(this));
+        // kiểm phía app (gộp từ Cài đặt; cập nhật: nút góc trên Trang chủ, gói: lối tắt Trang chủ)
+        Button ac = Ui.secondary(this, S(appChecking ? R.string.btn_app_checking : R.string.btn_app_check));
+        ac.setEnabled(!appChecking);
+        ac.setOnClickListener(v -> runAppCheck(this::fillSettings));
+        c.addView(ac, fullLp(8));
+        cardInto().addView(c, Ui.cardLp(this));
     }
 
     private void checkUpdate() {
@@ -1231,7 +1213,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 c.addView(off);
             }
         }
-        homeCol.addView(c, Ui.cardLp(this));
+        cardInto().addView(c, Ui.cardLp(this));
     }
 
     // ---------- mở liên kết: app GitHub / trình duyệt ngoài / trình duyệt trong app ----------
@@ -1463,21 +1445,15 @@ public class MainActivity extends Activity implements TermClient.Host {
 
         // --- Báo lỗi ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_report)));
-        LinearLayout rc = Ui.card(this);
-        rc.addView(note(S(R.string.diag_hint), Ui.DIM, 0));
-        Button all = Ui.secondary(this, S(R.string.btn_test_all));
-        all.setOnClickListener(v -> runInTerm("rguard selftest"));
-        Button copy = Ui.secondary(this, S(R.string.btn_copy_log));
-        copy.setOnClickListener(v -> copyLog());
-        rc.addView(row2(all, copy, 12));
-        Button ac = Ui.secondary(this, S(appChecking ? R.string.btn_app_checking : R.string.btn_app_check));
-        ac.setEnabled(!appChecking);
-        ac.setOnClickListener(v -> runAppCheck(this::fillSettings));
-        rc.addView(ac, fullLp(8));
-        Button gh = Ui.secondary(this, S(R.string.btn_github));
-        gh.setOnClickListener(v -> issueDialog());
-        rc.addView(gh, fullLp(8));
-        settingsCol.addView(rc, Ui.cardLp(this));
+        cardTarget = settingsCol;
+        try {
+            addDiagCard();
+            settingsCol.addView(Ui.section(this, S(R.string.set_sec_info)));
+            addPartsCard(g);
+            addKpmCard(g, "open".equals(state));
+            NetUi.addCard(this, settingsCol);
+            AppManager.addHomeCard(this, settingsCol, this::refreshAll);
+        } finally { cardTarget = null; }
 
         // --- Giới thiệu ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_about)));
@@ -1568,9 +1544,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         qs.addView(q);
         Button sel = Ui.chip(this, S(R.string.term_select));
         sel.setOnClickListener(v -> startSelect());
+        Button cpy = Ui.chip(this, S(R.string.term_copy));
+        cpy.setOnClickListener(v -> copyTerm());
         Button clr = Ui.chip(this, S(R.string.key_clear));
         clr.setOnClickListener(v -> clearScreen());
-        for (Button b : new Button[]{sel, clr}) {
+        for (Button b : new Button[]{sel, cpy, clr}) {
             b.setTextColor(Ui.RED);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
@@ -1603,13 +1581,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         keys.addView(r2);
         key(r1, S(R.string.key_stop), v -> writeBytes(new byte[]{3})).setTextColor(Ui.RED);
         key(r1, "TAB", v -> termView.handleKeyCode(KeyEvent.KEYCODE_TAB, 0));
-        key(r1, "↑", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_UP, 0));
+        key(r1, "↑", v -> { if (!selMove(0, -1)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_UP, 0); });
         key(r1, S(R.string.key_paste), v -> termClient.onPasteTextFromClipboard(session));
         key(r1, "Esc", v -> writeBytes(new byte[]{27}));
         ctrlKey = key(r2, "CTRL", v -> { termClient.ctrl = !termClient.ctrl; paintModifiers(); });
-        key(r2, "←", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_LEFT, 0));
-        key(r2, "↓", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_DOWN, 0));
-        key(r2, "→", v -> termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_RIGHT, 0));
+        key(r2, "←", v -> { if (!selMove(-1, 0)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_LEFT, 0); });
+        key(r2, "↓", v -> { if (!selMove(0, 1)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_DOWN, 0); });
+        key(r2, "→", v -> { if (!selMove(1, 0)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_RIGHT, 0); });
         key(r2, "Enter", v -> writeBytes(new byte[]{13})).setTextColor(Ui.RED);
         col.addView(keys);
         return col;
@@ -1709,8 +1687,14 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     /** bắt đầu bôi đen ở dòng con trỏ (cũng có thể chạm giữ lên chữ); kéo hai đầu rồi bấm Sao chép */
+    private long selTapAt;
+    /** Chọn chữ: chạm 1 lần = bắt đầu chọn; chạm 2 lần nhanh = chọn tất cả; đang chọn mà chạm lại = bỏ chọn */
     private void startSelect() {
         if (termView.mEmulator == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean dbl = now - selTapAt < 400;
+        selTapAt = now;
+        if (dbl && termView.isSelectingText()) { selectAll(); return; }
         if (termView.isSelectingText()) { termView.stopTextSelectionMode(); return; }
         // dòng ngay trên dấu nhắc (thường là dòng kết quả cuối); getPointY nhận số dòng tuyệt đối
         int row = Math.max(0, termView.mEmulator.getCursorRow() - 1);
@@ -1719,6 +1703,72 @@ public class MainActivity extends Activity implements TermClient.Host {
         android.view.MotionEvent ev = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.px(this, 16), y, 0);
         try { termView.startTextSelectionMode(ev); } catch (Exception ignored) { } finally { ev.recycle(); }
         android.widget.Toast.makeText(this, S(R.string.term_select_hint), android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    // vùng chọn của TerminalView (thư viện để private): đọc/ghi qua phản chiếu
+    private Object selCtl() {
+        try {
+            java.lang.reflect.Method m = termView.getClass().getDeclaredMethod("getTextSelectionCursorController");
+            m.setAccessible(true);
+            return m.invoke(termView);
+        } catch (Throwable t) { return null; }
+    }
+    private void selSet(String f, int v) throws Exception {
+        Object c = selCtl();
+        java.lang.reflect.Field x = c.getClass().getDeclaredField(f);
+        x.setAccessible(true);
+        x.setInt(c, v);
+    }
+    private int selGet(String f) throws Exception {
+        Object c = selCtl();
+        java.lang.reflect.Field x = c.getClass().getDeclaredField(f);
+        x.setAccessible(true);
+        return x.getInt(c);
+    }
+    private void selRender() {
+        try { Object c = selCtl(); c.getClass().getMethod("render").invoke(c); } catch (Throwable ignored) { }
+        termView.invalidate();
+    }
+    /** Sao chép: đang chọn thì chép vùng chọn, không thì chép cả màn hình + lịch sử cuộn */
+    private void copyTerm() {
+        if (termView == null || termView.mEmulator == null) return;
+        String t = null;
+        try {
+            if (termView.isSelectingText()) {
+                t = termView.mEmulator.getSelectedText(selGet("mSelX1"), selGet("mSelY1"), selGet("mSelX2"), selGet("mSelY2"));
+                termView.stopTextSelectionMode();
+            } else t = termView.mEmulator.getScreen().getTranscriptText();
+        } catch (Throwable ignored) { }
+        if (t == null || t.trim().isEmpty()) return;
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", t.trim()));
+        android.widget.Toast.makeText(this, S(R.string.term_copied), android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void selectAll() {
+        try {
+            int top = -termView.mEmulator.getScreen().getActiveTranscriptRows();
+            selSet("mSelX1", 0); selSet("mSelY1", top);
+            selSet("mSelX2", termView.mEmulator.mColumns - 1); selSet("mSelY2", termView.mEmulator.mRows - 1);
+            selRender();
+        } catch (Throwable ignored) { }
+    }
+    /** phím mũi tên khi đang chọn: kéo đầu cuối vùng chọn (←→ một ký tự, ↑↓ một dòng) */
+    private boolean selMove(int dx, int dy) {
+        if (termView == null || !termView.isSelectingText() || termView.mEmulator == null) return false;
+        try {
+            int cols = termView.mEmulator.mColumns, rows = termView.mEmulator.mRows;
+            int top = -termView.mEmulator.getScreen().getActiveTranscriptRows();
+            int x = selGet("mSelX2") + dx, y = selGet("mSelY2") + dy;
+            if (x < 0) { if (y > top) { y--; x = cols - 1; } else x = 0; }
+            if (x >= cols) { if (y < rows - 1) { y++; x = 0; } else x = cols - 1; }
+            y = Math.max(top, Math.min(rows - 1, y));
+            int y1 = selGet("mSelY1"), x1 = selGet("mSelX1");
+            if (y < y1 || (y == y1 && x < x1)) return true;   // không kéo qua đầu vùng chọn
+            selSet("mSelX2", x); selSet("mSelY2", y);
+            selRender();
+        } catch (Throwable ignored) { }
+        return true;
     }
 
     private void writeBytes(byte[] b) { if (session != null && session.isRunning()) session.write(b, 0, b.length); }
@@ -1942,15 +1992,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
         Button av = Ui.secondary(this, S(R.string.av_btn));
-        av.setOnClickListener(v -> {
-            final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
-                    "rguard av watch off", "rguard av update", "rguard av clamav install", "rguard av clamav update", "rguard av clamav remove"};
-            String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
-                    S(R.string.av_watch_off), S(R.string.av_update), S(R.string.av_cv_install), S(R.string.av_cv_update), S(R.string.av_cv_remove)};
-            new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
-                    .setItems(items, (x, i) -> runInTerm(cmds[i]))
-                    .setNegativeButton(android.R.string.cancel, null).show();
-        });
+        av.setOnClickListener(v -> avMenu());
         qc.addView(av, fullLp(8));
         // chỗ nạp bộ quét: trạng thái + nút tải/cập nhật (bộ quét tải riêng từ GitHub, app giữ nhẹ)
         String avs = RgFiles.read(this, "av.txt");
@@ -2037,6 +2079,40 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         col.addView(row);
         return col;
+    }
+
+    void avMenu() {
+        final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
+                "rguard av watch off", "rguard av update", "rguard av clamav install", "rguard av clamav update", "rguard av clamav remove"};
+        String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
+                S(R.string.av_watch_off), S(R.string.av_update), S(R.string.av_cv_install), S(R.string.av_cv_update), S(R.string.av_cv_remove)};
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
+                .setItems(items, (x, i) -> runInTerm(cmds[i]))
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    // Trang chủ: lối tắt tới các công cụ (thay cho các thẻ giới thiệu, nay ở Cài đặt)
+    private void addQuickGrid() {
+        String[] labels = {S(R.string.q_apps), S(R.string.net_btn_firewall), S(R.string.q_av), S(R.string.q_cm), S(R.string.scan_file), S(R.string.q_pkg)};
+        Runnable[] acts = {
+                () -> new AppManager(this, this::refreshAll).open(),
+                () -> NetUi.firewall(this),
+                this::avMenu,
+                () -> CamMicUi.show(this, this::runInTerm),
+                () -> { show(PAGE_FILES); android.widget.Toast.makeText(this, S(R.string.scan_file_hint), android.widget.Toast.LENGTH_LONG).show(); },
+                () -> PkgUi.show(this, this::runInTerm)};
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, S(R.string.quick_title), 16));
+        for (int i = 0; i < labels.length; i += 2) {
+            Button a = Ui.secondary(this, labels[i]);
+            final Runnable ra = acts[i];
+            a.setOnClickListener(v -> ra.run());
+            Button b = Ui.secondary(this, labels[i + 1]);
+            final Runnable rb = acts[i + 1];
+            b.setOnClickListener(v -> rb.run());
+            c.addView(row2(a, b, i == 0 ? 10 : 8));
+        }
+        homeCol.addView(c, Ui.cardLp(this));
     }
 
     // Trang chủ: 3 dòng nhật ký mới nhất + "Xem tất cả" (trang Nhật ký đầy đủ)

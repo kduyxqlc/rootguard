@@ -80,6 +80,15 @@ public class UiShotTest {
         return f.get(o);
     }
 
+    /** mở trang Cài đặt (thẻ mã 6 số, vân tay, thông tin nay nằm ở đây) */
+    private static android.widget.ScrollView settings(MainActivity a) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("show", int.class);
+        m.setAccessible(true);
+        m.invoke(a, MainActivity.PAGE_SETTINGS);
+        ShadowLooper.idleMainLooper();
+        return (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "settingsCol")).getParent();
+    }
+
     /** hiện trang idx mà không mở phiên terminal (show(1) sẽ chạy shell thật) */
     private static void page(MainActivity a, int idx) throws Exception {
         View[] pages = (View[]) field(a, "pages");
@@ -411,7 +420,7 @@ public class UiShotTest {
             put("gate.txt", gate("closed", "pin"));
             put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
             MainActivity a = start();
-            android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            android.widget.ScrollView sv = settings(a);
             sv.scrollTo(0, Ui.px(a, 330));
             shot(a, l + "-totp-offer");
 
@@ -420,7 +429,7 @@ public class UiShotTest {
             c.getSharedPreferences("rg_bio", 0).edit().putBoolean("on", true).putString("ct", "AAAA").putString("iv", "AAAA").commit();
             put("gate.txt", gate("closed", "pin+totp"));
             a = start();
-            sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+            sv = settings(a);
             sv.scrollTo(0, Ui.px(a, 330));
             shot(a, l + "-totp-card");
             TotpUi tu = (TotpUi) field(a, "totpUi");
@@ -472,12 +481,15 @@ public class UiShotTest {
                     put("gate.txt", gate((String) k[1], (String) k[2]));
                     put("status.txt", "== 20/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK 0.16.0 đang nạp\n");
                     MainActivity a = start();
-                    android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
+                    android.widget.ScrollView sv = settings(a);
                     sv.scrollTo(0, Ui.px(a, 200));
                     shot(a, l + "-switch-" + k[3]);
                     // mọi công tắc đều mờ và có dòng gợi ý ngay dưới
                     java.util.List<android.widget.Switch> sws = new java.util.ArrayList<>();
                     collect(a.getWindow().getDecorView(), sws);
+                    // chỉ công tắc vân tay / mã 6 số trên trang đang hiện (Cài đặt còn các công tắc khác)
+                    sws.removeIf(w -> !w.isShown() || !(w.getText().toString().equals(a.getString(R.string.bio_toggle))
+                            || w.getText().toString().equals(a.getString(R.string.totp_toggle))));
                     assertTrue(k[3] + ": " + sws.size(), sws.size() >= 2);
                     for (android.widget.Switch sw : sws) {
                         boolean bioOn = sw.getText().toString().equals(a.getString(R.string.bio_toggle));
@@ -486,7 +498,7 @@ public class UiShotTest {
                         if (!sw.isEnabled()) {
                             android.view.ViewGroup box = (android.view.ViewGroup) sw.getParent();
                             assertTrue(box.getChildCount() == 2 && box.getChildAt(1) instanceof TextView);
-                            assertTrue(box.getHeight() >= 44 * a.getResources().getDisplayMetrics().density - 1);
+                            assertTrue(k[3] + " h=" + box.getHeight() + " " + sw.getText(), box.getHeight() >= 44 * a.getResources().getDisplayMetrics().density - 1);
                         }
                     }
                     if (k[3].equals("noenrol")) {
