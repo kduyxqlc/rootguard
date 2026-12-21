@@ -79,6 +79,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.35.8**: quét virus có ClamAV chạy nền (tách khỏi terminal): cổng root đóng hay thoát terminal vẫn quét tới cùng, xong gửi thông báo; xem lại kết quả bằng `rguard av last`.
 * **v2.35.7**: lệnh `fm` và nút "Mở app" của WebUI vẫn chạy với app cũ (chưa có EntryActivity): thử lối mới rồi lùi về MainActivity.
 * **v2.35.6**: quét virus với ClamAV hiện tiến độ "ClamAV 12/47" (trước đây im lặng nhiều phút trông như treo).
 * **v2.35.5**: cập nhật có app + khởi động lại: báo trước "app sẽ tự đóng, máy tự khởi động lại sau khoảng 10 giây"; lệnh `fm` và WebUI mở app qua EntryActivity.

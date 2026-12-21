@@ -1676,7 +1676,7 @@ cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<
   { TMPDIR="$CV_D/tmp" nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --tempdir="$CV_D/tmp" --no-summary --stdout \
       --max-filesize=200M --max-scansize=400M -f "$1" 2>"$CV_D/last.err"; echo $? > "$CV_D/rc"; } \
     | { i_=0; while IFS= read -r l_; do
-        case "$l_" in */*": "*) i_=$((i_+1)); [ -t 2 ] && printf '\r  ClamAV %d/%d ' "$i_" "$tt_" >&2;; esac
+        case "$l_" in */*": "*) i_=$((i_+1)); [ -t 2 ] && printf '\r  ClamAV %d/%d ' "$i_" "$tt_" >&2; echo "$i_/$tt_" > "$CV_D/prog";; esac
         printf '%s\n' "$l_"; done; [ -t 2 ] && [ "$i_" -gt 0 ] && echo >&2; } > "$CV_D/last.out"
   rc_=$(cat "$CV_D/rc" 2>/dev/null); rc_=${rc_:-2}
   rm -rf "$CV_D/tmp"
@@ -1701,6 +1701,24 @@ cmd_av() {
     scan|quet)
       [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
       av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
+      # ClamAV quét lâu: chạy tách khỏi terminal để cổng root đóng (phiên terminal bị đóng) vẫn quét tiếp tới cùng,
+      # xong thì gửi thông báo. Terminal còn mở thì theo dõi tiến độ.
+      if cv_ready && [ -z "$RG_AV_BG" ]; then
+        sl_="$AV_D/scan.log"; : > "$sl_"; rm -f "$CV_D/prog"
+        if command -v setsid >/dev/null 2>&1; then RG_AV_BG=1 setsid sh "$RG_MOD/bin/rg" av scan "$@" > "$sl_" 2>&1 < /dev/null &
+        else RG_AV_BG=1 nohup sh "$RG_MOD/bin/rg" av scan "$@" > "$sl_" 2>&1 < /dev/null & fi
+        say "Quét chạy nền: cổng root đóng hay thoát terminal vẫn quét tiếp, xong sẽ có thông báo. Kết quả: rguard av last" \
+            "Scanning in the background: it keeps going if the root gate closes or you leave the terminal; you get a notification when done. Result: rguard av last"
+        k_=0
+        while :; do
+          c_=$(grep -c '' "$sl_" 2>/dev/null); c_=${c_:-0}
+          [ "$c_" -gt "$k_" ] && { [ -t 1 ] && printf '\r\033[K'; sed -n "$((k_+1)),${c_}p" "$sl_"; k_=$c_; }
+          grep -q '^AV_SCAN ' "$sl_" 2>/dev/null && break
+          [ -t 1 ] && [ -s "$CV_D/prog" ] && printf '\r  ClamAV %s ' "$(cat "$CV_D/prog")"
+          sleep 1
+        done
+        return 0
+      fi
       w_=${1:-user}; nd_=0; nw_=0; n_=0
       if [ -f "$w_" ]; then lst_="$(basename "$w_")|$w_"
       elif [ "$w_" = files ]; then lst_=$(find /sdcard/Download -maxdepth 3 -type f \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.xapk' -o -iname '*.dex' -o -iname '*.so' -o -iname '*.zip' \) -size -500M 2>/dev/null | while read -r f_; do printf '%s|%s\n' "${f_#/sdcard/}" "$f_"; done)
@@ -1728,7 +1746,11 @@ $c_"
       say "== Đã quét $n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $n_ items: $nd_ dangerous, $nw_ suspicious =="
       [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Kiểm tra > Quản lý app (hoặc rguard app uninstall <gói>)" "Remove dangerous apps: app > Check > Manage apps (or rguard app uninstall <pkg>)"
       [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
-      log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; echo "AV_SCAN $n_ $nd_ $nw_";;
+      log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; rm -f "$CV_D/prog"
+      [ -n "$RG_AV_BG" ] && post_note "$(M "Quét virus xong" "Virus scan finished")" \
+        "$(M "$n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn. Chi tiết: rguard av last" "$n_ items: $nd_ dangerous, $nw_ suspicious. Details: rguard av last")"
+      echo "AV_SCAN $n_ $nd_ $nw_";;
+    last) if [ -s "$AV_D/scan.log" ]; then cat "$AV_D/scan.log"; else say "Chưa có lần quét nào chạy nền." "No background scan yet."; fi;;
     clamav) case "$1" in
         install|cai) cv_install;;
         update|capnhat) cv_db;;

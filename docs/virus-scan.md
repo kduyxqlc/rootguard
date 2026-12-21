@@ -16,6 +16,8 @@ Vào **Cài đặt › Công cụ › Quét virus**:
 2. *(Tuỳ chọn)* **ClamAV: tải bộ quét lớn**: khoảng 120 MB (nên dùng Wi-Fi); khi quét dùng khoảng 1 GB RAM.
    Kho mẫu ClamAV tải thẳng từ máy chủ ClamAV, không qua GitHub.
 3. **Quét app tôi đã cài**. Lần đầu có thể mất vài phút; terminal hiện tiến độ `ClamAV 12/47`.
+   Có ClamAV thì lượt quét **chạy nền**: cổng root đóng hay thoát terminal vẫn quét tiếp, xong có thông báo;
+   xem lại kết quả bằng `rguard av last`.
 
 Các mục khác trong cùng danh sách: quét thư mục Download, quét cả app hệ thống, bật/tắt tự quét app mới cài,
 cập nhật hoặc xoá ClamAV.
@@ -29,6 +31,7 @@ cập nhật hoặc xoá ClamAV.
 | Quét app đã cài / cả hệ thống / Download / một tệp | `rguard av scan` · `scan all` · `scan files` · `scan <tệp>` |
 | Tự quét app mới cài | `rguard av watch on` / `off` |
 | Cập nhật kho mẫu / xoá ClamAV | `rguard av clamav update` / `remove` |
+| Xem kết quả lần quét nền gần nhất | `rguard av last` |
 
 ## Thử xem bộ quét có hoạt động
 
@@ -41,6 +44,9 @@ rm /sdcard/Download/eicar.txt
 ```
 
 Có ClamAV thì phải thấy `[NGUY HIỂM] eicar.txt: ClamAV:Eicar-Test-Signature`.
+
+ClamAV nằm trong `/data/adb/root_guard/av/clamav` (khoảng 300 MB cùng kho mẫu), không tính vào dung lượng của app
+trong Cài đặt › Ứng dụng.
 
 ## Đọc kết quả
 
