@@ -1,0 +1,46 @@
+# Quét virus (tuỳ chọn)
+
+Bộ quét **không có sẵn trong app** (để app nhẹ). Người cần thì tự tải; tệp lấy từ release `av-v*` của Root Guard và được kiểm
+mã băm trước khi cài. Đây là tính năng **thử nghiệm**, không thay phần mềm diệt virus chuyên dụng.
+
+## Tải và dùng trong app
+
+Mở cổng root trước, rồi vào **Cài đặt › Công cụ › Quét virus**:
+
+1. **Cập nhật bộ quét**: YARA + luật + mã băm mã độc công khai (khoảng 1 MB).
+2. *(Tuỳ chọn)* **ClamAV: tải bộ quét lớn**: khoảng 120 MB (nên dùng Wi-Fi); khi quét dùng khoảng 1 GB RAM.
+   Kho mẫu ClamAV tải thẳng từ máy chủ ClamAV, không qua GitHub.
+3. **Quét app tôi đã cài**. Lần đầu có thể mất vài phút; terminal hiện tiến độ `ClamAV 12/47`.
+
+Các mục khác trong cùng danh sách: quét thư mục Download, quét cả app hệ thống, bật/tắt tự quét app mới cài,
+cập nhật hoặc xoá ClamAV.
+
+## Lệnh (terminal)
+
+| Việc | Lệnh |
+|---|---|
+| Tải / cập nhật bộ quét | `rguard av update` |
+| Tải ClamAV (tuỳ chọn) | `rguard av clamav install` |
+| Quét app đã cài / cả hệ thống / Download / một tệp | `rguard av scan` · `scan all` · `scan files` · `scan <tệp>` |
+| Tự quét app mới cài | `rguard av watch on` / `off` |
+| Cập nhật kho mẫu / xoá ClamAV | `rguard av clamav update` / `remove` |
+
+## Thử xem bộ quét có hoạt động
+
+Tệp thử EICAR là tệp chuẩn, **vô hại**, mọi phần mềm diệt virus đều nhận ra:
+
+```
+printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /sdcard/Download/eicar.txt
+rguard av scan /sdcard/Download/eicar.txt
+rm /sdcard/Download/eicar.txt
+```
+
+Có ClamAV thì phải thấy `[NGUY HIỂM] eicar.txt: ClamAV:Eicar-Test-Signature`.
+
+## Đọc kết quả
+
+* **NGUY HIỂM**: mã băm trùng mã độc đã biết, luật của Root Guard, hoặc ClamAV nhận ra.
+* **CHÚ Ý (nghi vấn)**: luật cộng đồng thấy hành vi giống mã độc; app thật cũng có thể làm vậy. Xem lại nguồn cài app
+  trước khi gỡ, đừng gỡ vội.
+
+Nguồn dữ liệu: YARA (BSD), luật Yara-Rules (GPLv2), mã băm MalwareBazaar (abuse.ch), ClamAV (GPLv2, không UnRAR).
