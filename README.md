@@ -43,8 +43,11 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 > [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
 >
 > **Máy không có KPM** (Magisk, KernelSU gốc…) vẫn cài được module Root Guard, chỉ **không đủ chức năng**:
-> * ✅ Vẫn có: quét module/script, `rguard run`, cách ly module lạ, cảnh báo sớm và thông báo, các lệnh `rguard check`.
-> * ❌ Không có: cổng root có PIN, bảo vệ bộ nhớ app, khoá boot/KPM/mốc trong nhân (những phần cần RootGuardK).
+> * ✅ Vẫn có: quét module/script, `rguard run`, cách ly module lạ, cảnh báo sớm và thông báo, các lệnh `rguard check`,
+>   **quét virus** (YARA, mã băm, ClamAV tuỳ chọn), tường lửa theo app, theo dõi camera/micro, app Root Guard (cấp root cho app
+>   trong trình root đang dùng).
+> * ❌ Không có: cổng root có PIN, bảo vệ bộ nhớ app, khoá boot/KPM/mốc trong nhân, diễn tập `rguard test kpm` (những phần cần
+>   RootGuardK).
 
 ## Tài liệu
 
