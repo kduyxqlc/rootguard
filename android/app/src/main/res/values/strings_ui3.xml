@@ -65,7 +65,7 @@
     <string name="term_copied">Đã sao chép</string>
     <string name="term_to_bottom">Xuống cuối</string>
     <string name="term_select">Chọn chữ</string>
-    <string name="term_select_hint">Kéo hai đầu để bôi đen, rồi bấm Sao chép. Cũng có thể chạm giữ lên chữ.</string>
+    <string name="term_select_hint">Kéo hai đầu (hoặc dùng phím mũi tên) để bôi đen, rồi bấm Sao chép. Chạm Chọn 2 lần nhanh = chọn tất cả; chạm lại = bỏ chọn.</string>
     <string name="key_clear">Xoá màn</string>
 
     <string name="scan_title">Kiểm tra an toàn</string>

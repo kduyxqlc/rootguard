@@ -281,4 +281,12 @@
     <string name="av_none">No virus scanner yet. Tap "Download / update" (from Root Guard\'s GitHub, checksum-verified; root gate must be open).</string>
     <string name="av_have">Scanner %1$s · %2$s rules · %3$s malicious APK hashes · built %4$s</string>
     <string name="log_all">See all</string>
+    <string name="nav_web">Web</string>
+    <string name="quick_title">Tools</string>
+    <string name="set_sec_info">Information</string>
+    <string name="q_apps">Apps</string>
+    <string name="q_av">Virus scan</string>
+    <string name="q_cm">Camera &amp; mic</string>
+    <string name="q_pkg">Packages</string>
+    <string name="btn_report_short">Report</string>
 </resources>

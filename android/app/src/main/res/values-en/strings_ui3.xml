@@ -64,7 +64,7 @@
     <string name="term_copied">Copied</string>
     <string name="term_to_bottom">To bottom</string>
     <string name="term_select">Select text</string>
-    <string name="term_select_hint">Drag both handles to select, then tap Copy. You can also long-press on text.</string>
+    <string name="term_select_hint">Drag the two ends (or use the arrow keys) to select, then tap Copy. Double-tap Select = select all; tap again = cancel.</string>
     <string name="key_clear">Clear</string>
 
     <string name="scan_title">Safety check</string>

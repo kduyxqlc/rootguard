@@ -142,7 +142,11 @@ public class WebShotTest {
             }
             MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
             ShadowLooper.idleMainLooper();
-            ViewGroup home = (ViewGroup) getField(a, "homeCol");
+            java.lang.reflect.Method sm = MainActivity.class.getDeclaredMethod("show", int.class);
+            sm.setAccessible(true);
+            sm.invoke(a, MainActivity.PAGE_SETTINGS);   // thẻ Mạng nay ở Cài đặt › Thông tin
+            ShadowLooper.idleMainLooper();
+            ViewGroup home = (ViewGroup) getField(a, "settingsCol");
             android.widget.ScrollView sv = (android.widget.ScrollView) home.getParent();
             View card = null;
             for (int i = 0; i < home.getChildCount(); i++) {
