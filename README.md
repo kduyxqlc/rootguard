@@ -4,7 +4,7 @@
 
 <p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
 
-<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard - bản xem trước"></p>
+<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard - bản ổn định v0.29"></p>
 
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
@@ -150,14 +150,13 @@ rootguard/
      tự dựng trên Linux
 ```
 
-## Bản xem trước
+## Ảnh giao diện
 
-> Root Guard đang trong giai đoạn **thử nghiệm, quét và sửa lỗi**. Ảnh dựng từ bản app 0.9.5 (dữ liệu mẫu, không phải máy
-> thật); giao diện có thể còn đổi trước bản chính thức.
+> Bản ổn định **v0.29** (app 0.12.0, module v2.35). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
 
 <p align="center">
 <img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, thành phần, cổng root">
-<img src="docs/screenshots/scan.jpg" width="250" alt="Quét: kiểm tra máy, quét tệp, quét app">
+<img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: cấu hình máy, soát tệp, quét virus">
 <img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 </p>
 <p align="center">
@@ -165,7 +164,7 @@ rootguard/
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Trang chủ · Quét · Tệp · Trình duyệt · Tường lửa · Terminal</sub></p>
+<p align="center"><sub>Trang chủ · Kiểm tra · Tệp · Trình duyệt · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 

@@ -98,6 +98,7 @@ public class UiShotTest {
             if (nav[i] == null) continue;   // trang Nhật ký không có mục trên thanh dưới
             int c = i == idx ? Ui.RED : Ui.DIM;
             ((android.widget.ImageView) nav[i].getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(c));
+            nav[i].getChildAt(0).setBackground(i == idx ? Ui.round(a, Ui.alpha(Ui.RED, 0x2E), 15) : null);
             ((TextView) nav[i].getChildAt(1)).setTextColor(c);
         }
     }
