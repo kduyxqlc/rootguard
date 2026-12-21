@@ -17,6 +17,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   động lại. Chặn gỡ cờ chỉ-ghi-thêm của `guard.log` và đổi tên/xoá thư mục Root Guard sau khi máy lên.
 * **0.13.0**: sự kiện `SU_GRANT` khi uid mới vào danh sách su sau khi máy lên (bỏ qua lúc khởi động và uid của cổng
   root); có hạn mức in dmesg riêng để không bị làm cạn bằng sự kiện rác.
+* **0.12.1**: chữ trong app: quét virus cần root, không cần KPM.
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
 * **0.12.0**: trình duyệt **chung một thẻ đa nhiệm** với app (vẫn tiến trình riêng, bật lại chống chụp/ghi màn hình), có thanh dưới của app để sang Terminal… rồi quay lại trang đang xem; Trang chủ chỉ để thông tin (trạng thái, cổng root, Thành phần, nhật ký), Công cụ chuyển lên đầu Cài đặt; bỏ thẻ Mạng và nút Nhật ký trùng; công tắc vân tay chỉ còn trong Cài đặt.
