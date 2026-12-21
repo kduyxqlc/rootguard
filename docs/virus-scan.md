@@ -3,9 +3,14 @@
 Bộ quét **không có sẵn trong app** (để app nhẹ). Người cần thì tự tải; tệp lấy từ release `av-v*` của Root Guard và được kiểm
 mã băm trước khi cài. Đây là tính năng **thử nghiệm**, không thay phần mềm diệt virus chuyên dụng.
 
+## Cần gì
+
+* **Module Root Guard** và **quyền root**. **Không cần KPM (RootGuardK)**.
+* Có KPM: mở cổng root bằng PIN trước. Không có KPM: cấp root cho app Root Guard (hoặc Termux) trong APatch › Siêu người dùng.
+
 ## Tải và dùng trong app
 
-Mở cổng root trước, rồi vào **Cài đặt › Công cụ › Quét virus**:
+Vào **Cài đặt › Công cụ › Quét virus**:
 
 1. **Cập nhật bộ quét**: YARA + luật + mã băm mã độc công khai (khoảng 1 MB).
 2. *(Tuỳ chọn)* **ClamAV: tải bộ quét lớn**: khoảng 120 MB (nên dùng Wi-Fi); khi quét dùng khoảng 1 GB RAM.

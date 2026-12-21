@@ -267,7 +267,7 @@
     <string name="ign_empty">No apps yet.</string>
     <string name="av_btn">Virus scan (experimental)</string>
     <string name="av_title">Virus scan (experimental)</string>
-    <string name="av_hint">Uses YARA rules and public malware hash lists, downloaded from Root Guard\'s GitHub (first run downloads automatically). Not a replacement for a dedicated antivirus. Needs the root gate open.</string>
+    <string name="av_hint">Uses YARA rules and public malware hash lists, downloaded from Root Guard\'s GitHub (first run downloads automatically). Not a replacement for a dedicated antivirus. Needs root (open the gate if you use RootGuardK); KPM not required.</string>
     <string name="av_user">Scan apps I installed</string>
     <string name="av_all">Scan system apps too (slower)</string>
     <string name="av_files">Scan Download folder (APK, zip not installed)</string>
@@ -278,7 +278,7 @@
     <string name="av_cv_remove">ClamAV: remove (frees ~300 MB)</string>
     <string name="av_update">Update the scanner</string>
     <string name="av_get">Download / update virus scanner</string>
-    <string name="av_none">No virus scanner yet. Tap "Download / update" (from Root Guard\'s GitHub, checksum-verified; root gate must be open).</string>
+    <string name="av_none">No virus scanner yet. Tap "Download / update" (from Root Guard\'s GitHub, checksum-verified; needs root, KPM not required).</string>
     <string name="av_have">Scanner %1$s · %2$s rules · %3$s malicious APK hashes · built %4$s</string>
     <string name="log_all">See all</string>
     <string name="nav_web">Web</string>

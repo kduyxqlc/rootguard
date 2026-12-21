@@ -137,9 +137,11 @@ Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** kh
 
 ## Quét virus (thử nghiệm)
 
+Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus-scan.md](virus-scan.md).
+
 * `rguard av`: trạng thái bộ quét. `rguard av update`: tải bộ quét từ release `av-v*` (YARA aarch64, luật, mã băm APK độc),
   kiểm SHA256. `rguard av scan` (app người dùng cài) | `scan all` (cả app hệ thống) | `scan <tệp>`. Dòng cuối:
-  `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Luật `RG_SUSPECT_*` chỉ là nghi vấn (app thật cũng có thể làm vậy).
+  `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Chỉ luật `RG_MAL_*`, mã băm và ClamAV là nguy hiểm; luật khác chỉ là nghi vấn (app thật cũng có thể làm vậy).
 * Người bảo trì: tạo tag `av-v1` (pre-release). Muốn có danh sách mã băm: tạo tài khoản miễn phí ở abuse.ch, dán Auth-Key
   vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cộng dồn mã băm hằng ngày vào release `av-v*` mới nhất.
 * `rguard av scan files`: quét APK, zip, `.so`, `.dex` trong Download (chưa cài). Mọi lần quét APK đều xem cả `.so` arm64.
