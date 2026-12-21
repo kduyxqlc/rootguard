@@ -1706,9 +1706,9 @@ cmd_av() {
       say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
       cvr_="$AV_D/.cv.$$"; : > "$cvr_"
       if cv_ready; then say "ClamAV: đang nạp kho mẫu (khoảng 1 phút, 1 GB RAM)..." "ClamAV: loading signatures (about 1 minute, 1 GB RAM)..."
-        for e_ in $lst_; do readlink -f "${e_#*|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
+        for e_ in $lst_; do readlink -f "${e_#*\|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
       for e_ in $lst_; do
-        nm_=${e_%%|*}; ap_=${e_#*|}; n_=$((n_+1))
+        nm_=${e_%%\|*}; ap_=${e_#*\|}; n_=$((n_+1))
         r_=$(av_one "$ap_")
         # ClamAV in đường dẫn thật (/sdcard -> /storage/emulated/0): so theo đường dẫn thật
         c_=$(awk -F'\t' -v p="$(readlink -f "$ap_")" '$1==p{print "D ClamAV:" $2}' "$cvr_"); [ -n "$c_" ] && r_="$r_
