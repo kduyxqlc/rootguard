@@ -78,6 +78,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.35.6**: quét virus với ClamAV hiện tiến độ "ClamAV 12/47" (trước đây im lặng nhiều phút trông như treo).
 * **v2.35.5**: cập nhật có app + khởi động lại: báo trước "app sẽ tự đóng, máy tự khởi động lại sau khoảng 10 giây"; lệnh `fm` và WebUI mở app qua EntryActivity.
 * **v2.35.4**: sửa lỗi lớn của `rguard av scan` trên máy (mksh coi `|` trong `${x#*|}` là toán tử): đường dẫn tệp bị sai nên **mọi lần quét trước đây không thật sự soát tệp** (YARA, mã băm lẫn ClamAV). Thử EICAR nay bắt được.
 * **v2.35.3**: cập nhật cả app rồi chọn khởi động lại (y): máy không khởi động lại vì tiến trình cài bị đóng theo terminal; nay tách hẳn (setsid, bỏ qua SIGHUP).
