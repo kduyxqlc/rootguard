@@ -19,6 +19,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   root); có hạn mức in dmesg riêng để không bị làm cạn bằng sự kiện rác.
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
+* **0.12.0**: trình duyệt **chung một thẻ đa nhiệm** với app (vẫn tiến trình riêng, bật lại chống chụp/ghi màn hình), có thanh dưới của app để sang Terminal… rồi quay lại trang đang xem; Trang chủ chỉ để thông tin (trạng thái, cổng root, Thành phần, nhật ký), Công cụ chuyển lên đầu Cài đặt; bỏ thẻ Mạng và nút Nhật ký trùng; công tắc vân tay chỉ còn trong Cài đặt.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
 * **0.11.0**: Trang chủ gọn một màn hình: trạng thái máy thu gọn (2 cảnh báo + nút Báo cáo), cổng root, lưới **Công cụ** (Quản lý app, Tường lửa, Quét virus, Camera & mic, Soát tệp, Gói terminal); nút **con bọ** (nhật ký) và nút cập nhật ở góc trên; **Web** trên thanh dưới; thẻ thông tin (Thành phần, KPM, Mạng, Quản lý app) và Báo lỗi / chẩn đoán gộp vào Cài đặt, bỏ nút trùng. Terminal: **Chọn** chạm 2 lần = chọn tất cả, chạm lại = bỏ chọn; phím mũi tên kéo vùng chọn; nút **Sao chép** (chép vùng chọn, không chọn thì chép cả màn hình).
@@ -77,6 +78,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.35.5**: cập nhật có app + khởi động lại: báo trước "app sẽ tự đóng, máy tự khởi động lại sau khoảng 10 giây"; lệnh `fm` và WebUI mở app qua EntryActivity.
 * **v2.35.4**: sửa lỗi lớn của `rguard av scan` trên máy (mksh coi `|` trong `${x#*|}` là toán tử): đường dẫn tệp bị sai nên **mọi lần quét trước đây không thật sự soát tệp** (YARA, mã băm lẫn ClamAV). Thử EICAR nay bắt được.
 * **v2.35.3**: cập nhật cả app rồi chọn khởi động lại (y): máy không khởi động lại vì tiến trình cài bị đóng theo terminal; nay tách hẳn (setsid, bỏ qua SIGHUP).
 * **v2.35.2**: ClamAV báo được kết quả với tệp trong bộ nhớ trong (so đường dẫn thật `/storage/emulated/0`); thư mục tạm riêng; lỗi của ClamAV hiện ra và ghi nhật ký.

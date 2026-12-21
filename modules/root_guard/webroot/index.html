@@ -110,7 +110,7 @@ async function refresh() {
   $("b_check").textContent = t("Kiểm tra máy", "Check the device");
   $("h_help").textContent = t("Khi không có app", "Without the app");
   help();
-  $("b_open").onclick = () => exec("am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
+  $("b_open").onclick = () => exec("am start -n " + APP + "/.EntryActivity >/dev/null 2>&1");
   $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), r.out); refresh(); };
   // chạy ngầm rồi đọc dần kết quả: lệnh kiểm tra mất ~10 giây, gọi thẳng làm trang đơ tới khi xong
   let busy = false;

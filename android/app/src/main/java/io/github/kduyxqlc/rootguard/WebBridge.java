@@ -31,7 +31,7 @@ final class WebBridge {
     static void openUrl(Context c, String url) {
         Intent it = new Intent(ACTION_WEB).setClassName(c.getPackageName(), c.getPackageName() + ".WebActivity");
         if (url != null) it.putExtra(EXTRA_URL, url);
-        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         c.startActivity(it);
     }
 
@@ -91,7 +91,7 @@ final class WebBridge {
     static void send(Context c, String kind, String arg) {
         Intent it = new Intent(ACTION_CMD).setClassName(c.getPackageName(), c.getPackageName() + ".MainActivity");
         it.putExtra("kind", kind).putExtra("arg", arg).putExtra("tok", token(c));
-        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         c.startActivity(it);
     }
 

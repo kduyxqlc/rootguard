@@ -1226,7 +1226,7 @@ upd_install() {
     # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
     say "  Cài app $U_APP_V... app sẽ tự đóng rồi mở lại; kết quả ghi vào nhật ký và gửi thông báo." "  Installing app $U_APP_V... the app will close and reopen; the result goes to the log and a notification."
     echo "UPDATE_DONE module=$r_mod kpm=$r_kpm app=started"; rm -f "$UPD_DIR/status"
-    [ $rb_ = 1 ] && say "  Sau khi cài app xong máy sẽ tự khởi động lại." "  The phone will reboot after the app is installed."
+    [ $rb_ = 1 ] && say "  >> App sẽ tự đóng ngay (bình thường), máy tự khởi động lại sau khoảng 10 giây - đừng tắt máy." "  >> The app will close now (normal); the phone reboots by itself in about 10 seconds - do not power off."
     if command -v setsid >/dev/null 2>&1; then setsid sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 &
     else nohup sh "$RG_MOD/bin/rg" update _apk "$UPD_DIR/dl/$U_APP_N" "$U_APP_V" "$rb_" </dev/null >/dev/null 2>&1 & fi
     wait $! 2>/dev/null
@@ -2159,7 +2159,7 @@ fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
   case $p_ in *"
 "*) echo 'fm: tên lạ / bad name' >&2; return 1;; esac
   { [ -e "$p_" ] || [ -L "$p_" ]; } || { echo "fm: không thấy / not found: $p_" >&2; return 1; }
-  /system/bin/am start -n io.github.kduyxqlc.rootguard/.MainActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path "$p_" >/dev/null 2>&1 \
+  /system/bin/am start -n io.github.kduyxqlc.rootguard/.EntryActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path "$p_" >/dev/null 2>&1 \
     || echo 'fm: không mở được app / could not open the app' >&2; }
 # rg-helpers-end
 RC
