@@ -257,6 +257,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onNewIntent(android.content.Intent it) {
         super.onNewIntent(it);
         setIntent(it);
+        // thanh dưới trong trình duyệt: mở trang idx
+        int pg = it != null ? it.getIntExtra(AppNav.EXTRA_PAGE, -1) : -1;
+        if (pg >= 0 && pg < pages.length) { show(pg); return; }
         handleIntent(it);
     }
 
@@ -543,9 +546,9 @@ public class MainActivity extends Activity implements TermClient.Host {
             gb.addView(off);
         }
         gc.addView(gb);
-        addBioToggle(gc, state, mode);
         homeCol.addView(gc, Ui.cardLp(this));
-        addQuickGrid();
+        addPartsCard(g);
+        addLogCard();
 
     }
 
@@ -1108,7 +1111,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (current == PAGE_FILES && files.back()) return;
         if (current == PAGE_SETTINGS) { show(0); return; }
         if (current != 0) { show(0); return; }
-        super.onBackPressed();
+        // không đóng app chính (phiên terminal, trình duyệt nằm dưới): đưa cả thẻ về sau như nút Home
+        moveTaskToBack(true);
     }
 
     // ---------- tiện ích giao diện ----------
@@ -1285,10 +1289,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         final String state = gateState(g), mode = g.getOrDefault("mode", "pin");
         final boolean mod = g.get("rg") != null;
 
-        // lối vào nhật ký đầy đủ (Nhật ký không còn ở thanh dưới)
-        Button logs = Ui.secondary(this, S(R.string.nav_log));
-        logs.setOnClickListener(v -> show(3));
-        settingsCol.addView(logs, fullLp(12));
+        // chức năng: lưới công cụ ở đầu Cài đặt (Trang chủ chỉ để thông tin)
+        cardTarget = settingsCol;
+        try { addQuickGrid(); } finally { cardTarget = null; }
 
         // --- Bảo vệ ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_protect)));
@@ -1449,10 +1452,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         try {
             addDiagCard();
             settingsCol.addView(Ui.section(this, S(R.string.set_sec_info)));
-            addPartsCard(g);
             addKpmCard(g, "open".equals(state));
-            NetUi.addCard(this, settingsCol);
-            AppManager.addHomeCard(this, settingsCol, this::refreshAll);
         } finally { cardTarget = null; }
 
         // --- Giới thiệu ---
@@ -2112,7 +2112,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             b.setOnClickListener(v -> rb.run());
             c.addView(row2(a, b, i == 0 ? 10 : 8));
         }
-        homeCol.addView(c, Ui.cardLp(this));
+        cardInto().addView(c, Ui.cardLp(this));
     }
 
     // Trang chủ: 3 dòng nhật ký mới nhất + "Xem tất cả" (trang Nhật ký đầy đủ)

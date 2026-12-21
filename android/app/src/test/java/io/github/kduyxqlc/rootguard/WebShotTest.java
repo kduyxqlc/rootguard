@@ -92,8 +92,7 @@ public class WebShotTest {
             lang(l);
             WebActivity a = Robolectric.buildActivity(WebActivity.class).setup().get();
             ShadowLooper.idleMainLooper();
-            // trình duyệt cho xem trước trong đa nhiệm (theo yêu cầu người dùng); PIN/khoá vẫn ở MainActivity (FLAG_SECURE)
-            assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) == 0);
+            assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
             a.newTab("https://github.com/kduyxqlc/rootguard/releases");
             full(a.getWindow().getDecorView(), l + "-web-a-browser");
             AlertDialog dl = a.askDownload("https://github.com/kduyxqlc/rootguard/releases/download/v2.26.0/root_guard-v2.26.0.zip",
@@ -154,10 +153,8 @@ public class WebShotTest {
                 if (c instanceof ViewGroup && ((ViewGroup) c).getChildCount() > 0 && ((ViewGroup) c).getChildAt(0) instanceof TextView
                         && a.getString(R.string.net_title).contentEquals(((TextView) ((ViewGroup) c).getChildAt(0)).getText())) card = c;
             }
-            assertTrue("thẻ Mạng", card != null);
-            full(a.getWindow().getDecorView(), l + "-net-a-home");
-            sv.scrollTo(0, card.getTop() - 40);
-            full(a.getWindow().getDecorView(), l + "-net-b-card");
+            // thẻ Mạng đã bỏ (Web ở thanh dưới, Tường lửa ở Cài đặt › Công cụ); chỉ chụp màn Tường lửa
+            if (card != null) { sv.scrollTo(0, card.getTop() - 40); full(a.getWindow().getDecorView(), l + "-net-b-card"); }
             Dialog d = NetUi.firewall(a);
             for (int i = 0; i < 50; i++) { Thread.sleep(40); ShadowLooper.idleMainLooper(); }
             ShadowLooper.idleMainLooper();

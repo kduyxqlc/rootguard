@@ -108,9 +108,9 @@ public class WebActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         App.installCrashHandler(this);
-        // Trình duyệt là thẻ đa nhiệm riêng: đặt tên/màu khác để nhận ra, và cho xem trước như trình duyệt thường
-        // (PIN và khoá nằm ở tiến trình chính, vẫn FLAG_SECURE).
-        try { setTaskDescription(new android.app.ActivityManager.TaskDescription(S(R.string.web_task_label), null, 0xFF1F6FEB)); } catch (Throwable ignored) { }
+        // chung thẻ đa nhiệm với app (tiến trình riêng :web), chống chụp/ghi màn hình như app chính
+        MainActivity.secure(getWindow());
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         // WebView không bao giờ được chạy chung tiến trình với PIN/khoá: sai tiến trình thì đóng ngay
         if (!allowAnyProcessForTest && !WebBridge.inWebProcess(this)) { finish(); return; }
         getWindow().setStatusBarColor(Ui.BG);
@@ -250,6 +250,11 @@ public class WebActivity extends Activity {
             bar.addView(items[i], lp);
         }
         root.addView(bar);
+        // thanh dưới của app: chuyển sang Terminal/Trang chủ... rồi quay lại trang đang xem
+        View navLine = new View(this);
+        navLine.setBackgroundColor(Ui.LINE);
+        root.addView(navLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, px(1) / 2)));
+        root.addView(AppNav.bar(this));
         return root;
     }
 
@@ -809,7 +814,7 @@ public class WebActivity extends Activity {
     /** mở tab Tệp của app chính tại đường dẫn (tệp thì chọn sẵn tệp đó) */
     private void openInFiles(String path) {
         Intent it = new Intent("io.github.kduyxqlc.rootguard.FILES").setClassName(getPackageName(), getPackageName() + ".MainActivity")
-                .putExtra("rg_fm_path", path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                .putExtra("rg_fm_path", path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         startActivity(it);
     }
 

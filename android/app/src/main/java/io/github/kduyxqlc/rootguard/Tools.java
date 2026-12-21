@@ -292,7 +292,7 @@ final class Tools {
             "  case $p_ in *\"",
             "\"*) echo 'fm: tên lạ / bad name' >&2; return 1;; esac",
             "  { [ -e \"$p_\" ] || [ -L \"$p_\" ]; } || { echo \"fm: không thấy / not found: $p_\" >&2; return 1; }",
-            "  /system/bin/am start -n io.github.kduyxqlc.rootguard/.MainActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path \"$p_\" >/dev/null 2>&1 \\",
+            "  /system/bin/am start -n io.github.kduyxqlc.rootguard/.EntryActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path \"$p_\" >/dev/null 2>&1 \\",
             "    || echo 'fm: không mở được app / could not open the app' >&2; }",
             "# rg-helpers-end",
             "");
