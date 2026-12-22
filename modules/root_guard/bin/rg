@@ -1022,7 +1022,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
   [ -f "$RG_DATA/baseline/parts" ] || WARN=$((WARN+1)); [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline" "[WARN] No baseline to compare against yet - run: rguard baseline"
-  r=$(printf '%s\n' "$r" | sed '1d' | chk_order)
+  # xếp nặng xuống cuối; awk của máy trục trặc thì thà in chưa xếp còn hơn mất cả danh sách
+  r=$(printf '%s\n' "$r" | sed '1d'); ro_=$(printf '%s\n' "$r" | chk_order); [ -n "$ro_" ] && r=$ro_
   say "== Root Guard: $HIGH nguy hiểm, $WARN chú ý ==" "== Root Guard: $HIGH danger, $WARN warning =="
   echo "$r"
   CHECK_HIGH=$HIGH; CHECK_WARN=$WARN

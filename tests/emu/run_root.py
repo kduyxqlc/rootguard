@@ -59,7 +59,9 @@ tap(r"^Terminal$"); ck("cổng mở ở nơi khác: Terminal tự vào shell roo
 time.sleep(5)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)
 tap(r"^Terminal$"); time.sleep(6); shot("goc-viec-da-chay")
-kq = sh(f"sh {RG} check"); print(kq[:3000]); ck("rguard check có danh sách kết quả, không lệnh nào sập", kq.count("[") >= 5 and "Segmentation" not in kq and "not found" not in kq)
+B = "/data/adb/ap/bin/busybox"
+print("awk:", sh(f"command -v awk; ls -l {B}; printf 'a b\\n[OK] c\\n' | {B} awk '{{print $2}}'; printf '[OK] a\\n' | {B} awk 'function lv(l){{ if(index(l,\"[OK]\")==1) return 0; return -1 }} {{v=lv($0); if(v>=0){{cur=v; n[cur]++; e[cur,n[cur]]=$0}}}} END{{for(k=0;k<=3;k++) for(i=1;i<=n[k];i++) print e[k,i]}}'; {B} awk 'BEGIN{{print index(\"[OK] a\",\"[OK]\")}}'"))
+kq = sh(f"sh {RG} check 2>&1"); print(kq[:3000]); ck("rguard check có danh sách kết quả, không lệnh nào sập", kq.count("[") >= 5 and "Segmentation" not in kq and "not found" not in kq)
 # 4. chưa từng mở Terminal, việc ngắn đã xong mới mở
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)

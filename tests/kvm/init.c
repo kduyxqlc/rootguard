@@ -266,7 +266,7 @@ int main(void) {
   put("/data/app/~~ab==/io.github.kduyxqlc.rootguard-cd==/lib/arm64/libbash.so", "x"); put("/data/app/~~xy==/com.khac-1/base.apk", "x");
   printf("disk: %d (loop0p1 = %u:%u)\n", setup_disk(), major(dev_of("/dev/loop0p1")), minor(dev_of("/dev/loop0p1")));
   long h = sc(0x1000, 0, 0, 0, 0); printf("KernelPatch: %s\n", h == 0x11581158 ? "chạy" : "KHÔNG"); if (h != 0x11581158) printf("  mã %ld\n", h);
-  memset(&PF, 0, sizeof PF); strcpy(PF.sctx, "u:r:su:s0"); int kpx = tried("magisk", f_sutask); if (kpx) printf("SU_TASK: KernelPatch tự làm chết tiến trình trên nhân này (đo trước khi nạp RootGuardK)\n");
+  memset(&PF, 0, sizeof PF); strcpy(PF.sctx, "u:r:su:s0"); int kpx = getenv("nosutask") ? 1 : tried("magisk", f_sutask); if (kpx) printf("SU_TASK: KernelPatch tự làm chết tiến trình trên nhân này (đo trước khi nạp RootGuardK)\n");
   char out[4096]; int e;
   put("/data/adb/ap/kpm/RootGuardK/sugate", "app=10288\n"); srv(0, "zygote"); srv(1, "update_engine");
   mkdir("/dev/pts", 0755); mount("devpts", "/dev/pts", "devpts", 0, "ptmxmode=0666");
