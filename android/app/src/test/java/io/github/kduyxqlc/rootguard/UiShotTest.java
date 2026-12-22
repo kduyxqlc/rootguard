@@ -519,6 +519,62 @@ public class UiShotTest {
         assertTrue(problems.toString(), !problems.toString().contains("switch-"));
     }
 
+    /** Trang chủ = thông tin, Kiểm tra / Cài đặt = chức năng: không nút nào có mặt ở hai nơi; mọi nút trong tầm mắt đều đủ chữ */
+    @Test
+    public void noDuplicateButtons() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            put("gate.txt", gate("closed", "pin"));
+            put("av.txt", "av-v1\t120\t900\t2026-12-20\tclamav\ton");
+            put("rules.txt", "rules-v2\t37\t4\n");
+            put("alerts.txt", "level=balanced\n");
+            put("kpm.txt", "mode CHAN x\nlock KHOA maint_left=0\nprotect n=1 apps=10234\n");
+            put("protect.txt", "10234\tcom.example.bank\n10299\t\n");
+            put("passive.txt", "boot=1\nnotify=1\nsuwatch=1\nscreen=0\nnet=1\n");
+            // nguy hiểm nằm cuối báo cáo vẫn phải lên đầu thẻ trạng thái
+            put("status.txt", "== 20/12 05:19 Root Guard: 1 nguy hiểm, 4 chú ý ==\n[CHÚ Ý] a1\n[CHÚ Ý] a2\n[CHÚ Ý] a3\n[CHÚ Ý] a4\n[NGUY HIỂM] zz\n");
+            MainActivity a = start();
+            java.util.List<String> seen = new java.util.ArrayList<>(), dup = new java.util.ArrayList<>();
+            for (String c : new String[]{"homeCol", "moduleCol", "settingsCol"}) {
+                if (c.equals("moduleCol")) call(a, "show", new Class<?>[]{int.class}, 2);
+                if (c.equals("settingsCol")) call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+                ShadowLooper.idleMainLooper();
+                java.util.List<String> here = new java.util.ArrayList<>();
+                buttons((View) field(a, c), here);
+                for (String b : here) if (seen.contains(b)) dup.add(c + ":" + b);
+                seen.addAll(here);
+            }
+            assertTrue(dup.toString(), dup.isEmpty());
+            assertTrue(seen.toString(), seen.contains(a.getString(R.string.av_pick_apps)) && seen.contains(a.getString(R.string.scan_device)));
+            StringBuilder home = new StringBuilder();
+            texts((View) field(a, "homeCol"), home);
+            assertTrue(home.toString(), home.indexOf("zz") >= 0 && home.indexOf("zz") < home.indexOf("a1") && home.indexOf("a3") < 0);
+            call(a, "show", new Class<?>[]{int.class}, 0);
+            shot(a, l + "-v14-home");
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-v14-check");
+            android.widget.ScrollView sv = settings(a);
+            for (int k = 0; k < 5; k++) { sv.scrollTo(0, k * 1900); shot(a, l + "-v14-set-" + k); }
+            for (android.app.AlertDialog d : new android.app.AlertDialog[]{a.advMenu(), a.avMenu(true, 1), a.baselineDialog()}) {
+                ShadowLooper.idleMainLooper();
+                shotView(d.getWindow().getDecorView(), l + "-v14-dlg-" + (d.getListView() == null ? "base" : d.getListView().getCount()));
+                d.dismiss();
+            }
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("-v14-"));
+    }
+
+    private static void buttons(View v, java.util.List<String> out) {
+        if (v instanceof android.widget.Button && !(v instanceof android.widget.CompoundButton)) out.add(((TextView) v).getText().toString());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) buttons(((ViewGroup) v).getChildAt(i), out);
+    }
+
+    private static void texts(View v, StringBuilder out) {
+        if (v instanceof TextView) out.append(((TextView) v).getText()).append('\n');
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) texts(((ViewGroup) v).getChildAt(i), out);
+    }
+
     private static void collect(View v, java.util.List<android.widget.Switch> out) {
         if (v.getVisibility() != View.VISIBLE) return;
         if (v instanceof android.widget.Switch) out.add((android.widget.Switch) v);

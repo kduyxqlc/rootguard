@@ -1204,7 +1204,7 @@ upd_check() {
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
   l_=$(upd_line); mkdir -p "$UPD_DIR" 2>/dev/null; { echo "$l_"; echo "time=$(date +%s)"; } > "$UPD_DIR/status" 2>/dev/null
-  echo "$l_"
+  echo "$l_"; app_sync   # nút cập nhật trên Trang chủ của app sáng lên theo kết quả này
   [ -z "$UERR" ]
 }
 upd_sum_ok() { # $1 tên tệp trong $UPD_DIR/dl
@@ -1919,8 +1919,8 @@ cmd_av() {
            else say "ClamAV: chưa cài (tuỳ chọn, ~120 MB tải). Cài: rguard av clamav install" "ClamAV: not installed (optional, ~120 MB download). Install: rguard av clamav install"; fi;;
       esac;;
     watch) case "$1" in
-        on) rm -f "$AV_D/watch_off"; av_watch_start; say "Đã bật: tự quét app mới cài." "On: newly installed apps are scanned automatically.";;
-        off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); pid_is "$p_" "av watch" && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off.";;
+        on) rm -f "$AV_D/watch_off"; av_watch_start; say "Đã bật: tự quét app mới cài." "On: newly installed apps are scanned automatically."; app_sync;;
+        off) mkdir -p "$AV_D"; : > "$AV_D/watch_off"; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); pid_is "$p_" "av watch" && { pkill -P "$p_" 2>/dev/null; kill "$p_" 2>/dev/null; }; rm -f "$AV_D/watch.pid"; rmdir "$AV_D/watch.lock" 2>/dev/null; say "Đã tắt tự quét app mới cài." "Automatic scan of new apps is off."; app_sync;;
         run) av_watch;;
         *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
       esac;;
@@ -2037,7 +2037,7 @@ app_sync_() {
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
   if [ -x "$RG_DATA/av/yara" ] && [ -s "$RG_DATA/av/rules.yarc" ]; then
-    printf '%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" > "$at_/av.txt"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" "$([ -f "$AV_D/watch_off" ] && echo off || echo on)" > "$at_/av.txt"
   else rm -f "$at_/av.txt"; fi
   { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
     grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'

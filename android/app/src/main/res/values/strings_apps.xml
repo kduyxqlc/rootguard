@@ -2,8 +2,6 @@
 <!-- Quản lý ứng dụng + chọn app bảo vệ (AppManager.java) -->
 <resources>
     <string name="am_title">Quản lý ứng dụng</string>
-    <string name="am_card_text">Xem mọi app (tên, biểu tượng, uid, có root không), buộc dừng, gỡ app cứng đầu, cách ly, xoá dữ liệu, chỉnh quyền, theo dõi thay đổi.</string>
-    <string name="am_open">Mở Quản lý ứng dụng</string>
     <string name="am_search">Tìm tên app, gói hoặc uid</string>
     <string name="am_f_user">Người dùng</string>
     <string name="am_f_system">Hệ thống</string>

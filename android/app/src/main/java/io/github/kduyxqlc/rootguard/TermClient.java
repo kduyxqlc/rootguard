@@ -85,6 +85,10 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     @Override public void onEmulatorSet() { if (onEmulatorReady != null) onEmulatorReady.run(); }
 
     /** dòng con trỏ trông như dấu nhắc shell (root:~# , $ , % , >): shell đã sẵn sàng nhận lệnh */
+    /** dòng này là dấu nhắc của shell, có thể kèm chữ đang gõ dở ("root:~# rgu") */
+    static boolean hasPrompt(String line) {
+        return line != null && (looksLikePrompt(line) || line.matches("^[^\\s]{0,40}[:@ ]?[^#$]{0,120}[#$] .*") && !line.startsWith("["));
+    }
     static boolean looksLikePrompt(String line) {
         if (line == null) return false;
         String t = line.trim();

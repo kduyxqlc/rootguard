@@ -91,6 +91,14 @@ final class Report {
     }
 
     /** 2 nguy hiểm, 1 chú ý, 0 khác — theo nhãn đầu dòng của cả hai ngôn ngữ */
+    /** mọi dòng cảnh báo của báo cáo, NGUY HIỂM trước CHÚ Ý */
+    static java.util.List<String> alerts(String status) {
+        java.util.List<String> d = new java.util.ArrayList<>(), w = new java.util.ArrayList<>();
+        if (status != null) for (String l : status.split("\n")) { int v = level(l); if (v == 2) d.add(l); else if (v == 1) w.add(l); }
+        d.addAll(w);
+        return d;
+    }
+
     static int level(String line) {
         if (line == null) return 0;
         if (line.startsWith("[NGUY HIỂM]") || line.startsWith("[DANGER]")) return 2;

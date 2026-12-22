@@ -2,8 +2,6 @@
 <!-- App manager + protect picker (AppManager.java) -->
 <resources>
     <string name="am_title">App manager</string>
-    <string name="am_card_text">See every app (name, icon, uid, root or not), force stop, remove stubborn apps, quarantine, clear data, edit permissions, watch for changes.</string>
-    <string name="am_open">Open app manager</string>
     <string name="am_search">Search app name, package or uid</string>
     <string name="am_f_user">User</string>
     <string name="am_f_system">System</string>

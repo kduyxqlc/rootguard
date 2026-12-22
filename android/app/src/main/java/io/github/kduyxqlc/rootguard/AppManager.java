@@ -31,7 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Màn Quản lý app (mở từ Trang chủ) và hộp chọn app để bảo vệ bộ nhớ.
+ * Màn Quản lý app (Cài đặt › Công cụ) và hộp chọn app để bảo vệ bộ nhớ.
  * Mọi thao tác root đi qua Apps.SCRIPT (đối số qua stdin). Cổng root đóng: nút xám + dòng gợi ý, vẫn xem được danh sách.
  */
 final class AppManager {
@@ -73,20 +73,6 @@ final class AppManager {
     private int px(float dp) { return Ui.px(a, dp); }
     private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
     private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
-
-    // ======================= thẻ trên Trang chủ =======================
-    static void addHomeCard(Activity a, LinearLayout into, Done done) {
-        LinearLayout c = Ui.card(a);
-        c.addView(Ui.title(a, a.getString(R.string.am_title), 16));
-        TextView t = Ui.text(a, 13, Ui.DIM);
-        t.setText(a.getString(R.string.am_card_text));
-        t.setPadding(0, Ui.px(a, 4), 0, Ui.px(a, 10));
-        c.addView(t);
-        Button b = Ui.secondary(a, a.getString(R.string.am_open));
-        b.setOnClickListener(v -> new AppManager(a, done).open());
-        c.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44)));
-        into.addView(c, Ui.cardLp(a));
-    }
 
     // ======================= màn danh sách =======================
     Dialog open() { return open(true); }

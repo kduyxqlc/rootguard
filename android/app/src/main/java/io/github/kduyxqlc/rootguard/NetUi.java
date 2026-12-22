@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Thẻ "Mạng & trình duyệt" ở Trang chủ và màn Tường lửa theo app (biểu tượng + tên app, công tắc chặn mạng). */
+/** Màn Tường lửa theo app (biểu tượng + tên app, công tắc chặn mạng). */
 final class NetUi {
     private NetUi() {}
 
@@ -50,37 +50,6 @@ final class NetUi {
             case "na": return S(a, R.string.fw_state_na);
             default: return S(a, R.string.fw_state_idle);
         }
-    }
-
-    static void addCard(Activity a, LinearLayout homeCol) {
-        LinearLayout c = Ui.card(a);
-        c.addView(Ui.title(a, S(a, R.string.net_title), 16));
-        TextView t = Ui.text(a, 13, Ui.DIM);
-        String wv = WebBridge.webViewVersion(a);
-        int major = WebBridge.webViewMajor(wv);
-        String st = Fw.state(a);
-        t.setText(fwStateText(a) + "\n" + (wv == null ? S(a, R.string.net_webview_none)
-                : S(a, R.string.net_webview, wv.substring(wv.indexOf(' ') + 1))));
-        if ("broken".equals(st) || wv == null || major > 0 && major < WebBridge.WEBVIEW_MIN) t.setTextColor(Ui.WARN);
-        t.setPadding(0, Ui.px(a, 4), 0, Ui.px(a, 10));
-        c.addView(t);
-        if (major > 0 && major < WebBridge.WEBVIEW_MIN) {
-            TextView w = Ui.text(a, 13, Ui.WARN);
-            w.setText(S(a, R.string.net_webview_old, WebBridge.WEBVIEW_MIN));
-            w.setPadding(0, 0, 0, Ui.px(a, 10));
-            c.addView(w);
-        }
-        LinearLayout r = new LinearLayout(a);
-        Button web = Ui.primary(a, S(a, R.string.net_btn_browser));
-        web.setOnClickListener(v -> WebBridge.openUrl(a, null));
-        Button fw = Ui.secondary(a, S(a, R.string.net_btn_firewall));
-        fw.setOnClickListener(v -> firewall(a));
-        r.addView(web, new LinearLayout.LayoutParams(0, Ui.px(a, 48), 1));
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(a, 48), 1);
-        l2.setMargins(Ui.px(a, 8), 0, 0, 0);
-        r.addView(fw, l2);
-        c.addView(r);
-        homeCol.addView(c, Ui.cardLp(a));
     }
 
     // =================== màn Tường lửa ===================
@@ -247,13 +216,14 @@ final class NetUi {
                 sw.setText(S(a, R.string.fw_block));
                 sw.setTextColor(Ui.DIM);
                 sw.setChecked(e != null);
-                sw.setEnabled(open && !busy.contains(r.pkg) && !r.pkg.startsWith("uid:"));
+                // "uid:…" = app đã gỡ còn trong danh sách chặn: chỉ cho bỏ chặn
+                sw.setEnabled(open && !busy.contains(r.pkg) && (e != null || !r.pkg.startsWith("uid:")));
                 sw.setMinHeight(Ui.px(a, 48));
                 sw.setOnCheckedChangeListener((b, on) -> {
                     busy.add(r.pkg);
                     b.setEnabled(false);
                     io.execute(() -> {
-                        String res = Fw.set(r.pkg, on ? "block" : "allow");
+                        String res = Fw.set(r.pkg.startsWith("uid:") ? r.pkg.substring(4) : r.pkg, on ? "block" : "allow");
                         ui.post(() -> {
                             busy.remove(r.pkg);
                             if (!"OK".equals(res)) Toast.makeText(a, res == null ? S(a, R.string.fw_noroot)
