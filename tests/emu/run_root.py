@@ -25,6 +25,13 @@ print(sh("su -c id"), "|", rg("app sync")[:300])
 sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
 shot("goc-trang-chu")
 rg("app sync"); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-trang-chu-2")
+d = f"/data/data/{PKG}/files"
+got = "rg=v" in sh(f"cat {d}/rg.*/gate.txt")
+ck("app nhận trạng thái từ module", got)
+if not got:
+    print(sh(f"ls -lZ {d}; id; ls -lZ /data/data | grep {PKG}")[:1500])
+    sh("sed 's/^app_sync() .*/app_sync() { app_sync_; }/' " + RG + " > /data/local/tmp/rgx")
+    print(sh("cd /data/local/tmp; RG_MOD=/data/adb/modules/root_guard sh -x rgx app sync 2>&1 | grep -v \"grep \\|sed \" | tail -n 60")[-6000:])
 ck("mở Terminal: vào shell root", tap(r"^Terminal$") and wait(lambda: ps(r"libbash|bash.*bashrc|/system/bin/sh -i$"), 40))
 time.sleep(6); shot("goc-terminal")
 print("shell:", ps(r"bash|rg term|sh -i")[:6])
