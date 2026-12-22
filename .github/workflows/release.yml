@@ -36,7 +36,7 @@ jobs:
       - name: Cài công cụ
         run: |
           sudo apt-get update -q && sudo apt-get install -yq fonts-liberation fonts-dejavu-core zip mksh
-          pip install --quiet ziglang==0.17.1 pillow==13.0.0.post1 numpy==2.5.3
+          pip install --quiet ziglang==0.17.1 pillow==13.0.0 numpy==2.5.3
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/tc.tar.xz" "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz"
           echo "$TC_SHA256  $RUNNER_TEMP/tc.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/tc.tar.xz" -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP/tc.tar.xz"
