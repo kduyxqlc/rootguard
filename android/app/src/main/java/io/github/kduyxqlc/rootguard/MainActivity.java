@@ -256,6 +256,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onResume() {
         super.onResume();
         refreshAll();
+        askUpdate();
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
         if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
     }
@@ -388,16 +389,76 @@ public class MainActivity extends Activity implements TermClient.Host {
         return new String[]{v, v.equals(run) ? "try" : got ? "got" : "new", run.isEmpty() ? saved : run};
     }
 
+    /** chọn tin mới hơn giữa rguard (biết bản đã lưu, đã tải) và app tự hỏi (biết cả khi cổng đóng) */
+    static String[] kpmNews(String file, String own, String running) {
+        String[] a = kpmNews(file, running);
+        String kf = "";
+        for (String l : (file == null ? "" : file).split("\n")) if (l.startsWith("kf=")) kf = l;
+        String[] b = own == null ? null : kpmNews(own + "\n" + kf, running);
+        return b != null && "new".equals(b[1]) && (a == null || UpdCheck.newer(b[0], a[0])) ? b : a;
+    }
+
+    /** kết quả app tự hỏi GitHub, so với bản đang cài; null = không có gì mới */
+    private String ownNews(String mod, String kpm) {
+        return UpdCheck.line(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null), mod, kpm, BuildConfigInfo.version(this));
+    }
+
+    /** mở app: hỏi GitHub một lần, tối đa mỗi giờ (tắt được trong Nâng cao). Không chạy nền, không cần root. */
+    private void askUpdate() {
+        final android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        long now = System.currentTimeMillis(), next = sp.getLong("upd_next", 0);
+        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= UpdCheck.OK_GAP) return;
+        sp.edit().putLong("upd_next", now + UpdCheck.FAIL_GAP).apply();
+        new Thread(() -> {
+            final String rel = UpdCheck.fetch();
+            if (rel == null) return;
+            sp.edit().putString("upd_rel", rel).putLong("upd_next", System.currentTimeMillis() + UpdCheck.OK_GAP).apply();
+            ui.post(() -> { if (!destroyed) fillHome(); });
+        }, "upd").start();
+    }
+
+    /** thẻ báo có bản mới của module / app, ghi rõ từ bản nào lên bản nào */
+    private void addUpdNews(String mod, String own) {
+        if (!updAvail || needReboot() || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
+        String app = BuildConfigInfo.version(this), t = RgFiles.read(this, "update.txt");
+        if (own == null && !updatePending(t, mod, app)) return;
+        StringBuilder b = new StringBuilder();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(module|app)=([v0-9.]+)( |$)").matcher((own != null ? own : t).split("\n")[0]);
+        while (m.find()) {
+            boolean md = "module".equals(m.group(1));
+            b.append(b.length() > 0 ? "\n" : "").append(md ? "Module " : "App ").append(md ? mod : app).append(" → ").append(m.group(2));
+        }
+        if (b.length() == 0) return;
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, S(R.string.upd_found), 16));
+        c.addView(note(b.toString(), Ui.DIM, 4));
+        Button go = Ui.primary(this, S(R.string.btn_update_install));
+        go.setOnClickListener(v -> installUpdate());
+        c.addView(go, fullLp(10));
+        homeCol.addView(c, Ui.cardLp(this));
+    }
+
+    /** cách tự nạp bản mới tuỳ bản đang chạy: 0.20.1+ biết "nghi" (nhường chỗ) nên Load thử được; bản cũ hơn thì maint + Install. Không bao giờ Dỡ bỏ. */
+    int kpmHow(String running) {
+        if (running == null || running.trim().isEmpty()) return R.string.kpm_got_first;
+        String d = RgFiles.read(this, "kpm.txt");
+        return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
+    }
+
     /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
-    private void addKpmNews(String running) {
-        String[] k = kpmNews(RgFiles.read(this, "update.txt"), running);
+    private void addKpmNews(String running, String own) {
+        String[] k = kpmNews(RgFiles.read(this, "update.txt"), own, running);
         if (k == null || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S("try".equals(k[1]) ? R.string.kpm_try : R.string.kpm_new, k[0]), 16));
-        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? R.string.kpm_got_d : R.string.kpm_try_d), Ui.DIM, 4));
+        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? kpmHow(running) : R.string.kpm_try_d), Ui.DIM, 4));
         if ("new".equals(k[1])) {
             Button b = Ui.primary(this, S(R.string.kpm_get));
             b.setOnClickListener(v -> runInTerm("rguard update install kpm"));
+            c.addView(b, fullLp(10));
+        } else if ("got".equals(k[1])) {
+            Button b = Ui.secondary(this, S(R.string.kpm_why));
+            b.setOnClickListener(v -> runInTerm("rguard kpm why"));
             c.addView(b, fullLp(10));
         } else if ("try".equals(k[1])) {
             Button b = Ui.secondary(this, S(R.string.kpm_test));
@@ -431,6 +492,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         // dòng phiên bản đặt dưới cả hàng (không chung hàng với nút 🌐, kẻo bị bẻ dòng)
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
+        final String own = ownNews(rg, kpm);
+        if (!updWatch && !needReboot() && updatePending(own, rg, BuildConfigInfo.version(this))) updAvail = true;
         if (!updWatch && updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
@@ -470,7 +533,8 @@ public class MainActivity extends Activity implements TermClient.Host {
             rc.addView(rb, fullLp(10));
             homeCol.addView(rc, Ui.cardLp(this));
         }
-        addKpmNews(kpm);
+        addUpdNews(rg, own);
+        addKpmNews(kpm, own);
 
         if (st == null && g.isEmpty()) {
             // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
@@ -2183,6 +2247,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
             @Override public void sendLog() { sendLogDialog(); }
             @Override public void sendKpm() { kernelDialog(); }
+            @Override public int kpmHow() { return MainActivity.this.kpmHow(RgFiles.kv(MainActivity.this, "gate.txt").get("kpm")); }
             @Override public void manageApp(String pkg) { new AppManager(MainActivity.this, MainActivity.this::refreshAll).open(pkg); }
             @Override public void secureShow(AlertDialog d) { secure(d).show(); }
         }, this::goJob);
@@ -2455,6 +2520,15 @@ public class MainActivity extends Activity implements TermClient.Host {
         advItem(labels, acts, R.string.adv_logo, R.string.adv_logo_d, R.string.adv_logo_on, "rguard splash tao", R.string.adv_logo_off, "rguard splash restore");
         advItem(labels, acts, R.string.adv_bl, R.string.adv_bl_d, R.string.adv_on, "rguard bl on", R.string.adv_off, "rguard bl off");
         advItem(labels, acts, R.string.adv_upd, R.string.adv_upd_d, R.string.adv_on, "rguard update on", R.string.adv_off, "rguard update off");
+        final android.content.SharedPreferences up = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        final boolean ask = up.getBoolean("upd_ask", true);
+        avItem(labels, acts, ask ? R.string.adv_ask_on : R.string.adv_ask_off, () -> {
+            up.edit().putBoolean("upd_ask", !ask).remove("upd_next").remove("upd_rel").apply();
+            updAvail = false;
+            if (!ask) askUpdate();
+            refreshAll();
+            android.widget.Toast.makeText(this, S(ask ? R.string.adv_ask_off : R.string.adv_ask_on), android.widget.Toast.LENGTH_LONG).show();
+        });
         avItem(labels, acts, R.string.adv_tests, this::testMenu);
         return listDialog(S(R.string.adv_title), labels, acts);
     }

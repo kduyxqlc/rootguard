@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.20.1**: lệnh điều khiển **`nghi`**: bản đang chạy nhường chỗ để Load thử bản mới mà không cần Dỡ bỏ (APatch xoá cả bản đã cài lẫn PIN khi Dỡ bỏ); khởi động lại là về
+  bản cũ. Dỡ RootGuardK không còn gỡ nhầm móc của KPM khác đặt trên cùng hàm.
 * **0.20.0**: **vá lỗ hổng lớn trên nhân 5.10 và 5.15** (Android 12 – 14): các khoá xoá, đổi tên, cắt tệp, gắn đè, ptrace, tự đổi miền có được móc nhưng
   không bao giờ chạy, vì trình biên dịch đã nhúng hàm `security_*`; nay móc thêm vào `selinux_*`, dò cả tên có đuôi LTO, đi theo bảng nhảy CFI. **Khoá mọi
   phân vùng phần cứng** trước tiến trình su (sóng/IMEI, `persist`, bootloader…), chặn lệnh SCSI/MMC thô và gắn phân vùng kiểu ghi được. **Khoá tệp chạy trên
@@ -43,6 +45,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.18.1**: **tự hỏi GitHub có bản mới khi bạn mở app** (tối đa mỗi giờ, không cần root, không chạy nền; tắt trong Nâng cao) và hiện thẻ ở Trang chủ. Trước đây chỉ biết khi bấm nút hoặc
+  khi cổng root mở. Sửa hướng dẫn nạp RootGuardK: không bảo gỡ bản cũ nữa. Nút **Vì sao APatch báo lỗi?**
 * **0.18.0**: thẻ **RootGuardK mới** ở Trang chủ (chỉ tải về, bạn tự Load; nhắc khi đang chạy thử mà chưa lưu); nút **Gửi kết quả** sau bài thử RootGuardK, báo cáo
   tự điền kết quả và đoạn sập nhân đã lọc, bạn xem trước rồi mới gửi; lời nhắc theo đời nhân có thêm mức "mới đạt trong máy ảo".
 * **0.17.1**: trình duyệt trên **Android 8** không hiện địa chỉ thật của trang (thanh địa chỉ tự chiếm con trỏ), đã sửa; máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
@@ -106,6 +110,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.41.1**: `rguard kpm why` giải thích lỗi của APatch khi RootGuardK đang khoá. **Sửa hướng dẫn sai** ở 2.40 và 2.41.0: "gỡ nạp bản đang chạy" trong APatch xoá luôn bản đã cài kèm PIN; nay chỉ
+  cách `nghi` + Load, hoặc `maint` + Install tuỳ bản đang chạy, và để sẵn tệp bản cũ trong Download.
 * **2.41.0**: **RootGuardK không bao giờ tự cài nữa**, kể cả máy đã thử: nút Cập nhật chỉ tải về Download và chỉ cách Load; có bản mới thì báo một lần. App hoặc terminal
   đang dùng thì tự hỏi GitHub tối đa 12 giờ một lần. Bạn tự Install bản mới mà khởi động đầu tiên hỏng thì tự cất ngay lần sau. `rguard test canhbao` luôn **gửi thông
   báo thật** và kiểm nó có hiện không. `rguard test kpm` thêm bài 14 (phân vùng phần cứng), giữ kết quả để gửi giúp. `rguard device` kèm kết quả và lần sập

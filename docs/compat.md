@@ -34,7 +34,8 @@ nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải 
 
 ## Giúp thế nào (khoảng 3 phút)
 
-1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi Load trong APatch.
+1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi làm theo các bước trên thẻ (thẻ tự chọn cách hợp với bản bạn đang chạy). **Đừng bấm Dỡ bỏ** trong APatch: nút đó xoá cả bản
+   đã cài lẫn PIN cổng root.
 2. Bấm **Thử RootGuardK**. Bài thử không ghi gì vào phân vùng.
 3. Bấm **Gửi kết quả**. App soạn sẵn: đời máy, đời nhân, từng dòng đạt/trượt. Bạn đọc lại rồi mới gửi, không có gì gửi ngầm.
 

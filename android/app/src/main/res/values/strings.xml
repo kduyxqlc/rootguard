@@ -319,6 +319,8 @@
     <string name="adv_logo_off">Trả logo gốc</string>
     <string name="adv_bl">Giữ độ sáng khi tắt/mở máy</string>
     <string name="adv_bl_d">Màn chờ lúc tắt và mở máy dùng đúng mức sáng của bạn, không loé trắng. Chỉ chạy lúc tắt/mở máy.</string>
+    <string name="adv_ask_on">Tự hỏi bản mới khi mở app: đang bật</string>
+    <string name="adv_ask_off">Tự hỏi bản mới khi mở app: đang tắt</string>
     <string name="adv_upd">Nút Cập nhật trong APatch</string>
     <string name="adv_upd_d">APatch hiện nút Cập nhật ở thẻ Root Guard khi có bản mới. Không bao giờ tự cài.</string>
     <string name="adv_tests">Diễn tập từng phần…</string>
@@ -361,11 +363,14 @@
     <string name="job_in_trial">Đã tải RootGuardK mới</string>
     <string name="job_in_keep">RootGuardK mới đang chạy thử</string>
     <string name="kpm_new">Có RootGuardK mới: %s</string>
-    <string name="kpm_new_d">Bạn đang dùng %s, vẫn chạy bình thường. Root Guard không tự cài phần này vì nó chạy trong nhân: chỉ tải về, bạn tự Load.</string>
+    <string name="kpm_new_d">Bạn đang dùng %s, vẫn chạy bình thường. Root Guard không tự cài phần này vì nó chạy trong nhân: chỉ tải về, kèm cách tự nạp.</string>
     <string name="kpm_get">Tải về</string>
-    <string name="kpm_got_d">Tệp nằm trong Download/RootGuard_update. Bản cũ vẫn chạy.\n1. APatch › KPModule › gỡ nạp bản đang chạy\n2. Nạp (Load, đừng chọn Install) tệp vừa tải\n3. Quay lại đây, bấm Thử\nLỗi thì khởi động lại là về bản cũ.</string>
+    <string name="kpm_got_d">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ nghi\n2. Bấm + › Tải, chọn tệp vừa tải\n3. Quay lại đây, bấm Thử\nLỗi thì khởi động lại là về bản cũ.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
+    <string name="kpm_got_old">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ maint\n2. Bấm + › Cài đặt, chọn tệp vừa tải (báo -5 là chưa mở maint)\n3. Khởi động lại, rồi thử\nKhởi động hỏng thì Root Guard tự cất bản mới. Tệp bản cũ để sẵn cạnh đó.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
+    <string name="kpm_got_first">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. Bấm + › Tải, chọn tệp vừa tải\n2. Quay lại đây, bấm Thử\n3. Ổn thì bấm + › Cài đặt để giữ\nLỗi thì khởi động lại là hết.</string>
+    <string name="kpm_why">Vì sao APatch báo lỗi?</string>
     <string name="kpm_try">Đang chạy thử RootGuardK %s</string>
-    <string name="kpm_try_d">Chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Cài đặt (Install) tệp trong Download/RootGuard_update\n3. Khởi động lại</string>
+    <string name="kpm_try_d">Chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Bấm + › Cài đặt, chọn tệp trong Download/RootGuard_update\n3. Khởi động lại</string>
     <string name="kpm_test">Thử RootGuardK</string>
     <string name="av_locked">Bộ quét gốc đã khoá trong nhân: app có root cũng không sửa được</string>
     <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>
