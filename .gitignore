@@ -11,6 +11,7 @@ modules/root_guard/bin/rgsut
 modules/root_guard/bin/rgpin
 !assets/*.png
 !assets/**/*.png
+!docs/screenshots/*.png
 android/.gradle/
 android/**/build/
 android/local.properties
