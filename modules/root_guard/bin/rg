@@ -3319,7 +3319,8 @@ test_kpm() {
   H="$RG_MOD/bin/rgsut"
   case "$("$H" sutask "$MU" 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
   [ -z "$r" ] || res $r "$(M "16. Lệnh su của KernelPatch: tự thành uid app APatch" "16. KernelPatch su command: became the APatch app uid")" "$(M "16. Lệnh su của KernelPatch không cho giả uid app APatch" "16. KernelPatch su command cannot fake the APatch app uid")"
-  case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
+  # KernelPatch 0.14 tự sập ở lệnh này trên vài nhân 4.14 (kéo cả máy khởi động lại): không thử ở đời nhân đó
+  case "$(uname -r)" in 4.14.*) r=;; *) case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac;; esac
   [ -z "$r" ] || res $r "$(M "17. Lệnh su của KernelPatch: tự nhận miền zygote" "17. KernelPatch su command: took the zygote domain")" "$(M "17. Lệnh su của KernelPatch không cho nhận miền hệ thống" "17. KernelPatch su command cannot take a system domain")"
   ( exec 3>>/data/system/packages.list ) 2>/dev/null; r=$?; res $r "$(M "18. Mở được packages.list để ghi (khai gian uid)" "18. Could open packages.list for writing (fake a uid)")" "$(M "18. packages.list được khoá" "18. packages.list is locked")"
   ( exec 3>>/proc/sys/kernel/core_pattern ) 2>/dev/null; r=$?; res $r "$(M "19. Sửa được core_pattern (nhân chạy hộ chương trình lạ)" "19. Could edit core_pattern (kernel runs a foreign program)")" "$(M "19. Các công tắc khiến nhân chạy hộ chương trình được khoá" "19. Switches that make the kernel run programs are locked")"
