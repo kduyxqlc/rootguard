@@ -19,8 +19,13 @@ Vào **Cài đặt › Công cụ › Quét virus**:
    Có ClamAV thì lượt quét **chạy nền**: cổng root đóng hay thoát terminal vẫn quét tiếp, xong có thông báo;
    xem lại kết quả bằng `rguard av last`.
 
-Các mục khác trong cùng danh sách: quét thư mục Download, quét cả app hệ thống, bật/tắt tự quét app mới cài,
-cập nhật hoặc xoá ClamAV.
+**Chỉ quét thứ cần quét** (nhanh hơn nhiều):
+
+* **Chọn app để quét…**: đánh dấu một hoặc nhiều app rồi bấm **Quét**.
+* **Tệp**: trong tab Tệp, chạm vào tệp › **Quét virus**. Nhiều tệp/thư mục: giữ để chọn › Thêm › **Quét virus**.
+
+Các mục khác trong cùng danh sách: quét thư mục Download, quét cả app hệ thống, xem kết quả gần nhất, dừng quét, thử bộ
+quét, bật/tắt tự quét app mới cài, cập nhật hoặc xoá ClamAV. Mỗi lúc chỉ chạy một lượt quét.
 
 ## Lệnh (terminal)
 
@@ -28,12 +33,16 @@ cập nhật hoặc xoá ClamAV.
 |---|---|
 | Tải / cập nhật bộ quét | `rguard av update` |
 | Tải ClamAV (tuỳ chọn) | `rguard av clamav install` |
-| Quét app đã cài / cả hệ thống / Download / một tệp | `rguard av scan` · `scan all` · `scan files` · `scan <tệp>` |
+| Quét app đã cài / cả hệ thống / Download | `rguard av scan` · `scan all` · `scan files` |
+| Quét app, tệp, thư mục tự chọn | `rguard av scan <gói> <tệp> <thư mục>…` |
 | Tự quét app mới cài | `rguard av watch on` / `off` |
 | Cập nhật kho mẫu / xoá ClamAV | `rguard av clamav update` / `remove` |
-| Xem kết quả lần quét nền gần nhất | `rguard av last` |
+| Xem kết quả gần nhất / dừng quét | `rguard av last` / `rguard av stop` |
+| Thử bộ quét bằng mẫu vô hại | `rguard av test` |
 
 ## Thử xem bộ quét có hoạt động
+
+Nhanh nhất: **Quét virus › Thử xem bộ quét có hoạt động** (hoặc `rguard av test`). Muốn tự thử với ClamAV:
 
 Tệp thử EICAR là tệp chuẩn, **vô hại**, mọi phần mềm diệt virus đều nhận ra:
 

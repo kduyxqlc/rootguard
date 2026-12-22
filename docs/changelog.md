@@ -17,13 +17,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   động lại. Chặn gỡ cờ chỉ-ghi-thêm của `guard.log` và đổi tên/xoá thư mục Root Guard sau khi máy lên.
 * **0.13.0**: sự kiện `SU_GRANT` khi uid mới vào danh sách su sau khi máy lên (bỏ qua lúc khởi động và uid của cổng
   root); có hạn mức in dmesg riêng để không bị làm cạn bằng sự kiện rác.
-* **0.12.1**: chữ trong app: quét virus cần root, không cần KPM.
 * **0.12.0**: Root Guard tự bảo vệ mốc so sánh. Sau khi máy lên, mốc, danh sách module đã duyệt, danh sách app có
   root và chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì, nên tiến trình root khác không tự "tẩy trắng" được.
-* **0.12.0**: trình duyệt **chung một thẻ đa nhiệm** với app (vẫn tiến trình riêng, bật lại chống chụp/ghi màn hình), có thanh dưới của app để sang Terminal… rồi quay lại trang đang xem; Trang chủ chỉ để thông tin (trạng thái, cổng root, Thành phần, nhật ký), Công cụ chuyển lên đầu Cài đặt; bỏ thẻ Mạng và nút Nhật ký trùng; công tắc vân tay chỉ còn trong Cài đặt.
 * **0.11.0**: cổng root không còn móc vào hàm kiểm tra su của KernelPatch. Khi cổng đóng, Termux và adb shell được rút
   khỏi danh sách su; khi mở thì được trả lại. Hết dấu vân tay thời gian (tỉ lệ thời gian 1,54 → 1,06).
-* **0.11.0**: Trang chủ gọn một màn hình: trạng thái máy thu gọn (2 cảnh báo + nút Báo cáo), cổng root, lưới **Công cụ** (Quản lý app, Tường lửa, Quét virus, Camera & mic, Soát tệp, Gói terminal); nút **con bọ** (nhật ký) và nút cập nhật ở góc trên; **Web** trên thanh dưới; thẻ thông tin (Thành phần, KPM, Mạng, Quản lý app) và Báo lỗi / chẩn đoán gộp vào Cài đặt, bỏ nút trùng. Terminal: **Chọn** chạm 2 lần = chọn tất cả, chạm lại = bỏ chọn; phím mũi tên kéo vùng chọn; nút **Sao chép** (chép vùng chọn, không chọn thì chép cả màn hình).
 * **0.10.0**: bảo vệ bộ nhớ app do người dùng chọn (app xác thực, ngân hàng…), chặn cả từ app có root.
 * **0.9.x**: mở cổng bằng PIN + mã TOTP dùng một lần (chống quay màn hình), mở cổng hai bước, hiện thời gian còn khoá.
 
@@ -32,6 +29,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.13.0**: Quét virus: **chọn một hoặc nhiều app**, quét tệp/thư mục ngay trong tab Tệp, thử bộ quét, dừng quét, xem kết quả gần nhất. Cài đặt không lặp lại trạng thái và nút Mở/Đóng cổng root (chỉ ở Trang chủ); tab Kiểm tra bỏ các nút đã có ở Công cụ. Tên tệp có ký tự điều khiển ẩn không được đưa vào terminal.
+* **0.12.1**: chữ trong app: quét virus cần root, không cần KPM.
+* **0.12.0**: trình duyệt **chung một thẻ đa nhiệm** với app (vẫn tiến trình riêng, bật lại chống chụp/ghi màn hình), có thanh dưới của app để sang Terminal… rồi quay lại trang đang xem; Trang chủ chỉ để thông tin (trạng thái, cổng root, Thành phần, nhật ký), Công cụ chuyển lên đầu Cài đặt; bỏ thẻ Mạng và nút Nhật ký trùng; công tắc vân tay chỉ còn trong Cài đặt.
+* **0.11.0**: Trang chủ gọn một màn hình: trạng thái máy thu gọn (2 cảnh báo + nút Báo cáo), cổng root, lưới **Công cụ** (Quản lý app, Tường lửa, Quét virus, Camera & mic, Soát tệp, Gói terminal); nút **con bọ** (nhật ký) và nút cập nhật ở góc trên; **Web** trên thanh dưới; thẻ thông tin (Thành phần, KPM, Mạng, Quản lý app) và Báo lỗi / chẩn đoán gộp vào Cài đặt, bỏ nút trùng. Terminal: **Chọn** chạm 2 lần = chọn tất cả, chạm lại = bỏ chọn; phím mũi tên kéo vùng chọn; nút **Sao chép** (chép vùng chọn, không chọn thì chép cả màn hình).
 * **0.10.0**: bố cục kiểu APatch: thanh dưới Trang chủ · Terminal · Kiểm tra · Tệp · **Cài đặt**; nút **cập nhật ở góc trên phải** (đỏ khi có bản mới, bấm là cài); Nhật ký thành thẻ 3 dòng trên Trang chủ (Xem tất cả) và nút trong Cài đặt.
 * **0.9.11**: trình duyệt có thẻ đa nhiệm riêng tên "Trình duyệt Root Guard" (màu xanh) và cho xem trước; màn PIN/khoá vẫn bị che.
 * **0.9.10**: nút "Soát tệp trước khi cài" đổi thành "Soát tệp" (chữ cuối bị xuống dòng).
@@ -79,7 +80,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **v2.35.8**: quét virus có ClamAV chạy nền (tách khỏi terminal): cổng root đóng hay thoát terminal vẫn quét tới cùng, xong gửi thông báo; xem lại kết quả bằng `rguard av last`.
+* **v2.36.0**: quét virus chạy nền, cổng root đóng hay thoát terminal vẫn quét tới cùng, xong gửi thông báo (`rguard av last` xem lại, `av stop` dừng); quét nhiều app/tệp/thư mục một lần; app chia nhỏ (split APK) và gói `.xapk`/`.apks` được quét đủ các phần; `rguard av test` thử bộ quét; tệp quá 200 MB ClamAV bỏ qua thì báo rõ; sau khởi động lại không còn nhận nhầm tiến trình khác là của Root Guard.
 * **v2.35.7**: lệnh `fm` và nút "Mở app" của WebUI vẫn chạy với app cũ (chưa có EntryActivity): thử lối mới rồi lùi về MainActivity.
 * **v2.35.6**: quét virus với ClamAV hiện tiến độ "ClamAV 12/47" (trước đây im lặng nhiều phút trông như treo).
 * **v2.35.5**: cập nhật có app + khởi động lại: báo trước "app sẽ tự đóng, máy tự khởi động lại sau khoảng 10 giây"; lệnh `fm` và WebUI mở app qua EntryActivity.

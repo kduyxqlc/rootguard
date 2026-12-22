@@ -778,6 +778,88 @@ final class AppManager {
         return d;
     }
 
+    interface Picked { void on(List<String> pkgs); }
+
+    /** Hộp chọn một hoặc nhiều app để quét virus. preload != null: danh sách có sẵn (test ảnh chụp). */
+    static AlertDialog scanPicker(Activity a, Picked cb, List<Apps.Info> preload) {
+        AppIcons icons = new AppIcons(a);
+        final List<Apps.Info> all = new ArrayList<>(), shown = new ArrayList<>();
+        final Set<String> picked = new java.util.LinkedHashSet<>();
+        LinearLayout col = Ui.col(a);
+        int pd = Ui.px(a, 16);
+        col.setPadding(pd, Ui.px(a, 8), pd, 0);
+        EditText q = new EditText(a);
+        q.setHint(a.getString(R.string.am_search));
+        q.setSingleLine(true);
+        q.setTextColor(Ui.TEXT);
+        q.setHintTextColor(Ui.DIM);
+        q.setMinHeight(Ui.px(a, 48));
+        col.addView(q, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.CheckBox sys = new android.widget.CheckBox(a);
+        sys.setText(a.getString(R.string.av_pick_system));
+        sys.setTextColor(Ui.DIM);
+        sys.setMinHeight(Ui.px(a, 48));
+        col.addView(sys);
+        TextView loading = Ui.text(a, 13, Ui.DIM);
+        loading.setText(a.getString(R.string.fm_loading));
+        col.addView(loading);
+        ListView lv = new ListView(a);
+        lv.setDivider(null);
+        BaseAdapter ad = new BaseAdapter() {
+            @Override public int getCount() { return shown.size(); }
+            @Override public Object getItem(int i) { return shown.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                AppRow r = cv instanceof LinearLayout && cv.getTag() instanceof AppRow ? (AppRow) cv.getTag() : new AppRow(a);
+                Apps.Info i = shown.get(pos);
+                boolean on = picked.contains(i.pkg);
+                r.bind(icons, i, i.pkg, on ? "✓" : "", Ui.OK);
+                r.badge.setTextSize(20);
+                r.row.setBackgroundColor(on ? Ui.alpha(Ui.OK, 0x22) : 0);
+                r.row.setContentDescription(i.label + ", " + i.pkg + (on ? ", ✓" : ""));
+                return r.row;
+            }
+        };
+        lv.setAdapter(ad);
+        col.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 380)));
+        final AlertDialog d = new AlertDialog.Builder(a).setTitle(a.getString(R.string.av_pick_apps)).setView(col)
+                .setPositiveButton(a.getString(R.string.av_pick_go, 0), (x, w) -> cb.on(new ArrayList<>(picked)))
+                .setNegativeButton(a.getString(R.string.btn_cancel), null).create();
+        MainActivity.secure(d.getWindow());
+        Runnable apply = () -> {
+            shown.clear();
+            for (Apps.Info i : Apps.filter(all, sys.isChecked() ? Apps.F_ALL : Apps.F_USER, q.getText().toString())) if (i.installed) shown.add(i);
+            ad.notifyDataSetChanged();
+        };
+        Runnable btn = () -> {
+            android.widget.Button b = d.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (b == null) return;
+            b.setText(a.getString(R.string.av_pick_go, picked.size()));
+            b.setEnabled(!picked.isEmpty());
+        };
+        q.addTextChangedListener(new Watch(s -> apply.run()));
+        sys.setOnCheckedChangeListener((v, on) -> apply.run());
+        lv.setOnItemClickListener((parent, v, pos, id) -> {
+            String pkg = shown.get(pos).pkg;
+            if (!picked.remove(pkg)) picked.add(pkg);
+            ad.notifyDataSetChanged();
+            btn.run();
+        });
+        d.setOnDismissListener(x -> icons.stop());
+        Handler h = new Handler(Looper.getMainLooper());
+        if (preload != null) {
+            all.addAll(preload);
+            loading.setVisibility(View.GONE);
+            apply.run();
+        } else new Thread(() -> {
+            List<Apps.Info> l = Apps.installed(a, new Apps.State());
+            h.post(() -> { all.clear(); all.addAll(l); loading.setVisibility(View.GONE); apply.run(); });
+        }, "rg-apps").start();
+        d.show();
+        btn.run();
+        return d;
+    }
+
     /** chỉ cần afterTextChanged */
     static final class Watch implements TextWatcher {
         interface F { void on(String s); }

@@ -40,7 +40,7 @@ WebUI › ⚙ › **Đặt PIN** (6–64 số) › nhập lại › Lưu. PIN l�
 
 ## Mã 6 số do app Root Guard tạo (không cần app xác thực)
 
-Từ app 0.8: Trang chủ › **Mã 6 số tự động** › **Quản lý khoá**:
+Từ app 0.8: Cài đặt › **Mã 6 số tự động** › **Quản lý khoá**:
 * **Nạp khoá đang dùng** (cổng mở + `maint`): app lấy khoá qua `rguard sugate totp-app`, lưu mã hoá trong
   AndroidKeyStore (khoá riêng, chỉ vân tay mạnh mở được, tự huỷ khi thêm vân tay mới). Khoá không hiện lên màn hình,
   không ghi log; lệnh từ chối in ra terminal.

@@ -130,6 +130,16 @@ public class AppMgrShotTest {
         }
     }
 
+    private static android.widget.ListView findList(android.view.View v) {
+        // danh sách app là ListView có nhiều dòng nhất (bỏ qua ListView nội bộ của hộp thoại)
+        if (v instanceof android.widget.ListView && ((android.widget.ListView) v).getCount() > 1) return (android.widget.ListView) v;
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+            android.widget.ListView r = findList(((android.view.ViewGroup) v).getChildAt(i));
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     private static List<Apps.Info> sample() {
         List<Apps.Info> l = new ArrayList<>();
         String[][] s = {
@@ -194,6 +204,22 @@ public class AppMgrShotTest {
             ShadowLooper.idleMainLooper();
             shotDialog(pd.getWindow().getDecorView(), lg + "-apm-picker");
             pd.dismiss();
+
+            // chọn nhiều app để quét virus: nút Quét mờ khi chưa chọn, trả đúng gói đã chọn
+            final List<String> got = new ArrayList<>();
+            android.app.AlertDialog sd = AppManager.scanPicker(a, got::addAll, sample());
+            ShadowLooper.idleMainLooper();
+            android.widget.Button go = sd.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            assertTrue(!go.isEnabled());
+            android.widget.ListView slv = findList(sd.getWindow().getDecorView());
+            assertTrue("chỉ app người dùng: " + slv.getCount(), slv.getCount() == 5);
+            for (int k : new int[]{0, 2, 3, 2}) slv.getOnItemClickListener().onItemClick(slv, null, k, k);   // chọn 0,2,3 rồi bỏ 2
+            ShadowLooper.idleMainLooper();
+            assertTrue(go.isEnabled() && go.getText().toString().contains("2"));
+            shotDialog(sd.getWindow().getDecorView(), lg + "-av-picker");
+            go.performClick();
+            ShadowLooper.idleMainLooper();
+            assertTrue(got.toString(), got.size() == 2 && !got.get(0).equals(got.get(1)));
 
             // Quản lý app: danh sách (lọc Tất cả), chi tiết, quyền
             AppManager am = new AppManager(a, null);

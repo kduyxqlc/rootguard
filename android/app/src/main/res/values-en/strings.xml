@@ -225,7 +225,6 @@
     <string name="rules_btn">Update security methods</string>
     <string name="rules_state_base">Using the module\'s built-in rules (%1$s). Tap to download new checksum-verified rules.</string>
     <string name="rules_state">Security methods: %1$s · %2$s built-in + %3$s extra rules</string>
-    <string name="cm_btn">Camera &amp; mic</string>
     <string name="cm_title">Camera &amp; mic</string>
     <string name="cm_hint">Alerts when an app turns on the camera/mic. Not you? Tap Revoke. Too noisy: pick \"First time\" or Approve that app.</string>
     <string name="cm_mode_now">Every time</string>
@@ -290,4 +289,15 @@
     <string name="q_pkg">Packages</string>
     <string name="btn_report_short">Report</string>
     <string name="term_copy">Copy</string>
+    <string name="av_pick_apps">Pick apps to scan…</string>
+    <string name="av_pick_files">Pick files to scan…</string>
+    <string name="av_pick_files_hint">Tap a file › Virus scan. Several files or folders: long-press to select › More › Virus scan</string>
+    <string name="av_pick_system">Show system apps</string>
+    <string name="av_pick_go">Scan (%1$d)</string>
+    <string name="av_too_many">Too many for one scan. Pick fewer, or scan a whole folder / all apps.</string>
+    <string name="av_last">Show the last scan result</string>
+    <string name="av_stop">Stop the running scan</string>
+    <string name="av_test">Test that the scanner works</string>
+    <string name="set_gate_how">How to open the root gate</string>
+    <string name="term_bad_name">The file name contains hidden control characters and may be a trap: not sent to the terminal. Rename the file first.</string>
 </resources>

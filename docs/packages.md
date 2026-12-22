@@ -5,7 +5,7 @@ Ngoài bộ công cụ có sẵn trong app (bash, nano, curl, git, vim…), term
 
 ## Dùng
 
-* App › Trang chủ › thẻ chẩn đoán › **Gói thêm cho terminal**: Làm mới / Cài / Gỡ / Cập nhật tất cả (mở cổng root trước;
+* App › Cài đặt › Công cụ › **Gói terminal**: Làm mới / Cài / Gỡ / Cập nhật tất cả (mở cổng root trước;
   nút chạy lệnh dưới đây trong terminal).
 * Lệnh (terminal của app khi cổng root mở, hoặc `sudo rguard pkg …`):
 

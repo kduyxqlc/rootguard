@@ -37,7 +37,7 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
 ## Các tab (thanh dưới)
 
 * **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
-  danh sách cần chú ý, báo cáo đầy đủ, thẻ Báo lỗi / chẩn đoán. Nút **Kiểm tra ngay** và **Diễn tập** ở cuối, sát ngón tay.
+  Thành phần, 3 dòng nhật ký gần nhất, báo cáo đầy đủ. Góc trên: nút nhật ký (con bọ) và nút cập nhật.
 * **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
   nhanh (check, kpm log, log verify, redteam…) và hàng phím 2 dòng (mũi tên xếp như bàn phím, mỗi phím một ô).
   **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép; **Xoá màn** xoá cả phần đã cuộn. Vuốt không trôi quá ~3 màn;
@@ -47,9 +47,12 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
   Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
   root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
 * **Tệp**: trình quản lý tệp (xem mục dưới).
-* **Quét**: kiểm tra toàn máy, quét tệp/zip (qua tab Tệp), diễn tập; module bị cách ly với **Xem báo cáo** và
+* **Kiểm tra**: kiểm tra toàn máy, diễn tập, quét virus, cập nhật phương thức bảo mật; module bị cách ly với **Xem báo cáo** và
   **Duyệt** (cần `maint`).
-* **Nhật ký**: nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
+* **Web**: trình duyệt trong app.
+* **Cài đặt**: đầu trang là **Công cụ** (Quản lý app, Tường lửa, [Quét virus](virus-scan.md), Camera & mic, Soát tệp, Gói terminal);
+  dưới là vân tay, mã 6 số, mức giám sát, giao diện, cập nhật, Báo lỗi / chẩn đoán.
+* **Nhật ký** (nút con bọ): nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
 ## Mở cổng bằng PIN trong app
 
@@ -58,7 +61,7 @@ và vẫn giới hạn 5/10 lần sai. Kết quả trả về bằng mã lỗi, 
 Từ app 0.7 **mọi màn hình của app chặn chụp/quay màn hình** (cả ảnh xem trước ở Gần đây): muốn gửi log, dùng
 **Sao chép log**.
 
-**Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong thẻ cổng root, lần tới mở bằng PIN app hỏi
+**Mở bằng vân tay** (Android 9+, tuỳ chọn, mặc định tắt): bật công tắc trong Cài đặt, lần tới mở bằng PIN app hỏi
 vân tay để lưu PIN. PIN được mã hoá bằng khoá trong AndroidKeyStore, khoá chỉ mở được bằng vân tay cho từng lần và tự
 huỷ khi máy thêm vân tay mới (khi đó nhập PIN lại). PIN đã lưu mà nhân báo sai thì bị xoá. Tắt công tắc là xoá PIN đã lưu.
 Thiếu điều kiện (chưa bật cổng, máy chưa có vân tay, cổng chỉ dùng mã, Android < 9, chưa có khoá mã 6 số) thì công tắc
@@ -111,8 +114,8 @@ Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư
   CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được); không camera/micro/vị trí; không tự điền; chặn chụp
   màn hình; không cầu nối JavaScript ↔ app; không đọc `file:`/`content:`. Trang muốn mở app khác (`intent://`,
   `market://`, `mailto:`…) phải hỏi bạn, và không bao giờ được mở chính Root Guard. Menu: **Xoá dữ liệu duyệt web**.
-* Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Thẻ
-  Mạng và log chẩn đoán hiện phiên bản; WebView cũ thì nhắc cập nhật. Đăng nhập Google trong WebView có thể bị Google từ
+* Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Log
+  chẩn đoán hiện phiên bản; WebView cũ thì nhắc cập nhật. Đăng nhập Google trong WebView có thể bị Google từ
   chối (chính sách của Google, Root Guard không lách).
 
 **Tường lửa theo app** (cần module Root Guard v2.26+, đổi cần cổng root mở; cổng đóng thì chỉ xem): danh sách app có
@@ -122,7 +125,7 @@ tường lửa, tìm kiếm, "Hiện cả app hệ thống". App đang bị ch�
 
 ## Báo lỗi / chẩn đoán
 
-Thẻ cuối **Trang chủ**, có trong mọi bản:
+Trong **Cài đặt**, có trong mọi bản:
 
 * **Test toàn bộ**: chạy `rguard selftest` (mọi bài diễn tập, môi trường, bộ công cụ, `rguard check`, hiệu năng /
   ổn định; cần cổng root đang mở, vài phút). Log ở `/sdcard/Download/RootGuard_test_<giờ>.txt`, đã lọc dòng PIN/mã/khoá.

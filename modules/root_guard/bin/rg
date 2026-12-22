@@ -14,6 +14,8 @@ RULES="$RG_MOD/bin/rules.txt"
 LOG="$RG_DATA/guard.log"
 mkdir -p "$RG_DATA/approved" "$RG_DATA/pending" "$RG_DATA/baseline" 2>/dev/null
 
+# pid ghi trong tệp có còn đúng là tiến trình của ta không (sau khởi động lại số pid có thể thuộc tiến trình khác)
+pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -qF -- "$2"; }
 BB=""
 for b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
   [ -x "$b" ] && { BB="$b"; break; }
@@ -872,7 +874,7 @@ uids=${tu:+$tu,}2000"
       chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null
       say "Đã bật mã dùng một lần (TOTP), chế độ: $mode" "One-time codes (TOTP) enabled, mode: $mode"
       say ""
-      say "Cách gọn nhất: app Root Guard > Trang chủ > Mã 6 số tự động > Quản lý khoá > Nạp khoá (app tự tạo mã sau vân tay)." "Simplest: Root Guard app > Home > Automatic 6-digit code > Manage key > Load key (the app makes codes after a fingerprint)."
+      say "Cách gọn nhất: app Root Guard > Cài đặt > Mã 6 số tự động > Quản lý khoá > Nạp khoá (app tự tạo mã sau vân tay)." "Simplest: Root Guard app > Settings > Automatic 6-digit code > Manage key > Load key (the app makes codes after a fingerprint)."
       say "Hoặc thêm vào app xác thực (nên chọn app mã nguồn mở, tự chặn chụp/quay màn hình, kho mã hoá bằng mật khẩu):" "Or add to an authenticator app (prefer an open-source one that blocks screenshots/recording and encrypts its vault with a password):"
       say "  Thêm mục > Nhập thủ công" "  Add entry > Enter manually"
       say "  Tên: Root Guard   Khoá bí mật:" "  Name: Root Guard   Secret:"
@@ -959,7 +961,7 @@ uids=${tu:+$tu,}2000"
       # Chỉ khi: chạy bằng root, đang mở bảo trì (maint), đầu ra KHÔNG phải màn hình (app đọc qua đường ống).
       # Khoá không qua tham số lệnh, không ghi log. Ai có root + maint vốn đã đọc được tệp sugate - lệnh này không mở rộng quyền đó.
       [ "$(id -u)" = 0 ] || { say "LOI Cần root (mở cổng root)" "LOI Needs root (open the root gate)"; return 1; }
-      [ -t 1 ] && { say "LOI Lệnh này chỉ dành cho app Root Guard (không in khoá ra màn hình). Trong app: Trang chủ > Mã 6 số tự động > Nạp khoá" "LOI This command is only for the Root Guard app (it never prints the key on screen). In the app: Home > Automatic 6-digit code > Load key"; return 1; }
+      [ -t 1 ] && { say "LOI Lệnh này chỉ dành cho app Root Guard (không in khoá ra màn hình). Trong app: Cài đặt > Mã 6 số tự động > Nạp khoá" "LOI This command is only for the Root Guard app (it never prints the key on screen). In the app: Settings > Automatic 6-digit code > Load key"; return 1; }
       kpm_dump | grep -q '^lock KHOA' && { echo KHOA; return 1; }
       ta_=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null | head -n 1)
       case "$ta_" in ''|*[!0-9a-f]*) ta_=; echo NOKEY; return 1;; esac
@@ -1316,7 +1318,7 @@ watch_loop() {
 cmd_watch() {
   case "$1" in
     on) touch "$RG_DATA/watch_on"
-        [ -f "$RG_DATA/watch.pid" ] && kill -0 "$(cat "$RG_DATA/watch.pid")" 2>/dev/null \
+        pid_is "$(cat "$RG_DATA/watch.pid" 2>/dev/null)" "watch run" \
           || nohup sh "$RG_MOD/bin/rg" watch run >/dev/null 2>&1 &
         say "Đã bật: kiểm tra khi bạn mở màn hình, tối đa mỗi $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ một lần. Tắt: rguard watch off" "Enabled: check when you turn on the screen, at most once every $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) hours. Turn off: rguard watch off";;
     off) rm -f "$RG_DATA/watch_on"; [ -f "$RG_DATA/watch.pid" ] && kill "$(cat "$RG_DATA/watch.pid")" 2>/dev/null
@@ -1388,13 +1390,13 @@ su_watch_stop() {
   pkill -f "inotifyd - $ADB/ap:wmn" 2>/dev/null; rm -f "$SU_ST/pid" "$SU_ST/pids"; }
 cmd_suwatch() {
   case "$1" in
-    on) rm -f "$RG_DATA/suwatch_off"; [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null \
+    on) rm -f "$RG_DATA/suwatch_off"; pid_is "$(cat "$SU_ST/pid" 2>/dev/null)" suwatch \
           || nohup sh "$RG_MOD/bin/rg" suwatch run >/dev/null 2>&1 &
         say "Đã bật: báo ngay khi có app mới được cấp root." "Enabled: notify immediately when an app is newly granted root.";;
     off) touch "$RG_DATA/suwatch_off"; su_watch_stop; say "Đã tắt báo ngay app mới có root (rguard check sau khởi động vẫn báo)." "Instant new-root-app alerts turned off (rguard check after boot still reports).";;
     run) su_watch;;
     *) if [ -f "$RG_DATA/suwatch_off" ]; then say "Báo ngay app mới có root: TẮT (bật: rguard suwatch on)" "Instant new-root-app alerts: OFF (turn on: rguard suwatch on)"
-       elif [ -f "$SU_ST/pid" ] && kill -0 "$(cat "$SU_ST/pid")" 2>/dev/null; then say "Báo ngay app mới có root: BẬT, đang chờ sự kiện. Tắt: rguard suwatch off" "Instant new-root-app alerts: ON, waiting for events. Turn off: rguard suwatch off"
+       elif pid_is "$(cat "$SU_ST/pid" 2>/dev/null)" suwatch; then say "Báo ngay app mới có root: BẬT, đang chờ sự kiện. Tắt: rguard suwatch off" "Instant new-root-app alerts: ON, waiting for events. Turn off: rguard suwatch off"
        else say "Báo ngay app mới có root: BẬT nhưng chưa chạy (chạy lại: rguard suwatch on)" "Instant new-root-app alerts: ON but not running (restart: rguard suwatch on)"; fi;;
   esac
 }
@@ -1517,7 +1519,7 @@ cmd_gatewatch() {
   [ -f "$RG_DATA/gw_off" ] && return 0
   mkdir -p "$GW_D"
   if ! mkdir "$GW_D/lock" 2>/dev/null; then
-    o_=$(cat "$GW_D/lock/pid" 2>/dev/null); [ -n "$o_" ] && kill -0 "$o_" 2>/dev/null && return 0
+    o_=$(cat "$GW_D/lock/pid" 2>/dev/null); pid_is "$o_" gatewatch && return 0
     rm -rf "$GW_D/lock"; mkdir "$GW_D/lock" || return 1
   fi
   echo $$ > "$GW_D/lock/pid"; : > "$GW_D/seen"
@@ -1583,18 +1585,165 @@ av_update() {
   av_watch_start
 }
 # quét một tệp: in "D <lý do>" (nguy hiểm) / "W <luật>" (nghi vấn)
-av_one() {
-  f_=$1; h_=$(sha256sum "$f_" 2>/dev/null | cut -c1-64)
+av_hash() { # $1 tệp -> in dòng D nếu trùng mã độc đã biết
+  h_=$(sha256sum "$1" 2>/dev/null | cut -c1-64)
   [ -n "$h_" ] && [ -s "$AV_D/hashes.txt.gz" ] && gzip -dc "$AV_D/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"
-  t_="$AV_D/.t.$$"; rm -rf "$t_"; mkdir -p "$t_"
-  case "$(head -c 2 "$f_" 2>/dev/null)" in
-    PK) ( cd "$t_" && unzip -qo "$f_" 'classes*.dex' 2>/dev/null; unzip -qjo "$f_" 'lib/arm64-v8a/*.so' 2>/dev/null ) ;;
-    *) ln -s "$f_" "$t_/x.bin" ;;
-  esac
-  for x_ in "$t_"/*; do [ -e "$x_" ] || continue
-    timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" 2>/dev/null | awk '{print $1}'
-  done | sort -u | while read -r r_; do case "$r_" in RG_MAL_*) echo "D $r_";; *) echo "W $r_";; esac; done
-  rm -rf "$t_"
+  return 0
+}
+av_unpack() { # $1 tệp zip/apk, $2 thư mục đích: chỉ lấy mã chạy (dex, .so); không dùng "unzip -j" (unzip của Android có thể không hỗ trợ)
+  mkdir -p "$2" || return 1
+  ( cd "$2" || exit 1
+    unzip -qo "$1" 'classes*.dex' </dev/null 2>/dev/null; unzip -qo "$1" 'lib/arm64-v8a/*' </dev/null 2>/dev/null
+    [ -d lib/arm64-v8a ] || unzip -qo "$1" 'lib/armeabi-v7a/*' </dev/null 2>/dev/null )
+  return 0
+}
+av_one() { # $1 đường dẫn TUYỆT ĐỐI -> các dòng "D lý do" (nguy hiểm) / "W lý do" (nghi vấn)
+  f_=$1; t_="${AV_D:?}/.t.$$"; rm -rf "${AV_D:?}/.t.$$"; mkdir -p "$t_"
+  { av_hash "$f_"
+    case "$(head -c 2 "$f_" 2>/dev/null)" in
+      PK) av_unpack "$f_" "$t_/0"
+        case "$f_" in *.[aA][pP][kK]) ;; *)   # .xapk/.apks/.zip: soi cả APK nằm bên trong (một lớp)
+          mkdir -p "$t_/in"; ( cd "$t_/in" && unzip -qo "$f_" '*.apk' </dev/null 2>/dev/null ); k2_=0
+          find "$t_/in" -type f -name '*.apk' 2>/dev/null > "$t_/in.l"
+          while IFS= read -r y_; do k2_=$((k2_+1)); av_hash "$y_"; av_unpack "$y_" "$t_/n$k2_"; done < "$t_/in.l"
+          rm -rf "${AV_D:?}/.t.$$/in"; rm -f "$t_/in.l";; esac;;
+      *) mkdir -p "$t_/0"; ln -s "$f_" "$t_/0/x.bin" ;;
+    esac
+    find "$t_" \( -type f -o -type l \) 2>/dev/null > "$AV_D/.tl.$$"
+    while IFS= read -r x_; do timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" </dev/null 2>/dev/null | awk '{print $1}'; done < "$AV_D/.tl.$$" \
+      | sort -u | while read -r r_; do case "$r_" in RG_MAL_*) echo "D $r_";; *) echo "W $r_";; esac; done
+  } | sort -u
+  rm -rf "${AV_D:?}/.t.$$"; rm -f "$AV_D/.tl.$$"
+}
+# ---- Đích quét: mỗi dòng "tên<TAB>đường dẫn thật". TAB (không dùng "|": mksh coi | trong ${x#*|} là toán tử) ----
+TB=$(printf '\t')
+av_pm_list() { # $@ cờ của pm (-3 = app người dùng cài) -> "gói<TAB>base.apk"
+  pm list packages -f "$@" 2>/dev/null </dev/null | sed -n "s/^package:\(.*\.apk\)=\([A-Za-z0-9._]*\)\$/\2$TB\1/p"
+}
+av_splits() { # thêm các APK chia nhỏ (split_*.apk) nằm cạnh base.apk: mã và .so thường nằm ở đó
+  while IFS="$TB" read -r g_ b_; do
+    [ -f "$b_" ] || continue
+    printf '%s\t%s\n' "$g_" "$(readlink -f "$b_")"
+    case "$b_" in */base.apk) for x_ in "${b_%/*}"/split_*.apk; do [ -f "$x_" ] && printf '%s [%s]\t%s\n' "$g_" "${x_##*/}" "$x_"; done;; esac
+  done
+}
+av_targets() { # user | all | files | <gói> | <tệp> | <thư mục> ... (nhiều mục)
+  [ $# = 0 ] && set -- user
+  pl_=
+  for w_ in "$@"; do
+    case "$w_" in
+      user) av_pm_list -3 | av_splits; continue;;
+      all) av_pm_list | av_splits; continue;;
+      files) find /sdcard/Download/ -maxdepth 3 -type f \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.xapk' -o -iname '*.dex' -o -iname '*.so' -o -iname '*.zip' \) -size -500M 2>/dev/null \
+          | while IFS= read -r f_; do printf '%s\t%s\n' "${f_#/sdcard/Download/}" "$(readlink -f "$f_")"; done; continue;;
+    esac
+    if [ -f "$w_" ]; then f_=$(readlink -f "$w_"); printf '%s\t%s\n' "${f_##*/}" "$f_"
+    elif [ -d "$w_" ]; then
+      d_=$(readlink -f "$w_"); c_=$(find "$d_" -maxdepth 6 -type f 2>/dev/null | head -n 2001 | grep -c '')
+      [ "$c_" -gt 2000 ] && say "[!!] $w_: quá nhiều tệp, chỉ quét 2000 tệp đầu." "[!!] $w_: too many files, scanning the first 2000 only." >&2
+      find "$d_" -maxdepth 6 -type f 2>/dev/null | head -n 2000 | while IFS= read -r f_; do printf '%s\t%s\n' "${f_#"$d_"/}" "$f_"; done
+    else
+      l_=
+      case "$w_" in *[!A-Za-z0-9._]*) ;; *.*|android)
+        [ -n "$pl_" ] || pl_=$(av_pm_list)
+        l_=$(printf '%s\n' "$pl_" | awk -F'\t' -v g="$w_" '$1==g' | av_splits);; esac
+      if [ -n "$l_" ]; then printf '%s\n' "$l_"
+      else say "[!!] Không thấy app hoặc tệp: $w_" "[!!] No such app or file: $w_" >&2; fi
+    fi
+  done | awk -F'\t' 'NF==2 && $2!="" && !s[$2]++'
+}
+# ---- Lượt quét chạy nền: cổng root đóng / thoát terminal vẫn chạy tới cùng; mỗi lúc chỉ một lượt ----
+av_scanning() { pid_is "$(cat "$AV_D/scan.pid" 2>/dev/null)" "av _scan"; }
+av_scan_clean() {
+  rm -rf "${AV_D:?}/.t.$$" "${CV_D:?}/tmp"
+  rm -f "${AV_D:?}/.tl.$$" "${AV_D:?}/.cv.$$" "${AV_D:?}/.cv.$$.l" "${AV_D:?}/.cv.$$.r" "${AV_D:?}/prog"
+}
+av_scan_bg() { # tiến trình nền
+  echo $$ > "$AV_D/scan.pid"; trap '' HUP PIPE
+  trap 'av_scan_clean; rm -f "$AV_D/scan.pid"; log "quét virus: đã dừng giữa chừng"; echo AV_STOPPED >> "$AV_D/scan.log"; exit 130' INT TERM
+  t1_=$(date +%s); av_scan_run "$@"; t1_=$(( $(date +%s) - t1_ ))
+  # xong nhanh và sạch: người dùng đang nhìn terminal, khỏi thông báo
+  if [ "$t1_" -ge 15 ] || [ $((nd_+nw_)) -gt 0 ]; then
+    post_note "$(M "Quét virus xong" "Virus scan finished")" "$(M "$n_ tệp: $nd_ nguy hiểm, $nw_ nghi vấn. Chi tiết: rguard av last" "$n_ files: $nd_ dangerous, $nw_ suspicious. Details: rguard av last")"
+  fi
+  rm -f "$AV_D/scan.pid"
+}
+av_scan_run() {
+  nd_=0; nw_=0; na_=0; big_=0; tl_="$AV_D/.cv.$$"; cvr_="$tl_.r"; : > "$cvr_"
+  say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
+  av_targets "$@" > "$tl_"; nt_=$(grep -c '' "$tl_")
+  if [ "$nt_" -gt 0 ] && cv_ready; then
+    say "ClamAV: nạp kho mẫu (~10 giây) rồi quét $nt_ tệp; app lớn có thể mất vài phút..." "ClamAV: loading signatures (~10 s) then scanning $nt_ files; big apps can take a few minutes..."
+    cut -f2 "$tl_" > "$tl_.l"; cv_scan_list "$tl_.l" > "$cvr_"; rm -f "$tl_.l"
+  fi
+  while IFS="$TB" read -r nm_ ap_ <&3; do
+    na_=$((na_+1)); echo "$(M "luật + mã băm" "rules + hashes") $na_/$nt_" > "$AV_D/prog"
+    cv_ready && [ "$(stat -c %s "$ap_" 2>/dev/null || echo 0)" -gt 209715200 ] && big_=$((big_+1))
+    r_=$(av_one "$ap_"; RG_P="$ap_" awk -F'\t' '$1==ENVIRON["RG_P"]{print "D ClamAV:" $2}' "$cvr_")
+    [ -n "$r_" ] || continue
+    why_=$(printf '%s\n' "$r_" | grep . | sed 's/^[DW] //' | tr '\n' ';')
+    if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
+    else nw_=$((nw_+1)); say "[CHÚ Ý] $nm_ (nghi vấn): $why_" "[WARN] $nm_ (suspicious): $why_"; fi
+  done 3< "$tl_"
+  n_=$na_; av_scan_clean
+  [ $big_ -gt 0 ] && say "$big_ tệp lớn hơn 200 MB: ClamAV bỏ qua, chỉ soát bằng luật + mã băm." "$big_ files over 200 MB: skipped by ClamAV, checked with rules + hashes only."
+  [ $na_ = 0 ] && say "Không có gì để quét." "Nothing to scan."
+  say "== Đã quét $na_ tệp: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $na_ files: $nd_ dangerous, $nw_ suspicious =="
+  [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Cài đặt > Công cụ > Quản lý app (hoặc rguard app uninstall <gói>); tệp thì xoá trong tab Tệp." "Remove dangerous apps: app > Settings > Tools > Apps (or rguard app uninstall <pkg>); delete files in the Files tab."
+  [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
+  log "quét virus: $na_ tệp, $nd_ nguy hiểm, $nw_ nghi vấn"; n_=$na_
+  echo "AV_SCAN $na_ $nd_ $nw_"
+}
+av_follow() { # theo dõi lượt quét nền; Ctrl+C chỉ thôi xem, không dừng quét
+  k_=0; d_=0; sl_="$AV_D/scan.log"
+  while :; do
+    if av_scanning; then d_=0; else d_=$((d_+1)); fi   # xét trước khi đọc log: không sót dòng cuối
+    c_=$(grep -c '' "$sl_" 2>/dev/null); c_=${c_:-0}
+    [ "$c_" -gt "$k_" ] && { [ -t 1 ] && printf '\r\033[K'; sed -n "$((k_+1)),${c_}p" "$sl_"; k_=$c_; }
+    grep -q '^AV_SCAN ' "$sl_" 2>/dev/null && return 0
+    grep -q '^AV_STOPPED' "$sl_" 2>/dev/null && { say "Đã dừng quét." "Scan stopped."; return 1; }
+    [ $d_ -ge 4 ] && { say "[!!] Lượt quét dừng giữa chừng (có thể máy thiếu RAM). Chạy lại, hoặc chọn ít app/tệp hơn." "[!!] The scan ended early (the phone may be low on RAM). Run it again, or pick fewer apps/files."; log "quét virus: tiến trình nền chết giữa chừng"; return 1; }
+    [ -t 1 ] && [ -s "$AV_D/prog" ] && printf '\r\033[K  %s ' "$(cat "$AV_D/prog" 2>/dev/null)"
+    sleep 1
+  done
+}
+av_scan() {
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  if av_scanning; then
+    say "Đang có một lượt quét chạy (dừng: rguard av stop). Theo dõi lượt đó, các mục bạn vừa chọn CHƯA được quét:" "A scan is already running (stop: rguard av stop). Following it; what you just picked is NOT scanned yet:"
+    av_follow; return
+  fi
+  av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
+  : > "$AV_D/scan.log"; rm -f "${AV_D:?}/prog" "${AV_D:?}/scan.pid"; rm -f "${AV_D:?}"/.cv.*; rm -rf "${CV_D:?}/tmp"
+  if command -v setsid >/dev/null 2>&1; then setsid sh "$RG_MOD/bin/rg" av _scan "$@" >> "$AV_D/scan.log" 2>&1 < /dev/null &
+  else nohup sh "$RG_MOD/bin/rg" av _scan "$@" >> "$AV_D/scan.log" 2>&1 < /dev/null & fi
+  say "Quét chạy nền: cổng root đóng hay thoát terminal vẫn quét tiếp. Dừng: rguard av stop · Xem lại: rguard av last" \
+      "Scanning in the background: it keeps going if the root gate closes or you leave the terminal. Stop: rguard av stop · Result: rguard av last"
+  av_follow
+}
+av_stop() {
+  av_scanning || { say "Không có lượt quét nào đang chạy." "No scan is running."; return 0; }
+  p_=$(cat "$AV_D/scan.pid"); kill -TERM "-$p_" 2>/dev/null || { pkill -TERM -P "$p_" 2>/dev/null; kill -TERM "$p_" 2>/dev/null; }
+  k_=0; while av_scanning && [ $k_ -lt 10 ]; do sleep 1; k_=$((k_+1)); done
+  av_scanning && { kill -KILL "-$p_" 2>/dev/null; kill -KILL "$p_" 2>/dev/null; }
+  rm -f "$AV_D/scan.pid"; say "Đã dừng quét." "Scan stopped."
+}
+av_test() { # thử thật cả hai bộ quét bằng mẫu vô hại, đi đúng đường quét của người dùng (kể cả /sdcard)
+  [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  av_ready || { say "Chưa có bộ quét: rguard av update" "No scanner yet: rguard av update"; return 1; }
+  av_scanning && { say "Đang có lượt quét khác, thử lại sau." "Another scan is running, try again later."; return 1; }
+  e_="${RG_TEST_DIR:-/sdcard/Download}"; f1_="$e_/rg_test_eicar.txt"; f2_="$e_/rg_test_yara.dex"; bad_=0
+  # chuỗi thử chuẩn EICAR (vô hại) và dex giả; tách khúc để chính tệp này không bị báo nhầm
+  printf '%s%s%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' 'EICAR-STANDARD-ANTIVIRUS' '-TEST-FILE!$H+H*' > "$f1_"
+  printf 'dex\n035\000 com/%s/stage ' metasploit > "$f2_"
+  o_=$(av_scan_run "$f1_" "$f2_"); rm -f "$f1_" "$f2_"
+  if printf '%s\n' "$o_" | grep -q 'rg_test_yara.dex: .*RG_MAL_'; then say "[ĐẠT] Bộ quét luật (YARA) bắt được mẫu thử" "[PASS] The rule scanner (YARA) caught the test sample"
+  else bad_=1; say "[TRƯỢT] Bộ quét luật (YARA) KHÔNG bắt được mẫu thử" "[FAIL] The rule scanner (YARA) MISSED the test sample"; fi
+  if ! cv_ready; then say "[BỎ QUA] ClamAV chưa cài (tuỳ chọn)" "[SKIP] ClamAV is not installed (optional)"
+  elif printf '%s\n' "$o_" | grep -qi 'rg_test_eicar.txt: .*eicar'; then say "[ĐẠT] ClamAV bắt được mẫu thử EICAR" "[PASS] ClamAV caught the EICAR test sample"
+  else bad_=1; say "[TRƯỢT] ClamAV KHÔNG bắt được mẫu thử EICAR" "[FAIL] ClamAV MISSED the EICAR test sample"; printf '%s\n' "$o_" | grep '^\[!!\]'; fi
+  [ $bad_ = 0 ] && say "Bộ quét hoạt động đúng (mẫu thử vô hại, đã xoá)." "The scanner works (harmless samples, deleted)."
+  return $bad_
 }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
@@ -1602,20 +1751,19 @@ av_watch() {
   [ -f "$AV_D/watch_off" ] && return 0; av_ready || return 0
   [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd || return 0
   if ! mkdir "$AV_D/watch.lock" 2>/dev/null; then
-    p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
-    sleep 2; p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
+    pid_is "$(cat "$AV_D/watch.pid" 2>/dev/null)" "av watch" && return 0
+    sleep 2; pid_is "$(cat "$AV_D/watch.pid" 2>/dev/null)" "av watch" && return 0
   fi
   echo $$ > "$AV_D/watch.pid"; av_new_pkgs > "$AV_D/pkgs.now"
   "$BB" inotifyd - /data/system:nyw 2>/dev/null | while read -r ev_ d_ f_; do
     [ "$f_" = packages.list ] || continue
     sleep 3; av_new_pkgs > "$AV_D/pkgs.new"
     for p_ in $(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new"); do
-      ap_=$(pm path "$p_" 2>/dev/null | sed -n 's/^package://p' | head -n 1); [ -f "$ap_" ] || continue
-      r_=$(av_one "$ap_")
+      r_=$(av_targets "$p_" 2>/dev/null | while IFS="$TB" read -r nm_ ap_; do av_one "$ap_" </dev/null; done | sort -u)
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
       if printf '%s\n' "$r_" | grep -q '^D '; then nt_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else nt_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
-      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Kiểm tra > Quản lý app" "remove: Root Guard app > Check > Manage apps")"
+      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Cài đặt > Công cụ > Quản lý app" "remove: Root Guard app > Settings > Tools > Apps")"
     done
     mv -f "$AV_D/pkgs.new" "$AV_D/pkgs.now"
   done
@@ -1670,16 +1818,16 @@ cv_db() { # tải/cập nhật kho mẫu; tối đa một lần mỗi 4 giờ (m
 cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<TAB>tên mẫu" cho mục bị phát hiện
   cv_ready || return 0
   # Android không có /tmp: ClamAV cần thư mục tạm riêng. Lỗi của ClamAV ghi vào $CV_D/last.err và hiện ra (không giấu).
-  rm -rf "$CV_D/tmp"; mkdir -p "$CV_D/tmp" && chmod 700 "$CV_D/tmp"
+  rm -rf "${CV_D:?}/tmp"; mkdir -p "$CV_D/tmp" && chmod 700 "$CV_D/tmp"
   # không dùng -i: mỗi tệp in một dòng -> hiện tiến độ "ClamAV 12/47" (quét cả APK lớn mất vài phút, không để trông như treo)
   tt_=$(grep -c . "$1"); rm -f "$CV_D/rc"
   { TMPDIR="$CV_D/tmp" nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --tempdir="$CV_D/tmp" --no-summary --stdout \
       --max-filesize=200M --max-scansize=400M -f "$1" 2>"$CV_D/last.err"; echo $? > "$CV_D/rc"; } \
     | { i_=0; while IFS= read -r l_; do
-        case "$l_" in */*": "*) i_=$((i_+1)); [ -t 2 ] && printf '\r  ClamAV %d/%d ' "$i_" "$tt_" >&2; echo "$i_/$tt_" > "$CV_D/prog";; esac
-        printf '%s\n' "$l_"; done; [ -t 2 ] && [ "$i_" -gt 0 ] && echo >&2; } > "$CV_D/last.out"
+        case "$l_" in */*": "*) i_=$((i_+1)); echo "ClamAV $i_/$tt_" > "$AV_D/prog";; esac
+        printf '%s\n' "$l_"; done; } > "$CV_D/last.out"
   rc_=$(cat "$CV_D/rc" 2>/dev/null); rc_=${rc_:-2}
-  rm -rf "$CV_D/tmp"
+  rm -rf "${CV_D:?}/tmp"
   # mã 0 = sạch, 1 = có phát hiện, khác = lỗi
   if [ $rc_ -gt 1 ]; then e_=$(grep -v '^$' "$CV_D/last.err" | tail -n 3 | tr '\n' ' ' | cut -c1-300)
     say "[!!] ClamAV lỗi (mã $rc_): $e_" "[!!] ClamAV error (code $rc_): $e_" >&2; log "ClamAV lỗi $rc_: $e_"; fi
@@ -1687,7 +1835,7 @@ cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<
 }
 av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
   [ -f "$AV_D/watch_off" ] && return 0
-  p_=$(cat "$AV_D/watch.pid" 2>/dev/null); [ -n "$p_" ] && kill -0 "$p_" 2>/dev/null && return 0
+  pid_is "$(cat "$AV_D/watch.pid" 2>/dev/null)" "av watch" && return 0
   nohup sh "$RG_MOD/bin/rg" av watch run >/dev/null 2>&1 &
 }
 cmd_av() {
@@ -1697,64 +1845,19 @@ cmd_av() {
     ''|status)
       if av_ready; then say "Bộ quét virus: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) luật, $(av_val hashes) mã băm (dựng $(av_val built))" "Virus scanner: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) rules, $(av_val hashes) hashes (built $(av_val built))"
       else say "Chưa có bộ quét virus. Tải: rguard av update (hoặc app > Kiểm tra > Quét virus)" "No virus scanner yet. Get it: rguard av update (or app > Check > Virus scan)"; fi
-      say "Quét: rguard av scan [user|all|<tệp>]  (thử nghiệm: luật + mã băm công khai, không thay phần mềm diệt virus chuyên dụng)" "Scan: rguard av scan [user|all|<file>]  (experimental: public rules + hashes, not a replacement for a dedicated antivirus)";;
-    scan|quet)
-      [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
-      av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
-      # ClamAV quét lâu: chạy tách khỏi terminal để cổng root đóng (phiên terminal bị đóng) vẫn quét tiếp tới cùng,
-      # xong thì gửi thông báo. Terminal còn mở thì theo dõi tiến độ.
-      if cv_ready && [ -z "$RG_AV_BG" ]; then
-        sl_="$AV_D/scan.log"; : > "$sl_"; rm -f "$CV_D/prog"
-        if command -v setsid >/dev/null 2>&1; then RG_AV_BG=1 setsid sh "$RG_MOD/bin/rg" av scan "$@" > "$sl_" 2>&1 < /dev/null &
-        else RG_AV_BG=1 nohup sh "$RG_MOD/bin/rg" av scan "$@" > "$sl_" 2>&1 < /dev/null & fi
-        say "Quét chạy nền: cổng root đóng hay thoát terminal vẫn quét tiếp, xong sẽ có thông báo. Kết quả: rguard av last" \
-            "Scanning in the background: it keeps going if the root gate closes or you leave the terminal; you get a notification when done. Result: rguard av last"
-        k_=0
-        while :; do
-          c_=$(grep -c '' "$sl_" 2>/dev/null); c_=${c_:-0}
-          [ "$c_" -gt "$k_" ] && { [ -t 1 ] && printf '\r\033[K'; sed -n "$((k_+1)),${c_}p" "$sl_"; k_=$c_; }
-          grep -q '^AV_SCAN ' "$sl_" 2>/dev/null && break
-          [ -t 1 ] && [ -s "$CV_D/prog" ] && printf '\r  ClamAV %s ' "$(cat "$CV_D/prog")"
-          sleep 1
-        done
-        return 0
-      fi
-      w_=${1:-user}; nd_=0; nw_=0; n_=0
-      if [ -f "$w_" ]; then lst_="$(basename "$w_")|$w_"
-      elif [ "$w_" = files ]; then lst_=$(find /sdcard/Download -maxdepth 3 -type f \( -iname '*.apk' -o -iname '*.apks' -o -iname '*.xapk' -o -iname '*.dex' -o -iname '*.so' -o -iname '*.zip' \) -size -500M 2>/dev/null | while read -r f_; do printf '%s|%s\n' "${f_#/sdcard/}" "$f_"; done)
-      else case "$w_" in all) lst_=$(pm list packages -f 2>/dev/null);; *) lst_=$(pm list packages -f -3 2>/dev/null);; esac
-        lst_=$(printf '%s\n' "$lst_" | sed -n 's/^package:\(.*\.apk\)=\(.*\)$/\2|\1/p'); fi
-      IFS_=$IFS; IFS='
-'
-
-      say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
-      cvr_="$AV_D/.cv.$$"; : > "$cvr_"
-      if cv_ready; then say "ClamAV: nạp kho mẫu (~10 giây) rồi quét từng mục; app lớn có thể mất vài phút, xem tiến độ bên dưới..." "ClamAV: loading signatures (~10 s) then scanning each item; big apps can take a few minutes, see progress below..."
-        for e_ in $lst_; do readlink -f "${e_#*\|}"; done > "$cvr_.l"; cv_scan_list "$cvr_.l" > "$cvr_"; rm -f "$cvr_.l"; fi
-      for e_ in $lst_; do
-        nm_=${e_%%\|*}; ap_=${e_#*\|}; n_=$((n_+1))
-        r_=$(av_one "$ap_")
-        # ClamAV in đường dẫn thật (/sdcard -> /storage/emulated/0): so theo đường dẫn thật
-        c_=$(awk -F'\t' -v p="$(readlink -f "$ap_")" '$1==p{print "D ClamAV:" $2}' "$cvr_"); [ -n "$c_" ] && r_="$r_
-$c_"
-        r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || continue
-        why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
-        if printf '%s\n' "$r_" | grep -q '^D '; then nd_=$((nd_+1)); say "[NGUY HIỂM] $nm_: $why_" "[DANGER] $nm_: $why_"
-        else nw_=$((nw_+1)); say "[CHÚ Ý] $nm_ (nghi vấn): $why_" "[WARN] $nm_ (suspicious): $why_"; fi
-      done
-      IFS=$IFS_; rm -f "$cvr_"
-      say "== Đã quét $n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $n_ items: $nd_ dangerous, $nw_ suspicious =="
-      [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Kiểm tra > Quản lý app (hoặc rguard app uninstall <gói>)" "Remove dangerous apps: app > Check > Manage apps (or rguard app uninstall <pkg>)"
-      [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
-      log "quét virus: $n_ mục, $nd_ nguy hiểm, $nw_ nghi vấn"; rm -f "$CV_D/prog"
-      [ -n "$RG_AV_BG" ] && post_note "$(M "Quét virus xong" "Virus scan finished")" \
-        "$(M "$n_ mục: $nd_ nguy hiểm, $nw_ nghi vấn. Chi tiết: rguard av last" "$n_ items: $nd_ dangerous, $nw_ suspicious. Details: rguard av last")"
-      echo "AV_SCAN $n_ $nd_ $nw_";;
+      av_scanning && say "Đang quét: $(cat "$AV_D/prog" 2>/dev/null) (theo dõi: rguard av scan · dừng: rguard av stop)" "Scanning: $(cat "$AV_D/prog" 2>/dev/null) (follow: rguard av scan · stop: rguard av stop)"
+      say "Quét: rguard av scan [user|all|files|<gói>…|<tệp>…|<thư mục>]  (thử nghiệm: luật + mã băm công khai, không thay phần mềm diệt virus chuyên dụng)" "Scan: rguard av scan [user|all|files|<pkg>…|<file>…|<folder>]  (experimental: public rules + hashes, not a replacement for a dedicated antivirus)";;
+    scan|quet) av_scan "$@"; return;;
+    _scan) av_scan_bg "$@"; return;;
+    stop|dung) av_stop;;
+    test|thu) av_test; return;;
+    targets) av_targets "$@";;   # xem trước danh sách tệp sẽ quét (dùng cho bài thử)
     last) if [ -s "$AV_D/scan.log" ]; then cat "$AV_D/scan.log"; else say "Chưa có lần quét nào chạy nền." "No background scan yet."; fi;;
     clamav) case "$1" in
         install|cai) cv_install;;
         update|capnhat) cv_db;;
-        remove|xoa) rm -rf "${CV_D:?}"; log "ClamAV: đã xoá"; say "Đã xoá ClamAV (giải phóng khoảng 300 MB)." "ClamAV removed (about 300 MB freed)."; app_sync;;
+        remove|xoa) av_scanning && { say "Đang quét, dừng trước: rguard av stop" "A scan is running, stop it first: rguard av stop"; return 1; }
+          rm -rf "${CV_D:?}"; log "ClamAV: đã xoá"; say "Đã xoá ClamAV (giải phóng khoảng 300 MB)." "ClamAV removed (about 300 MB freed)."; app_sync;;
         *) if cv_ready; then say "ClamAV: đã cài - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)" "ClamAV: installed - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)"
            else say "ClamAV: chưa cài (tuỳ chọn, ~120 MB tải). Cài: rguard av clamav install" "ClamAV: not installed (optional, ~120 MB download). Install: rguard av clamav install"; fi;;
       esac;;
@@ -1764,7 +1867,7 @@ $c_"
         run) av_watch;;
         *) [ -f "$AV_D/watch_off" ] && say "Tự quét app mới cài: TẮT" "Auto-scan new apps: OFF" || say "Tự quét app mới cài: BẬT" "Auto-scan new apps: ON";;
       esac;;
-    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<tệp>] | watch on|off | clamav install|update|remove" "Usage: rguard av [status] | update | scan [user|all|files|<file>] | watch on|off | clamav install|update|remove"; return 1;;
+    *) say "Dùng: rguard av [status] | update | scan [user|all|files|<gói>…|<tệp>…|<thư mục>] | stop | last | test | watch on|off | clamav install|update|remove" "Usage: rguard av [status] | update | scan [user|all|files|<pkg>…|<file>…|<folder>] | stop | last | test | watch on|off | clamav install|update|remove"; return 1;;
   esac
 }
 
@@ -2414,7 +2517,7 @@ cmd_selftest() {
   rm -f "$SUM_" "$RG_DATA/.perf.last"
   mkdir -p /sdcard/Download 2>/dev/null; cp "$tmp_" "$out_" 2>/dev/null && say "Đã ghi log: $out_" "Log written: $out_" || say "Không ghi được vào /sdcard/Download." "Could not write to /sdcard/Download."
   app_sync
-  say "Trong app: Trang chủ › Báo lỗi / chẩn đoán › Sao chép log hoặc Báo lỗi trên GitHub." "In the app: Home › Bug report / diagnostics › Copy log or Report on GitHub."
+  say "Trong app: Cài đặt › Báo lỗi / chẩn đoán › Sao chép log hoặc Báo lỗi trên GitHub." "In the app: Settings › Bug report / diagnostics › Copy log or Report on GitHub."
 }
 
 # rguard lang [vi|en|auto|get]: ngôn ngữ của rguard, thông báo, WebUI; app đọc lựa chọn qua gate.txt (langset=)
@@ -2983,7 +3086,11 @@ test_chucnang() {
   fc_ "rguard rules (phương thức bảo mật)" 'Luật gốc|Built-in' sh "$R_" rules
   fc_ "rguard privacy (camera/micro)" 'CAMERA' sh "$R_" privacy
   fc_ "rguard av (quét virus)" 'scanner|Scanner|quét virus|Bộ quét' sh "$R_" av
-  [ "$(cm_mode)" = off ] || fe_ "giám sát camera/micro đang chạy (chế độ $(cm_mode))" '[ -f "$CM_D/pid" ] && kill -0 "$(cat "$CM_D/pid")" 2>/dev/null'
+  # đích quét phải là "tên<TAB>đường dẫn có thật" (từng hỏng trên mksh: mọi lần quét không soát tệp nào mà vẫn báo sạch)
+  ( av_targets "$APP_PKG"; av_targets user | head -n 3 ) > "$RG_DATA/.cn_t" 2>/dev/null
+  tb_=$(awk -F'\t' '{print $2}' "$RG_DATA/.cn_t" | while IFS= read -r a2_; do [ -f "$a2_" ] || echo x; done)
+  fe_ "quét virus: danh sách tệp sẽ quét đúng đường dẫn" '[ -s "$RG_DATA/.cn_t" ] && [ -z "$tb_" ]'; rm -f "$RG_DATA/.cn_t"
+  [ "$(cm_mode)" = off ] || fe_ "giám sát camera/micro đang chạy (chế độ $(cm_mode))" 'pid_is "$(cat "$CM_D/pid" 2>/dev/null)" privacy'
   printf 'x' > "$RG_DATA/.cn_mi.txt"
   fc_ "rguard modinstall từ chối tệp không phải zip" 'zip' sh "$R_" modinstall "$RG_DATA/.cn_mi.txt"; rm -f "$RG_DATA/.cn_mi.txt"
   fe_ "kiểm quyền cài app ngoài (appops)" 'cmd appops query-op REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1'
@@ -3478,7 +3585,7 @@ Cài module
   rguard rules [check|update] Phương thức bảo mật: xem / cập nhật luật quét (release rules-v*)
   rguard privacy [mode now|change|off|allow|revoke <gói>] Giám sát camera/micro
   rguard alerts [level relaxed|balanced|strict] Mức giám sát (thông báo)
-  rguard av [update|scan [user|all|<tệp>]] Quét virus (thử nghiệm)
+  rguard av [update|scan [user|all|<gói>|<tệp>]|test] Quét virus (thử nghiệm)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <gói>  Quản lý app (gói lõi cần -f)
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
@@ -3604,7 +3711,7 @@ Installing modules
   rguard rules [check|update] Security methods: show / update scan rules (rules-v* releases)
   rguard privacy [mode now|change|off|allow|revoke <pkg>] Camera/mic monitor
   rguard alerts [level relaxed|balanced|strict] Monitoring level (alerts)
-  rguard av [update|scan [user|all|<file>]] Virus scan (experimental)
+  rguard av [update|scan [user|all|<pkg>|<file>]|test] Virus scan (experimental)
   rguard app stop|disable|enable|uninstall|uninstall-user|restore|clear <package>  Manage apps (core packages need -f)
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions

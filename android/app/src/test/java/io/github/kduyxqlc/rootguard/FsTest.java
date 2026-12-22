@@ -238,4 +238,21 @@ public class FsTest {
         pr.waitFor();
         assertTrue(out, out.contains("out/in dir/a b.txt") && out.contains("not found") && out.contains("rc=1"));
     }
+
+    @Test
+    public void avScanCommand() {
+        assertEquals("rguard av scan 'com.a' '/sdcard/a '\\''b|.apk'", io.github.kduyxqlc.rootguard.Files.avScanCmd(java.util.Arrays.asList("com.a", "/sdcard/a 'b|.apk")));
+        assertNull(io.github.kduyxqlc.rootguard.Files.avScanCmd(new java.util.ArrayList<>()));
+        java.util.List<String> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) many.add("com.example.app" + i);
+        assertNull(io.github.kduyxqlc.rootguard.Files.avScanCmd(many));   // quá dài: báo người dùng, không cắt bớt
+    }
+
+    @Test
+    public void controlCharsInNames() {
+        assertTrue(Fs.hasControl("a\u0003b.zip"));
+        assertTrue(Fs.hasControl("a\rreboot\r.zip"));
+        assertTrue(Fs.hasControl("a\u001b[A"));
+        assertFalse(Fs.hasControl("rguard scan '/sdcard/tệp có dấu [1].zip'"));
+    }
 }

@@ -33,7 +33,7 @@ jobs:
 
       - name: Cài công cụ
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq fonts-liberation fonts-dejavu-core zip
+          sudo apt-get update -q && sudo apt-get install -yq fonts-liberation fonts-dejavu-core zip mksh
           pip install --quiet ziglang pillow numpy
           curl -sSL "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$TC/bin" >> "$GITHUB_PATH"
@@ -45,6 +45,9 @@ jobs:
           make KP_DIR="$RUNNER_TEMP/KernelPatch"
           V=$(sed -n 's/^MYKPM_VERSION := //p' Makefile)
           mkdir -p ../../out && cp RootGuardK.kpm "../../out/RootGuardK_$V.kpm"
+
+      - name: Thử quét virus (mksh như trên máy, và dash)
+        run: sudo bash tests/av_scan.sh
 
       - name: Dựng module
         run: ./build.sh

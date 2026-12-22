@@ -116,7 +116,7 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
    không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
 
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
-6. Gặp lỗi: Trang chủ › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
+6. Gặp lỗi: Cài đặt › Báo lỗi / chẩn đoán › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
 
 ## Cập nhật
 
@@ -124,9 +124,9 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 APatch, kể cả với root, để mã độc không sửa được. Mở: APatch › KPModule › RootGuardK › **Control** › gõ `maint` ›
 Gửi. Hết giờ tự đóng (đóng sớm: gõ `dong`).
 
-* **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → Trang chủ › **Cập nhật** → khởi động lại.
-* **Phương thức bảo mật** (luật quét): mở cổng root → tab **Quét** › **Cập nhật phương thức bảo mật**. Không cần `maint`.
-* **Gói terminal** (tree, zstd, tmux…): mở cổng root → Trang chủ › **Gói thêm** › Cài / Cập nhật tất cả.
+* **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → khởi động lại.
+* **Phương thức bảo mật** (luật quét): mở cổng root → tab **Kiểm tra** › **Cập nhật phương thức bảo mật**. Không cần `maint`.
+* **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
 
 Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
 
