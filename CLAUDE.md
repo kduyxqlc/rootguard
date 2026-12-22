@@ -32,6 +32,9 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
 * `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
+* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 11 và 14 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình,
+  `server.py` là trang https thử ghi lại mọi yêu cầu (trọng tài của phần chặn quảng cáo). Ảnh + kết quả ở artifact `emu-30`, `emu-34`. Không có
+  APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. `codeql.yml` soi Java, Python, workflow (tab Security).
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -82,4 +85,5 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   phím: thêm vào `Job.FITS`, `JobUi.title`; trong `rg` báo bước bằng `prog <xong> <tổng> 'vi' 'en'` (chỉ in khi chạy từ app).
 * Vân tay module v2 = `2:<băm>` (có nội dung mã); bản duyệt v1 khớp thì tự chuyển lúc khởi động.
 * Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
+* Bài thử giao diện phải kiểm NỘI DUNG trang vừa mở, không chỉ "thấy nút": nút có vị trí rỗng vẫn được tìm thấy và cú chạm rơi vào (0,0).
 * PIN chỉ ASCII in được (app gửi khác byte với terminal nếu có dấu).
