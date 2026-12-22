@@ -30,6 +30,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), trình duyệt (`WebActivity`,
   tiến trình `:web`, tiến trình chính tắt WebView), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
+* `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -65,3 +66,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * toybox grep/sed (regex bionic) KHÔNG hiểu `\|` trong BRE: luôn `grep -E 'a|b'`. busybox `chattr` trả 0 cả khi bị
   chặn: kiểm cờ bằng `lsattr`. Kiểm thử trên máy dựng (GNU) không bắt được lỗi này.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.
+* mksh hiểu `|` trong `${x#*|}` là toán tử mẫu (dash/bash thì không): tách trường bằng TAB, đừng dùng `|`.
+* Tệp pid trong `/data/adb/root_guard` còn sau khởi động lại, số pid có thể thuộc tiến trình khác: luôn dùng `pid_is`.
+* Việc lâu phải tách bằng `setsid` (cổng đóng là terminal bị tắt). `echo` trong trap có thể rơi vào stdout đã chuyển hướng.
+* `rm -rf` trên biến đường dẫn: viết `"${AV_D:?}/…"`. `/sdcard` thật là `/storage/emulated/0`: so đường dẫn bằng `readlink -f`.
+* Bố cục app: Trang chủ = thông tin + cổng root; Cài đặt = chức năng (Công cụ ở đầu). Không đặt nút trùng ở hai nơi.

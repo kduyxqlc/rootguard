@@ -356,6 +356,12 @@ final class Fs {
     static boolean modeOk(String m) { return m != null && m.matches("[0-7]{3,4}"); }
 
     /** đặt chuỗi trong nháy đơn cho sh (dán đường dẫn vào terminal) */
+    /** có ký tự điều khiển (gõ vào terminal sẽ thành phím bấm: Ctrl+C, Enter, Esc...) */
+    static boolean hasControl(String s) {
+        for (int i = 0; i < s.length(); i++) if (Character.isISOControl(s.charAt(i))) return true;
+        return false;
+    }
+
     static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
     static String human(long b) {

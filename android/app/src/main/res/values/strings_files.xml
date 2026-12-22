@@ -43,7 +43,7 @@
     <string name="fm_open_text">Xem / sửa văn bản</string>
     <string name="fm_arc_list">Xem nội dung nén</string>
     <string name="fm_extract">Giải nén</string>
-    <string name="fm_scan">Quét bằng Root Guard</string>
+    <string name="fm_scan">Soát dấu hiệu nguy hiểm</string>
     <string name="fm_install_mod">Cài module (quét trước)</string>
     <string name="fm_run_safe">Chạy an toàn (rguard run)</string>
     <string name="fm_nano">Mở trong nano</string>
@@ -101,4 +101,6 @@
     <string name="fm_view_simple">Dạng đơn giản</string>
     <string name="fm_dirsz_on">Tính dung lượng thư mục</string>
     <string name="fm_dirsz_off">Tắt tính dung lượng thư mục</string>
+    <string name="fm_av">Quét virus</string>
+    <string name="fm_av_n">Quét virus (%1$d mục)</string>
 </resources>

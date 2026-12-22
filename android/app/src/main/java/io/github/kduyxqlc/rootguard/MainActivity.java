@@ -28,6 +28,8 @@ import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -1296,30 +1298,16 @@ public class MainActivity extends Activity implements TermClient.Host {
         // --- Bảo vệ ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_protect)));
         LinearLayout pc = Ui.card(this);
-        pc.addView(Ui.title(this, S("open".equals(state) ? R.string.gate_open : "closed".equals(state) ? R.string.gate_closed : R.string.gate_off), 16));
-        pc.addView(note(S(R.string.gate_mode, modeName(mode)).trim(), Ui.DIM, 4));
-        if ("off".equals(state)) {
+        // trạng thái và nút Mở/Đóng cổng chỉ ở Trang chủ; đây chỉ là cách mở
+        boolean off = "off".equals(state);
+        pc.addView(Ui.title(this, S(off ? R.string.gate_off : R.string.set_gate_how), 16));
+        if (off) {
             Button setup = Ui.primary(this, S(R.string.set_gate_setup));
             setup.setOnClickListener(v -> runInTerm("rguard sugate setup"));
             setup.setEnabled(mod);
             setup.setAlpha(mod ? 1f : 0.5f);
             pc.addView(setup, fullLp(12));
             if (!mod) pc.addView(note(S(R.string.set_need_module), Ui.WARN, 6));
-        } else {
-            Button open = Ui.primary(this, S("open".equals(state) ? R.string.btn_reopen : R.string.btn_open));
-            open.setOnClickListener(v -> pinDialog(mode));
-            Button close = Ui.secondary(this, S(R.string.btn_close_gate));
-            close.setOnClickListener(v -> bg.execute(() -> {
-                Gate.close();
-                ui.post(() -> {
-                    if (destroyed) return;
-                    localGate = "closed";
-                    localGateAt = System.currentTimeMillis();
-                    if (session != null) newSession();
-                    refreshAll();
-                });
-            }));
-            pc.addView(row2(open, "open".equals(state) ? close : null, 12));
         }
         addBioToggle(pc, state, mode);
         settingsCol.addView(pc, Ui.cardLp(this));
@@ -1328,10 +1316,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         totpUi.addCard(settingsCol, g, state, mode);
         LinearLayout mc = Ui.card(this);
         mc.addView(Ui.title(this, S(R.string.set_maint_title), 16));
-        String maint = g.getOrDefault("maint", "");
         String kpm = g.get("kpm");
         mc.addView(note(kpm == null || kpm.isEmpty() ? S(R.string.set_maint_nokpm)
-                : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed) + "\n" + S(R.string.set_maint_how), Ui.DIM, 4));
+                : S(R.string.set_maint_how), Ui.DIM, 4));   // đang mở hay đóng: xem ở Trang chủ
         settingsCol.addView(mc, Ui.cardLp(this));
 
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
@@ -1388,9 +1375,6 @@ public class MainActivity extends Activity implements TermClient.Host {
             lp.setMargins(0, Ui.px(this, 4), 0, 0);
             sc.addView(box, lp);
         }
-        Button now = Ui.secondary(this, S(R.string.btn_check));
-        now.setOnClickListener(v -> runInTerm("rguard check"));
-        sc.addView(now, fullLp(10));
         settingsCol.addView(sc, Ui.cardLp(this));
 
         // --- Giao diện ---
@@ -1914,6 +1898,11 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /** Gõ lệnh vào terminal (như người dùng tự gõ) rồi chuyển sang tab Terminal. */
     private void runInTerm(String cmd) {
+        // tên tệp có ký tự điều khiển (Ctrl+C, Enter giấu trong tên) sẽ thành phím bấm trong terminal root: không gõ
+        if (Fs.hasControl(cmd)) {
+            android.widget.Toast.makeText(this, S(R.string.term_bad_name), android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         show(1);
         ensureSession();
         pendingCmds.add(cmd);
@@ -1977,17 +1966,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button chk = Ui.primary(this, S(R.string.scan_device));
         chk.setOnClickListener(v -> runInTerm("rguard check"));
         qc.addView(chk, fullLp(0));
-        Button file = Ui.secondary(this, S(R.string.scan_file));
-        file.setOnClickListener(v -> {
-            show(PAGE_FILES);
-            android.widget.Toast.makeText(this, S(R.string.scan_file_hint), android.widget.Toast.LENGTH_LONG).show();
-        });
-        boolean hasApps = true;   // quản lý app có sẵn trong bản này
-        Button app = Ui.secondary(this, S(R.string.scan_apps));
-        app.setOnClickListener(v -> new AppManager(this, this::refreshAll).open());
-        app.setEnabled(hasApps);
-        app.setAlpha(hasApps ? 1f : 0.5f);
-        qc.addView(row2(file, app, 8));
+        // Soát tệp, Quản lý app, Camera & micro: ở Cài đặt › Công cụ (không để nút trùng ở đây)
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(drill, fullLp(8));
@@ -1999,19 +1978,17 @@ public class MainActivity extends Activity implements TermClient.Host {
         String[] avf = avs == null ? new String[0] : avs.trim().split("\t", -1);
         boolean avOk = avf.length >= 4 && avf[0].matches("av-v[0-9A-Za-z._-]{1,30}") && avf[1].matches("[0-9]{1,7}") && avf[2].matches("[0-9]{1,9}");
         qc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) + (avf.length >= 5 && "clamav".equals(avf[4]) ? " · ClamAV" : "") : S(R.string.av_none), Ui.DIM, 6));
-        Button avg = Ui.secondary(this, S(R.string.av_get));
-        avg.setOnClickListener(v -> runInTerm("rguard av update"));
-        qc.addView(avg, fullLp(6));
-        Button cm = Ui.secondary(this, S(R.string.cm_btn));
-        cm.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
-        qc.addView(cm, fullLp(8));
+        if (!avOk) {   // đã có bộ quét thì cập nhật nằm trong danh sách Quét virus
+            Button avg = Ui.secondary(this, S(R.string.av_get));
+            avg.setOnClickListener(v -> runInTerm("rguard av update"));
+            qc.addView(avg, fullLp(6));
+        }
         // phương thức bảo mật (luật quét tải thêm): rguard rules update
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));
         qc.addView(rules, fullLp(8));
         qc.addView(note(rulesState(RgFiles.read(this, "rules.txt")), Ui.DIM, 6));
         if (g.get("rg") == null) qc.addView(note(S(R.string.scan_need_module), Ui.WARN, 10));
-        else if (!hasApps) qc.addView(note(S(R.string.scan_apps_soon), Ui.DIM, 10));
         moduleCol.addView(qc, Ui.cardLp(this));
 
         moduleCol.addView(Ui.section(this, S(R.string.mod_title)));
@@ -2082,13 +2059,43 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     void avMenu() {
-        final String[] cmds = {"rguard av scan", "rguard av scan files", "rguard av scan all", "rguard av watch on",
-                "rguard av watch off", "rguard av update", "rguard av clamav install", "rguard av clamav update", "rguard av clamav remove"};
-        String[] items = {S(R.string.av_user), S(R.string.av_files), S(R.string.av_all), S(R.string.av_watch_on),
-                S(R.string.av_watch_off), S(R.string.av_update), S(R.string.av_cv_install), S(R.string.av_cv_update), S(R.string.av_cv_remove)};
+        // chọn gì để quét ở trên, bảo trì bộ quét ở dưới
+        final List<String> labels = new ArrayList<>();
+        final List<Runnable> acts = new ArrayList<>();
+        avItem(labels, acts, R.string.av_pick_apps, () -> AppManager.scanPicker(this, l -> avScan(l), null));
+        avItem(labels, acts, R.string.av_pick_files, () -> {
+            show(PAGE_FILES);
+            android.widget.Toast.makeText(this, S(R.string.av_pick_files_hint), android.widget.Toast.LENGTH_LONG).show();
+        });
+        avCmd(labels, acts, R.string.av_user, "rguard av scan");
+        avCmd(labels, acts, R.string.av_files, "rguard av scan files");
+        avCmd(labels, acts, R.string.av_all, "rguard av scan all");
+        avCmd(labels, acts, R.string.av_last, "rguard av last");
+        avCmd(labels, acts, R.string.av_stop, "rguard av stop");
+        avCmd(labels, acts, R.string.av_test, "rguard av test");
+        avCmd(labels, acts, R.string.av_watch_on, "rguard av watch on");
+        avCmd(labels, acts, R.string.av_watch_off, "rguard av watch off");
+        avCmd(labels, acts, R.string.av_update, "rguard av update");
+        avCmd(labels, acts, R.string.av_cv_install, "rguard av clamav install");
+        avCmd(labels, acts, R.string.av_cv_update, "rguard av clamav update");
+        avCmd(labels, acts, R.string.av_cv_remove, "rguard av clamav remove");
         new android.app.AlertDialog.Builder(this).setTitle(R.string.av_title)
-                .setItems(items, (x, i) -> runInTerm(cmds[i]))
+                .setItems(labels.toArray(new String[0]), (x, i) -> acts.get(i).run())
                 .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void avItem(List<String> l, List<Runnable> r, int label, Runnable run) { l.add(S(label)); r.add(run); }
+
+    private void avCmd(List<String> l, List<Runnable> r, int label, String cmd) { avItem(l, r, label, () -> runInTerm(cmd)); }
+
+    /** quét các app / tệp đã chọn. Danh sách quá dài cho một dòng lệnh thì báo, không cắt bớt âm thầm. */
+    private void avScan(List<String> items) {
+        String cmd = Files.avScanCmd(items);
+        if (cmd == null) {
+            android.widget.Toast.makeText(this, S(R.string.av_too_many), android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        runInTerm(cmd);
     }
 
     // Trang chủ: lối tắt tới các công cụ (thay cho các thẻ giới thiệu, nay ở Cài đặt)

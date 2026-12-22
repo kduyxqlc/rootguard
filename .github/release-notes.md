@@ -1,6 +1,8 @@
-**Mới:** Root Guard v2.16 + RootGuardK 0.14.0 – báo ngay khi có app mới được cấp root (#2); nhật ký chống sửa/xoá (#4); **app Root Guard (beta)**: trạng thái, mở cổng bằng PIN, thông báo, duyệt module, terminal thay Termux.
+**Mới:** app 0.13.0 + module v2.36.0
+* Quét virus: chọn một hoặc nhiều app, chọn tệp/thư mục ngay trong tab Tệp.
+* Quét chạy nền: cổng root đóng vẫn quét tới cùng, xong có thông báo.
+* Bỏ các nút và thẻ cổng root bị trùng trong Cài đặt, Kiểm tra.
 
-**Cài:** KPM › APatch › KPModule › **Load** thử trước, ổn rồi mới **Install**. Module › APatch › APModule. Gõ `maint` trong ô Điều khiển trước khi cập nhật.
+**Cài:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ. Cài mới: xem [README](https://github.com/kduyxqlc/rootguard#readme).
 
-Hướng dẫn, lối thoát khi máy treo, quên PIN/mất mã TOTP: xem [README](https://github.com/kduyxqlc/rootguard#readme).
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt`.

@@ -42,7 +42,7 @@
     <string name="fm_open_text">View / edit text</string>
     <string name="fm_arc_list">View archive contents</string>
     <string name="fm_extract">Extract</string>
-    <string name="fm_scan">Scan with Root Guard</string>
+    <string name="fm_scan">Check for danger signs</string>
     <string name="fm_install_mod">Install module (scan first)</string>
     <string name="fm_run_safe">Run safely (rguard run)</string>
     <string name="fm_nano">Open in nano</string>
@@ -100,4 +100,6 @@
     <string name="fm_view_simple">Simple view</string>
     <string name="fm_dirsz_on">Show folder sizes</string>
     <string name="fm_dirsz_off">Stop folder sizes</string>
+    <string name="fm_av">Virus scan</string>
+    <string name="fm_av_n">Virus scan (%1$d items)</string>
 </resources>

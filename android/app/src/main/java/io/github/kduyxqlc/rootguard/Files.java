@@ -575,6 +575,7 @@ final class Files {
             item(labels, acts, S(R.string.fm_extract), () -> extract(p, kind));
         }
         if (sh || zip) item(labels, acts, S(R.string.fm_scan), () -> host.runInTerm("rguard scan " + Fs.sq(p)));
+        if (e.type == 'f' || kind != null) item(labels, acts, S(R.string.fm_av), () -> avScan(Collections.singletonList(p)));
         if (zip) item(labels, acts, S(R.string.fm_install_mod), () -> installModule(p));
         if (sh) item(labels, acts, S(R.string.fm_run_safe), () -> host.runInTerm("rguard run " + Fs.sq(p)));
         if (kind == null) item(labels, acts, S(R.string.fm_nano), () -> host.runInTerm("nano " + Fs.sq(p)));
@@ -582,7 +583,7 @@ final class Files {
             item(labels, acts, S(R.string.fm_open_with), () -> external(p, false));
             item(labels, acts, S(R.string.fm_share), () -> external(p, true));
         }
-        item(labels, acts, S(R.string.fm_term_paste), () -> host.typeInTerm(Fs.sq(p) + " "));
+        item(labels, acts, S(R.string.fm_term_paste), () -> pasteNames(Fs.sq(p) + " "));
         item(labels, acts, S(R.string.fm_rename), () -> rename(p));
         item(labels, acts, S(R.string.fm_copy), () -> { sel.clear(); sel.add(e.name); toClip(false); });
         item(labels, acts, S(R.string.fm_cut), () -> { sel.clear(); sel.add(e.name); toClip(true); });
@@ -599,6 +600,7 @@ final class Files {
         final List<String> ps = selPaths();
         final List<Runnable> acts = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
+        item(labels, acts, S(R.string.fm_av_n, ps.size()), () -> avScan(ps));
         item(labels, acts, S(R.string.fm_select_all), () -> { for (Fs.Entry e : shown) sel.add(e.name); adapter.notifyDataSetChanged(); paintBar(); paintStatus(); });
         item(labels, acts, S(R.string.fm_unselect), () -> { sel.clear(); adapter.notifyDataSetChanged(); paintBar(); paintStatus(); });
         if (ps.size() == 1) {
@@ -610,7 +612,7 @@ final class Files {
         item(labels, acts, S(R.string.fm_term_paste), () -> {
             StringBuilder sb = new StringBuilder();
             for (String p : ps) sb.append(Fs.sq(p)).append(' ');
-            host.typeInTerm(sb.toString());
+            pasteNames(sb.toString());
         });
         if (root) item(labels, acts, "chmod", () -> chmodDialog(ps));
         show(dlg().setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
@@ -1047,6 +1049,28 @@ final class Files {
                 host.runInTerm(installCmd(p, S(R.string.fm_install_ask), S(R.string.fm_install_fail)));
             });
         });
+    }
+
+    private void pasteNames(String t) {
+        if (Fs.hasControl(t)) toast(S(R.string.term_bad_name)); else host.typeInTerm(t);
+    }
+
+    /** quét virus các tệp / thư mục đã chọn */
+    private void avScan(List<String> ps) {
+        String cmd = avScanCmd(ps);
+        if (cmd == null) { toast(S(R.string.av_too_many)); return; }
+        sel.clear();
+        adapter.notifyDataSetChanged();
+        paintBar();
+        paintStatus();
+        host.runInTerm(cmd);
+    }
+
+    /** lệnh quét virus cho nhiều app/tệp; null = quá dài cho một dòng lệnh (chế độ dòng của tty: 4096 byte) */
+    static String avScanCmd(List<String> items) {
+        StringBuilder sb = new StringBuilder("rguard av scan");
+        for (String s : items) sb.append(' ').append(Fs.sq(s));
+        return items.isEmpty() || sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 3800 ? null : sb.toString();
     }
 
     static String installCmd(String p, String ask, String fail) {

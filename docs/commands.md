@@ -66,7 +66,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   `rguard sugate totp-app`: chỉ cho app Root Guard (giao khoá TOTP qua đường ống, cần `maint`, không in ra màn hình).
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
-## Quản lý app *(v2.26; trong app: Trang chủ › Quản lý ứng dụng)*
+## Quản lý app *(v2.26; trong app: Cài đặt › Công cụ › Quản lý app)*
 
 * `rguard app stop|disable|enable|uninstall|clear <gói>`: buộc dừng, tắt/bật, gỡ, xoá dữ liệu.
   App hệ thống: `rguard app uninstall-user <gói>` (gỡ cho người dùng 0), hoàn tác `rguard app restore <gói>`.
@@ -140,11 +140,13 @@ Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** kh
 Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus-scan.md](virus-scan.md).
 
 * `rguard av`: trạng thái bộ quét. `rguard av update`: tải bộ quét từ release `av-v*` (YARA aarch64, luật, mã băm APK độc),
-  kiểm SHA256. `rguard av scan` (app người dùng cài) | `scan all` (cả app hệ thống) | `scan <tệp>`. Dòng cuối:
+  kiểm SHA256. `rguard av scan` (app người dùng cài) | `scan all` (cả app hệ thống) | `scan <gói|tệp|thư mục>…` (một hoặc nhiều). Dòng cuối:
   `AV_SCAN <số mục> <nguy hiểm> <nghi vấn>`. Chỉ luật `RG_MAL_*`, mã băm và ClamAV là nguy hiểm; luật khác chỉ là nghi vấn (app thật cũng có thể làm vậy).
 * Người bảo trì: tạo tag `av-v1` (pre-release). Muốn có danh sách mã băm: tạo tài khoản miễn phí ở abuse.ch, dán Auth-Key
   vào Secrets tên `ABUSECH_AUTH_KEY`. CI tự cộng dồn mã băm hằng ngày vào release `av-v*` mới nhất.
 * `rguard av scan files`: quét APK, zip, `.so`, `.dex` trong Download (chưa cài). Mọi lần quét APK đều xem cả `.so` arm64.
+* `rguard av last`: kết quả lần quét gần nhất. `rguard av stop`: dừng lượt đang chạy. `rguard av test`: thử bộ quét bằng mẫu vô hại.
+  Quét chạy nền: đóng cổng, thoát terminal hay Ctrl+C chỉ thôi xem, không dừng quét. Mỗi lúc chỉ một lượt quét.
 * `rguard av watch on|off`: tự quét app mới cài (chờ sự kiện, không chạy vòng); thấy mã độc hoặc nghi vấn thì gửi thông báo.
 * `rguard av clamav install`: tải thêm ClamAV (tuỳ chọn; khoảng 120 MB kho mẫu, dùng khoảng 1 GB RAM khi quét). Kho mẫu tải thẳng từ máy chủ ClamAV. Có ClamAV thì `rguard av scan` dùng thêm ClamAV (tự quét app mới thì không, vì nặng). `rguard av clamav update` cập nhật kho mẫu (tối đa một lần mỗi 4 giờ), `rguard av clamav remove` xoá.
 
@@ -159,7 +161,7 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 * `rguard rules`: xem số luật gốc và luật tải thêm. `rguard rules check`: có bản mới không. `rguard rules update`:
   tải `rules.txt` từ release `rules-v*` mới nhất, kiểm SHA256 và từng dòng, rồi dùng **thêm** cùng luật gốc.
   Dòng cuối cho máy đọc: `RULES_DONE <tag>` / `RULES_NONE` / `RULES_AVAILABLE <tag>` / `RULES_ERROR <lý do>`.
-  Trong app: tab **Quét** > **Cập nhật phương thức bảo mật**.
+  Trong app: tab **Kiểm tra** > **Cập nhật phương thức bảo mật**.
 * Phát hành luật mới (người bảo trì): sửa `modules/root_guard/bin/rules.txt` trên `main`, tạo tag `rules-vN`
   (pre-release, không đặt latest); CI `rules.yml` kiểm luật và gắn tệp.
 

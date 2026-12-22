@@ -72,7 +72,5 @@
     <string name="scan_device">Check device settings</string>
     <string name="scan_file">Check a file</string>
     <string name="scan_file_hint">Tap a .zip or .sh file › Check</string>
-    <string name="scan_apps">Manage apps</string>
     <string name="scan_need_module">Needs the Root Guard module and an open root gate.</string>
-    <string name="scan_apps_soon">App scan: not in this app build yet.</string>
 </resources>

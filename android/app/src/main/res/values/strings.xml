@@ -226,7 +226,6 @@
     <string name="rules_btn">Cập nhật phương thức bảo mật</string>
     <string name="rules_state_base">Đang dùng luật gốc của module (%1$s luật). Bấm để tải luật mới đã kiểm mã băm.</string>
     <string name="rules_state">Phương thức bảo mật: %1$s · %2$s luật gốc + %3$s luật thêm</string>
-    <string name="cm_btn">Camera &amp; micro</string>
     <string name="cm_title">Camera &amp; micro</string>
     <string name="cm_hint">Báo khi app bật camera/micro. Không phải bạn dùng thì bấm Thu hồi. Thấy phiền: chọn \"Lần đầu\" hoặc Duyệt app đó.</string>
     <string name="cm_mode_now">Mỗi lần</string>
@@ -291,4 +290,15 @@
     <string name="q_pkg">Gói terminal</string>
     <string name="btn_report_short">Báo cáo</string>
     <string name="term_copy">Sao chép</string>
+    <string name="av_pick_apps">Chọn app để quét…</string>
+    <string name="av_pick_files">Chọn tệp để quét…</string>
+    <string name="av_pick_files_hint">Chạm vào tệp › Quét virus. Nhiều tệp hoặc thư mục: giữ để chọn › Thêm › Quét virus</string>
+    <string name="av_pick_system">Hiện cả app hệ thống</string>
+    <string name="av_pick_go">Quét (%1$d)</string>
+    <string name="av_too_many">Chọn quá nhiều cho một lượt. Bớt đi, hoặc quét cả thư mục / tất cả app.</string>
+    <string name="av_last">Xem kết quả lần quét gần nhất</string>
+    <string name="av_stop">Dừng lượt quét đang chạy</string>
+    <string name="av_test">Thử xem bộ quét có hoạt động</string>
+    <string name="set_gate_how">Cách mở cổng root</string>
+    <string name="term_bad_name">Tên tệp có ký tự điều khiển ẩn, có thể là bẫy: không đưa vào terminal. Đổi tên tệp trước.</string>
 </resources>

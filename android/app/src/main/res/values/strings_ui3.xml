@@ -73,7 +73,5 @@
     <string name="scan_device">Kiểm tra cấu hình máy</string>
     <string name="scan_file">Soát tệp</string>
     <string name="scan_file_hint">Chạm vào tệp .zip hoặc .sh › Soát</string>
-    <string name="scan_apps">Quản lý app</string>
     <string name="scan_need_module">Cần module Root Guard và cổng root đang mở.</string>
-    <string name="scan_apps_soon">Quét app: chưa có trong bản app này.</string>
 </resources>
