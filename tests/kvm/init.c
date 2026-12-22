@@ -298,13 +298,15 @@ int main(void) {
   r = kctl("maint het", out, sizeof out); printf("maint het: %ld %.200s\n", r, out);
   if (khoa) { P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "maint het thì ghi được"); P = "/data/adb/service.d/x.sh"; YES("magisk", f_creat, "maint het: thêm script khởi động"); unlink(P); P = "/data/adb/root_guard/av/base"; Q = "/data/w0/cu"; YES("magisk", f_ren, "maint het: thay được bộ gốc"); rename(Q, P);
     P = "/dev/loop0"; NO("magisk", f_rw, "maint het vẫn không cho ghi cả ổ"); P = "/sys/fs/selinux/enforce"; NO("magisk", f_rw, "maint het vẫn không cho tắt SELinux"); if (pn >= 0) { P = sl; NO("magisk", f_sti, "maint het vẫn không cho gõ phím giả"); } }
+  { int fd = open("/dev/.rgk_mtclose", O_RDONLY); if (fd >= 0) close(fd); } if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì bằng tệp hiệu thì khoá lại"); }
+  dump("t"); ck(klog_has("rgk-dump_t lock5 ev=") == 1, "ghi được nạp kiểu gì, lúc nào");
   r = kctl("seal", out, sizeof out); if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì thì khoá lại"); }
   /* 4b. mọi móc phải THẬT SỰ chạy (rguard kernel đọc đúng dòng này): đặt được mà không ai gọi là lớp đó vô dụng */
   if (khoa) {
     P = "/data/w0/rd"; YES("magisk", f_mkdir, "mkdir thường"); YES("magisk", f_rmdir_, "rmdir thường"); P = "/data/w0/s"; Q = "/data/w0/s2"; YES("magisk", f_creat, "tạo tệp"); YES("magisk", f_link, "liên kết cứng"); P = "/data/w0/s3"; YES("magisk", f_sym, "symlink"); P = "/data/w0/n"; YES("magisk", f_nod, "mknod");
     dump("h"); static char kb[1 << 20]; int kn = klogctl(3, kb, sizeof kb - 1); unsigned v[7] = { 0 }; if (kn > 0) { kb[kn] = 0; char* q = strstr(kb, "rgk-dump_h lock4 "); if (q) sscanf(q, "rgk-dump_h lock4 sel=%x/%x sec=%x/%x khac=%x/%x", v, v + 1, v + 2, v + 3, v + 4, v + 5); }
     printf("moc: sel=%x/%x sec=%x/%x khac=%x/%x\n", v[0], v[1], v[2], v[3], v[4], v[5]);
-    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x2e) == 0x2e, "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
+    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x2c) == 0x2c && (v[4] & 0x82), "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
   }
   /* 5. chịu tải */
   struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); stress(12); clock_gettime(CLOCK_MONOTONIC, &b); ck(b.tv_sec - a.tv_sec < 60, "chịu tải 6 tiến trình, không treo (%ld giây)", (long)(b.tv_sec - a.tv_sec));

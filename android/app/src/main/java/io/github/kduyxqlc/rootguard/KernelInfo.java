@@ -35,8 +35,14 @@ final class KernelInfo {
     static String results(String test, String crash) {
         StringBuilder o = new StringBuilder();
         int n = 0;
+        StringBuilder pass = new StringBuilder();   // bài đạt gom vào một dòng: chừa chỗ trong link cho phần chẩn đoán
         for (String l : (test == null ? "" : test).split("\n"))
-            if (n < 24 && l.length() <= 160 && l.matches("RootGuardK [0-9.]+ · [0-9.]+ · [0-9/]+ [0-9:]+|\\[(ĐẠT|TRƯỢT|\\?|PASS|FAIL)\\] [0-9]{1,2}(-[0-9]{1,2})?\\. [^`<>@]*")) { o.append(l).append('\n'); n++; }
+            if (n < 24 && l.length() <= 160 && l.matches("RootGuardK [0-9.]+ · [0-9.]+ · [0-9/]+ [0-9:]+( · maint)?|\\[(ĐẠT|TRƯỢT|\\?|PASS|FAIL)\\] [0-9]{1,2}(-[0-9]{1,2})?\\. [^`<>@]*")) {
+                n++;
+                Matcher ps = PASS.matcher(l);
+                if (ps.find()) pass.append(pass.length() > 0 ? ", " : "").append(ps.group(1)); else o.append(l).append('\n');
+            }
+        if (pass.length() > 0) o.append("Đạt: ").append(pass).append('\n');
         StringBuilder c = new StringBuilder();
         n = 0;
         for (String l : (crash == null ? "" : crash).split("\n"))
@@ -54,12 +60,18 @@ final class KernelInfo {
         return "**Mã máy:** " + hw(device) + " · chip " + hw(chip) + "\n**Bản ROM:** " + hw(rom) + " · vá " + hw(patch) + "\n";
     }
 
+    private static final Pattern PASS = Pattern.compile("^\\[(?:ĐẠT|PASS)\\] ([0-9]{1,2}(?:-[0-9]{1,2})?)\\.");
+    /** dòng chi tiết cho người sửa lỗi (rg kn_diag) */
+    private static final String DIAG = "· [\\p{L}0-9_=/ .,:()·?-]{1,200}";
+
     /** kết quả "rguard kernel": chỉ dòng đúng khuôn */
     static String checkup(String t) {
         StringBuilder o = new StringBuilder();
         int n = 0;
         for (String l : (t == null ? "" : t).split("\n"))
             if (n < 16 && l.length() <= 300 && l.matches("(\\[(THIẾU|CHÚ Ý|MISSING|WARN)\\] |== (Kết luận|Verdict): )[^`<>@]*")) { o.append(l.length() > 170 ? l.substring(0, 170) + "…" : l).append('\n'); n++; }
+        n = 0;
+        for (String l : (t == null ? "" : t).split("\n")) if (n < 14 && l.matches(DIAG)) { o.append(l).append('\n'); n++; }
         return o.length() == 0 ? "" : "\n**Khám nhân:**\n```\n" + o + "```\n";
     }
 
@@ -86,6 +98,12 @@ final class KernelInfo {
     }
 
     /** vừa một đường link GitHub: quá dài thì bỏ dòng đạt trước, rồi mới cắt */
+    /** kết quả thử của bản RootGuardK khác bản đang chạy thì không gửi: người đọc tưởng bản mới hỏng (đã gặp ở issue #130) */
+    static boolean sameKpm(String test, String kpm) {
+        if (test == null || kpm == null || !kpm.matches("[0-9]+(\\.[0-9]+)+")) return true;
+        return test.startsWith("RootGuardK " + kpm + " ") || !test.startsWith("RootGuardK ");
+    }
+
     static String fit(String title, String b) {
         if (Report.url(title, b).length() < Report.MAX_URL) return b;
         b = b.replaceAll("(?m)^\\[(ĐẠT|PASS)\\] .*\n", "");
@@ -98,7 +116,7 @@ final class KernelInfo {
     static String body(Report.Info i, String kernel, String brand, String test, String crash) { return body(i, kernel, brand, test, crash, "", null); }
 
     static String body(Report.Info i, String kernel, String brand, String test, String crash, String hw, String check) {
-        String rs = results(test, crash), rt = root(check);
+        String rs = results(sameKpm(test, i.kpm) ? test : null, crash), rt = root(check);
         return "**Máy:** " + Report.safeModel(brand) + " " + Report.safeModel(i.model) + " · Android " + Report.safeVer(i.android) + " (SDK " + i.sdk + ")\n"
                 + "**Nhân:** " + shortVer(kernel) + (kernel != null && kernel.matches(".*android1[2-9]-.*") ? " (GKI)" : "") + "\n" + hw
                 + "**Phiên bản:** module " + Report.safeVer(i.module) + " · KPM " + Report.safeVer(i.kpm) + " · app " + Report.safeVer(i.app) + "\n\n"

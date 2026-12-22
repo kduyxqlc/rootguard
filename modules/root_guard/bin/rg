@@ -417,7 +417,7 @@ kh_note() { KN=$((KN+1)); say "[CHÚ Ý] $1" "[WARN] $2"; }
 kh_probe() { # vài việc vô hại, mỗi việc đi qua một móc của nhân (thư mục tạm, xoá ngay)
   t_="$RG_DATA/.kh.$$"; rm -rf "$t_"; mkdir "$t_" || return 1
   : > "$t_/a"; ln "$t_/a" "$t_/b"; ln -s a "$t_/c"; mknod "$t_/d" c 1 3; mkdir "$t_/e"; mv "$t_/b" "$t_/f"; echo x > "$t_/f"; : > "$t_/f"
-  bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; su 2000 -c true </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
+  bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; "$RG_MOD/bin/rgsut" 2000 open /dev/null </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
   rmdir "$t_/e"; rm -rf "$t_"; } >/dev/null 2>&1
 kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
 kn_id() { # đủ để tìm đúng boot.img gốc và dựng cho đúng máy; không có số máy, IMEI, tài khoản. Tên người dựng ROM (eng.<tên>…) bị bỏ
@@ -478,13 +478,15 @@ cmd_kernel() {
   if [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
   elif ! printf '%s\n' "$d_" | grep -q '^lock4 '; then say "[BỎ QUA] Cần RootGuardK 0.21 trở lên" "[SKIP] Needs RootGuardK 0.21 or newer"
   else kh_probe; l4_=$(kpm_dump | sed -n 's/^lock4 //p'); f4_() { printf '%s\n' "$l4_" | sed -n "s/.*$1=\([0-9a-f]*\)\/\([0-9a-f]*\).*/\\$2/p"; }
-    sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0
+    sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0; su0_=
     for o_ in create link unlink symlink mkdir rmdir mknod rename setattr ioctl mount move_mount; do
       if kh_bit "$sr_" $i_ || kh_bit "$er_" $i_; then n4_=$((n4_+1)); elif [ "$o_" = move_mount ]; then :; elif kh_bit "$ss_" $i_ || kh_bit "$es_" $i_; then bad_="$bad_ $o_"; else no_="$no_ $o_"; fi; i_=$((i_+1)); done
-    if kh_bit "$xs_" 1; then kh_bit "$xr_" 1 || bad_="$bad_ setuid"; else kh_bit "$xr_" 0 || bad_="$bad_ setuid"; fi; kh_bit "$xr_" 2 || bad_="$bad_ open"; kh_bit "$xr_" 3 || { kh_bit "$xs_" 3 && bad_="$bad_ ptrace" || no_="$no_ ptrace"; }; kh_bit "$xr_" 5 || { kh_bit "$xs_" 5 && bad_="$bad_ proc_fd" || no_="$no_ proc_fd"; }
+    if kh_bit "$xs_" 1 || kh_bit "$xs_" 7; then kh_bit "$xr_" 1 || kh_bit "$xr_" 7 || { kh_bit "$xr_" 0 && su0_=1 || bad_="$bad_ setuid"; }; else kh_bit "$xr_" 0 || bad_="$bad_ setuid"; fi; kh_bit "$xr_" 2 || bad_="$bad_ open"; kh_bit "$xr_" 3 || { kh_bit "$xs_" 3 && bad_="$bad_ ptrace" || no_="$no_ ptrace"; }; kh_bit "$xr_" 5 || { kh_bit "$xs_" 5 && bad_="$bad_ proc_fd" || no_="$no_ proc_fd"; }
     [ -n "$bad_" ] && kh_bad "Móc đã đặt nhưng KHÔNG chạy:$bad_. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả" "Hooked but NEVER runs:$bad_. This layer does nothing on your phone, please send the result"
     [ -n "$no_" ] && kh_bad "Không đặt được móc:$no_" "Could not hook:$no_"
-    [ -z "$bad_$no_" ] && kh_ok "Mọi móc đều chạy thật ($n4_ thao tác tệp, mở tệp, đổi uid, chạm bộ nhớ)" "Every hook really runs ($n4_ file operations, open, uid change, memory access)"
+    [ -n "$su0_" ] && kh_note "Chống giả danh APatch: chốt mới không chạy, chỉ còn chốt cũ (commit_creds). Bấm Thử RootGuardK, bài 1 đạt là vẫn chặn được" "Impersonation block: the newer hook never runs, only the older one (commit_creds) does. Run Test RootGuardK: if test 1 passes it still blocks"
+    [ -n "$bad_$no_$su0_" ] && say "[CHÚ Ý] Mã chẩn đoán: $(printf '%s' "$l4_" | tail -n 1 | tr -cd 'a-z0-9=/ ' | cut -c1-120)" "[WARN] Diagnostic code: $(printf '%s' "$l4_" | tail -n 1 | tr -cd 'a-z0-9=/ ' | cut -c1-120)"
+    [ -z "$bad_$no_$su0_" ] && kh_ok "Mọi móc đều chạy thật ($n4_ thao tác tệp, mở tệp, đổi uid, chạm bộ nhớ)" "Every hook really runs ($n4_ file operations, open, uid change, memory access)"
     printf '%s\n' "$d_" | grep -q '^lock3 .* lin=1' && kh_ok "Nhận ra được nguồn gốc tiến trình lúc bảo trì" "Process origin is recognised during maintenance" || kh_bad "Chưa nhận ra nguồn gốc tiến trình lúc bảo trì" "Process origin is not recognised during maintenance"
     printf '%s\n' "$d_" | grep -q '^lock KHONG' && kh_bad "Khoá tệp đang tắt trên nhân này" "File locks are off on this kernel"
     printf '%s\n' "$d_" | grep -q '^lock .* boot_parts=0' && kh_bad "Không tìm thấy phân vùng boot để khoá" "Could not find the boot partitions to lock"
@@ -531,17 +533,41 @@ kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang d
   say "Tệp chỉ có nhân gốc của hãng, không có dữ liệu cá nhân. ĐỪNG đăng boot.img lấy bằng cách khác khi máy đang dùng APatch: bài là công khai, superkey sẽ lộ." "The file is only the vendor's original kernel, no personal data. Do NOT post a boot.img taken any other way while APatch is in use: posts are public and your superkey would leak."
   k_="${f_##*/} $z_ $(sha256sum "$f_" | cut -c1-64)"; echo "$k_" > "$RG_DATA/kernel_file.txt"; echo "KERNEL_OUT $k_"; app_sync
 }
-kernel_save() {
+# Mọi thứ người sửa lỗi cần, để không phải hỏi lại người dùng: nạp kiểu gì, từ lúc nào, đang bảo trì không, KPM khác, trạng thái thô của nhân.
+# Chỉ có số, tên hàm và tên KPM; không có tên app, đường dẫn riêng.
+kn_diag() {
+  d_=$(kpm_dump); up_=$(int0 "$(cut -d. -f1 /proc/uptime 2>/dev/null)")
+  a_=$([ -f "$KPM_AUTO/$KPM_NAME.kpm" ] && M "có" "yes" || M "không" "no")
+  if [ -n "$d_" ]; then at_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 .* at=\([0-9]*\).*/\1/p' | tail -n 1); ev_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 ev=\([a-z0-9-]*\).*/\1/p' | tail -n 1)
+    lv_=$(printf '%s\n' "$d_" | sed -n 's/^lock3 lv=\([0-9]\).*/\1/p' | tail -n 1)
+    echo "· $(M "nạp" "loaded"): ${ev_:-?} $(M "ở giây" "at second") ${at_:-?} · $(M "máy đã chạy" "phone up") $((up_/60)) $(M "phút" "min") · $(M "tự nạp" "auto-load"): $a_ · $(M "bảo trì" "maintenance"): ${lv_:-?}"
+  else echo "· RootGuardK $(M "chưa nạp" "not loaded") · $(M "máy đã chạy" "phone up") $((up_/60)) $(M "phút" "min") · $(M "tự nạp" "auto-load"): $a_"
+    dmesg 2>/dev/null | grep -E 'rgk: (tu choi nap|hook [a-z_]* loi)' | tail -n 2 | sed 's/.*rgk: //' | tr -cd 'A-Za-z0-9_=.,:() \n-' | cut -c1-140 | sed 's/^/· /'; fi
+  o_=; for f_ in "$ADB"/ap/kpm/*/; do [ -d "$f_" ] || continue; f_=${f_%/}; f_=$(printf '%s' "${f_##*/}" | tr -cd 'A-Za-z0-9._-' | cut -c1-30); [ "$f_" = "$KPM_NAME" ] || o_="$o_ $f_"; done
+  echo "· KPM $(M "khác" "others"):${o_:- -}"
+  printf '%s\n' "$d_" | grep -E '^(mode|lock[0-9]?) ' | tr -cd 'A-Za-z0-9_=/ \n-' | cut -c1-200 | sed 's/^/· /'
+  printf '%s\n' "$d_" | sed -n 's/^counts //p' | tail -n 1 | tr ' ' '\n' | grep -E '^[A-Za-z_]+=[1-9][0-9]*$' | tr '\n' ' ' | sed 's/^/· /; s/ $//'; echo; }
+kernel_save() { # một lần là đủ: khám nhân + thử thật + chi tiết cho người sửa lỗi
+  plan "Khám nhân|Thử tấn công RootGuardK|Ghi chi tiết để gửi" "Check the kernel|Attack-test RootGuardK|Collect details to send"; prog 0 3 "Khám nhân" "Kernel check-up"
   cmd_kernel | tee "$RG_DATA/.kh"; rc_=0; grep -qE '^== (Kết luận|Verdict)' "$RG_DATA/.kh" && { sed -n '2,5p' "$RG_DATA/.kh"; grep -E '^\[(THIẾU|CHÚ Ý|MISSING|WARN)\] |^== (Kết luận|Verdict)' "$RG_DATA/.kh" | cut -c1-300; } > "$RG_DATA/kernel.txt" || rc_=1
-  rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1; app_sync
+  rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1
+  prog 1 3 "Thử tấn công RootGuardK" "Attack test"
+  if [ -n "$(kpm_dump)" ]; then
+    # đang "maint het" thì mọi bài đều trượt oan: đóng lại rồi mới thử (chỉ đóng, không mở)
+    kpm_dump | grep -q '^lock3 lv=2 ' && { cat /dev/.rgk_mtclose >/dev/null 2>&1; say "Đã đóng bảo trì (maint het) để thử cho đúng." "Closed maintenance (maint het) so the test is valid."; }
+    say "-- 5. Thử tấn công thật (vô hại) --" "-- 5. Real attack test (harmless) --"; kpm_test_run
+  fi
+  prog 2 3 "Ghi chi tiết để gửi" "Collecting details"
+  say "-- 6. Chi tiết cho người sửa lỗi --" "-- 6. Details for the developers --"; kn_diag | tee -a "$RG_DATA/kernel.txt"; app_sync; prog 3 3 "Xong" "Done"
   say "Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn: app > Gửi thông tin máy, hoặc rguard device rồi chép gửi. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân." "Send this result to help us tune Root Guard for your phone model: app > Send device details, or copy the output of rguard device. It only contains the model, kernel version, function names and kernel options."
 }
-kpm_test_save() { # chạy bài thử, giữ kết quả rút gọn để người dùng gửi giúp (không có đường dẫn riêng tư: chỉ dòng kết quả)
-  as_stranger test_kpm | tee "$RG_DATA/.kpmt"; 
-  { echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1) · $(uname -r | cut -d- -f1) · $(date '+%d/%m %H:%M')"; grep -E '^\[(ĐẠT|TRƯỢT|\?|PASS|FAIL)\] [0-9]' "$RG_DATA/.kpmt" | cut -c1-140; } > "$RG_DATA/kpm_result.txt"
-  rm -f "$RG_DATA/.kpmt"; crash_tail > "$RG_DATA/kpm_crash.txt" 2>/dev/null || rm -f "$RG_DATA/kpm_crash.txt"
-  app_sync
+kpm_test_save() { kpm_test_run; app_sync
   say "Gửi kết quả này giúp dự án hỗ trợ thêm máy: app > Gửi kết quả, hoặc rguard device rồi chép gửi." "Sending this result helps the project support more phones: app > Send result, or copy the output of rguard device."
+}
+kpm_test_run() { # chạy bài thử, giữ kết quả rút gọn để người dùng gửi giúp (không có đường dẫn riêng tư: chỉ dòng kết quả)
+  as_stranger test_kpm | tee "$RG_DATA/.kpmt"; 
+  { echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1) · $(uname -r | cut -d- -f1) · $(date '+%d/%m %H:%M')$([ "$(kpm_dump | sed -n 's/^lock .*maint_left=\([0-9]*\).*/\1/p')" -gt 0 ] 2>/dev/null && echo ' · maint')"; grep -E '^\[(ĐẠT|TRƯỢT|\?|PASS|FAIL)\] [0-9]' "$RG_DATA/.kpmt" | cut -c1-140; } > "$RG_DATA/kpm_result.txt"
+  rm -f "$RG_DATA/.kpmt"; crash_tail > "$RG_DATA/kpm_crash.txt" 2>/dev/null || rm -f "$RG_DATA/kpm_crash.txt"
 }
 kpm_dump() {
   tok=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tok" ] || tok="$$$(date +%s%N)$RANDOM"
@@ -1633,6 +1659,12 @@ upd_install() {
   [ $rb_ = 1 ] && { say "Khởi động lại sau 3 giây..." "Rebooting in 3 seconds..."; sleep 3; rg_reboot; }
   return 0
 }
+upd_reopen() { # Android luôn đóng app khi thay APK của nó: mở lại, và chờ xem nó có đứng vững không (máy đang dọn bản cũ có thể đóng thêm lần nữa)
+  i_=0; while [ $i_ -lt 4 ]; do i_=$((i_+1)); sleep 1
+    case "$(am start --user 0 -n "$APP_PKG/.EntryActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1)" in
+      *Error*|*rror:*|*Exception*) monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1;; esac
+    sleep 3; [ -n "$(pidof "$APP_PKG" 2>/dev/null)" ] && return 0; done
+  log "cập nhật: không tự mở lại được app Root Guard"; return 1; }
 upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động lại sau khi cài - chạy tách khỏi nhóm tiến trình của app
   # cài đè app thì Android đóng terminal -> tiến trình này nhận SIGHUP/SIGTERM; bỏ qua để còn khởi động lại được
   trap '' HUP INT TERM PIPE
@@ -1646,7 +1678,7 @@ upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động 
     td_=$(mktemp -d /data/local/tmp/rgXXXXXX 2>/dev/null) && chmod 755 "$td_" && cp "$1" "$td_/app.apk" && chmod 644 "$td_/app.apk" && o_=$(pm install -r "$td_/app.apk" 2>&1)
     [ -n "$td_" ] && rm -rf "$td_";; esac
   case "$o_" in
-    *Success*) log "cập nhật: app Root Guard -> $2"; [ $ru_ = 1 ] && monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    *Success*) log "cập nhật: app Root Guard -> $2"; [ $ru_ = 1 ] && [ "$3" != 1 ] && upd_reopen
       post_note "Root Guard" "$(M "Đã cập nhật app Root Guard lên $2." "Root Guard app updated to $2.")";;
     *) e_=$(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-160); log "cập nhật: cài app $2 lỗi: $e_"
       case "$o_" in *UPDATE_INCOMPATIBLE*|*SIGNATURE*) h_="$(M "chữ ký khác bản đang cài (bản dựng riêng?) - gỡ app cũ hoặc cài bản cùng nguồn" "signature differs from the installed app (private build?) - uninstall the old app or install a build from the same source")";;

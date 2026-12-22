@@ -361,7 +361,7 @@
     <string name="kn_nolock">Nhân %1$s chưa được hỗ trợ khoá tệp (KPM, boot, bộ quét virus). Cổng root và chặn giả danh cũng chưa được thử trên nhân này. Muốn có bản cho máy này thì gửi thông tin máy cho tác giả.</string>
     <string name="kn_emu">Nhân %1$s mới đạt trong máy ảo, chưa ai thử trên máy thật như máy bạn. Nên sao lưu trước, nạp thử bằng Load, đừng Install ngay. Thử xong bấm gửi kết quả để dự án làm bản chạy ổn cho máy này.</string>
     <string name="kn_check">Khám nhân</string>
-    <string name="kn_check_d">Xem nhân của máy có thiếu gì không, lớp bảo vệ nào không chạy, người dựng nhân cần bật gì. Chỉ đọc, không nạp gì.</string>
+    <string name="kn_check_d">Xem nhân của máy có thiếu gì không, lớp bảo vệ nào không chạy, người dựng nhân cần bật gì. Chạy luôn bài thử tấn công (vô hại) nếu đã nạp RootGuardK, và gom sẵn mọi chi tiết cần gửi: bấm một lần là đủ.</string>
     <string name="kn_miss">Nhân thiếu %1$d chỗ</string>
     <string name="kn_full">Nhân đủ mọi lớp bảo vệ</string>
     <string name="kn_help">Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân; bạn đọc lại rồi mới gửi.</string>
@@ -391,4 +391,7 @@
     <string name="kpm_test">Thử RootGuardK</string>
     <string name="av_locked">Bộ quét gốc đã khoá trong nhân: app có root cũng không sửa được</string>
     <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>
+    <string name="swap_t">Đang cập nhật app</string>
+    <string name="swap_d">App sẽ tự đóng trong vài giây rồi tự mở lại. Đây không phải lỗi: Android luôn đóng app khi thay bản mới.\n\nQuá 30 giây chưa thấy mở lại thì bạn tự mở app.</string>
+    <string name="swap_done">Đã cập nhật app lên %1$s</string>
 </resources>

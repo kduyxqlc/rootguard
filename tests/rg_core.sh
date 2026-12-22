@@ -158,6 +158,12 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "khám nhân: nhận tên có đuôi LTO, bỏ ô bảng nhảy, nêu đúng chỗ thiếu" 'printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_link " && ! printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_create "'
   ck "khám nhân: báo lớp bảo vệ của hãng, mục nguy hiểm, lưu để gửi" 'printf "%s\n" "$o" | grep -q "Samsung-RKP" && printf "%s\n" "$o" | grep -q "DEVMEM" && grep -q "^== Kết luận: thiếu" "$W/data/kernel.txt" && ! grep -q "ĐẠT" "$W/data/kernel.txt"'
 
+  # móc đổi uid: chốt nào chạy cũng được, chỉ còn chốt cũ thì nói đúng như vậy (issue #130), không chốt nào thì mới báo thiếu
+  km() { KH_SYM="$W/ks" KH_CFG="$W/kc" lib "kpm_dump() { printf 'begin RootGuardK 0.21.1\nlock KHOA maint_left=0 boot_parts=6 hooks=11\nlock3 lv=0 me=2 anc=1 lin=1\nlock4 sel=7ff/7ff sec=7ff/7ff khac=$1 kp=e00 fs=58000051/58000051\nlock5 ev=post-fs-data at=12 now=99\ncounts setuid_ok=0 ap_write=3 MEM_BLOCKED=0\n'; }; kh_probe() { :; }; $2"; }
+  ck "khám nhân: móc đổi uid đủ, chỉ chốt cũ, không chốt nào" 'km bd/ff cmd_kernel | grep -q "Mọi móc đều chạy thật" && km 3d/7f cmd_kernel | grep -q "chỉ còn chốt cũ" && km 3d/7f cmd_kernel | grep -q "Mã chẩn đoán: .*khac=3d/7f" && km 3c/ff cmd_kernel | grep -q "KHÔNG chạy: setuid"'
+  o=$(km bd/ff kn_diag)
+  ck "khám nhân: tự ghi đủ chi tiết, không phải hỏi lại" 'printf "%s\n" "$o" | grep -q "post-fs-data ở giây 12" && printf "%s\n" "$o" | grep -q "^· lock4 .*fs=58000051" && printf "%s\n" "$o" | grep -q "^· ap_write=3$" && printf "%s\n" "$o" | grep -q "KPM khác:"'
+
   # lấy nhân gốc: kptools giả. "vá" = có chữ KP1158 + khoá; gỡ được thì xuất bản sạch, không gỡ được thì KHÔNG xuất
   cat > "$W/kpt" <<'K'
 #!/bin/sh

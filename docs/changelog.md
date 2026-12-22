@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.21.1**: chống giả danh APatch có thêm chốt thứ ba ở `security_task_fix_setuid`. Trên Red Magic 5G thật, chốt mới của 0.21.0 đặt được mà nhân không đi qua (chốt cũ
+  `commit_creds` vẫn chặn); chưa rõ nguyên nhân nên nhân ghi thêm dấu để tìm. Ghi lại nạp kiểu gì, từ giây thứ mấy. Tệp hiệu `/dev/.rgk_mtclose` để Root Guard tự **đóng** bảo trì (không mở được).
 * **0.21.0**: **mở bảo trì không còn là mở hết**. `maint` chỉ mở đúng phần cần cho cập nhật, và chỉ cho tiến trình do **app APatch** hoặc **app Root Guard** mở ra (nhân lần theo
   tiến trình cha); root khác, kể cả mã độc nằm chờ đúng lúc này, vẫn bị chặn và bị ghi tên. Script của module (dưới `apd`) cũng không sửa được KPM, boot, mốc. `maint het` = mở hết
   5 phút như trước. SELinux, cả ổ đĩa, lệnh thô xuống ổ thì `maint` nào cũng không mở. **Vá lỗ hổng:** nhân 5.10 nhúng `commit_creds` nên chốt chống giả danh APatch và mốc tự khoá
@@ -51,6 +53,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.19.1**: cập nhật app thì **báo trước là app sẽ tự đóng rồi mở lại**, mở lại xong báo đã lên bản mấy (Android luôn đóng app khi thay APK của nó). **Khám nhân** kèm luôn bài thử
+  tấn công và mọi chi tiết cần gửi; bài hỗ trợ không còn dán kết quả thử của bản RootGuardK cũ.
 * **0.19.0**: **sửa lỗi văng khi mở cổng root** lần thứ hai mà chưa ghé tab Terminal (app tự gửi lệnh giết cho chính nó, nên máy không ghi lại vết lỗi nào). **Kiểm app** hiện kết quả
   ngay tại chỗ. **Terminal và trang app hiện cùng một việc**: quét virus, kiểm tra, diễn tập gõ trong Terminal thì trang có tiến độ, bấm ở trang thì Terminal cũng hiện; lệnh chỉ chạy
   một bản. Log ghi thêm lý do Android từng dừng app (Android 11+). Thẻ RootGuardK mới nhắc khởi động lại trước khi nạp KPM.
@@ -122,6 +126,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.42.1**: **Khám nhân chạy một lần là đủ**: khám, thử tấn công, rồi ghi nạp kiểu gì, từ lúc nào, đang bảo trì không, có KPM nào khác, mã chẩn đoán của nhân. Không còn báo "mất tác dụng"
+  khi chốt cũ vẫn chặn. Sau khi cập nhật app: tự mở lại app, thử tới 4 lần và kiểm app đã đứng vững. Tệp nhân đính kèm trên GitHub được bot phân tích ngay.
 * **2.42.0**: hiểu `maint` nhiều lớp của RootGuardK 0.21: hỏi nhân xem chính lệnh đang chạy có được ghi không, gọi từ Termux thì nói rõ phải làm gì. Có kẻ thò tay vào vùng khoá lúc đang mở
   `maint` thì **báo ngay kèm tên**; đóng bảo trì xong tự soi lại máy một lần. Diễn tập chạy như tiến trình lạ nên đo đúng cả khi đang mở `maint`. Trong Terminal của app, lệnh lâu chạy
   thành một việc dùng chung với trang app; `rguard job xem` để xem việc đang chạy. Báo cáo văng chỉ đánh dấu lỗi thật sự liên quan. Không tắt được bảo vệ bộ nhớ của app Root Guard.

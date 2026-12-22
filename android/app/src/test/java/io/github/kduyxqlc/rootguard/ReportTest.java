@@ -38,8 +38,13 @@ public class ReportTest {
         // kết quả thử + đoạn sập: chỉ giữ dòng đúng khuôn, không lọt nội dung lạ ra bài đăng công khai
         String rs = KernelInfo.results("RootGuardK 0.20.0 · 5.10.198 · 22/12 19:20\n[ĐẠT] 5. Thư mục KPM được khoá\n[TRƯỢT] 14. Mở được phân vùng persist để ghi\n[ĐẠT] <script>\nemail a@b.c\n",
                 "Unable to handle kernel paging request at virtual address 0000\n lock_check+0x10/0x20\nSĐT của tôi 0900\n```\n");
-        assertTrue(rs, rs.contains("[TRƯỢT] 14.") && rs.contains("lock_check+0x10") && !rs.contains("script") && !rs.contains("a@b.c") && !rs.contains("SĐT"));
+        assertTrue(rs, rs.contains("[TRƯỢT] 14.") && rs.contains("Đạt: 5") && rs.contains("lock_check+0x10") && !rs.contains("script") && !rs.contains("a@b.c") && !rs.contains("SĐT"));
         assertEquals("", KernelInfo.results(null, null));
+        assertTrue(KernelInfo.sameKpm("RootGuardK 0.21.1 · 4.19.113 · 23/12 02:20\n", "0.21.1"));
+        assertFalse(KernelInfo.sameKpm("RootGuardK 0.20.1 · 4.19.113 · 23/12 00:27\n", "0.21.0"));
+        assertFalse(KernelInfo.sameKpm("RootGuardK 0.21.10 · 4.19.113 · 23/12 00:27\n", "0.21.1"));
+        assertTrue(KernelInfo.sameKpm(null, "0.21.0"));
+        assertTrue(KernelInfo.results("RootGuardK 0.21.1 · 4.19.113 · 23/12 02:20 · maint\n[TRƯỢT] 5. x\n", null).contains("· maint"));
         String b = KernelInfo.body(info(), "5.10.198-user@pc-gabcdef", "Xiaomi");
         assertTrue(b, b.contains("5.10.198\n") && b.contains("Xiaomi") && !b.contains("user@pc") && !b.contains("<script>") && !b.contains("com.bank"));
         assertTrue(Report.url(KernelInfo.title(info(), "5.10.198"), b).length() < Report.MAX_URL);
@@ -51,6 +56,8 @@ public class ReportTest {
         StringBuilder ck = new StringBuilder("ZTE NX659J · mã NX659J · chip kona\nroot APatch 11307 · KernelPatch 0.14.0\nemail a@b.c\n");
         for (int n = 0; n < 40; n++) ck.append("[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr ptrace, lớp này đang mất tác dụng trên máy bạn ").append(n).append('\n');
         ck.append("[ĐẠT] <b>x</b>\n");
+        ck.append("· nạp: post-fs-data ở giây 12 · máy đã chạy 35 phút · tự nạp: có · bảo trì: 0\n· lock4 sel=7ff/7ff sec=7ff/7ff khac=3d/7f kp=e00 fs=58000051/58000051\n· ghi chú `lạ` <x>\n");
+        assertTrue(KernelInfo.checkup(ck.toString()).contains("khac=3d/7f") && KernelInfo.checkup(ck.toString()).contains("giây 12") && !KernelInfo.checkup(ck.toString()).contains("`lạ`"));
         String hw = KernelInfo.hardware("NX659J", "kona qcom", "RQ3A.eng.nguyenvana.2024", "2021-10-05");
         assertTrue(hw, hw.contains("chip kona qcom") && !hw.contains("nguyenvana"));
         String t2 = KernelInfo.title(info(), "4.19.113"), b2 = KernelInfo.fit(t2, KernelInfo.body(info(), "4.19.113-perf+", "nubia", null, null, hw, ck.toString()));

@@ -250,6 +250,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         handleIntent(getIntent());
         // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
         root.post(() -> App.recordStartup(this, createAt));
+        saidUpdated();
     }
 
     @Override
@@ -2241,6 +2242,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             String nx = j.state == Job.State.OK ? nextJobs.poll() : null;
             if (nx != null) { JobRunner.start(nx); return; }
             nextJobs.clear();
+            if (swapDlg != null) { try { swapDlg.dismiss(); } catch (Exception ignored) { } swapDlg = null; }   // cài không được nên app còn sống
             String ud = j.find("UPDATE_DONE");
             if (j.cmd.startsWith("rguard update install") && ud != null && ud.contains("=ok")) markReboot();
             refreshAll();
@@ -2250,10 +2252,29 @@ public class MainActivity extends Activity implements TermClient.Host {
             // app sắp bị cài đè: ghi nhớ cần khởi động lại ngay khi thấy kết quả, không đợi kết thúc
             String ud = j.find("UPDATE_DONE");
             if (ud != null && ud.contains("=ok")) markReboot();
+            if (ud != null && ud.contains("app=started") && swapDlg == null) swapNote();
             jobUi.update(j);
             mirrorJob();
         } else { shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
         paintStrip();
+    }
+
+    private AlertDialog swapDlg;
+
+    /** Android luôn đóng app khi thay APK của chính nó: nói trước, để không ai tưởng app văng */
+    private void swapNote() {
+        try {
+            swapDlg = new AlertDialog.Builder(this).setTitle(R.string.swap_t).setMessage(R.string.swap_d).setPositiveButton(android.R.string.ok, null).show();
+        } catch (Exception ignored) { }
+    }
+
+    /** lần mở đầu tiên sau khi đổi bản */
+    private void saidUpdated() {
+        android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        String v = BuildConfigInfo.version(this), o = sp.getString("last_ver", "");
+        if (v.equals(o)) return;
+        sp.edit().putString("last_ver", v).apply();
+        if (!o.isEmpty()) Tip.makeText(this, getString(R.string.swap_done, v), Tip.LENGTH_LONG).show();
     }
 
     private void paintStrip() {

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         **Cách dễ nhất, làm trong app Root Guard** (Cài đặt › RootGuardK):
-        1. **Khám nhân**: xem máy thiếu gì.
+        1. **Khám nhân**: bấm một lần, app tự kiểm, tự thử và gom đủ chi tiết cần gửi.
         2. **Lấy nhân gốc**: app tách nhân từ boot, **tự gỡ phần APatch đã vá**, lưu vào `Download/RootGuard_kernel`.
         3. **Tạo bài hỗ trợ**: app soạn sẵn bài này, bạn chỉ việc đính kèm tệp.
 

@@ -73,6 +73,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `int0` cắt số từ 10 chữ số trở lên thành 0: mốc giờ (epoch) dùng `sec0`.
 * Superkey nằm dạng chữ thường trong boot đã vá (`kptools -l` in ra): không bao giờ in/ghi đầu ra của `kptools -l`; nhân gửi lên GitHub chỉ qua `kernel_export` (gỡ vá + kiểm lại). Nhận tệp của người khác: chạy `kcheck.py` trước, thấy dấu KernelPatch thì xoá và báo họ đổi superkey.
 * `boot-check.yml` + `tools/ci/boot_check.py`: soi tệp đính kèm trong bài mới, boot đã vá thì gỡ link và nhắc đổi superkey. Ảnh hướng dẫn trong README: chạy `UiShotTest` rồi `tools/guide/make_guide.py`.
+* **Không hỏi lại người dùng để lấy log** (chốt 23/12/2026): cần gì để sửa lỗi thì cho `kn_diag` / Khám nhân tự ghi, một nút là đủ. Kết quả thử phải đúng bản KPM đang chạy mới đưa vào bài.
+* `cap_task_fix_setuid` trên máy thật NX659J móc được mà không chạy (máy ảo cùng nhân thì chạy), chưa rõ vì sao: xem `fs=` ở `lock4`. Chỉ cần một trong ba chốt uid chạy.
 * `rguard kernel` (khám nhân): móc mới trong KPM phải có `hit(u)` + `hku(nhóm, bit)`; thêm bit thì sửa cả `cmd_kernel` (phần 4) và bài 4b trong `tests/kvm/init.c`.
 * Termux `TerminalSession.isRunning()` trả true khi PID = 0; `kill(0)` là giết chính app. App chết mà không có vết = bị SIGKILL: xem `App.exits`.
 * Việc lâu gõ trong Terminal của app chạy qua `rguard job` (`job_wants`), app nối vào nhờ tiêu đề cửa sổ `rgjob`. Không chạy hai bản cùng lúc.

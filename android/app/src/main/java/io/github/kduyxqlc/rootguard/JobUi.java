@@ -417,6 +417,7 @@ final class JobUi {
         }
         if (j.cmd.equals("rguard kernel") && j.rc == 0) {
             for (String l : j.lines) if (l.matches("^\\[(THIẾU|CHÚ Ý|MISSING|WARN)\\] .*")) r.hits.add(new String[]{l.startsWith("[THIẾU]") || l.startsWith("[MISSING]") ? "2" : "1", "", l.substring(l.indexOf(']') + 1).trim()});
+            for (String l : j.lines) if (l.matches("^\\[(TRƯỢT|FAIL)\\] .*")) r.hits.add(new String[]{"2", "", l.substring(l.indexOf(']') + 1).trim()});
             r.hits.sort((x, y) -> y[0].compareTo(x[0]));
             int miss = 0;
             for (String[] h : r.hits) if (h[0].equals("2")) miss++;

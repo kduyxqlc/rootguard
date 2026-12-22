@@ -34,7 +34,7 @@ nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải 
 
 ## Giúp thế nào (khoảng 3 phút)
 
-**Chưa dám nạp gì?** Bấm **Khám nhân** (app › Cài đặt › RootGuardK) rồi **Gửi kết quả**: chỉ đọc, không nạp gì, mà đủ để chúng tôi biết máy bạn thiếu gì và
+**Chưa dám nạp gì?** Bấm **Khám nhân** (app › Cài đặt › RootGuardK) rồi **Gửi kết quả**: app không nạp gì (đã nạp RootGuardK thì chạy thêm bài thử vô hại), mà đủ để chúng tôi biết máy bạn thiếu gì và
 dựng thử trong máy ảo trước. Bản gửi có đời máy, chip, bản ROM, đời nhân; không có số máy, IMEI hay tên app.
 
 1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi làm theo các bước trên thẻ (thẻ tự chọn cách hợp với bản bạn đang chạy). **Đừng bấm Dỡ bỏ** trong APatch: nút đó xoá cả bản

@@ -151,9 +151,15 @@ static int lsm_hooks;
 static int idle;
 /* 0.21: móc nào THẬT SỰ được gọi (đặt được chưa chắc đã chạy: trình biên dịch có thể nhúng hàm). "rguard kernel" làm vài việc vô hại rồi đọc lại.
  * hk[0] = selinux_*, hk[1] = security_* theo thứ tự lhooks; hk[2] = các móc khác: 0 commit_creds, 1 cap_task_fix_setuid, 2 do_filp_open,
- * 3 ptrace_access_check, 4 setprocattr, 5 proc_fd_link, 6 blkdev */
+ * 3 ptrace_access_check, 4 setprocattr, 5 proc_fd_link, 6 blkdev, 7 security_task_fix_setuid */
 static uint32_t hk[3], hk_set[3];
-static void hit(void* u) { uintptr_t n = (uintptr_t)u; if (n && n < 97) hk[(n - 1) >> 5] |= 1u << ((n - 1) & 31); }
+/* chỉ ghi lần đầu: các móc này chạy liên tục trên mọi lõi, ghi mãi vừa tốn vừa có thể đè mất dấu của móc khác */
+static void hit(void* u) {
+  uintptr_t n = (uintptr_t)u;
+  if (!n || n >= 97) return;
+  uint32_t *p = &hk[(n - 1) >> 5], b = 1u << ((n - 1) & 31);
+  if (!(*(volatile uint32_t*)p & b)) __atomic_fetch_or(p, b, __ATOMIC_RELAXED);
+}
 static void* hku(int grp, int bit) { hk_set[grp] |= 1u << bit; return (void*)(uintptr_t)(grp * 32 + bit + 1); }
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
@@ -415,6 +421,14 @@ static void cred_setup(void) {
  * con trỏ của bảng LSM ở mọi đường setuid/setreuid/setresuid/setfsuid nên không nhúng được. Giữ cả hai: su của KernelPatch gọi thẳng
  * commit_creds. */
 static void* fixsu_fn;
+/* 0.21.1: trên Red Magic 5G (4.19) cap_task_fix_setuid móc được mà không chạy lần nào, dù cùng nhân đó trong máy ảo thì chạy. Móc thêm
+ * security_task_fix_setuid (nhân gọi thẳng). Một trong ba chốt chạy là đủ chặn; chỉ chốt ngoài cùng ghi sự kiện để khỏi trùng. */
+static void* secsu_fn;
+static char load_ev[24] = "-";
+static int64_t maint_until;
+static int maint_now(void);
+static int load_at = -1;
+static int hooked_hit(uint32_t m) { return (*(volatile uint32_t*)&hk[2] & m) != 0; }
 /* 1 = phải từ chối */
 static int cred_check(void* newc, int main) {
   if (idle || !newc) return 0;
@@ -464,14 +478,19 @@ static int cred_check(void* newc, int main) {
   return 0;
 }
 static void commit_creds_before(hook_fargs1_t* args, void* udata) { hit(udata);
-  if (!cred_check((void*)args->arg0, !fixsu_fn)) return;
+  if (!cred_check((void*)args->arg0, !hooked_hit(0x82))) return;
   abort_creds_fn((void*)args->arg0);
   args->skip_origin = 1;
   args->ret = (uint64_t)(long)-1; /* -EPERM */
 }
 static void fix_setuid_before(hook_fargs4_t* args, void* udata) { hit(udata);
-  if (!cred_check((void*)args->arg0, 1)) return;
+  if (!cred_check((void*)args->arg0, !hooked_hit(0x80))) return;
   args->skip_origin = 1; /* người gọi tự abort_creds khi nhận mã lỗi */
+  args->ret = (uint64_t)(long)-1;
+}
+static void sec_setuid_before(hook_fargs4_t* args, void* udata) { hit(udata);
+  if (!cred_check((void*)args->arg0, 1)) return;
+  args->skip_origin = 1;
   args->ret = (uint64_t)(long)-1;
 }
 
@@ -485,9 +504,11 @@ static void dump_events(const char* tag) {
          !lock_hooks ? "KHONG" : lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   {
     int anc, w = cur_lin(&anc);
-    printk("rgk-dump%s lock3 lv=%d me=%d anc=%d lin=%d fd=%d uid=%d self=%d\n", tag, lock_on() ? maint_now() : 0, w, anc, rp_off ? 1 : 0, fdl_fn ? 1 : 0, fixsu_fn ? 1 : 0, sg_app_uid ? 1 : 0);
+    printk("rgk-dump%s lock3 lv=%d me=%d anc=%d lin=%d fd=%d uid=%d self=%d\n", tag, lock_on() ? maint_now() : 0, w, anc, rp_off ? 1 : 0, fdl_fn ? 1 : 0, fixsu_fn || secsu_fn ? 1 : 0, sg_app_uid ? 1 : 0);
   }
-  printk("rgk-dump%s lock4 sel=%x/%x sec=%x/%x khac=%x/%x kp=%x\n", tag, hk[0], hk_set[0], hk[1], hk_set[1], hk[2], hk_set[2], kpver);
+  printk("rgk-dump%s lock4 sel=%x/%x sec=%x/%x khac=%x/%x kp=%x fs=%x/%x\n", tag, hk[0], hk_set[0], hk[1], hk_set[1], hk[2], hk_set[2], kpver,
+         fixsu_fn ? *(uint32_t*)fixsu_fn : 0, secsu_fn ? *(uint32_t*)secsu_fn : 0); /* fs = lệnh đầu của hai hàm: 58000051 (hoặc 14…, 17…) là đã rẽ sang móc */
+  printk("rgk-dump%s lock5 ev=%s at=%d now=%d\n", tag, load_ev, load_at, ktime_sec_fn ? (int)ktime_sec_fn() : -1); /* nạp kiểu gì, từ giây thứ mấy */
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d nghi=1\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
   {
@@ -660,6 +681,11 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
     sg_pin_ok_until = 0;
     sg_until = 0;
     sg_apply();
+    return;
+  }
+  if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_mtclose") && current_uid() == 0) { /* chỉ ĐÓNG được bảo trì (như seal), không mở được */
+    if (maint_now()) logk("BAO_TRI dong\n");
+    maint_until = 0;
     return;
   }
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_sgreload") && current_uid() == 0) {
@@ -1928,6 +1954,7 @@ static void unhook_all(void) {
     hook_unwrap(do_filp_open_fn, do_filp_open_before, do_filp_open_after);
     do_filp_open_fn = 0;
   }
+  if (secsu_fn) { hook_unwrap(secsu_fn, sec_setuid_before, 0); secsu_fn = 0; }
   if (fixsu_fn) { hook_unwrap(fixsu_fn, fix_setuid_before, 0); fixsu_fn = 0; }
   if (commit_creds_fn) {
     hook_unwrap(commit_creds_fn, commit_creds_before, 0);
@@ -1983,6 +2010,10 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   {
     void* fs = real_fn("cap_task_fix_setuid");
     if (fs && !hook_wrap4(fs, fix_setuid_before, 0, hku(2, 1))) fixsu_fn = fs;
+    else hk_set[2] &= ~2u;
+    void* ss = real_fn("security_task_fix_setuid");
+    if (ss && ss != fs && !hook_wrap4(ss, sec_setuid_before, 0, hku(2, 7))) secsu_fn = ss;
+    else hk_set[2] &= ~0x80u;
   }
   err = hook_wrap3(dfo, do_filp_open_before, do_filp_open_after, hku(2, 2));
   if (err) {
@@ -2051,6 +2082,11 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d lsm=%d dino=%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
        NLH, lsm_hooks, dino_ok, init_cred_p ? 1 : 0);
   logk("lop bo sung: setprocattr=%d (lsm_arg=%d) vm_writev=%d (kver=%x)\n", setprocattr_fn ? 1 : 0, spa_has_lsm, vmw_hooked, kver);
+  for (int i = 0; event && i < 23 && ((event[i] >= 'a' && event[i] <= 'z') || (event[i] >= '0' && event[i] <= '9') || event[i] == '-'); i++) {
+    load_ev[i] = event[i];
+    load_ev[i + 1] = 0;
+  }
+  if (ktime_sec_fn) load_at = (int)ktime_sec_fn();
   logk("da nap %s - che do %s\n", MYKPM_VERSION, enforce ? "CHAN" : "THEO DOI");
   return 0;
 }
