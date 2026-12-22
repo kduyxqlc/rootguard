@@ -108,7 +108,7 @@ final class AppCheck {
         if (kpm != null && !kpm.isEmpty()) {
             String pt = RgFiles.read(a, "protect.txt");
             if (pt != null && ("\n" + pt).contains("\n" + android.os.Process.myUid() + "\t")) o.pass("Bảo vệ bộ nhớ của chính app: bật", "Memory protection of this app: on");
-            else o.skip("Bảo vệ bộ nhớ của chính app: chưa bật (tự bật sau khi khởi động lại, module v2.38.1+)", "Memory protection of this app: not on yet (turns on by itself after a reboot, module v2.38.1+)");
+            else o.skip("Bảo vệ bộ nhớ của chính app: chưa bật (tự bật ở lần mở bảo trì (maint) kế tiếp, module v2.38.1+)", "Memory protection of this app: not on yet (turns on by itself the next time maintenance (maint) is open, module v2.38.1+)");
         }
 
         // chặn chụp màn

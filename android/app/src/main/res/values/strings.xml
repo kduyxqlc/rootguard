@@ -346,7 +346,7 @@
     <string name="send_log_fail">Không soạn được tệp log (bộ nhớ đầy?)</string>
     <string name="set_fb">Liên hệ tác giả qua Facebook</string>
     <string name="set_fb_note">Chưa dùng GitHub? Hỏi hoặc gửi log qua Facebook. Tác giả không bao giờ hỏi PIN, superkey hay mã 6 số của bạn.</string>
-    <string name="apm_self">App Root Guard sẽ tự được bảo vệ sau khi khởi động lại, hoặc ngay khi bạn mở bảo trì (maint).</string>
+    <string name="apm_self">App Root Guard sẽ tự được bảo vệ ở lần bạn mở bảo trì (maint) kế tiếp.</string>
     <string name="log_old">Log này của bản cũ</string>
     <string name="log_old_d">Log chạy lúc %2$s, khi module còn là %1$s. Máy đang dùng %3$s. Nên chạy lại Test toàn bộ rồi hãy gửi.</string>
     <string name="log_old_send">Vẫn gửi</string>

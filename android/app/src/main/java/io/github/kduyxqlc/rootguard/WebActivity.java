@@ -78,6 +78,20 @@ public class WebActivity extends Activity {
         String title = "", url = "";
         /** url http gốc khi đang thử bản https */
         String upgradedFrom;
+        /** máy chủ của trang chính + lá chắn (đọc ở luồng mạng của WebView) */
+        volatile String pageHost;
+        volatile boolean shield;
+        boolean loading, desktop;
+        int blocked;
+        final java.util.TreeMap<String, Integer> blockedHosts = new java.util.TreeMap<>();
+        synchronized void resetBlocked() { blocked = 0; blockedHosts.clear(); }
+        synchronized void hit(String h) {
+            blocked++;
+            String k = WebShield.site(h);
+            if (blockedHosts.size() < 40 || blockedHosts.containsKey(k)) blockedHosts.merge(k, 1, Integer::sum);
+        }
+        synchronized int count() { return blocked; }
+        synchronized List<String> names() { return new ArrayList<>(blockedHosts.keySet()); }
     }
 
     final ArrayList<Tab> tabs = new ArrayList<>();
@@ -86,12 +100,20 @@ public class WebActivity extends Activity {
     EditText addr;
     private ProgressBar prog;
     private Button tabsBtn;
-    private ImageButton back, fwd;
+    private ImageButton back, fwd, lock, reload;
+    private TextView shieldN;
+    private LinearLayout findBar;
+    private EditText findIn;
+    private TextView findN;
     private SharedPreferences prefs;
+    /** lựa chọn riêng từng trang + danh sách tải: chế độ riêng tư dùng tệp riêng, bị xoá khi đóng */
+    private SharedPreferences sp;
+    /** trang giống trang giả mà người dùng đã chọn vẫn vào (chỉ trong lần mở này) */
+    private final java.util.Set<String> okHosts = new java.util.HashSet<>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> fileCb;
-    private AlertDialog asking;
-    private boolean destroyed;
+    private Dialog asking;
+    private boolean destroyed, counted;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -101,6 +123,12 @@ public class WebActivity extends Activity {
     private String S(int id, Object... a) { return a.length == 0 ? getString(id) : getString(id, a); }
     private int px(float dp) { return Ui.px(this, dp); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private <D extends Dialog> D up(D d) { d.show(); return d; }
+    /** true ở PrivateWebActivity */
+    boolean isPrivate() { return false; }
+    private static boolean privReady;
+    private static int privLive;
+    private int accent() { return isPrivate() ? WebUi.PRIVATE : Ui.RED; }
     private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
     private AlertDialog.Builder dlg() { return new AlertDialog.Builder(this); }
 
@@ -113,17 +141,87 @@ public class WebActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         // WebView không bao giờ được chạy chung tiến trình với PIN/khoá: sai tiến trình thì đóng ngay
         if (!allowAnyProcessForTest && !WebBridge.inWebProcess(this)) { finish(); return; }
+        if (isPrivate()) {
+            if (Build.VERSION.SDK_INT < 28) { WebBridge.setPrivate(this, false); finish(); return; }
+            privLive++;
+            counted = true;
+            if (!privReady) {
+                // trước mọi lần chạm WebView trong tiến trình này: dọn phần còn sót, rồi dùng thư mục dữ liệu riêng
+                WebBridge.wipePrivate(this);
+                if (!allowAnyProcessForTest) WebView.setDataDirectorySuffix(WebBridge.PRIV_DIR);
+                privReady = true;
+            }
+        }
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
-        prefs = getSharedPreferences(PREFS, 0);
+        loadPrefs();
         WebView.setWebContentsDebuggingEnabled(false);
         new Thread(() -> {
             WebBridge.recordWebView(getApplicationContext());
             int m = WebBridge.webViewMajor(WebBridge.webViewVersion(getApplicationContext()));
             if (m > 0 && m < WebBridge.WEBVIEW_MIN) ui.post(() -> { if (!destroyed) toast(S(R.string.web_old, m)); });
         }, "rg-wv").start();
+        serviceWorkers();
         setContentView(build());
-        newTab(urlFrom(getIntent()));
+        String first = getIntent() != null ? getIntent().getStringExtra(WebBridge.EXTRA_URL) : null;
+        newTab(first == null && isPrivate() ? START : urlFrom(getIntent()));
+    }
+
+    /** hai tiến trình trình duyệt cùng dùng tệp này: đọc lại nếu tiến trình kia vừa ghi */
+    @SuppressWarnings("deprecation")
+    private void loadPrefs() {
+        prefs = getSharedPreferences(PREFS, MODE_MULTI_PROCESS);
+        sp = isPrivate() ? getSharedPreferences(WebBridge.PRIV_PREFS, 0) : prefs;
+    }
+
+    /** service worker tự tải ngoài trang: lọc bằng cùng danh sách */
+    private void serviceWorkers() {
+        if (allowAnyProcessForTest) return;
+        try {
+            android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+                @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
+                    return prefs.getBoolean("shield", true) && WebShield.listed(host(r)) ? blockedReply() : null;
+                }
+            });
+        } catch (RuntimeException ignored) { }
+    }
+
+    private static String host(WebResourceRequest r) {
+        String h = r.getUrl().getHost();
+        return h == null ? null : h.toLowerCase(Locale.ROOT);
+    }
+    private static android.webkit.WebResourceResponse blockedReply() {
+        return new android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Blocked", null, new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
+    // =================== lựa chọn: chung và riêng từng trang ===================
+    private boolean site(String kind, String url, boolean def) {
+        int v = sp.getInt(kind + ":" + WebShield.site(WebPolicy.hostOf(url)), -1);
+        return v < 0 ? def : v == 1;
+    }
+    private void setSite(String kind, String url, boolean on, boolean def) {
+        String k = kind + ":" + WebShield.site(WebPolicy.hostOf(url));
+        if (on == def) sp.edit().remove(k).apply(); else sp.edit().putInt(k, on ? 1 : 0).apply();
+    }
+    boolean jsFor(String u) { return site("js", u, prefs.getBoolean("js", true)); }
+    boolean tpcFor(String u) { return site("tpc", u, prefs.getBoolean("tpc", false)); }
+    boolean shieldFor(String u) { return site("ab", u, prefs.getBoolean("shield", true)); }
+
+    /** đặt lựa chọn của trang sắp mở; true nếu JavaScript vừa bị tắt */
+    private boolean applySite(Tab t, String url) {
+        if (WebPolicy.hostOf(url) == null) return false;
+        boolean js = jsFor(url), was = t.wv.getSettings().getJavaScriptEnabled();
+        if (js != was) t.wv.getSettings().setJavaScriptEnabled(js);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(t.wv, tpcFor(url));
+        t.shield = shieldFor(url);
+        return was && !js;
+    }
+
+    /** áp lại cho các thẻ sau khi đổi lựa chọn; thẻ đang xem tải lại */
+    private void reapply() {
+        for (Tab t : tabs) applySite(t, t.url);
+        if (cur != null && WebPolicy.hostOf(cur.url) != null) cur.wv.reload();
+        paintAddr();
     }
 
     private String urlFrom(Intent it) {
@@ -142,35 +240,46 @@ public class WebActivity extends Activity {
     static final String START = "rg:start";
     private boolean en() { return "en".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()); }
     private static String esc(String x) { return x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;"); }
-    private void loadStart(Tab t) {
-        boolean e = en();
-        String wv = WebBridge.webViewVersion(this);
+    String startHtml() {
+        boolean e = en(), pv = isPrivate();
+        String wv = WebBridge.webViewVersion(this), ac = pv ? "#a78bfa" : "#ff4a3d";
         StringBuilder links = new StringBuilder();
-        for (String[] b : WebPolicy.BOOKMARKS)
-            links.append("<a class=b href=\"").append(esc(b[2])).append("\">").append(esc(e ? b[1] : b[0])).append("</a>");
-        String h = "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            + "<style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:22px 16px}"
-            + "h1{font-size:22px;margin:0 0 4px}h1 b{color:#ff4a3d}.s{color:#8b949e;font-size:13.5px;margin-bottom:16px}"
-            + ".c{background:#161b22;border:1px solid #30363d;border-radius:16px;padding:12px 14px;margin:10px 0}.c h2{font-size:15px;margin:0 0 6px}"
-            + "li{margin:5px 0;color:#c9d1d9;font-size:13.5px;line-height:1.45}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}"
-            + ".b{display:block;text-align:center;padding:13px 6px;border-radius:12px;background:#1f2630;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px}"
-            + ".f{color:#8b949e;font-size:12px;margin-top:14px}</style></head><body><main>"
-            + "<h1>\ud83d\udee1\ufe0f <b>Root Guard</b> " + (e ? "Browser" : "Trình duyệt") + "</h1>"
-            + "<div class=s>" + (e ? "A safer browser for finding, downloading and checking modules." : "Trình duyệt an toàn hơn để tìm, tải và kiểm tra module.") + "</div>"
-            + "<div class=c>\u2b06\ufe0f " + (e ? "Type an address or search words in the bar at the <b>top</b> to open another site."
-                                         : "Gõ địa chỉ hoặc từ khoá tìm kiếm vào thanh <b>trên cùng</b> để mở trang khác.") + "</div>"
+        for (String[] b : bookmarkList())
+            links.append("<a class=b href=\"").append(esc(b[1])).append("\"><i>").append(esc(b[0].isEmpty() ? "?" : b[0].substring(0, 1).toUpperCase(Locale.ROOT)))
+                    .append("</i><span>").append(esc(b[0])).append("</span></a>");
+        long n = prefs.getLong("blk", 0);
+        return "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<style>body{margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:26px 16px}"
+            + "h1{font-size:23px;margin:0 0 4px}h1 b{color:" + ac + "}.s{color:#9aa4b0;font-size:14px;line-height:1.5}"
+            + ".c{background:#161b22;border:1px solid #30363d;border-radius:18px;padding:14px 16px;margin:14px 0}.c h2{font-size:15px;margin:0 0 6px}"
+            + "ul{margin:0;padding-left:18px}li{margin:6px 0;color:#c9d1d9;font-size:14px;line-height:1.45}"
+            + ".g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}"
+            + ".b{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:#1b222c;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px;min-width:0}"
+            + ".b i{flex:none;width:34px;height:34px;border-radius:11px;background:" + ac + "26;color:" + ac + ";font:600 16px/34px system-ui;text-align:center}"
+            + ".b span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}"
+            + ".n{font-size:28px;font-weight:700;color:#3fb950}.f{color:#8b949e;font-size:12px;margin-top:16px}</style></head><body><main>"
+            + "<h1><b>" + (pv ? (e ? "Private mode" : "Chế độ riêng tư") : "Root Guard") + "</b>" + (pv ? "" : e ? " Browser" : " · Trình duyệt") + "</h1>"
+            + "<div class=s>" + (pv ? (e ? "Cookies, sign-ins, history and cache of this window are erased when it closes." : "Cookie, đăng nhập, lịch sử và bộ nhớ đệm của cửa sổ này bị xoá khi đóng.")
+                                    : (e ? "Type an address or search words in the bar at the top." : "Gõ địa chỉ hoặc từ khoá vào thanh trên cùng.")) + "</div>"
             + "<div class=g>" + links + "</div>"
-            + "<div class=c><h2>" + (e ? "What it is for" : "Dùng để làm gì") + "</h2><ul>"
-            + (e ? "<li>Browse any website and search (Google by default, DuckDuckGo in the menu).</li><li>Download modules from anywhere: tap <b>Scan</b> before installing - Root Guard checks them for you.</li><li>Copy commands into the root terminal safely (hidden characters removed, never auto-run).</li>"
-                 : "<li>Vào mọi trang web, tìm kiếm (mặc định Google, đổi DuckDuckGo trong menu).</li><li>Tải module từ bất kỳ đâu: bấm <b>Quét</b> trước khi cài - Root Guard kiểm giúp bạn.</li><li>Chép lệnh vào terminal root an toàn (bỏ ký tự ẩn, không tự chạy).</li>")
-            + "</ul></div><div class=c><h2>" + (e ? "Why it is safer" : "Vì sao an toàn hơn") + "</h2><ul>"
-            + (e ? "<li>Runs in its own process: web pages cannot reach your PIN, codes or the root terminal.</li><li>HTTPS only, no third-party cookies, no file access, no saved passwords, no extensions.</li><li>Fewer features = fewer places for malicious pages to hook in.</li><li>Logging in to important accounts (bank, email): better in your main browser.</li>"
-                 : "<li>Chạy ở tiến trình riêng: trang web không chạm được PIN, mã hay terminal root.</li><li>Chỉ HTTPS, chặn cookie bên thứ ba, không đọc tệp, không lưu mật khẩu, không tiện ích mở rộng.</li><li>Ít tính năng = ít chỗ cho trang độc bám vào.</li><li>Đăng nhập tài khoản quan trọng (ngân hàng, email): nên dùng trình duyệt chính.</li>")
-            + "</ul></div><div class=f>WebView: " + esc(wv != null ? wv : "?") + (e ? " · updated by Google Play (Android System WebView)" : " · cập nhật qua Google Play (Android System WebView)") + "</div>"
+            + (pv ? "<div class=c><h2>" + (e ? "Good to know" : "Nên biết") + "</h2><ul>"
+                    + (e ? "<li>Downloaded files and saved bookmarks stay.</li><li>Your network provider and the sites you visit still see your connection.</li><li>To leave: Menu, turn off Private mode.</li>"
+                         : "<li>Tệp đã tải và dấu trang đã lưu vẫn còn.</li><li>Nhà mạng và trang bạn vào vẫn thấy kết nối của bạn.</li><li>Muốn thoát: Menu, tắt Chế độ riêng tư.</li>") + "</ul></div>"
+                  : (n == 0 ? "" : "<div class=c><div class=n>" + n + "</div><div class=s>" + (e ? "ads and trackers blocked so far" : "quảng cáo và trình theo dõi đã chặn") + "</div></div>")
+                    + "<div class=c><h2>" + (e ? "What protects you here" : "Ở đây bạn được bảo vệ gì") + "</h2><ul>"
+                    + (e ? "<li>Tap the lock to see and change what this site may do.</li><li>Modules, scripts and apps are scanned right after download (when the root gate is open).</li><li>You get a warning when an address imitates a well-known site.</li><li>Pages run in their own process, away from your PIN, codes and root terminal. HTTPS only.</li><li>For banking, use your main browser.</li>"
+                         : "<li>Chạm ổ khoá để xem và chỉnh quyền của trang đang mở.</li><li>Module, script, app được quét ngay khi tải xong (lúc cổng root đang mở).</li><li>Có cảnh báo khi địa chỉ bắt chước trang quen thuộc.</li><li>Trang chạy ở tiến trình riêng, tách khỏi PIN, mã và terminal root. Chỉ HTTPS.</li><li>Việc ngân hàng nên dùng trình duyệt chính.</li>")
+                    + "</ul></div>")
+            + "<div class=f>WebView: " + esc(wv != null ? wv : "?") + (e ? " · updated by Google Play" : " · cập nhật qua Google Play") + "</div>"
             + "</main></body></html>";
+    }
+
+    private void loadStart(Tab t) {
         t.url = START;
-        t.title = e ? "Start" : "Trang chào";
-        t.wv.loadDataWithBaseURL(null, h, "text/html", "utf-8", null);
+        t.title = en() ? "Start" : "Trang chào";
+        t.pageHost = null;
+        t.resetBlocked();
+        t.wv.loadDataWithBaseURL(null, startHtml(), "text/html", "utf-8", null);
         if (t == cur) paintAddr();
     }
 
@@ -191,6 +300,13 @@ public class WebActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setBackgroundColor(Ui.CARD);
         top.setPadding(px(8), px(6), px(8), px(6));
+        LinearLayout pill = new LinearLayout(this);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setBackground(isPrivate() ? Ui.outlined(this, Ui.alpha(WebUi.PRIVATE, 0x22), WebUi.PRIVATE, 23) : Ui.outlined(this, Ui.CARD2, Ui.LINE, 23));
+        lock = icon(R.drawable.ic_web_lock, S(R.string.web_site), v -> sitePanel());
+        lock.setPadding(px(12), px(12), px(8), px(12));
+        lock.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        pill.addView(lock, new LinearLayout.LayoutParams(px(44), px(46)));
         addr = new EditText(this);
         addr.setSingleLine(true);
         addr.setTextSize(15);
@@ -200,9 +316,8 @@ public class WebActivity extends Activity {
         addr.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         addr.setImeOptions(EditorInfo.IME_ACTION_GO);
         addr.setSelectAllOnFocus(true);
-        addr.setBackground(Ui.round(this, Ui.CARD2, 22));
-        addr.setPadding(px(16), 0, px(12), 0);
-        addr.setCompoundDrawablePadding(px(8));
+        addr.setBackground(null);
+        addr.setPadding(px(2), 0, px(4), 0);
         addr.setOnEditorActionListener((v, id, ev) -> {
             if (id == EditorInfo.IME_ACTION_GO || ev != null && ev.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
                 go(addr.getText().toString());
@@ -216,17 +331,34 @@ public class WebActivity extends Activity {
             if (cur != null) addr.setText(START.equals(cur.url) ? "" : cur.url);
             addr.post(addr::selectAll);
         });
-        top.addView(addr, new LinearLayout.LayoutParams(0, px(44), 1));
+        pill.addView(addr, new LinearLayout.LayoutParams(0, px(46), 1));
+        // số quảng cáo / trình theo dõi đã chặn ở trang này
+        shieldN = Ui.text(this, 13, Ui.OK);
+        shieldN.setTypeface(Ui.MEDIUM);
+        shieldN.setGravity(Gravity.CENTER);
+        shieldN.setMinWidth(px(44));
+        shieldN.setPadding(px(6), 0, px(6), 0);
+        shieldN.setCompoundDrawablePadding(px(3));
+        shieldN.setOnClickListener(v -> sitePanel());
+        pill.addView(shieldN, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(46)));
+        reload = icon(R.drawable.ic_web_reload, S(R.string.web_reload), v -> {
+            if (cur == null) return;
+            if (cur.loading) cur.wv.stopLoading(); else if (START.equals(cur.url)) loadStart(cur); else cur.wv.reload();
+        });
+        pill.addView(reload, new LinearLayout.LayoutParams(px(44), px(46)));
+        top.addView(pill, new LinearLayout.LayoutParams(0, px(46), 1));
         root.addView(top);
 
         prog = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         prog.setMax(100);
-        prog.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.RED));
+        prog.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
         root.addView(prog, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(3)));
 
         holder = new FrameLayout(this);
-        holder.setBackgroundColor(0xFFFFFFFF);
+        holder.setBackgroundColor(Ui.BG);
         root.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        root.addView(findBar = buildFind());
 
         // thanh dưới: gần ngón tay, nút to, có vạch ngăn
         LinearLayout bar = new LinearLayout(this);
@@ -234,7 +366,7 @@ public class WebActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         back = icon(R.drawable.ic_web_back, S(R.string.web_back), v -> { if (cur != null && cur.wv.canGoBack()) cur.wv.goBack(); });
         fwd = icon(R.drawable.ic_web_fwd, S(R.string.web_fwd), v -> { if (cur != null && cur.wv.canGoForward()) cur.wv.goForward(); });
-        ImageButton reload = icon(R.drawable.ic_web_reload, S(R.string.web_reload), v -> { if (cur != null) cur.wv.reload(); });
+        ImageButton homeB = icon(R.drawable.ic_nav_home, S(R.string.web_go_home), v -> { if (cur != null) go(isPrivate() ? START : home()); });
         ImageButton dl = icon(R.drawable.ic_web_download, S(R.string.web_downloads), v -> downloads());
         tabsBtn = Ui.secondary(this, "1");
         tabsBtn.setContentDescription(S(R.string.web_tabs));
@@ -242,13 +374,8 @@ public class WebActivity extends Activity {
         tabsBtn.setTypeface(Typeface.DEFAULT_BOLD);
         tabsBtn.setOnClickListener(v -> tabsDialog());
         ImageButton menu = icon(R.drawable.ic_web_menu, S(R.string.web_menu), v -> menu());
-        View[] items = {back, fwd, reload, dl, tabsBtn, menu};
+        View[] items = {back, fwd, homeB, dl, tabsBtn, menu};
         for (int i = 0; i < items.length; i++) {
-            if (i > 0) {
-                View sep = new View(this);
-                sep.setBackgroundColor(Ui.LINE);
-                bar.addView(sep, new LinearLayout.LayoutParams(1, px(28)));
-            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(52), 1);
             if (items[i] == tabsBtn) { lp = new LinearLayout.LayoutParams(0, px(44), 1); lp.setMargins(px(10), 0, px(10), 0); }
             bar.addView(items[i], lp);
@@ -279,12 +406,95 @@ public class WebActivity extends Activity {
         if (cur == null || addr.hasFocus()) return;
         String h = WebPolicy.hostOf(cur.url);
         addr.setText(START.equals(cur.url) ? cur.title : h != null ? h : cur.url);
-        boolean https = cur.url.startsWith("https://");
-        addr.setCompoundDrawablesRelativeWithIntrinsicBounds(https ? R.drawable.ic_web_lock : 0, 0, 0, 0);
-        if (https) addr.getCompoundDrawablesRelative()[0].setTint(Ui.OK);
+        boolean https = cur.url.startsWith("https://"), start = START.equals(cur.url);
+        lock.setImageResource(https ? R.drawable.ic_web_lock : start ? isPrivate() ? R.drawable.ic_web_private : R.drawable.ic_web_find : R.drawable.ic_web_info);
+        lock.setImageTintList(android.content.res.ColorStateList.valueOf(isPrivate() ? WebUi.PRIVATE : https ? Ui.OK : Ui.DIM));
+        lock.setEnabled(https);
+        reload.setImageResource(cur.loading ? R.drawable.ic_web_close : R.drawable.ic_web_reload);
+        reload.setContentDescription(S(cur.loading ? R.string.web_stop : R.string.web_reload));
+        paintShield();
         back.setAlpha(cur.wv.canGoBack() ? 1f : 0.35f);
         fwd.setAlpha(cur.wv.canGoForward() ? 1f : 0.35f);
         tabsBtn.setText(String.valueOf(tabs.size()));
+    }
+
+    private void paintShield() {
+        if (cur == null) return;
+        boolean site = WebPolicy.hostOf(cur.url) != null;
+        shieldN.setVisibility(site ? View.VISIBLE : View.GONE);
+        if (!site) return;
+        int n = cur.count(), c = cur.shield ? Ui.OK : Ui.DIM;
+        shieldN.setText(n > 999 ? "999+" : n > 0 ? String.valueOf(n) : "");
+        shieldN.setTextColor(c);
+        android.graphics.drawable.Drawable d = getDrawable(R.drawable.ic_web_shield).mutate();
+        d.setTint(c);
+        d.setBounds(0, 0, px(18), px(18));
+        shieldN.setCompoundDrawablesRelative(d, null, null, null);
+        shieldN.setContentDescription(S(cur.shield ? R.string.web_shield_n : R.string.web_shield_off, n));
+    }
+
+    private boolean shieldPosted;
+    /** gọi từ luồng mạng của WebView: gom lại, vẽ tối đa ~3 lần/giây */
+    private void blockedOne(final Tab t) {
+        ui.post(() -> {
+            newBlocked++;
+            if (shieldPosted || destroyed) return;
+            shieldPosted = true;
+            ui.postDelayed(() -> { shieldPosted = false; if (!destroyed && t == cur) paintShield(); }, 300);
+        });
+    }
+    private long newBlocked;
+
+    // =================== tìm trong trang ===================
+    private LinearLayout buildFind() {
+        LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        f.setBackgroundColor(Ui.CARD);
+        f.setPadding(px(12), px(4), px(4), px(4));
+        f.setVisibility(View.GONE);
+        findIn = new EditText(this);
+        findIn.setSingleLine(true);
+        findIn.setTextSize(15);
+        findIn.setTextColor(Ui.TEXT);
+        findIn.setHintTextColor(Ui.DIM);
+        findIn.setHint(S(R.string.web_find));
+        findIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        findIn.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        findIn.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                if (cur == null) return;
+                if (e.length() == 0) { cur.wv.clearMatches(); findN.setText(""); } else cur.wv.findAllAsync(e.toString());
+            }
+        });
+        findIn.setOnEditorActionListener((v, id, ev) -> { if (cur != null) cur.wv.findNext(true); return true; });
+        f.addView(findIn, new LinearLayout.LayoutParams(0, px(48), 1));
+        findN = Ui.text(this, 13, Ui.DIM);
+        findN.setPadding(px(8), 0, px(4), 0);
+        f.addView(findN);
+        f.addView(icon(R.drawable.ic_web_up, S(R.string.web_find_prev), v -> { if (cur != null) cur.wv.findNext(false); }), new LinearLayout.LayoutParams(px(48), px(48)));
+        f.addView(icon(R.drawable.ic_web_down, S(R.string.web_find_next), v -> { if (cur != null) cur.wv.findNext(true); }), new LinearLayout.LayoutParams(px(48), px(48)));
+        f.addView(icon(R.drawable.ic_web_close, S(R.string.btn_close), v -> closeFind()), new LinearLayout.LayoutParams(px(48), px(48)));
+        return f;
+    }
+
+    void openFind() {
+        if (cur == null) return;
+        findBar.setVisibility(View.VISIBLE);
+        findIn.setText("");
+        findIn.requestFocus();
+        InputMethodManager im = getSystemService(InputMethodManager.class);
+        if (im != null) findIn.post(() -> im.showSoftInput(findIn, 0));
+    }
+
+    private void closeFind() {
+        if (findBar.getVisibility() != View.VISIBLE) return;
+        findBar.setVisibility(View.GONE);
+        if (cur != null) cur.wv.clearMatches();
+        InputMethodManager im = getSystemService(InputMethodManager.class);
+        if (im != null) im.hideSoftInputFromWindow(findIn.getWindowToken(), 0);
+        findIn.clearFocus();
     }
 
     // =================== thẻ (tab) ===================
@@ -298,8 +508,10 @@ public class WebActivity extends Activity {
     }
 
     private void switchTo(Tab t) {
+        closeFind();
         if (cur != null && cur != t) cur.wv.onPause();
         cur = t;
+        prog.setVisibility(t.loading ? View.VISIBLE : View.INVISIBLE);
         holder.removeAllViews();
         holder.addView(t.wv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         t.wv.onResume();
@@ -317,36 +529,58 @@ public class WebActivity extends Activity {
         paintAddr();
     }
 
-    AlertDialog tabsDialog() {
-        LinearLayout col = Ui.col(this);
-        col.setPadding(px(16), px(8), px(16), 0);
-        final AlertDialog[] d = new AlertDialog[1];
+    Dialog tabsDialog() {
+        LinearLayout col = WebUi.body(this);
+        col.addView(Ui.title(this, S(R.string.web_tabs) + " · " + tabs.size(), 18));
+        final Dialog d = WebUi.sheet(this, col);
         for (final Tab t : tabs) {
             LinearLayout r = new LinearLayout(this);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setBackground(Ui.round(this, t == cur ? Ui.CARD2 : Ui.CARD, 12));
-            TextView tv = Ui.text(this, 14, Ui.TEXT);
+            r.setPadding(px(12), px(8), px(4), px(8));
+            r.setMinimumHeight(px(64));
+            r.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, t == cur ? accent() : Ui.LINE, 16)));
             String host = WebPolicy.hostOf(t.url);
-            tv.setText(t.title.isEmpty() || t.title.equals(host) ? (host != null ? host : t.url) : t.title + (host != null ? "\n" + host : ""));
-            tv.setMaxLines(2);
-            tv.setPadding(px(12), px(8), px(8), px(8));
-            tv.setOnClickListener(v -> { switchTo(t); d[0].dismiss(); });
-            r.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            Button x = Ui.secondary(this, "✕");
-            x.setContentDescription(S(R.string.web_tab_close));
-            x.setOnClickListener(v -> { closeTab(t); d[0].dismiss(); if (!tabs.isEmpty()) tabsDialog(); });
-            r.addView(x, new LinearLayout.LayoutParams(px(48), px(48)));
+            r.addView(WebUi.badge(this, host), new LinearLayout.LayoutParams(px(40), px(40)));
+            LinearLayout c = Ui.col(this);
+            c.setPadding(px(12), 0, px(8), 0);
+            TextView n = WebUi.oneLine(Ui.text(this, 15, Ui.TEXT));
+            n.setText(!t.title.isEmpty() ? t.title : host != null ? host : t.url);
+            c.addView(n);
+            if (host != null) {
+                TextView h = WebUi.oneLine(Ui.text(this, 12, Ui.DIM));
+                h.setText(host);
+                c.addView(h);
+            }
+            r.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            r.addView(icon(R.drawable.ic_web_close, S(R.string.web_tab_close), v -> { d.dismiss(); closeTab(t); if (!tabs.isEmpty()) tabsDialog(); }),
+                    new LinearLayout.LayoutParams(px(48), px(48)));
+            r.setOnClickListener(v -> { d.dismiss(); switchTo(t); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, px(4), 0, px(4));
-            r.setMinimumHeight(px(56));
+            lp.setMargins(0, px(10), 0, 0);
             col.addView(r, lp);
         }
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
-        d[0] = dlg().setTitle(S(R.string.web_tabs)).setView(sv)
-                .setPositiveButton(S(R.string.web_tab_new), (x, y) -> newTab(home()))
-                .setNegativeButton(S(R.string.btn_close), null).create();
-        return show(d[0]);
+        LinearLayout b = buttons(col);
+        if (tabs.size() > 1) addBtn(b, Ui.secondary(this, S(R.string.web_tabs_others)), v -> {
+            d.dismiss();
+            for (Tab t : new ArrayList<>(tabs)) if (t != cur) closeTab(t);
+        });
+        addBtn(b, Ui.primary(this, S(R.string.web_tab_new)), v -> { d.dismiss(); newTab(isPrivate() ? START : home()); });
+        return up(d);
+    }
+
+    /** hàng nút ở cuối bảng */
+    private LinearLayout buttons(LinearLayout col) {
+        LinearLayout b = new LinearLayout(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, px(16), 0, 0);
+        col.addView(b, lp);
+        return b;
+    }
+    private void addBtn(LinearLayout row, Button b, View.OnClickListener l) {
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(48), 1);
+        if (row.getChildCount() > 0) lp.setMargins(px(10), 0, 0, 0);
+        row.addView(b, lp);
     }
 
     // =================== WebView ===================
@@ -354,7 +588,9 @@ public class WebActivity extends Activity {
         WebView wv = new WebView(this);
         if (Build.VERSION.SDK_INT >= 26) wv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings s = wv.getSettings();
-        s.setJavaScriptEnabled(prefs.getBoolean("js", true));   // trang hiện đại cần JS; tắt được trong menu
+        s.setJavaScriptEnabled(prefs.getBoolean("js", true));   // trang hiện đại cần JS; tắt được, chung hoặc từng trang
+        s.setTextZoom(zoom());
+        if (t.desktop) s.setUserAgentString(WebShield.desktopUa(WebSettings.getDefaultUserAgent(this)));
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -378,6 +614,8 @@ public class WebActivity extends Activity {
         wv.setWebChromeClient(new Chrome(t));
         wv.setDownloadListener((url, ua, cd, mime, len) -> askDownload(url, ua, cd, mime, len));
         wv.setOnLongClickListener(v -> longPress(t));
+        t.shield = prefs.getBoolean("shield", true);
+        wv.setFindListener((i, n, done) -> { if (t == cur) findN.setText(n == 0 ? "0" : (i + 1) + "/" + n); });
         return wv;
     }
 
@@ -391,16 +629,54 @@ public class WebActivity extends Activity {
         route(cur, u, true);
     }
 
+    private int zoom() { return Math.max(70, Math.min(200, prefs.getInt("zoom", 100))); }
+
+    /** địa chỉ bắt chước trang quen thuộc: dừng lại và hỏi, trước khi tải bất cứ thứ gì */
+    Dialog fakeWarning(final Tab t, final String url, final String host, final String real) {
+        if (asking != null && asking.isShowing()) asking.dismiss();   // cảnh báo này quan trọng hơn hộp đang hỏi
+        LinearLayout col = WebUi.body(this);
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.addView(WebUi.icon(this, R.drawable.ic_web_warn, Ui.WARN), new LinearLayout.LayoutParams(px(28), px(28)));
+        TextView ti = Ui.title(this, S(R.string.web_fake_title), 18);
+        ti.setPadding(px(12), 0, 0, 0);
+        h.addView(ti);
+        col.addView(h);
+        TextView a = Ui.text(this, 16, Ui.TEXT);
+        a.setTypeface(Typeface.MONOSPACE);
+        a.setText(host);
+        a.setPadding(px(12), px(10), px(12), px(10));
+        a.setBackground(Ui.outlined(this, Ui.CARD2, Ui.WARN, 12));
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        al.setMargins(0, px(14), 0, 0);
+        col.addView(a, al);
+        WebUi.note(this, col, real.isEmpty() ? S(R.string.web_fake_mix) : S(R.string.web_fake_msg, real), Ui.TEXT);
+        final Dialog d = WebUi.sheet(this, col);
+        LinearLayout b = buttons(col);
+        addBtn(b, Ui.secondary(this, S(R.string.web_fake_go)), v -> { d.dismiss(); okHosts.add(host); route(t, url, true); });
+        addBtn(b, Ui.primary(this, S(R.string.web_fake_stay)), v -> d.dismiss());
+        if (!real.isEmpty()) addBtn(buttons(col), Ui.secondary(this, S(R.string.web_fake_real, real)), v -> { d.dismiss(); route(t, "https://" + real + "/", true); });
+        asking = d;
+        return up(d);
+    }
+
     /** true = đã xử lý (không cho WebView tự mở) */
     boolean route(Tab t, String u, boolean typed) {
         if (t == null) return true;
+        String h = WebPolicy.hostOf(u);
+        if (h != null && !okHosts.contains(h)) {
+            String real = WebShield.lookalike(h);
+            if (real != null) { fakeWarning(t, u, h, real); return true; }
+        }
         switch (WebPolicy.classify(u)) {
             case LOAD:
+                applySite(t, u);
                 if (typed) { t.upgradedFrom = null; t.url = u; t.wv.loadUrl(u); if (t == cur) paintAddr(); return true; }
                 return false;
             case UPGRADE:
                 t.upgradedFrom = u;
                 t.url = WebPolicy.upgrade(u);
+                applySite(t, t.url);
                 t.wv.loadUrl(t.url);
                 return true;
             case EXTERNAL:
@@ -422,14 +698,32 @@ public class WebActivity extends Activity {
             return route(t, u, false);
         }
 
+        @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            String h = host(r);
+            if (r.isForMainFrame()) { t.pageHost = h; t.resetBlocked(); return null; }
+            if (!t.shield || !WebShield.blocks(t.pageHost, h)) return null;
+            t.hit(h);
+            blockedOne(t);
+            return blockedReply();
+        }
+
         @Override public void onPageStarted(WebView v, String url, Bitmap fav) {
+            if (url == null) return;
+            if (url.equals("about:blank")) { t.url = START; t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
             t.url = url;
+            t.loading = true;
+            // biểu mẫu POST không đi qua shouldOverrideUrlLoading: soát tên miền giả lần nữa
+            String fh = WebPolicy.hostOf(url), fake = fh == null || okHosts.contains(fh) ? null : WebShield.lookalike(fh);
+            if (fake != null) { t.loading = false; v.stopLoading(); fakeWarning(t, url, fh, fake); return; }
+            // lùi/tiến, chuyển hướng từ máy chủ không qua route(): đặt lại ở đây; vừa tắt JavaScript thì tải lại cho chắc
+            if (applySite(t, url)) { v.reload(); return; }
             if (t.upgradedFrom != null && !String.valueOf(WebPolicy.hostOf(t.upgradedFrom)).equals(WebPolicy.hostOf(url))) t.upgradedFrom = null;
             if (t == cur) { prog.setVisibility(View.VISIBLE); paintAddr(); }
         }
 
         @Override public void onPageFinished(WebView v, String url) {
-            t.url = url;
+            t.loading = false;
+            if (url != null && !url.equals("about:blank")) t.url = url;
             if (t == cur) { prog.setVisibility(View.INVISIBLE); paintAddr(); }
         }
 
@@ -522,7 +816,7 @@ public class WebActivity extends Activity {
         }
     }
 
-    AlertDialog askExternal(final Tab t, String url) {
+    Dialog askExternal(final Tab t, String url) {
         final WebPolicy.Ext e = WebPolicy.parseExternal(url, getPackageName());
         if (e.blocked) { toast(S(R.string.web_blocked_scheme, String.valueOf(e.scheme))); return null; }
         if (e.data == null && e.fallback != null && e.pkg == null) { t.wv.loadUrl(e.fallback); return null; }
@@ -641,14 +935,15 @@ public class WebActivity extends Activity {
     // =================== tải về ===================
     static File dlDir() { return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), WebPolicy.DL_SUBDIR); }
 
-    AlertDialog askDownload(final String url, final String ua, String cd, final String mime, long len) {
+    Dialog askDownload(final String url, final String ua, String cd, final String mime, long len) {
         WebPolicy.Kind k = WebPolicy.classify(url);
         if (k == WebPolicy.Kind.UPGRADE) { toast(S(R.string.web_dl_http)); return null; }
         if (k != WebPolicy.Kind.LOAD || !url.startsWith("https://")) { toast(S(R.string.web_dl_unsupported)); return null; }
         String guess = WebPolicy.safeFileName(URLUtil.guessFileName(url, cd, mime));
-        LinearLayout col = Ui.col(this);
-        col.setPadding(px(20), px(8), px(20), 0);
+        LinearLayout col = WebUi.body(this);
+        col.addView(Ui.title(this, S(R.string.web_dl_title), 18));
         TextView info = Ui.text(this, 13, Ui.DIM);
+        info.setPadding(0, px(8), 0, 0);
         info.setText(S(R.string.web_dl_info, String.valueOf(WebPolicy.hostOf(url)),
                 len > 0 ? Fs.human(len) : "?", "Download/" + WebPolicy.DL_SUBDIR + "/"));
         col.addView(info);
@@ -660,23 +955,26 @@ public class WebActivity extends Activity {
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nl.setMargins(0, px(8), 0, 0);
         col.addView(name, nl);
-        String low = guess.toLowerCase(Locale.ROOT);
-        if (low.endsWith(".apk") || low.endsWith(".sh") || low.endsWith(".zip") || low.endsWith(".so") || low.endsWith(".kpm")) {
-            TextView w = Ui.text(this, 13, Ui.WARN);
-            w.setText(S(R.string.web_dl_risky));
-            w.setPadding(0, px(8), 0, 0);
-            col.addView(w);
-        }
+        if (risky(guess)) WebUi.note(this, col, S(prefs.getBoolean("autoscan", true) ? R.string.web_dl_auto : R.string.web_dl_risky), Ui.WARN);
         // cookie đăng nhập: trình tải của Android gửi lại nó cho mọi máy chủ được chuyển hướng tới, nên chỉ gửi khi người dùng cần
         final android.widget.CheckBox ck = new android.widget.CheckBox(this);
         ck.setText(S(R.string.web_dl_cookie));
         ck.setTextColor(Ui.DIM);
         ck.setMinHeight(px(48));
         if (CookieManager.getInstance().getCookie(url) != null) col.addView(ck);
-        return show(dlg().setTitle(S(R.string.web_dl_title)).setView(col)
-                .setNegativeButton(S(R.string.btn_cancel), null)
-                .setPositiveButton(S(R.string.web_dl_start), (x, y) -> startDownload(url, ua, mime, WebPolicy.safeFileName(name.getText().toString()), ck.isChecked()))
-                .create());
+        final Dialog d = WebUi.sheet(this, col);
+        LinearLayout b = buttons(col);
+        addBtn(b, Ui.secondary(this, S(R.string.btn_cancel)), v -> d.dismiss());
+        addBtn(b, Ui.primary(this, S(R.string.web_dl_start)), v -> {
+            d.dismiss();
+            startDownload(url, ua, mime, WebPolicy.safeFileName(name.getText().toString()), ck.isChecked());
+        });
+        return up(d);
+    }
+
+    /** tệp cài đặt / mã chạy được: đáng quét trước khi dùng */
+    static boolean risky(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).matches(".*\\.(apk|apks|xapk|zip|sh|so|dex|jar|kpm)");
     }
 
     private void startDownload(String url, String ua, String mime, String name, boolean cookie) {
@@ -696,11 +994,14 @@ public class WebActivity extends Activity {
             toast(S(R.string.web_dl_fail, String.valueOf(e.getMessage())));
             return;
         }
-        String ids = prefs.getString("dl", "");
+        String ids = sp.getString("dl", "");
         StringBuilder b = new StringBuilder().append(id);
         String[] old = ids.split(",");
         for (int i = 0; i < old.length && i < 29; i++) if (old[i].matches("[0-9]{1,19}")) b.append(',').append(old[i]);
-        prefs.edit().putString("dl", b.toString()).apply();
+        sp.edit().putString("dl", b.toString()).apply();
+        watching.add(id);
+        ui.removeCallbacks(watch);
+        ui.postDelayed(watch, 1000);
         downloads();
     }
 
@@ -713,7 +1014,7 @@ public class WebActivity extends Activity {
 
     List<Dl> queryDownloads() {
         ArrayList<Dl> l = new ArrayList<>();
-        String ids = prefs.getString("dl", "");
+        String ids = sp.getString("dl", "");
         if (ids.isEmpty()) return l;
         ArrayList<Long> want = new ArrayList<>();
         for (String s : ids.split(",")) if (s.matches("[0-9]{1,19}")) want.add(Long.parseLong(s));
@@ -738,77 +1039,174 @@ public class WebActivity extends Activity {
         return l;
     }
 
+    // =================== tự quét tệp vừa tải (ScanService ở tiến trình chính) ===================
+    static final class Scan { int st = ScanService.WAIT, pct = -1, level = -1; String why = ""; boolean live() { return st == ScanService.WAIT || st == ScanService.RUN; } }
+    final java.util.HashMap<Long, Scan> scans = new java.util.HashMap<>();
+    private final java.util.HashSet<Long> watching = new java.util.HashSet<>();
+    private final ArrayList<Dl> toScan = new ArrayList<>();
+    private android.os.Messenger scanner;
+    private boolean bound;
+    private Dialog dlSheet;
+    private final android.os.Messenger back2 = new android.os.Messenger(new Handler(Looper.getMainLooper(), m -> {
+        if (m.what == ScanService.STATE && !destroyed) onScan(m.getData());
+        return true;
+    }));
+    private final android.content.ServiceConnection conn = new android.content.ServiceConnection() {
+        @Override public void onServiceConnected(android.content.ComponentName n, android.os.IBinder b) {
+            scanner = new android.os.Messenger(b);
+            for (Dl d : new ArrayList<>(toScan)) sendScan(d);
+            toScan.clear();
+        }
+        @Override public void onServiceDisconnected(android.content.ComponentName n) {
+            scanner = null;   // tiến trình chính bị dừng: việc đang quét coi như chưa xong, không báo "sạch"
+            for (Scan x : scans.values()) if (x.live()) x.st = ScanService.ERROR;
+        }
+    };
+
+    /** theo dõi các tệp tải trong lần mở này: xong tệp nào thì quét tệp đó. Không còn tệp nào thì tự dừng. */
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (destroyed || watching.isEmpty()) return;
+            java.util.HashSet<Long> left = new java.util.HashSet<>();
+            for (Dl d : queryDownloads()) {
+                if (!watching.contains(d.id)) continue;
+                if (d.status == DownloadManager.STATUS_SUCCESSFUL) {
+                    if (prefs.getBoolean("autoscan", true) && risky(d.path)) scan(d);
+                } else if (d.status != DownloadManager.STATUS_FAILED) left.add(d.id);
+            }
+            watching.clear();
+            watching.addAll(left);
+            if (!left.isEmpty()) ui.postDelayed(this, 1000);
+        }
+    };
+
+    void scan(Dl d) {
+        Scan o = scans.get(d.id);
+        if (o != null && o.live()) return;
+        scans.put(d.id, new Scan());
+        if (scanner != null) { sendScan(d); return; }
+        toScan.add(d);
+        if (!bound) {
+            bound = bindService(new Intent(this, ScanService.class), conn, BIND_AUTO_CREATE);
+            if (!bound) { scans.get(d.id).st = ScanService.ERROR; toScan.remove(d); }
+        }
+    }
+
+    private void sendScan(Dl d) {
+        android.os.Message m = android.os.Message.obtain(null, ScanService.SCAN);
+        android.os.Bundle b = new android.os.Bundle();
+        b.putLong("id", d.id);
+        b.putString("path", d.path);
+        m.setData(b);
+        m.replyTo = back2;
+        try { scanner.send(m); } catch (android.os.RemoteException e) { Scan x = scans.get(d.id); if (x != null) x.st = ScanService.ERROR; }
+    }
+
+    private void onScan(android.os.Bundle b) {
+        Scan x = scans.get(b.getLong("id"));
+        if (x == null) return;
+        x.st = b.getInt("st");
+        x.pct = b.getInt("pct");
+        x.level = b.getInt("level");
+        x.why = String.valueOf(b.getString("why", ""));
+        if (x.live() || dlSheet != null && dlSheet.isShowing()) return;
+        if (x.st == ScanService.DONE && x.level == 0) toast(S(R.string.web_sc_clean));
+        else if (hasWindowFocus() || x.level == 2) downloads();   // có vấn đề, hoặc chưa quét được: mở bảng để người dùng quyết
+    }
+
     Dialog downloads() { return downloadsDialog(null); }
 
-    /** bảng tải về: tiến độ cập nhật mỗi giây khi đang mở; xong thì Mở trong Tệp / Quét / Cài module */
+    /** bảng tải về: tiến độ cập nhật mỗi giây khi đang mở; kết quả quét nằm ngay dưới tên tệp */
     Dialog downloadsDialog(List<Dl> fixed) {
+        if (dlSheet != null && dlSheet.isShowing()) dlSheet.dismiss();
+        LinearLayout out = WebUi.body(this);
+        out.addView(Ui.title(this, S(R.string.web_downloads), 18));
         final LinearLayout col = Ui.col(this);
-        col.setPadding(px(16), px(8), px(16), px(8));
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
-        final AlertDialog d = dlg().setTitle(S(R.string.web_downloads)).setView(sv)
-                .setNeutralButton(S(R.string.web_dl_folder), (x, y) -> openInFiles(dlDir().getPath()))
-                .setNegativeButton(S(R.string.btn_close), null).create();
+        out.addView(col);
+        final Dialog d = WebUi.sheet(this, out);
+        LinearLayout b = buttons(out);
+        addBtn(b, Ui.secondary(this, S(R.string.web_dl_folder)), v -> { d.dismiss(); openInFiles(dlDir().getPath()); });
+        addBtn(b, Ui.secondary(this, S(R.string.btn_close)), v -> d.dismiss());
         final Runnable[] tick = new Runnable[1];
+        final String[] sig = {null};
         tick[0] = () -> {
             if (destroyed || !d.isShowing() && fixed == null) return;
-            fillDownloads(col, fixed != null ? fixed : queryDownloads());
+            List<Dl> l = fixed != null ? fixed : queryDownloads();
+            StringBuilder k = new StringBuilder("n");
+            for (Dl x : l) { Scan c = scans.get(x.id); k.append(x.id).append(',').append(x.status).append(',').append(x.done).append(c == null ? "" : ";" + c.st + ";" + c.pct + ";" + c.level).append('|'); }
+            if (!k.toString().equals(sig[0])) { sig[0] = k.toString(); fillDownloads(col, l, d); }   // không đổi thì không vẽ lại (đang bấm dở)
             if (fixed == null) ui.postDelayed(tick[0], 1000);
         };
-        show(d);
+        dlSheet = d;
+        up(d);
         tick[0].run();
         return d;
     }
 
-    private void fillDownloads(LinearLayout col, List<Dl> l) {
+    private void fillDownloads(LinearLayout col, List<Dl> l, final Dialog sheet) {
         col.removeAllViews();
-        if (l.isEmpty()) {
-            TextView t = Ui.text(this, 14, Ui.DIM);
-            t.setText(S(R.string.web_dl_none));
-            col.addView(t);
-            return;
-        }
+        if (l.isEmpty()) { WebUi.note(this, col, S(R.string.web_dl_none), Ui.DIM); return; }
         for (final Dl x : l) {
             LinearLayout card = Ui.col(this);
-            card.setBackground(Ui.round(this, Ui.CARD2, 12));
-            card.setPadding(px(12), px(10), px(12), px(10));
-            TextView n = Ui.text(this, 14, Ui.TEXT);
+            card.setPadding(px(14), px(12), px(14), px(12));
+            boolean ok = x.status == DownloadManager.STATUS_SUCCESSFUL, bad = x.status == DownloadManager.STATUS_FAILED;
+            final Scan sc = scans.get(x.id);
+            boolean danger = sc != null && sc.st == ScanService.DONE && sc.level == 2;
+            card.setBackground(Ui.outlined(this, Ui.CARD2, danger ? Ui.RED : Ui.LINE, 16));
+            TextView n = Ui.text(this, 15, Ui.TEXT);
             n.setText(x.name);
             card.addView(n);
             TextView st = Ui.text(this, 12, Ui.DIM);
-            boolean ok = x.status == DownloadManager.STATUS_SUCCESSFUL, bad = x.status == DownloadManager.STATUS_FAILED;
             String size = (x.done > 0 ? Fs.human(x.done) : "0") + (x.total > 0 ? " / " + Fs.human(x.total) : "");
-            st.setText(ok ? S(R.string.web_dl_ok, size) : bad ? S(R.string.web_dl_failed) : S(R.string.web_dl_running, size));
+            st.setText(ok ? S(R.string.web_dl_ok, Fs.human(Math.max(x.done, 0))) : bad ? S(R.string.web_dl_failed) : S(R.string.web_dl_running, size));
             if (bad) st.setTextColor(Ui.RED);
             card.addView(st);
-            if (!ok && !bad) {
-                ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-                pb.setMax(1000);
-                pb.setIndeterminate(x.total <= 0);
-                if (x.total > 0) pb.setProgress((int) (x.done * 1000 / x.total));
-                pb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.RED));
-                card.addView(pb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(8)));
-            }
+            if (!ok && !bad) bar(card, x.total > 0 ? (int) (x.done * 100 / x.total) : -1);
             final String p = ok ? WebPolicy.downloadPath(x.path) : null;
             if (p != null) {
-                LinearLayout r = new LinearLayout(this);
-                r.setPadding(0, px(8), 0, 0);
-                String low = p.toLowerCase(Locale.ROOT);
-                addAct(r, S(R.string.web_dl_open_files), v -> openInFiles(p));
-                addAct(r, S(R.string.fm_av), v -> WebBridge.send(this, "av", p));
-                card.addView(r);
-                if (low.endsWith(".zip") || low.endsWith(".sh")) {
-                    LinearLayout r2 = new LinearLayout(this);
-                    r2.setPadding(0, px(6), 0, 0);
-                    addAct(r2, S(R.string.web_dl_scan), v -> WebBridge.send(this, "scan", p));
-                    if (low.endsWith(".zip")) addAct(r2, S(R.string.web_dl_install), v -> WebBridge.send(this, "install", p));
-                    card.addView(r2);
+                boolean live = sc != null && sc.live(), closed = sc != null && sc.st == ScanService.CLOSED;
+                if (sc != null) {
+                    LinearLayout r = new LinearLayout(this);
+                    r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.setPadding(0, px(8), 0, 0);
+                    int c = live ? Ui.DIM : danger ? Ui.RED : sc.st == ScanService.DONE && sc.level == 0 ? Ui.OK : Ui.WARN;
+                    r.addView(WebUi.icon(this, danger || c == Ui.WARN ? R.drawable.ic_web_warn : R.drawable.ic_web_shield, c), new LinearLayout.LayoutParams(px(18), px(18)));
+                    TextView t = Ui.text(this, 13, c);
+                    t.setPadding(px(8), 0, 0, 0);
+                    t.setText(sc.st == ScanService.WAIT ? S(R.string.web_sc_wait) : live ? S(R.string.web_sc_run) + (sc.pct >= 0 ? " " + sc.pct + "%" : "…")
+                            : closed ? S(R.string.web_sc_closed) : sc.st == ScanService.ERROR ? S(R.string.web_sc_error)
+                            : S(danger ? R.string.web_sc_danger : sc.level == 1 ? R.string.web_sc_review : R.string.web_sc_clean) + (sc.level > 0 && !sc.why.isEmpty() ? "\n" + sc.why : ""));
+                    r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    card.addView(r);
+                    if (live) bar(card, sc.pct);
                 }
+                final boolean zip = p.toLowerCase(Locale.ROOT).endsWith(".zip"), sh = p.toLowerCase(Locale.ROOT).endsWith(".sh");
+                LinearLayout r = new LinearLayout(this);
+                r.setPadding(0, px(10), 0, 0);
+                addAct(r, S(R.string.web_dl_open_files), v -> { sheet.dismiss(); openInFiles(p); });
+                if (!live) {
+                    if (closed) addAct(r, S(R.string.web_sc_open), v -> { sheet.dismiss(); WebBridge.send(this, zip || sh ? "scan" : "av", p); });
+                    else if (danger) addAct(r, S(R.string.web_dl_delete), v -> { getSystemService(DownloadManager.class).remove(x.id); scans.remove(x.id); });
+                    else addAct(r, S(sc == null ? R.string.web_sc_now : R.string.web_sc_again), v -> scan(x));
+                    if (zip && !danger) addAct(r, S(R.string.web_dl_install), v -> { sheet.dismiss(); WebBridge.send(this, "install", p); });
+                }
+                card.addView(r);
             }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, px(6), 0, px(6));
+            lp.setMargins(0, px(10), 0, 0);
             col.addView(card, lp);
         }
+    }
+
+    private void bar(LinearLayout card, int pct) {
+        ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setIndeterminate(pct < 0);
+        if (pct >= 0) pb.setProgress(pct);
+        pb.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(6));
+        lp.setMargins(0, px(8), 0, 0);
+        card.addView(pb, lp);
     }
 
     private void addAct(LinearLayout r, String label, View.OnClickListener l) {
@@ -830,44 +1228,154 @@ public class WebActivity extends Activity {
     }
 
     // =================== menu ===================
-    AlertDialog menu() {
-        final boolean tpc = prefs.getBoolean("tpc", false), js = prefs.getBoolean("js", true);
+    Dialog menu() { return menu(false); }
 
-        String[] items = {
-                S(R.string.web_tab_new), S(R.string.web_bookmarks), S(R.string.web_bm_add),
-                S(R.string.web_clip_to_term), S(R.string.web_open_external),
-                S(tpc ? R.string.web_tpc_on : R.string.web_tpc_off), S(js ? R.string.web_js_on : R.string.web_js_off),
-                S(R.string.web_clear), S(R.string.web_about), S(R.string.web_home) + ": " + WebPolicy.ENGINES[engine()][0], S(R.string.web_guide), S(R.string.web_quit)};
-        return show(dlg().setTitle(S(R.string.web_menu)).setItems(items, (x, w) -> {
-            switch (w) {
-                case 0: newTab(home()); break;
-                case 1: bookmarks(); break;
-                case 2: addBookmark(); break;
-                case 3: pasteClipToTerm(); break;
-                case 4: if (cur != null && WebPolicy.classify(cur.url) == WebPolicy.Kind.LOAD) openExternalBrowser(cur.url); break;
-                case 5: prefs.edit().putBoolean("tpc", !tpc).apply();
-                    for (Tab t : tabs) CookieManager.getInstance().setAcceptThirdPartyCookies(t.wv, !tpc);
-                    toast(S(!tpc ? R.string.web_tpc_on : R.string.web_tpc_off)); break;
-                case 6: prefs.edit().putBoolean("js", !js).apply();
-                    for (Tab t : tabs) { t.wv.getSettings().setJavaScriptEnabled(!js); t.wv.reload(); }
-                    toast(S(!js ? R.string.web_js_on : R.string.web_js_off)); break;
-                case 7: clearData(); break;
-                case 8: about(); break;
-                case 9: {
-                    String[] names = new String[WebPolicy.ENGINES.length];
-                    for (int i = 0; i < names.length; i++) names[i] = WebPolicy.ENGINES[i][0];
-                    show(dlg().setTitle(S(R.string.web_home)).setSingleChoiceItems(names, engine(), (dd, i) -> {
-                        prefs.edit().putInt("engine", i).apply();
-                        WebPolicy.search = WebPolicy.ENGINES[i][2];
-                        dd.dismiss();
-                        toast(S(R.string.web_home) + ": " + names[i]);
-                    }).create());
-                    break;
-                }
-                case 10: newTab(START); break;
-                default: finish();
-            }
+    Dialog menu(final boolean more) {
+        LinearLayout col = WebUi.body(this);
+        final Dialog d = WebUi.sheet(this, col);
+        final boolean page = cur != null && cur.url.startsWith("https://");
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setPadding(0, px(8), 0, 0);
+        WebUi.tile(this, r1, R.drawable.ic_web_add, S(R.string.web_tab_new), v -> { d.dismiss(); newTab(isPrivate() ? START : home()); });
+        WebUi.tile(this, r1, R.drawable.ic_web_bookmark, S(R.string.web_bookmarks), v -> { d.dismiss(); bookmarks(); });
+        WebUi.tile(this, r1, R.drawable.ic_web_star, S(R.string.web_bm_add), v -> { d.dismiss(); addBookmark(); });
+        WebUi.tile(this, r1, R.drawable.ic_web_find, S(R.string.web_find_t), v -> { d.dismiss(); openFind(); });
+        col.addView(r1);
+
+        LinearLayout g = WebUi.group(this, col);
+        WebUi.toggle(this, g, R.drawable.ic_web_shield, Ui.OK, S(R.string.web_shield), S(R.string.web_shield_d), prefs.getBoolean("shield", true), null,
+                (b, on) -> { prefs.edit().putBoolean("shield", on).apply(); reapply(); });
+        WebUi.toggle(this, g, R.drawable.ic_web_private, WebUi.PRIVATE, S(R.string.web_private), S(isPrivate() ? R.string.web_private_on : R.string.web_private_d), isPrivate(),
+                Build.VERSION.SDK_INT < 28 ? S(R.string.web_private_old) : null, (b, on) -> { d.dismiss(); privateMode(on); });
+        WebUi.toggle(this, g, R.drawable.ic_nav_scan, Ui.OK, S(R.string.web_autoscan), S(R.string.web_autoscan_d), prefs.getBoolean("autoscan", true), null,
+                (b, on) -> prefs.edit().putBoolean("autoscan", on).apply());
+
+        g = WebUi.group(this, col);
+        LinearLayout z = new LinearLayout(this);
+        z.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView zt = Ui.text(this, 14, Ui.TEXT);
+        zt.setGravity(Gravity.CENTER);
+        zt.setMinWidth(px(48));
+        zt.setText(zoom() + "%");
+        for (final int step : new int[]{-10, 10}) {
+            Button b = Ui.chip(this, step < 0 ? "A−" : "A+");
+            b.setMinHeight(px(44));
+            b.setMinimumHeight(px(44));
+            b.setMinWidth(px(48));
+            b.setMinimumWidth(px(48));
+            b.setOnClickListener(v -> {
+                prefs.edit().putInt("zoom", Math.max(70, Math.min(200, zoom() + step))).apply();
+                zt.setText(zoom() + "%");
+                for (Tab t : tabs) t.wv.getSettings().setTextZoom(zoom());
+            });
+            if (step > 0) z.addView(zt);
+            z.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(44)));
+        }
+        WebUi.row(this, g, R.drawable.ic_web_text, Ui.DIM, S(R.string.web_zoom), null, z, null);
+        if (page) WebUi.toggle(this, g, R.drawable.ic_web_desktop, Ui.RED, S(R.string.web_desktop), null, cur.desktop, null, (b, on) -> {
+            cur.desktop = on;
+            cur.wv.getSettings().setUserAgentString(on ? WebShield.desktopUa(WebSettings.getDefaultUserAgent(this)) : null);
+            cur.wv.reload();
+        });
+        WebUi.row(this, g, R.drawable.ic_nav_term, Ui.DIM, S(R.string.web_clip_to_term), null, null, v -> { d.dismiss(); pasteClipToTerm(); });
+        if (page) WebUi.row(this, g, R.drawable.ic_web_open, Ui.DIM, S(R.string.web_open_external), null, null, v -> { d.dismiss(); openExternalBrowser(cur.url); });
+
+        if (!more) {
+            g = WebUi.group(this, col);
+            WebUi.row(this, g, R.drawable.ic_settings, Ui.DIM, S(R.string.web_more), S(R.string.web_more_d), WebUi.icon(this, R.drawable.ic_web_down, Ui.DIM), v -> { d.dismiss(); menu(true); });
+            return up(d);
+        }
+        g = WebUi.group(this, col);
+        WebUi.row(this, g, R.drawable.ic_nav_home, Ui.DIM, S(R.string.web_home), WebPolicy.ENGINES[engine()][0], null, v -> { d.dismiss(); pickEngine(); });
+        WebUi.toggle(this, g, R.drawable.ic_web_code, Ui.RED, S(R.string.web_js_all), S(R.string.web_js_all_d), prefs.getBoolean("js", true), null,
+                (b, on) -> { prefs.edit().putBoolean("js", on).apply(); reapply(); });
+        WebUi.toggle(this, g, R.drawable.ic_web_cookie, Ui.RED, S(R.string.web_tpc_all), S(R.string.web_tpc_all_d), prefs.getBoolean("tpc", false), null,
+                (b, on) -> { prefs.edit().putBoolean("tpc", on).apply(); reapply(); });
+        WebUi.row(this, g, R.drawable.ic_web_trash, Ui.DIM, S(R.string.web_clear), null, null, v -> { d.dismiss(); clearData(); });
+        WebUi.row(this, g, R.drawable.ic_web_info, Ui.DIM, S(R.string.web_guide), null, null, v -> { d.dismiss(); newTab(START); });
+        WebUi.row(this, g, R.drawable.ic_web_info, Ui.DIM, S(R.string.web_about), null, null, v -> { d.dismiss(); about(); });
+        WebUi.row(this, g, R.drawable.ic_web_close, Ui.DIM, S(R.string.web_quit), isPrivate() ? S(R.string.web_quit_priv) : null, null, v -> { d.dismiss(); finish(); });
+        return up(d);
+    }
+
+    private void pickEngine() {
+        String[] names = new String[WebPolicy.ENGINES.length];
+        for (int i = 0; i < names.length; i++) names[i] = WebPolicy.ENGINES[i][0];
+        show(dlg().setTitle(S(R.string.web_home)).setSingleChoiceItems(names, engine(), (dd, i) -> {
+            prefs.edit().putInt("engine", i).apply();
+            WebPolicy.search = WebPolicy.ENGINES[i][2];
+            dd.dismiss();
+            toast(S(R.string.web_home) + ": " + names[i]);
         }).create());
+    }
+
+    /** công tắc: bật = mở cửa sổ riêng tư (cửa sổ thường nằm chờ phía sau); tắt = đóng, xoá sạch rồi về cửa sổ thường */
+    private void privateMode(boolean on) {
+        WebBridge.setPrivate(this, on);
+        WebBridge.openUrl(this, null);
+        if (!on && isPrivate()) finish();
+    }
+
+    // =================== bảng "Trang này" ===================
+    Dialog sitePanel() {
+        if (cur == null || !cur.url.startsWith("https://")) return null;
+        final Tab t = cur;
+        final String u = t.url, host = WebPolicy.hostOf(u);
+        LinearLayout col = WebUi.body(this);
+        final Dialog d = WebUi.sheet(this, col);
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.addView(WebUi.badge(this, host), new LinearLayout.LayoutParams(px(44), px(44)));
+        LinearLayout c = Ui.col(this);
+        c.setPadding(px(12), 0, 0, 0);
+        c.addView(Ui.title(this, String.valueOf(host), 17));
+        android.net.http.SslCertificate ct = t.wv.getCertificate();
+        String by = ct != null && ct.getIssuedBy() != null ? ct.getIssuedBy().getOName() : null;
+        TextView s1 = Ui.text(this, 13, Ui.OK);
+        s1.setText(by != null && !by.isEmpty() ? S(R.string.web_site_enc_by, by) : S(R.string.web_site_enc));
+        c.addView(s1);
+        h.addView(c, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        col.addView(h);
+        // mã hoá không có nghĩa là trang tử tế: nói rõ để người mới không hiểu nhầm ổ khoá
+        WebUi.note(this, col, S(R.string.web_site_note), Ui.DIM);
+
+        LinearLayout g = WebUi.group(this, col);
+        int n = t.count();
+        List<String> names = t.names();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < names.size() && i < 4; i++) b.append(i > 0 ? ", " : "").append(names.get(i));
+        if (names.size() > 4) b.append(" +").append(names.size() - 4);
+        boolean ab = prefs.getBoolean("shield", true), js = prefs.getBoolean("js", true), tpc = prefs.getBoolean("tpc", false);
+        WebUi.toggle(this, g, R.drawable.ic_web_shield, Ui.OK, S(R.string.web_shield), n > 0 ? S(R.string.web_site_blocked, n, b.toString()) : S(R.string.web_site_blocked0), shieldFor(u), null,
+                (x, on) -> { setSite("ab", u, on, ab); reapply(); });
+        WebUi.toggle(this, g, R.drawable.ic_web_code, Ui.RED, "JavaScript", S(R.string.web_site_js), jsFor(u), null, (x, on) -> { setSite("js", u, on, js); reapply(); });
+        WebUi.toggle(this, g, R.drawable.ic_web_cookie, Ui.RED, S(R.string.web_tpc_all), S(R.string.web_site_tpc), tpcFor(u), null, (x, on) -> { setSite("tpc", u, on, tpc); reapply(); });
+        g = WebUi.group(this, col);
+        WebUi.row(this, g, R.drawable.ic_web_trash, Ui.DIM, S(R.string.web_site_clear), S(R.string.web_site_clear_d), null, v -> { d.dismiss(); clearSite(t); });
+        return up(d);
+    }
+
+    /** xoá cookie và dữ liệu của riêng trang đang mở (= đăng xuất khỏi trang) */
+    private void clearSite(Tab t) {
+        String host = WebPolicy.hostOf(t.url), ck = CookieManager.getInstance().getCookie(t.url);
+        if (host == null) return;
+        String site = WebShield.site(host);
+        if (ck != null) for (String c : ck.split(";")) {
+            String name = c.trim().split("=", 2)[0];
+            if (name.isEmpty()) continue;
+            String z = name + "=; Max-Age=0; Path=/; Secure";
+            CookieManager.getInstance().setCookie(t.url, z);
+            for (String dm = host; dm.endsWith(site); ) {
+                CookieManager.getInstance().setCookie(t.url, z + "; Domain=" + dm);
+                int i = dm.indexOf('.');
+                if (i < 0 || dm.equals(site)) break;
+                dm = dm.substring(i + 1);
+            }
+        }
+        CookieManager.getInstance().flush();
+        WebStorage.getInstance().deleteOrigin("https://" + host);
+        t.wv.reload();
+        toast(S(R.string.web_site_cleared));
     }
 
     /** dấu trang: có sẵn (GitHub Root Guard…) + của người dùng (chỉ https) */
@@ -925,7 +1433,9 @@ public class WebActivity extends Activity {
                     GeolocationPermissions.getInstance().clearAll();
                     WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();
                     for (Tab t : tabs) { t.wv.clearCache(true); t.wv.clearHistory(); t.wv.clearFormData(); }
-                    prefs.edit().remove("dl").apply();
+                    android.content.SharedPreferences.Editor e = sp.edit().remove("dl");
+                    for (String k : sp.getAll().keySet()) if (k.matches("(js|tpc|ab):.*")) e.remove(k);   // tên các trang đã vào
+                    e.apply();
                     toast(S(R.string.web_cleared));
                 }).create());
     }
@@ -945,6 +1455,7 @@ public class WebActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (findBar.getVisibility() == View.VISIBLE) { closeFind(); return; }
         if (cur != null && cur.wv.canGoBack()) { cur.wv.goBack(); return; }
         if (tabs.size() > 1) { closeTab(cur); return; }
         super.onBackPressed();
@@ -955,11 +1466,13 @@ public class WebActivity extends Activity {
         super.onPause();
         if (cur != null) cur.wv.onPause();
         CookieManager.getInstance().flush();
+        if (newBlocked > 0 && !isPrivate()) { prefs.edit().putLong("blk", prefs.getLong("blk", 0) + newBlocked).apply(); newBlocked = 0; }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (prefs != null) loadPrefs();
         if (cur != null) cur.wv.onResume();
     }
 
@@ -969,6 +1482,21 @@ public class WebActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         for (Tab t : tabs) { holder.removeView(t.wv); t.wv.destroy(); }
         tabs.clear();
+        if (bound) { try { unbindService(conn); } catch (RuntimeException ignored) { } bound = false; }
         super.onDestroy();
+        if (counted) { privLive--; if (isFinishing()) endPrivate(getApplicationContext()); }
+    }
+
+    /** đóng cửa sổ riêng tư: xoá qua WebView, rồi xoá cả thư mục dữ liệu và kết thúc tiến trình */
+    private static void endPrivate(final Context c) {
+        if (allowAnyProcessForTest) { WebBridge.wipePrivate(c); return; }
+        CookieManager.getInstance().removeAllCookies(null);
+        WebStorage.getInstance().deleteAllData();
+        c.getSharedPreferences(WebBridge.PRIV_PREFS, 0).edit().clear().commit();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (privLive > 0) return;   // vừa mở lại ngay: để cửa sổ mới dùng tiếp, dọn thư mục ở lần đóng sau
+            WebBridge.wipePrivate(c);
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, 400);
     }
 }

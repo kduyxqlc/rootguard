@@ -138,6 +138,10 @@ public class WebPolicyTest {
         String web = m.substring(i, m.indexOf("</activity>", i));
         assertTrue(web.contains("android:process=\":web\""));
         assertTrue(web.contains("android:exported=\"false\""));
+        int pi = m.indexOf("android:name=\".PrivateWebActivity\"");
+        String pv = m.substring(pi, m.indexOf("/>", pi));
+        assertTrue(pv.contains("android:process=\":webp\"") && pv.contains("android:exported=\"false\""));
+        assertTrue(m.contains("<service android:name=\".ScanService\" android:exported=\"false\" />"));
         int j = m.indexOf("android:name=\".MainActivity\"");
         String main = m.substring(j, m.indexOf("</activity>", j));
         assertFalse(main.contains("android:process"));
@@ -148,7 +152,7 @@ public class WebPolicyTest {
         File dir = new File(f.getParentFile(), "java/io/github/kduyxqlc/rootguard");
         for (File s : dir.listFiles()) {
             String n = s.getName();
-            if (n.equals("WebActivity.java") || n.equals("WebBridge.java")) continue;
+            if (n.equals("WebActivity.java") || n.equals("WebBridge.java") || n.equals("PrivateWebActivity.java")) continue;
             String src = new String(java.nio.file.Files.readAllBytes(s.toPath()), StandardCharsets.UTF_8);
             assertFalse(n, src.replace("android.webkit.MimeTypeMap", "").contains("android.webkit"));
         }

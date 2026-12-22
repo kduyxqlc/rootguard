@@ -186,7 +186,11 @@ Giảm thiểu:
 * Trình duyệt gửi việc cho app chính (quét, cài module, dán lệnh) bằng intent kèm **mã bí mật** trong thư mục riêng; app
   khác gửi intent giả bị bỏ qua. Lệnh dán được làm sạch (bỏ ký tự điều khiển, ký tự ẩn/đảo chiều chữ, gộp một dòng) và
   **không tự chạy**; người dùng vẫn có thể tự chạy lệnh độc, nhất là khi terminal có root.
-* Tệp tải về chỉ qua https vào `Download/RootGuard/`, tên tệp được làm sạch; nhắc **Quét** trước khi cài.
+* Tệp tải về chỉ qua https vào `Download/RootGuard/`, tên tệp được làm sạch. Tự quét sau khi tải do tiến trình chính làm (`ScanService`,
+  không export, chỉ nhận đường dẫn trong Download, chỉ hai lệnh quét); đọc không ra kết quả thì báo "chưa quét được". Quét sạch
+  không có nghĩa là an toàn tuyệt đối.
+* Chặn theo dõi và cảnh báo tên miền giả chỉ dựa trên danh sách ngắn đi kèm app: giảm rủi ro, không thay được việc tự đọc địa chỉ.
+  Chế độ riêng tư xoá dữ liệu trên máy khi đóng, không giấu bạn với nhà mạng hay trang web.
 
 **Tường lửa theo app** (`rguard fw`, iptables owner match) chặn app gửi dữ liệu ra mạng. Không chống được: root khác gỡ
 luật (bị `rguard check` báo nhưng không chặn), app nhờ tiến trình hệ thống tải hộ, rò rỉ qua DNS của `netd`. Chặn nhầm

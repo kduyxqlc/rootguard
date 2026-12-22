@@ -63,6 +63,11 @@ for SH in ${SHELLS:-mksh dash}; do
   printf 'pin2=x\napp=10999\n' > "$sg"; lib self_protect; ck "tự bảo vệ: uid không khớp app đã liên kết thì thôi" '! grep -q protect "$sg"'
   printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: đã tự gỡ thì không thêm lại" '! grep -q protect "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
 
+  # khởi động lại phải chờ app cài xong
+  mkdir -p "$W/data/update"; ( exec -a "rg update _apk x" sleep 3 ) & ap=$!; echo $ap > "$W/data/update/apk.pid"; sleep 0.3; t0=$(date +%s); lib apk_wait > "$W/aw"
+  ck "chờ app cài xong rồi mới khởi động lại" '[ $(( $(date +%s) - t0 )) -ge 2 ] && grep -q "chờ app\|Waiting" "$W/aw"'
+  echo 1 > "$W/data/update/apk.pid"; t0=$(date +%s); lib apk_wait; ck "tệp pid cũ thì không chờ" '[ $(( $(date +%s) - t0 )) -le 1 ]'; rm -rf "$W/data/update"
+
   # rguard job: tiến độ cho app
   o=$(rg job check); ck "job: có mở đầu, tiến độ, kết thúc" 'printf "%s\n" "$o" | head -n1 | grep -qx "@S" && printf "%s\n" "$o" | grep -q "^@P 9 10 " && printf "%s\n" "$o" | tail -n1 | grep -qE "^@E [0-9]+$"'
   ck "job: gõ tay thì không in dòng máy" '! rg check | grep -q "^@"'

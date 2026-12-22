@@ -358,7 +358,7 @@ final class JobUi {
             boolean ok = ud.contains("=ok"), maint = ud.contains("=maint"), bad = ud.contains("=fail") || ud.contains("=manual");
             r.level = maint || bad ? 1 : 0;
             r.title = S(maint ? R.string.job_in_maint : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
-            r.sub = S(maint ? R.string.job_in_maint_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
+            r.sub = S(maint ? R.string.job_in_maint_d : ud.contains("app=started") ? R.string.job_in_app_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
             if (ok) { r.act = R.string.job_reboot; r.actCmd = "rguard update reboot"; } else if (maint) { r.act = R.string.job_again; r.actCmd = j.cmd; }
             return r;
         }

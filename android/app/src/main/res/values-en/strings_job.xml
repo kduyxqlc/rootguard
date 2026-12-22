@@ -71,4 +71,5 @@
     <string name="job_clam_q">Downloads about 120 MB (use Wi-Fi) and takes about 300 MB. Scanning uses about 1 GB of RAM.</string>
     <string name="job_clam_go">Download</string>
     <string name="job_later">Later</string>
+    <string name="job_in_app_d">The app is still installing in the background. You can tap Reboot any time: the phone waits for it to finish first.</string>
 </resources>

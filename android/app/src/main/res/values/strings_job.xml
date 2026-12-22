@@ -71,4 +71,5 @@
     <string name="job_clam_q">Tải khoảng 120 MB (nên dùng Wi-Fi), chiếm khoảng 300 MB. Khi quét dùng khoảng 1 GB RAM.</string>
     <string name="job_clam_go">Tải</string>
     <string name="job_later">Để sau</string>
+    <string name="job_in_app_d">App đang cài nốt ở nền. Bấm Khởi động lại lúc nào cũng được: máy chờ app cài xong rồi mới khởi động.</string>
 </resources>
