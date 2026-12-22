@@ -41,6 +41,9 @@ jobs:
           "$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang | head -n 1)" -static -O1 -o "$d/libbash.so" tests/emu/bash.c
           (cd android && ./gradlew -q --no-daemon assembleDebug)
           (cd modules/root_guard && zip -qr "$RUNNER_TEMP/module.zip" .)
+          # busybox đóng vai busybox của trình root: phải là bản dựng cho Android (bản glibc của Ubuntu tự sập ở awk trên Android 8, 9)
+          HOST=x86_64-linux-android NDK="$(ls -d "$ANDROID_HOME"/ndk/* | head -n 1)" OUT="$RUNNER_TEMP/bb" WORK="$RUNNER_TEMP/bbw" DL="$RUNNER_TEMP/bbd" bash tools/android/build.sh busybox
+          cp "$RUNNER_TEMP/bb/jniLibs/arm64-v8a/libbusybox.so" "$RUNNER_TEMP/busybox"
       - name: Bật KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -53,7 +56,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q --no-deps --require-hashes -r "$RUNNER_TEMP/u2.txt"
           "$RUNNER_TEMP/v/bin/pip" install -q requests lxml adbutils retry2 Pillow click
           export PATH="$RUNNER_TEMP/v/bin:$PATH"
-          export RG_MODULE="$RUNNER_TEMP/module.zip" RG_ONLY_ROOT="${{ inputs.goc }}"
+          export RG_BUSYBOX="$RUNNER_TEMP/busybox" RG_MODULE="$RUNNER_TEMP/module.zip" RG_ONLY_ROOT="${{ inputs.goc }}"
           bash tests/emu/run.sh android/app/build/outputs/apk/debug/app-debug.apk "${API%%-*}" emu-out
       - name: Tóm tắt
         if: always()

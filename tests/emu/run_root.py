@@ -48,7 +48,7 @@ sh("sh " + RG + " job stop"); time.sleep(6); shot("goc-terminal-dung")
 print("đang nhận phím:", re.findall(r"mCurrentFocus=.*|mFocusedApp=.*", sh("dumpsys window"))[:2], sh("dumpsys activity top | grep -m3 -E '\\.F\\.\\.\\.|TerminalView'"))
 sh("input tap 500 500"); time.sleep(2); key("rguard check"); time.sleep(2); shot("goc-go-lenh")
 print("gõ:", ps("rg job")[:5])
-ck("lệnh gõ ở Terminal: trang hiện thẻ việc", wait(lambda: ps(r"job attach"), 15)); tap(r"^Kiểm tra$"); time.sleep(2); shot("goc-trang-theo-terminal")
+tap(r"^Kiểm tra$"); ck("lệnh gõ ở Terminal: trang hiện thẻ việc", find(r"^Đang kiểm tra máy|mục nguy hiểm$|mục cần chú ý$|An toàn$|^Mất \d+ giây", 15)); shot("goc-trang-theo-terminal")
 time.sleep(20); shot("goc-cuoi")
 sh("sh " + RG + " job stop"); time.sleep(3); sh("input keyevent 4")
 # 3. cổng đóng lúc mở Terminal, mở ở nơi khác, rồi bấm việc ngắn ở trang và chỉ ghé Terminal khi việc đã xong
@@ -59,6 +59,7 @@ tap(r"^Terminal$"); ck("cổng mở ở nơi khác: Terminal tự vào shell roo
 time.sleep(5)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)
 tap(r"^Terminal$"); time.sleep(6); shot("goc-viec-da-chay")
+kq = sh(f"sh {RG} check"); print(kq[:3000]); ck("rguard check có danh sách kết quả, không lệnh nào sập", kq.count("[") >= 5 and "Segmentation" not in kq and "not found" not in kq)
 # 4. chưa từng mở Terminal, việc ngắn đã xong mới mở
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)

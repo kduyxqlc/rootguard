@@ -22,7 +22,7 @@ DEFAULT_TOOLS="busybox jq nano bash curl less htop vim git"
 
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 [ -x "$TC/bin/clang" ] || { echo "Không thấy NDK ở $NDK (đặt NDK=...)" >&2; exit 1; }
-HOST=aarch64-linux-android
+HOST=${HOST:-aarch64-linux-android}   # HOST=x86_64-linux-android: busybox cho máy ảo thử (emulator.yml)
 export CC="$TC/bin/$HOST$API-clang" CXX="$TC/bin/$HOST$API-clang++"
 export AR="$TC/bin/llvm-ar" RANLIB="$TC/bin/llvm-ranlib" STRIP="$TC/bin/llvm-strip" NM="$TC/bin/llvm-nm"
 export LD="$TC/bin/ld.lld" OBJCOPY="$TC/bin/llvm-objcopy" READELF="$TC/bin/llvm-readelf"

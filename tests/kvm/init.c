@@ -228,6 +228,23 @@ static ssize_t semi_w(void* c, const char* b, size_t n) {
   }
   return n;
 }
+/* 7. cổng root bằng PIN: uid 10299 chỉ có mặt trong danh sách su lúc cổng mở; dò PIN hàng loạt cùng lúc không được */
+static int in_su(void) { struct prof q; memset(&q, 0, sizeof q); return sc(0x1104, (void*)10299L, &q, 0, 0) >= 0; }
+static void guess(const char* pin) { char b[80] = "/dev/.rgk_su_"; for (int n = strlen(b); *pin; pin++) n += sprintf(b + n, "%02x", *pin); int f = open(b, O_RDONLY); if (f >= 0) close(f); }
+static void gate_test(char* out, long n) {
+  put("/data/adb/ap/kpm/RootGuardK/sugate", "app=10288\nmode=pin\npin=3582362371\nuids=10299\n"); /* PIN 1234 */
+  memset(&PF, 0, sizeof PF); PF.uid = 10299; strcpy(PF.sctx, "u:r:magisk:s0"); long g = sc(0x1100, &PF, 0, 0, 0); ck(g == 0 && in_su(), "cấp su cho uid 10299 (mã %ld)", g);
+  long r = kload("sealed"); ck(r == 0, "nạp với cổng root (mã %ld)", r); if (r) return;
+  dump("g"); ck(!in_su(), "cổng đóng: uid bị rút khỏi danh sách su");
+  sc(0x1100, &PF, 0, 0, 0); ck(!in_su(), "cổng đóng: cấp lại cũng không vào danh sách");
+  kctl("su 9999", out, n); ck(!in_su(), "sai PIN: không mở");
+  kctl("su 1234 5", out, n); ck(in_su(), "đúng PIN: mở (%.40s)", out);
+  kctl("dong", out, n); ck(!in_su(), "đóng cổng: rút lại ngay");
+  pid_t ps[12]; for (int k = 0; k < 12; k++) if (!(ps[k] = fork())) { char b[16]; for (int i = 0; i < 25; i++) { sprintf(b, "%04d", 5000 + k * 100 + i); guess(b); } for (int i = 0; i < 25; i++) guess("1234"); _exit(0); }
+  for (int k = 0; k < 12; k++) waitpid(ps[k], 0, 0); ck(!in_su(), "12 tiến trình dò PIN cùng lúc: cổng vẫn đóng");
+  kctl("su 1234 5", out, n); ck(!in_su(), "dò quá nhiều thì khoá, đúng PIN cũng phải chờ (%.60s)", out);
+  kunload(); ck(in_su(), "gỡ RootGuardK: trả lại quyền su đã rút"); sc(0x1101, (void*)10299L, 0, 0, 0);
+}
 int main(void) {
   if (getenv("semi")) stdout = fopencookie(0, "w", (cookie_io_functions_t){ .write = semi_w });
   mkdir("/proc", 0755); mkdir("/sys", 0755); mkdir("/dev", 0755); mkdir("/data", 0755);
@@ -385,6 +402,7 @@ int main(void) {
   r = kunload(); ck(r == 0, "gỡ nạp (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "gỡ rồi thì không còn khoá"); stress(3);
   r = kload("sealed"); ck(r == 0, "nạp lại (mã %ld)", r); if (khoa) NO("magisk", f_wr, "nạp lại thì khoá tiếp");
   stress(3); kunload();
+  gate_test(out, sizeof out);
   ck(klog_has("Unable to handle") != 1 && klog_has("BUG:") != 1 && klog_has("Internal error") != 1 && klog_has("WARNING: CPU") != 1, "nhân không ghi lỗi nào");
   if (klog_has("Unable to handle") == 1 || klog_has("BUG:") == 1 || klog_has("WARNING: CPU") == 1) klog_rgk(1);
 het:
