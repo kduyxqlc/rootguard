@@ -1,0 +1,33 @@
+# Tự phát hành: .github/version trên main đổi sang số mới -> tạo tag -> chạy release.yml trên tag đó
+# (dựng lại từ đầu, chứng thực, tạo Release kèm ghi chú). Muốn dừng tự phát hành: xoá tệp này.
+name: Auto release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/version']
+
+permissions:
+  contents: write   # tạo tag
+  actions: write    # gọi release.yml (tag do GITHUB_TOKEN tạo không tự kích hoạt workflow)
+
+concurrency: auto-release
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tạo tag và gọi dựng bản phát hành
+        run: |
+          T=$(tr -d '[:space:]' < .github/version)
+          printf '%s' "$T" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Số phiên bản sai dạng: $T"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$T" >/dev/null; then echo "$T đã có, không làm gì"; exit 0; fi
+          L=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -1)
+          [ "$(printf '%s\n%s\n' "$L" "$T" | sort -V | tail -1)" = "$T" ] || { echo "::error::$T cũ hơn bản đã phát hành $L"; exit 1; }
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$T" -f sha="$GITHUB_SHA" --jq .ref
+          gh workflow run release.yml --ref "$T"
