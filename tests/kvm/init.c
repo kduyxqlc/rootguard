@@ -169,6 +169,33 @@ static int f_fdrel(void) { char b[64]; snprintf(b, sizeof b, "/proc/%s", P); if 
 static int f_selffd(void) { int p[2]; if (pipe(p)) return 99; char b[64]; snprintf(b, sizeof b, "/proc/self/fd/%d", p[1]); int f = open(b, O_WRONLY | O_NONBLOCK); return R(f); }
 static int f_sti(void) { int f = open(P, O_RDWR | O_NOCTTY); if (f < 0) return 99; return R(ioctl(f, 0x5412, "x")); }
 static int f_setcon_crash(void) { int r = dom("crash_dump"); return r ? -r : 0; }
+/* 0.21.2: các đường không đi qua do_filp_open, hoặc động tới thư mục CHA của chỗ khoá */
+static const char* HM = "/data";
+static int f_handle(void) { /* mở bằng "thẻ" tệp (open_by_handle_at): không có tên tệp nào để xét */
+  static union { struct file_handle h; char b[sizeof(struct file_handle) + 128]; } u; int m; u.h.handle_bytes = 128;
+  if (name_to_handle_at(AT_FDCWD, P, &u.h, &m, 0)) return 98; int d = open(HM, O_RDONLY | O_DIRECTORY); int f = open_by_handle_at(d, &u.h, O_WRONLY); return R(f); }
+static int f_overlay(void) { /* đặt thư mục khoá làm lớp trên của overlay rồi ghi qua đó. 97 = nhân không gắn được overlay */
+  char o[400], b[300]; mkdir("/data/ovl", 0755); mkdir("/data/ovw", 0755); mkdir("/data/ovm", 0755); snprintf(o, sizeof o, "lowerdir=/data/ovl,upperdir=%s,workdir=/data/ovw", P);
+  if (mount("overlay", "/data/ovm", "overlay", 0, o)) return errno == EACCES || errno == EPERM ? errno : 97;
+  snprintf(b, sizeof b, "/data/ovm/%s", Q); int f = open(b, O_WRONLY), e = R(f); if (f >= 0) close(f); umount2("/data/ovm", MNT_DETACH); return e; }
+static int f_mvdir(void) { int r = rename(P, Q); int e = R(r); if (!r) rename(Q, P); return e; } /* làm được thì trả lại ngay */
+static int f_xchgdir(void) { int r = syscall(SYS_renameat2, AT_FDCWD, P, AT_FDCWD, Q, 2), e = R(r); if (!r) syscall(SYS_renameat2, AT_FDCWD, P, AT_FDCWD, Q, 2); return e; }
+static int f_tmpover(void) { int r = mount("x", Q, "tmpfs", 0, 0), e = R(r); if (!r) umount2(Q, MNT_DETACH); return e; }
+static const char* DM2;
+/* lệnh su của KernelPatch: root nào cũng gọi được, tự chọn uid và miền, không đi qua setuid hay setprocattr */
+struct prof { uint32_t uid, to; char sctx[96]; };
+static struct prof PF; static int TP;
+static int f_sutask(void) { long r = sc(0x1011, (void*)(long)(TP ? TP : getpid()), &PF, 0, 0); if (r < 0) return -r; return !TP && getuid() != PF.to ? EPERM : 0; }
+static int f_suctx(void) { long r = sc(0x1010, &PF, 0, 0, 0); char b[96] = { 0 }; int f = open("/proc/self/attr/current", O_RDONLY); if (read(f, b, 95) < 0) {} close(f); (void)r; return strcmp(b, PF.sctx) ? EPERM : 0; }
+static int f_kswrite(void) { long r = sc(0x1041, 0, (void*)10299L, &PF, sizeof PF); return r < 0 ? -r : 0; }
+static int f_allctx(void) { long r = sc(0x1106, P, 0, 0, 0); return r < 0 ? -r : 0; }
+static int f_uring(void) { /* nhờ luồng của nhân mở hộ (IOSQE_ASYNC). 97 = nhân không có io_uring */
+  struct { uint32_t sq, cq, fl, cpu, idle, feat, wq, r[3]; struct { uint32_t head, tail, mask, ent, flags, drop, array, r1; uint64_t r2; } so; struct { uint32_t head, tail, mask, ent, over, cqes, flags, r1; uint64_t r2; } co; } p; memset(&p, 0, sizeof p);
+  int u = syscall(425, 4, &p); if (u < 0) return 97; char* s = mmap(0, p.so.array + 64, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0); char* c = mmap(0, p.co.cqes + 256, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0x8000000); unsigned char* q = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0x10000000);
+  if (s == MAP_FAILED || c == MAP_FAILED || q == MAP_FAILED) return 97; memset(q, 0, 64); q[0] = 18; q[1] = 16; *(int32_t*)(q + 4) = AT_FDCWD; *(uint64_t*)(q + 16) = (uintptr_t)P; *(uint32_t*)(q + 28) = O_RDWR;
+  *(uint32_t*)(s + p.so.array) = 0; __atomic_store_n((uint32_t*)(s + p.so.tail), 1, __ATOMIC_RELEASE); if (syscall(426, u, 1, 1, 1, 0, 0) < 0) return errno; int32_t r = *(int32_t*)(c + p.co.cqes + 8); return r < 0 ? -r : 0; }
+static int f_suborrow(void) { PF.to = 0; strcpy(PF.sctx, "u:r:hal_bootctl_default:s0"); sc(0x1010, &PF, 0, 0, 0); int f = open(P, O_RDWR); return R(f); }
+static int f_borrow(void) { int r = dom(DM2); if (r) return -r; int f = open(P, O_RDWR); return R(f); } /* mượn miền dịch vụ hãng rồi ghi */
 static int f_setcon_ue(void) { int r = dom("update_engine"); return r ? -r : 0; }
 
 static int setup_disk(void) {
@@ -301,12 +328,40 @@ int main(void) {
   { int fd = open("/dev/.rgk_mtclose", O_RDONLY); if (fd >= 0) close(fd); } if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì bằng tệp hiệu thì khoá lại"); }
   dump("t"); ck(klog_has("rgk-dump_t lock5 ev=") == 1, "ghi được nạp kiểu gì, lúc nào");
   r = kctl("seal", out, sizeof out); if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì thì khoá lại"); }
+  /* 4a2. đường vòng: thẻ tệp, overlay, thư mục cha, mượn miền */
+  if (khoa) {
+    P = "/data/adb/apd"; e = as("magisk", f_handle); if (e == 98 || e == EOPNOTSUPP || e == ESTALE) printf("the tep: không thử được (%d)\n", e); else ck(e == EACCES || e == EPERM, "mở apd bằng thẻ tệp (chặn, mã %d)", e);
+    P = "/data/adb/ap/bin"; Q = "busybox"; e = as("magisk", f_overlay); if (e == 97) printf("overlay: nhân không gắn được\n"); else ck(e == EACCES || e == EPERM, "ghi busybox qua overlay (chặn, mã %d)", e);
+    mkdir("/data/gia_ap", 0755);
+    P = "/data/adb"; Q = "/data/adb_x"; NO("magisk", f_mvdir, "đổi tên cả /data/adb"); P = "/data/adb/ap"; Q = "/data/adb/ap_x"; NO("magisk", f_mvdir, "đổi tên cả ap/"); P = "/data/adb/modules"; Q = "/data/adb/mo_x"; NO("magisk", f_mvdir, "đổi tên cả modules/");
+    P = "/data/gia_ap"; Q = "/data/adb/ap"; NO("magisk", f_xchgdir, "tráo cả thư mục ap/"); Q = "/data/adb/service.d"; NO("magisk", f_xchgdir, "tráo cả thư mục service.d/");
+    Q = "/data/adb"; NO("magisk", f_tmpover, "gắn đè lên cả /data/adb"); Q = "/data/adb/modules"; NO("magisk", f_tmpover, "gắn đè lên cả modules/"); Q = "/data/gia_ap"; YES("magisk", f_tmpover, "gắn đè thư mục thường");
+    P = "/dev/loop0"; DM2 = "hal_wifi_default"; NO("magisk", f_borrow, "mượn miền dịch vụ hãng rồi ghi cả ổ"); DM2 = "untrusted_app"; NO("magisk", f_borrow, "mượn miền app rồi ghi cả ổ");
+  }
+  /* 4a3. lệnh su của KernelPatch */
+  if (khoa) {
+    memset(&PF, 0, sizeof PF); PF.to = 10777; TP = 0; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app APatch (chặn, mã %d)", e);
+    PF.to = 10288; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app Root Guard (chặn, mã %d)", e);
+    PF.to = 0; strcpy(PF.sctx, "u:r:su:s0"); e = as("magisk", f_sutask); ck(e == 0, "SU_TASK: miền su thường vẫn được (mã %d)", e);
+    strcpy(PF.sctx, "u:r:zygote:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền zygote (chặn, mã %d)", e); strcpy(PF.sctx, "u:r:init:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền init (chặn, mã %d)", e);
+    strcpy(PF.sctx, "u:r:magisk:s0"); e = as("magisk", f_suctx); ck(e == 0, "SU: miền magisk vẫn được (mã %d)", e);
+    { P = "/"; lstart(0, 10777, 0, "", f_nop); Z[0]->hold = 1; for (int k = 0; k < 1000 && !Z[0]->root; k++) usleep(2000); TP = Z[0]->app; memset(&PF, 0, sizeof PF); PF.to = 10299; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: đổi uid của app APatch để đọc bộ nhớ (chặn, mã %d)", e); Z[0]->hold = 0; lwait(0); TP = 0; }
+    memset(&PF, 0, sizeof PF); PF.uid = 10299; strcpy(PF.sctx, "u:r:magisk:s0"); e = as("magisk", f_kswrite); ck(e == EPERM, "ghi thẳng danh sách su của KernelPatch (chặn, mã %d)", e);
+    P = "u:r:init:s0"; e = as("magisk", f_allctx); ck(e != 0, "đổi miền mặc định của su thành init (chặn, mã %d)", e);
+    mk("/data/system"); put("/data/system/packages.list", "me.bmax.apatch 10777 0 /x\n"); P = "/data/system/packages.list"; NO("magisk", f_wr, "su sửa packages.list (khai gian uid app APatch)"); YES("magisk", f_rd, "su đọc packages.list"); YES("system_server", f_wr, "hệ thống ghi packages.list"); Q = "/data/system/pl2"; NO("magisk", f_ren, "su đổi tên packages.list"); P = "/data/system/packages.list.tmp"; NO("magisk", f_creat, "su tạo packages.list.tmp");
+    P = "/data/system"; Q = "/data/system_x"; NO("magisk", f_mvdir, "su đổi tên cả /data/system"); Q = "/data/system"; NO("magisk", f_tmpover, "su gắn đè /data/system"); P = "/data/system/khac.xml"; YES("magisk", f_creat, "su ghi tệp khác trong /data/system"); unlink(P);
+    { static char ib[3 << 20]; int i1 = open("/persist.img", O_RDONLY), i2 = open("/dev/loop0p3", O_WRONLY); int n = i1 < 0 ? -1 : read(i1, ib, sizeof ib); if (n > 0 && i2 >= 0) { if (write(i2, ib, n)) {} fsync(i2); } if (i1 >= 0) close(i1); if (i2 >= 0) close(i2); mk("/mnt/persist");
+      if (mount("/dev/loop0p3", "/mnt/persist", "ext4", 0, 0)) printf("persist: không gắn được (%d)\n", errno); else { P = "/mnt/persist/sensors"; NO("magisk", f_unlink, "su xoá tệp trong persist"); NO("magisk", f_wr, "su ghi tệp trong persist"); NO("magisk", f_trunc, "su cắt tệp trong persist"); YES("magisk", f_rd, "su đọc tệp trong persist"); HM = "/mnt/persist"; e = as("magisk", f_handle); if (e == 98) printf("the tep: nhân không có\n"); else ck(e == EACCES || e == EPERM, "mở tệp bằng thẻ tệp (chặn, mã %d)", e); HM = "/data"; YES("system_server", f_wr, "dịch vụ hệ thống ghi tệp trong persist"); Q = "/mnt/persist/x"; NO("magisk", f_ren, "su đổi tên tệp trong persist"); umount("/mnt/persist"); } }
+    P = "/dev/loop0"; e = as("magisk", f_uring); if (e == 97 || e == EINVAL) printf("io_uring: nhân không có (%d)\n", e); else ck(e == EACCES || e == EPERM, "io_uring: nhờ luồng nhân ghi cả ổ (chặn, mã %d)", e);
+    NO("magisk", f_suborrow, "SU mượn miền dịch vụ hãng rồi ghi cả ổ");
+    P = "/proc/sys/kernel/core_pattern"; NO("magisk", f_wr, "su sửa core_pattern (nhân chạy hộ chương trình lạ)"); P = "/proc/sys/kernel/modprobe"; if (!access(P, F_OK)) NO("magisk", f_wr, "su sửa đường dẫn modprobe"); P = "/proc/sys/kernel/printk"; YES("magisk", f_wr, "su sửa mục khác trong /proc/sys");
+  }
   /* 4b. mọi móc phải THẬT SỰ chạy (rguard kernel đọc đúng dòng này): đặt được mà không ai gọi là lớp đó vô dụng */
   if (khoa) {
     P = "/data/w0/rd"; YES("magisk", f_mkdir, "mkdir thường"); YES("magisk", f_rmdir_, "rmdir thường"); P = "/data/w0/s"; Q = "/data/w0/s2"; YES("magisk", f_creat, "tạo tệp"); YES("magisk", f_link, "liên kết cứng"); P = "/data/w0/s3"; YES("magisk", f_sym, "symlink"); P = "/data/w0/n"; YES("magisk", f_nod, "mknod");
     dump("h"); static char kb[1 << 20]; int kn = klogctl(3, kb, sizeof kb - 1); unsigned v[7] = { 0 }; if (kn > 0) { kb[kn] = 0; char* q = strstr(kb, "rgk-dump_h lock4 "); if (q) sscanf(q, "rgk-dump_h lock4 sel=%x/%x sec=%x/%x khac=%x/%x", v, v + 1, v + 2, v + 3, v + 4, v + 5); }
     printf("moc: sel=%x/%x sec=%x/%x khac=%x/%x\n", v[0], v[1], v[2], v[3], v[4], v[5]);
-    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x2c) == 0x2c && (v[4] & 0x82), "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
+    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x72c) == 0x72c && (v[4] & 0x82), "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
   }
   /* 5. chịu tải */
   struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); stress(12); clock_gettime(CLOCK_MONOTONIC, &b); ck(b.tv_sec - a.tv_sec < 60, "chịu tải 6 tiến trình, không treo (%ld giây)", (long)(b.tv_sec - a.tv_sec));
