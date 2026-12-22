@@ -32,7 +32,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.16.1**: trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
+* **0.16.1**: Android 8-9 tải được tệp trong trình duyệt (nay hỏi quyền Bộ nhớ khi cần); trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
 * **0.16.0**: **trình duyệt mới**: chặn quảng cáo và trình theo dõi (công tắc chung + từng trang, đếm số đã chặn), **chế độ riêng tư**
   (công tắc; tiến trình và dữ liệu riêng, đóng là xoá), **tự quét tệp vừa tải**, cảnh báo tên miền giả. Giao diện làm lại: chạm ổ khoá
   mở bảng "Trang này" (JavaScript, cookie riêng từng trang), menu dạng bảng có công tắc, danh sách thẻ, tìm trong trang, cỡ chữ, bản máy tính.

@@ -28,6 +28,7 @@ android {
     }
     buildFeatures { buildConfig true }
     buildTypes {
+        debug { ndk { abiFilters 'x86_64' } }   // chỉ bản thử: máy ảo cũ (Android 9, 10) không chạy được mã ARM
         release {
             minifyEnabled false
             signingConfig ksFile ? signingConfigs.release : signingConfigs.debug

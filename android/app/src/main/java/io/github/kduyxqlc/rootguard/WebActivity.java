@@ -70,7 +70,7 @@ public class WebActivity extends Activity {
     static boolean allowAnyProcessForTest;
     static final int MAX_TABS = 8;
     private static final String PREFS = "rg_web";
-    private static final int REQ_FILE = 7;
+    private static final int REQ_FILE = 7, REQ_WRITE = 8;
     private static final int ID_TERM = 0x7247;
 
     static final class Tab {
@@ -977,7 +977,26 @@ public class WebActivity extends Activity {
         return name != null && name.toLowerCase(Locale.ROOT).matches(".*\\.(apk|apks|xapk|zip|sh|so|dex|jar|kpm)");
     }
 
+    private static final String WRITE = "android.permission.WRITE_EXTERNAL_STORAGE";
+    private Runnable afterPerm;
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] p, int[] g) {
+        super.onRequestPermissionsResult(req, p, g);
+        Runnable r = afterPerm;
+        if (req != REQ_WRITE) return;
+        afterPerm = null;
+        if (r != null && g.length > 0 && g[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) r.run();
+        else toast(S(R.string.web_dl_perm));
+    }
+
     private void startDownload(String url, String ua, String mime, String name, boolean cookie) {
+        // Android 8-9: trình tải của hệ thống đòi app có quyền ghi bộ nhớ (từ Android 10 thì không cần)
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(WRITE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            afterPerm = () -> startDownload(url, ua, mime, name, cookie);
+            requestPermissions(new String[]{WRITE}, REQ_WRITE);
+            return;
+        }
         DownloadManager dm = getSystemService(DownloadManager.class);
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
         String ck = cookie ? CookieManager.getInstance().getCookie(url) : null;

@@ -116,6 +116,8 @@ def crashes():
     return [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
 
 
+SDK = int(sh("getprop ro.build.version.sdk") or 0)
+
 # ---- app chính
 adb("logcat", "-c")
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
@@ -173,7 +175,10 @@ ck("Không vào thì ở lại trang cũ", tap(r"^(Không vào|Stay away)$") and
 # ---- tải tệp (máy ảo không có cổng root: phải nói rõ là chưa quét)
 ck("bấm liên kết tải thì hỏi trước", tap(r"TAI MODULE THU") and find(r"mod-thu\.zip", 15))
 shot("hoi-tai-tep")
-ck("tải xong, tệp nằm đúng chỗ", tap(r"^(Tải|Download)$") and find(r"(Xong|Done) ·", 40) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
+ok = tap(r"^(Tải|Download)$")
+if SDK <= 28:
+    ck("Android 9: hỏi quyền Bộ nhớ rồi tải tiếp", tap(r"(?i)^(cho phép|allow)$", 15))
+ck("tải xong, tệp nằm đúng chỗ", ok and find(r"(Xong|Done) ·", 40) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
 ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
 shot("bang-tai-ve")
 tap(r"^(Đóng|Close)$")
