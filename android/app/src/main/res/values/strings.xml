@@ -365,6 +365,12 @@
     <string name="kn_miss">Nhân thiếu %1$d chỗ</string>
     <string name="kn_full">Nhân đủ mọi lớp bảo vệ</string>
     <string name="kn_help">Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân; bạn đọc lại rồi mới gửi.</string>
+    <string name="kn_boot">Lấy nhân gốc</string>
+    <string name="kn_boot_d">Tách nhân gốc từ boot để đính kèm bài nhờ hỗ trợ trên GitHub. Tự kiểm boot đã vá APatch chưa và gỡ phần vá, vì trong đó có thể có superkey. Chỉ đọc boot, không ghi.</string>
+    <string name="kn_boot_ok">Đã lấy nhân gốc, không còn superkey</string>
+    <string name="kn_boot_how">1. Bấm Tạo bài hỗ trợ: app soạn sẵn nội dung, mở GitHub (cần tài khoản miễn phí)\n2. Đính kèm tệp %1$s trong Download/RootGuard_kernel\n3. Đọc lại rồi gửi. Mỗi máy một bài.\n⚠ Bài là công khai: đừng đăng boot.img lấy bằng cách khác.</string>
+    <string name="kn_post">Tạo bài hỗ trợ</string>
+    <string name="kn_guide">Hướng dẫn có hình</string>
     <string name="kn_result">Gửi kết quả</string>
     <string name="kn_send">Gửi thông tin máy</string>
     <string name="kn_fb">Nhắn Facebook</string>

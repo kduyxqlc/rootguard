@@ -43,6 +43,10 @@ public class ReportTest {
         String b = KernelInfo.body(info(), "5.10.198-user@pc-gabcdef", "Xiaomi");
         assertTrue(b, b.contains("5.10.198\n") && b.contains("Xiaomi") && !b.contains("user@pc") && !b.contains("<script>") && !b.contains("com.bank"));
         assertTrue(Report.url(KernelInfo.title(info(), "5.10.198"), b).length() < Report.MAX_URL);
+        String kf = "RootGuard_kernel_NX659J_4.19.113.gz 16 " + new String(new char[64]).replace('\0', 'a');
+        assertEquals("RootGuard_kernel_NX659J_4.19.113.gz", KernelInfo.fileName("KERNEL_OUT " + kf));
+        org.junit.Assert.assertNull(KernelInfo.fileName("KERNEL_OUT ../x.gz 1 aa"));
+        assertTrue(KernelInfo.attach(kf).contains("Đính kèm tệp") && KernelInfo.attach("lạ").contains("chưa có"));
         // khám nhân: đủ thông tin phần cứng, bỏ tên người dựng ROM, bỏ dòng lạ, luôn vừa một link
         StringBuilder ck = new StringBuilder("ZTE NX659J · mã NX659J · chip kona\nroot APatch 11307 · KernelPatch 0.14.0\nemail a@b.c\n");
         for (int n = 0; n < 40; n++) ck.append("[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr ptrace, lớp này đang mất tác dụng trên máy bạn ").append(n).append('\n');

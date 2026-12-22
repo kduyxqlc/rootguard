@@ -39,9 +39,26 @@
   * Red Magic 6, 7, 8 Pro, 9 Pro, 10 Pro
   * Redmi Note 10, 11, 12 4G, 13 4G, 13 Pro 5G · Redmi 13C
   * Poco F3, X6 (cùng nhân Note 13 Pro 5G), X6 Pro
-* ❔ **Chưa biết:** Samsung, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
+  * realme 8 Pro · ROG Phone 7, 8
+* ❔ **Chưa biết:** Samsung, vivo, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
 
 Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
+
+<a name="gui-nhan"></a>
+
+## Gửi nhân của máy để được hỗ trợ
+
+Máy bạn chưa có ở trên, hoặc còn 🧪? Gửi nhân gốc để dự án thử trong máy ảo trước, **bạn chưa phải nạp gì**. App soạn sẵn bài, làm khoảng 3 phút:
+
+<p align="center">
+<img src="docs/screenshots/gui-nhan-1.png" width="270" alt="Bước 1: vào Cài đặt. Bước 2: ở thẻ RootGuardK bấm Lấy nhân gốc">
+<img src="docs/screenshots/gui-nhan-2.png" width="270" alt="Bước 3: thấy dòng xanh không còn superkey thì bấm Tạo bài hỗ trợ">
+<img src="docs/screenshots/gui-nhan-3.png" width="270" alt="Bước 4: đính kèm tệp trong Download/RootGuard_kernel. Bước 5: đọc lại rồi gửi">
+</p>
+
+Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml) và dán link ROM gốc.
+
+> 🔑 **Bài đăng là công khai. Đừng đăng `boot.img` tự lấy khi máy đang dùng APatch:** superkey nằm trong đó, ai tải về cũng đọc được. Nút **Lấy nhân gốc** đã gỡ phần này.
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước

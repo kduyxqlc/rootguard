@@ -492,6 +492,45 @@ cmd_kernel() {
   if [ $KB -gt 0 ]; then say "== Kết luận: thiếu $KB chỗ, $KN điểm cần để ý, $KO đạt ==" "== Verdict: $KB missing, $KN to look at, $KO fine =="
   else say "== Kết luận: đủ mọi lớp, $KN điểm cần để ý, $KO đạt ==" "== Verdict: every layer present, $KN to look at, $KO fine =="; fi
 }
+# Xuất nhân GỐC để đính kèm vào bài hỗ trợ trên GitHub (dự án thử trong máy ảo trước). Boot của máy đang dùng APatch luôn là bản ĐÃ VÁ và có thể chứa
+# superkey, nên không bao giờ chép nguyên boot: chỉ lấy phần nhân, gỡ phần vá, kiểm lại hai cách; còn một dấu vết của KernelPatch là bỏ. Chỉ ĐỌC phân vùng boot.
+KN_NEW="https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml"
+kx_dirty() { # 0 = còn dấu KernelPatch/APatch (hoặc không kiểm được)
+  "$kt_" -i "$1" -l 2>/dev/null | grep -q '^patched=false' || return 0
+  grep -qaE 'KP1158|kpimg|root_superkey' "$1" && return 0; return 1; }
+kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang dùng
+  [ -n "$KH_BOOT" ] || [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  kt_=${KH_KPT:-$ADB/ap/bin/kptools}; [ -x "$kt_" ] || { say "Không thấy kptools của APatch nên chưa lấy nhân ra được. Trong bài GitHub hãy dán link ROM gốc đúng bản ở dòng ROM (rguard device)." "APatch's kptools was not found, so the kernel cannot be extracted. In the GitHub post, paste a link to the stock ROM matching the ROM line in rguard device."; return 1; }
+  if [ -n "$1" ]; then b_=$(readlink -f "$1" 2>/dev/null); [ -f "$b_" ] || { say "Không thấy tệp: $1" "File not found: $1"; return 1; }
+  else b_=$KH_BOOT; sl_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$sl_" in _a|_b) ;; *) sl_=;; esac
+    for d_ in /dev/block/by-name /dev/block/bootdevice/by-name; do [ -n "$b_" ] || { [ -e "$d_/boot$sl_" ] && b_="$d_/boot$sl_"; }; done
+    [ -n "$b_" ] || { say "Không tìm thấy phân vùng boot." "Boot partition not found."; return 1; }; fi
+  fr_=$(sec0 "$(df -k "$RG_DATA" 2>/dev/null | awk 'END{print $(NF-2)}')"); [ "$fr_" = 0 ] || [ "$fr_" -gt 400000 ] || { say "Cần trống khoảng 400 MB." "About 400 MB of free space is needed."; return 1; }
+  plan "Đọc boot (chỉ đọc)|Kiểm đã vá hay chưa|Gỡ phần vá, kiểm lại|Nén tệp" "Read boot (read-only)|Check whether it is patched|Remove the patch, verify|Compress"
+  rm -rf "$RG_DATA"/.kx.*; w_="$RG_DATA/.kx.$$"; mkdir -m 700 "$w_" || return 1; trap 'rm -rf "$w_"' EXIT
+  prog 0 4 "đọc boot" "reading boot"; ( cd "$w_" && "$kt_" unpack "$b_" ) >/dev/null 2>&1
+  [ -s "$w_/kernel" ] || { say "Không đọc được nhân trong boot (kiểu boot lạ)." "Could not read the kernel from boot (unusual boot format)."; return 1; }
+  prog 1 4 "kiểm đã vá hay chưa" "checking whether it is patched"; n_=0
+  while "$kt_" -i "$w_/kernel" -l 2>/dev/null | grep -q '^patched=true' && [ $n_ -lt 3 ]; do n_=$((n_+1))
+    [ $n_ = 1 ] && { say "[THÔNG TIN] Boot này ĐÃ vá APatch/KernelPatch (bình thường nếu bạn đang dùng APatch). Đang gỡ phần vá, vì trong đó có thể có superkey." "[INFO] This boot IS patched by APatch/KernelPatch (normal if you use APatch). Removing the patch, because it may contain your superkey."; prog 2 4 "gỡ phần vá" "removing the patch"; }
+    "$kt_" -u -i "$w_/kernel" -o "$w_/k2" >/dev/null 2>&1 && [ -s "$w_/k2" ] && mv "$w_/k2" "$w_/kernel" || break; done
+  [ $n_ = 0 ] && say "[ĐẠT] Boot này chưa vá, là bản gốc" "[PASS] This boot is not patched, it is the original"
+  if kx_dirty "$w_/kernel"; then say "[DỪNG] Vẫn còn dấu vết của APatch trong nhân: KHÔNG xuất, để không lộ superkey. Trong bài GitHub hãy dán link ROM gốc thay cho tệp này." "[STOP] Traces of APatch remain in the kernel: NOT exported, so your superkey cannot leak. In the GitHub post, paste a link to the stock ROM instead."; return 1; fi
+  [ $n_ -gt 0 ] && say "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch" "[PASS] Clean, no superkey or APatch code left"
+  grep -qa 'KernelSU' "$w_/kernel" && say "[THÔNG TIN] Nhân này dựng sẵn KernelSU: ghi giúp vào bài" "[INFO] This kernel has KernelSU built in: please mention it in the post"
+  prog 3 4 "nén tệp" "compressing"
+  m_=$(getprop ro.product.model 2>/dev/null | tr -cd 'A-Za-z0-9-' | cut -c1-24); v_=$(grep -aoE 'Linux version [0-9]+\.[0-9]+\.[0-9]+' "$w_/kernel" | head -n 1 | sed 's/.* //')
+  o_="$RG_DL/RootGuard_kernel"; f_="$o_/RootGuard_kernel_${m_:-may}_${v_:-0}.gz"; mkdir -p "$o_" && gzip -c "$w_/kernel" > "$f_" 2>/dev/null || { say "Không ghi được vào Download." "Could not write to Download."; return 1; }
+  z_=$(( $(stat -c %s "$f_") / 1048576 ))
+  say "[ĐẠT] Đã lưu: Download/RootGuard_kernel/${f_##*/} ($z_ MB)" "[PASS] Saved: Download/RootGuard_kernel/${f_##*/} ($z_ MB)"
+  [ $z_ -ge 25 ] && say "[CHÚ Ý] GitHub chỉ nhận tệp dưới 25 MB: tải tệp này lên Google Drive rồi dán link vào bài" "[WARN] GitHub only accepts files under 25 MB: upload it to Google Drive and paste the link in the post"
+  say "Tạo bài để được hỗ trợ:" "Create a post to get support:"
+  say "  1. Mở $KN_NEW (cần tài khoản GitHub, miễn phí)" "  1. Open $KN_NEW (needs a free GitHub account)"
+  say "  2. Điền đời máy, dán kết quả của: rguard device" "  2. Fill in the model, paste the output of: rguard device"
+  say "  3. Đính kèm tệp vừa lưu ở ô cuối, rồi gửi. Mỗi máy một bài." "  3. Attach the saved file in the last box, then submit. One post per phone."
+  say "Tệp chỉ có nhân gốc của hãng, không có dữ liệu cá nhân. ĐỪNG đăng boot.img lấy bằng cách khác khi máy đang dùng APatch: bài là công khai, superkey sẽ lộ." "The file is only the vendor's original kernel, no personal data. Do NOT post a boot.img taken any other way while APatch is in use: posts are public and your superkey would leak."
+  k_="${f_##*/} $z_ $(sha256sum "$f_" | cut -c1-64)"; echo "$k_" > "$RG_DATA/kernel_file.txt"; echo "KERNEL_OUT $k_"; app_sync
+}
 kernel_save() {
   cmd_kernel | tee "$RG_DATA/.kh"; rc_=0; grep -qE '^== (Kết luận|Verdict)' "$RG_DATA/.kh" && { sed -n '2,5p' "$RG_DATA/.kh"; grep -E '^\[(THIẾU|CHÚ Ý|MISSING|WARN)\] |^== (Kết luận|Verdict)' "$RG_DATA/.kh" | cut -c1-300; } > "$RG_DATA/kernel.txt" || rc_=1
   rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1; app_sync
@@ -2507,6 +2546,7 @@ app_sync_() {
   [ -s "$RG_DATA/kpm_result.txt" ] && cat "$RG_DATA/kpm_result.txt" > "$at_/kpmtest.txt"
   [ -s "$RG_DATA/kpm_crash.txt" ] && cat "$RG_DATA/kpm_crash.txt" > "$at_/kpmcrash.txt"
   [ -s "$RG_DATA/kernel.txt" ] && cat "$RG_DATA/kernel.txt" > "$at_/kernel.txt"
+  [ -s "$RG_DATA/kernel_file.txt" ] && cat "$RG_DATA/kernel_file.txt" > "$at_/kernelfile.txt"
   [ -s "$RG_DATA/update/status" ] && { grep -v '^kf=' "$RG_DATA/update/status"; f_=$(kpm_file); echo "kf=$([ -n "$f_" ] && kpm_fver "$f_")"; } > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
@@ -4152,6 +4192,7 @@ usage() {
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
   rguard kernel           Khám nhân: thiếu gì, móc nào không chạy, người dựng nhân cần bật gì (chưa nạp RootGuardK cũng chạy được)
+  rguard kernel xuat [boot.img]  Lấy nhân gốc ra Download để đính kèm bài GitHub: tự kiểm boot đã vá APatch chưa, gỡ phần vá (có superkey)
   rguard device           Thông tin máy để nhờ hỗ trợ (nhân chưa được thử)
   rguard kpm              Trạng thái: tự nạp / đang bị cất / nạp tay
   rguard kpm log          Bộ đếm và các sự kiện gần nhất (chặn gì, ai làm)
@@ -4281,6 +4322,7 @@ usage_en() {
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
   rguard kernel           Kernel check-up: what is missing, which hooks never run, what kernel builders should enable (works without RootGuardK)
+  rguard kernel export [boot.img]  Save the stock kernel to Download for a GitHub post: checks for an APatch patch and removes it (superkey)
   rguard device           Device details for asking support (untested kernels)
   rguard kpm              Status: auto-load / parked / manual load
   rguard kpm log          Counters and recent events (what was blocked, by whom)
@@ -4508,7 +4550,7 @@ case "$1" in
   passive) shift; cmd_passive "$@";;
   fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;
-  kernel|nhan) kernel_save;;
+  kernel|nhan) shift; case "$1" in '') kernel_save;; xuat|export) shift; kernel_export "$@";; *) say "Dùng: rguard kernel [xuat [boot.img]]" "Usage: rguard kernel [export [boot.img]]"; exit 1;; esac;;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;
   help|-h|--help) shift; usage "$1";;

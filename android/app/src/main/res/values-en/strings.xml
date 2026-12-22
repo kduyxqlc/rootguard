@@ -364,6 +364,12 @@
     <string name="kn_miss">%1$d things missing in this kernel</string>
     <string name="kn_full">Every protection layer is present</string>
     <string name="kn_help">Send this result to help us tune Root Guard for your phone model. It only contains the model, kernel version, function names and kernel options; you read it before sending.</string>
+    <string name="kn_boot">Get stock kernel</string>
+    <string name="kn_boot_d">Extracts the original kernel from boot to attach to a support post on GitHub. Checks whether boot is patched by APatch and removes the patch, because it may contain your superkey. Only reads boot, never writes.</string>
+    <string name="kn_boot_ok">Stock kernel saved, no superkey inside</string>
+    <string name="kn_boot_how">1. Tap Create support post: the app fills it in and opens GitHub (free account needed)\n2. Attach %1$s from Download/RootGuard_kernel\n3. Read it, then submit. One post per phone.\n⚠ Posts are public: do not post a boot.img taken any other way.</string>
+    <string name="kn_post">Create support post</string>
+    <string name="kn_guide">Picture guide</string>
     <string name="kn_result">Send result</string>
     <string name="kn_send">Send device details</string>
     <string name="kn_fb">Message on Facebook</string>

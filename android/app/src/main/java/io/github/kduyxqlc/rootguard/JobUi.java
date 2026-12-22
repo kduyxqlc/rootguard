@@ -108,6 +108,7 @@ final class JobUi {
         if (c.startsWith("rguard test") || c.startsWith("rguard av test") || c.startsWith("rguard log")) return R.string.job_t_test;
         if (c.equals("rguard kpm why")) return R.string.kpm_why;
         if (c.equals("rguard kernel")) return R.string.kn_check;
+        if (c.equals("rguard kernel xuat")) return R.string.kn_boot;
         if (c.startsWith("rguard scan")) return R.string.job_t_scan;
         return R.string.job_t_any;
     }
@@ -402,6 +403,15 @@ final class JobUi {
                 r.sub = took;
                 for (String l : j.lines) if (l.matches("^ *\\[(TRƯỢT|FAIL|LỌT|LEAK|SAI|WRONG|SÓT|MISSED)\\].*")) r.hits.add(new String[]{"1", "", l.trim()});
                 if (j.cmd.equals("rguard test kpm")) { r.act = R.string.kn_result; r.actCmd = "#kpm"; }
+                return r;
+            }
+        }
+        if (j.cmd.equals("rguard kernel xuat") && j.rc == 0) {
+            String k = KernelInfo.fileName(j.find("KERNEL_OUT "));
+            if (k != null) {
+                r.title = S(R.string.kn_boot_ok);
+                r.sub = S(R.string.kn_boot_how, k);
+                r.act = R.string.kn_post; r.actCmd = "#kpm";
                 return r;
             }
         }

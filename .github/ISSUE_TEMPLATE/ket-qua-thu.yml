@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Cách nhanh nhất: app › Cài đặt › RootGuardK › **Gửi kết quả** (tự điền sẵn, bạn xem lại rồi mới gửi).
-        **Đừng gửi** PIN, superkey, mã khôi phục, hay `boot.img` đã vá APatch (bên trong có thể chứa superkey).
+        **Đừng gửi** PIN, superkey, mã khôi phục, hay `boot.img` đã vá APatch (bên trong có superkey). Muốn gửi nhân của máy: app › Cài đặt › RootGuardK › **Lấy nhân gốc**.
   - type: input
     id: may
     attributes: {label: Máy và hệ điều hành / Phone and ROM, placeholder: "Redmi K60 · HyperOS 2 · Android 15"}

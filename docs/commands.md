@@ -97,6 +97,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 ## Diễn tập (vô hại)
 
 * `rguard kernel` *(v2.42)*: khám nhân: thiếu gì, mất lớp nào, móc nào đặt được mà không chạy, người dựng nhân cần bật mục nào. Chỉ đọc; chưa nạp RootGuardK cũng chạy được.
+* `rguard kernel xuat [boot.img]` *(v2.42)*: tách nhân gốc ra `Download/RootGuard_kernel` để đính kèm bài GitHub. Kiểm boot đã vá APatch chưa, gỡ phần vá; còn dấu vết là không xuất.
 * `rguard job xem` *(v2.42)*: xem việc đang chạy (bấm từ app hay gõ ở terminal khác) mà không chạy thêm bản nào. Ctrl+C chỉ thôi xem.
 * `rguard device`: thông tin máy để nhờ hỗ trợ khi nhân chưa được thử *(v2.40)*, kèm kết quả `test kpm` và lần sập nhân gần nhất *(v2.41)*. Xem [Máy nào chạy được](compat.md).
 * `rguard test kpm`: các lớp chặn của KPM *(9, khoá mốc: v2.11; 10-13, bộ quét virus, gắn đè, tên dài, cả ổ đĩa: v2.40; 14, phân vùng phần cứng: v2.41)*. Kết quả được giữ lại để gửi giúp.

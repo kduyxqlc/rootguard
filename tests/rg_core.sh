@@ -158,6 +158,18 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "khám nhân: nhận tên có đuôi LTO, bỏ ô bảng nhảy, nêu đúng chỗ thiếu" 'printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_link " && ! printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_create "'
   ck "khám nhân: báo lớp bảo vệ của hãng, mục nguy hiểm, lưu để gửi" 'printf "%s\n" "$o" | grep -q "Samsung-RKP" && printf "%s\n" "$o" | grep -q "DEVMEM" && grep -q "^== Kết luận: thiếu" "$W/data/kernel.txt" && ! grep -q "ĐẠT" "$W/data/kernel.txt"'
 
+  # lấy nhân gốc: kptools giả. "vá" = có chữ KP1158 + khoá; gỡ được thì xuất bản sạch, không gỡ được thì KHÔNG xuất
+  cat > "$W/kpt" <<'K'
+#!/bin/sh
+if [ "$1" = unpack ]; then cp "$2" kernel; exit; fi
+[ "$1" = -u ] && { if [ -e "$HONG" ]; then cp "$3" "$5"; else sed '/KP1158/d' "$3" > "$5"; fi; exit 0; }
+if grep -q KP1158 "$2"; then echo patched=true; echo superkey=BiMat; else echo patched=false; fi
+K
+  chmod 755 "$W/kpt"; printf 'Linux version 4.19.113 x\nKP1158 BiMat\n' > "$W/boot"; export KH_KPT="$W/kpt" KH_BOOT="$W/boot" RG_DL="$W/dl" HONG="$W/hong"; rm -rf "$W/dl" "$W/hong"
+  o=$(rg kernel xuat); ck "lấy nhân gốc: boot đã vá thì gỡ sạch rồi mới xuất, không in superkey" 'printf "%s\n" "$o" | grep -q "ĐÃ vá" && [ "$(gzip -dc "$W"/dl/RootGuard_kernel/*.gz)" = "Linux version 4.19.113 x" ] && ! printf "%s\n" "$o" | grep -q BiMat'
+  rm -rf "$W/dl"; : > "$W/hong"; o=$(rg kernel xuat); ck "lấy nhân gốc: gỡ không sạch thì không xuất tệp nào" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && ! ls "$W"/dl/RootGuard_kernel/* >/dev/null 2>&1 && ! printf "%s\n" "$o" | grep -q BiMat && ! ls -d "$W"/data/.kx.* >/dev/null 2>&1'
+  unset KH_KPT KH_BOOT RG_DL HONG
+
   # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
   d1='lock MO maint_left=800 file_off=1
 lock3 lv=1 me=0 anc=0 lin=1 fd=1 uid=1

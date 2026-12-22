@@ -790,6 +790,40 @@ public class UiShotTest {
         return a;
     }
 
+    /** ảnh cho phần "Gửi nhân của máy" trong README (tools/guide/make_guide.py vẽ mũi tên lên). In vị trí nút ra guide.txt */
+    @Test
+    public void guideShots() throws Exception {
+        String os = System.getProperty("os.version");
+        StringBuilder pos = new StringBuilder();
+        try {
+            System.setProperty("os.version", "4.19.113-perf+");
+            for (int i = 0; i < 2; i++) {
+                put("kpm.txt", "mode CHAN x\nlock KHOA maint_left=0\nprotect n=1 apps=10234\n");
+                MainActivity a = i == 0 ? null : jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel xuat", true, "@S", "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch",
+                        "KERNEL_OUT RootGuard_kernel_NX659J_4.19.113.gz 16 " + new String(new char[64]).replace('\0', 'a'), "@E 0");
+                put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.42.0").replaceAll("kpm=[^\\n]*", "kpm=0.21.0"));
+                if (i == 0) { JobRunner.job = null; a = start(); }
+                android.widget.ScrollView sv = settings(a);
+                shot(a, "guide-" + (i + 1));   // đo bố cục
+                TextView b = null;
+                java.util.ArrayList<View> f = new java.util.ArrayList<>();
+                a.getWindow().getDecorView().findViewsWithText(f, a.getString(i == 0 ? R.string.kn_boot : R.string.kn_post), View.FIND_VIEWS_WITH_TEXT);
+                for (View v : f) if (v instanceof android.widget.Button) b = (TextView) v;
+                int[] xy = new int[2];
+                int y = 0;
+                for (View v = b; v != sv; v = (View) v.getParent()) y += v.getTop();
+                sv.scrollTo(0, Math.max(0, y - 1100));
+                shot(a, "guide-" + (i + 1));
+                b.getLocationInWindow(xy);
+                pos.append(i + 1).append(' ').append(xy[0]).append(' ').append(xy[1]).append(' ').append(b.getWidth()).append(' ').append(b.getHeight()).append('\n');
+            }
+        } finally {
+            System.setProperty("os.version", os);
+            JobRunner.job = null;
+        }
+        java.nio.file.Files.write(new File(System.getProperty("rg.shots", "build/ui-shots"), "guide.txt").toPath(), pos.toString().getBytes());
+    }
+
     /** việc chạy tại trang: đang chạy, chi tiết, sang trang khác, kết quả, cập nhật, cổng đóng */
     @Test
     public void jobCards() throws Exception {
@@ -818,6 +852,10 @@ public class UiShotTest {
             // kết quả phải nằm trong thẻ RootGuardK (nơi bấm), trước phần báo lỗi ở cuối trang
             assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_miss, 1)) < b.indexOf(a.getString(R.string.diag_title)));
             shot(a, l + "-job-8-kernel");
+            a = jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel xuat", true, "@S", "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch", "KERNEL_OUT RootGuard_kernel_NX659J_4.19.113.gz 16 " + new String(new char[64]).replace('\0', 'a'), "@E 0");
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_post)) >= 0 && b.indexOf("RootGuard_kernel_NX659J") >= 0);
             JobRunner.job = null;
             put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.42.0").replaceAll("maint=[^\\n]*", "maint=MO 800\nmaintlv=1"));
             a = start();

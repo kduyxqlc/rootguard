@@ -8,12 +8,12 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 
 | Nhân | Máy ảo, nhân gốc Google¹ | Máy ảo, nhân thật của máy² | Máy thật |
 |---|---|---|---|
-| 4.14 | – | Redmi Note 10 | chưa có |
+| 4.14 | – | Redmi Note 10, realme 8 Pro | chưa có |
 | 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, Poco F3 | **Red Magic 5G** (RootGuardK 0.20.1) |
 | 5.4 | – | Red Magic 6 | chưa có |
 | 5.10 | đạt | Red Magic 7, Redmi Note 13 Pro 5G / Poco X6 | chưa có |
-| 5.15 | đạt | Red Magic 8 Pro, Redmi Note 12 4G, Redmi Note 13 4G | chưa có |
-| 6.1 | đạt | Red Magic 9 Pro, Poco X6 Pro | chưa có |
+| 5.15 | đạt | Red Magic 8 Pro, Redmi Note 12 4G, Redmi Note 13 4G, ROG Phone 7 | chưa có |
+| 6.1 | đạt | Red Magic 9 Pro, Poco X6 Pro, ROG Phone 8 | chưa có |
 | 6.6 | đạt | Red Magic 10 Pro, Redmi 13C | chưa có |
 | 6.12 | đạt | – | chưa có |
 | 4.9, 6.5, 6.7 – 6.11, 6.18… | – | – | chưa; từ 6.5 phần khoá tệp tự tắt |
@@ -22,7 +22,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 Mỗi nhân khoảng 145 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
 nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
 
-**Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S (MediaTek đời cũ), Galaxy A05s, A14: nhân đòi phần cứng thật nên không khởi động. Chưa biết RootGuardK có chạy không.
+**Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S (MediaTek đời cũ), Galaxy A05s, A14, A16, A34, A54, A55, vivo V2027: nhân đòi phần cứng thật nên không khởi động. Chưa biết RootGuardK có chạy không.
 
 ## Trước khi thử, hãy cân nhắc
 
@@ -45,8 +45,16 @@ dựng thử trong máy ảo trước. Bản gửi có đời máy, chip, bản 
 **Máy bị treo?** Kết quả đó còn quý hơn. Khởi động lại, mở app, bấm **Gửi thông tin máy**: nếu máy còn giữ nhật ký lần sập, app kèm đoạn lỗi của nhân
 (đã lọc, chỉ còn tên hàm).
 
-**Có firmware gốc?** Gửi *link* firmware chính thức, dự án chạy nhân đó trong máy ảo trước khi bạn thử tiếp. ⚠️ Đừng gửi `boot.img` đã vá APatch: bên trong
-có thể chứa superkey của bạn.
+### Gửi nhân của máy (giúp nhiều nhất, không phải liều)
+
+Có nhân gốc là dự án chạy thử được trong máy ảo trước, bạn chưa phải nạp gì. [Hướng dẫn có hình](../README.md#gui-nhan).
+
+1. App › Cài đặt › RootGuardK › **Lấy nhân gốc** (hoặc `rguard kernel xuat`). App đọc boot, kiểm **đã vá APatch hay chưa**, gỡ phần vá, kiểm lại rồi lưu riêng phần nhân vào
+   `Download/RootGuard_kernel`. Không gỡ sạch được thì app không xuất.
+2. Bấm **Tạo bài hỗ trợ**: app soạn sẵn bài rồi mở GitHub. Không dùng app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml).
+3. **Đính kèm** tệp `RootGuard_kernel_….gz` vào bài, đọc lại, gửi. Mỗi máy một bài để dễ theo dõi. Có link ROM gốc đúng phiên bản thì dán link cũng được.
+
+🔑 **Bài đăng là công khai. Đừng đăng `boot.img` tự lấy bằng cách khác khi máy đang dùng APatch**: superkey nằm trong đó dạng chữ thường, ai tải về cũng đọc được.
 
 ## Dành cho người rành
 

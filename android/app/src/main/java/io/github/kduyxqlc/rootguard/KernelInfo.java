@@ -63,6 +63,22 @@ final class KernelInfo {
         return o.length() == 0 ? "" : "\n**Khám nhân:**\n```\n" + o + "```\n";
     }
 
+    private static final Pattern KFILE = Pattern.compile("(?:KERNEL_OUT )?(RootGuard_kernel_[A-Za-z0-9_.-]{1,60}\\.gz) ([0-9]{1,4}) ([0-9a-f]{64})");
+
+    /** tên tệp nhân gốc vừa xuất (rguard kernel xuat); lạ thì null */
+    static String fileName(String l) {
+        Matcher m = l == null ? null : KFILE.matcher(l.trim());
+        return m != null && m.matches() ? m.group(1) : null;
+    }
+
+    /** phần cuối bài: nhắc đính kèm tệp, có mã để đối chiếu */
+    static String attach(String l) {
+        Matcher m = l == null ? null : KFILE.matcher(l.trim());
+        if (m == null || !m.matches()) return "\n**Nhân gốc của máy:** (chưa có. App › Cài đặt › RootGuardK › Lấy nhân gốc, rồi đính kèm vào đây)\n";
+        return "\n**Nhân gốc của máy:** `" + m.group(1) + "` (" + m.group(2) + " MB, đã gỡ APatch)\nSHA256 `" + m.group(3) + "`\n"
+                + "👉 Đính kèm tệp trong Download/RootGuard_kernel vào ngay dưới dòng này rồi mới gửi:\n\n";
+    }
+
     /** "root APatch 11307 · KernelPatch 0.14.0" do rguard ghi */
     static String root(String t) {
         for (String l : (t == null ? "" : t).split("\n")) if (l.matches("root [A-Za-z0-9 .·]{3,60}")) return l.substring(5).trim();

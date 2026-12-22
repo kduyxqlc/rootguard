@@ -54,7 +54,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.19.0**: **sửa lỗi văng khi mở cổng root** lần thứ hai mà chưa ghé tab Terminal (app tự gửi lệnh giết cho chính nó, nên máy không ghi lại vết lỗi nào). **Kiểm app** hiện kết quả
   ngay tại chỗ. **Terminal và trang app hiện cùng một việc**: quét virus, kiểm tra, diễn tập gõ trong Terminal thì trang có tiến độ, bấm ở trang thì Terminal cũng hiện; lệnh chỉ chạy
   một bản. Log ghi thêm lý do Android từng dừng app (Android 11+). Thẻ RootGuardK mới nhắc khởi động lại trước khi nạp KPM.
-  Nút **Khám nhân**; **Gửi thông tin máy** tự điền mã máy, chip, bản ROM, bản APatch và kết quả khám.
+  Nút **Khám nhân**, **Lấy nhân gốc**, **Tạo bài hỗ trợ**; **Gửi thông tin máy** tự điền mã máy, chip, bản ROM, bản APatch và kết quả khám.
 * **0.18.1**: **tự hỏi GitHub có bản mới khi bạn mở app** (tối đa mỗi giờ, không cần root, không chạy nền; tắt trong Nâng cao) và hiện thẻ ở Trang chủ. Trước đây chỉ biết khi bấm nút hoặc
   khi cổng root mở. Sửa hướng dẫn nạp RootGuardK: không bảo gỡ bản cũ nữa. Nút **Vì sao APatch báo lỗi?**
   Thông báo nhỏ dưới màn hình không còn xếp hàng khi bấm liên tục: cái mới thay cái cũ, trùng nội dung thì không hiện lại.
@@ -126,6 +126,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   `maint` thì **báo ngay kèm tên**; đóng bảo trì xong tự soi lại máy một lần. Diễn tập chạy như tiến trình lạ nên đo đúng cả khi đang mở `maint`. Trong Terminal của app, lệnh lâu chạy
   thành một việc dùng chung với trang app; `rguard job xem` để xem việc đang chạy. Báo cáo văng chỉ đánh dấu lỗi thật sự liên quan. Không tắt được bảo vệ bộ nhớ của app Root Guard.
   Mới: **`rguard kernel`** (Khám nhân): nhân thiếu gì, mất lớp nào, người dựng nhân cần bật mục nào; chưa nạp RootGuardK cũng chạy được.
+  **`rguard kernel xuat`** (Lấy nhân gốc): tách nhân từ boot để đính kèm bài hỗ trợ trên GitHub, tự kiểm và gỡ phần APatch đã vá vì superkey nằm trong đó.
 * **2.41.1**: `rguard kpm why` giải thích lỗi của APatch khi RootGuardK đang khoá. **Sửa hướng dẫn sai** ở 2.40 và 2.41.0: "gỡ nạp bản đang chạy" trong APatch xoá luôn bản đã cài kèm PIN; nay chỉ
   cách `nghi` + Load, hoặc `maint` + Install tuỳ bản đang chạy, và để sẵn tệp bản cũ trong Download.
 * **2.41.0**: **RootGuardK không bao giờ tự cài nữa**, kể cả máy đã thử: nút Cập nhật chỉ tải về Download và chỉ cách Load; có bản mới thì báo một lần. App hoặc terminal

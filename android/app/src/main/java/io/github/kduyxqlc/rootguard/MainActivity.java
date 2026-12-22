@@ -739,7 +739,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         c.addView(note(names.length() > 0 ? names.toString() : S(R.string.apm_none), Ui.DIM, 4));
         // app tự được bảo vệ (module v2.38.1+): chưa có thì nói rõ khi nào có
-        if (prot.isEmpty() || !prot.containsKey(String.valueOf(android.os.Process.myUid())))
+        String kd = RgFiles.read(this, "kpm.txt");   // RootGuardK 0.21: luôn bảo vệ app đã liên kết, kể cả ngoài danh sách
+        if (!(kd != null && kd.contains(" self=1")) && (prot.isEmpty() || !prot.containsKey(String.valueOf(android.os.Process.myUid()))))
             c.addView(note(S(R.string.apm_self), Ui.WARN, 4));
         {
             Button add = Ui.secondary(this, S(R.string.btn_apm_add));
@@ -1136,8 +1137,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         Report.Info i = reportInfo();
         String k = System.getProperty("os.version");
         String t = KernelInfo.title(i, k), hw = KernelInfo.hardware(Build.DEVICE, Build.VERSION.SDK_INT >= 31 ? Build.BOARD + " " + Build.SOC_MODEL : Build.BOARD + " " + Build.HARDWARE, Build.DISPLAY, Build.VERSION.SECURITY_PATCH);
-        return postDialog(S(R.string.kn_send), t, KernelInfo.fit(t, KernelInfo.body(i, k, Build.MANUFACTURER, RgFiles.read(this, "kpmtest.txt"), RgFiles.read(this, "kpmcrash.txt"), hw, RgFiles.read(this, "kernel.txt"))), true);
+        return postDialog(S(R.string.kn_send), t, KernelInfo.fit(t, KernelInfo.body(i, k, Build.MANUFACTURER, RgFiles.read(this, "kpmtest.txt"), RgFiles.read(this, "kpmcrash.txt"), hw + KernelInfo.attach(RgFiles.read(this, "kernelfile.txt")), RgFiles.read(this, "kernel.txt"))), true);
     }
+
+    /** hướng dẫn có hình trong README: Lấy nhân gốc, tạo bài, đính kèm tệp */
+    static final String GUIDE_URL = "https://github.com/kduyxqlc/rootguard#gui-nhan";
 
     /** lời nhắc nhân chưa thử + nút gửi thông tin máy; nhân đã thử thì không hiện gì */
     private void addKernelNote(LinearLayout c) {
@@ -1148,6 +1152,13 @@ public class MainActivity extends Activity implements TermClient.Host {
             x.setOnClickListener(v -> runInTerm("rguard kernel"));
             c.addView(x, fullLp(8));
             c.addView(note(S(R.string.kn_check_d), Ui.DIM, 4));
+            Button y = Ui.secondary(this, S(R.string.kn_boot));
+            y.setOnClickListener(v -> runInTerm("rguard kernel xuat"));
+            c.addView(y, fullLp(8));
+            c.addView(note(S(R.string.kn_boot_d), Ui.DIM, 4));
+            Button z = Ui.secondary(this, S(R.string.kn_guide));
+            z.setOnClickListener(v -> openUrl(GUIDE_URL));
+            c.addView(z, fullLp(8));
         }
         if (lv == KernelInfo.TESTED) return;
         c.addView(note(getString(lv == KernelInfo.NO_LOCK ? R.string.kn_nolock : lv == KernelInfo.EMULATED ? R.string.kn_emu : R.string.kn_untested, KernelInfo.shortVer(k)), Ui.WARN, 8));
