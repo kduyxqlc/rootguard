@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml"><img src="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml/badge.svg?event=push" alt="build"></a>
+<a href="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml"><img src="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml/badge.svg?event=workflow_dispatch" alt="build"></a>
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><img src="https://img.shields.io/github/v/release/kduyxqlc/rootguard?label=release" alt="release"></a>
 <a href="https://github.com/bmax121/APatch"><img src="https://img.shields.io/badge/APatch-KPM-orange" alt="APatch KPM"></a>
 <a href="docs/build.md#dùng-trên-máy-khác"><img src="https://img.shields.io/badge/Android-ARM64-3DDC84?logo=android&logoColor=white" alt="Android ARM64"></a>
