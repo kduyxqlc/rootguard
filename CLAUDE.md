@@ -43,6 +43,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Phát hành tự động** (người dùng chọn 22/12/2026: lên thẳng Latest): viết `.github/release-notes.md` (thay đổi so với bản trước, nói rõ
   phần nào chưa thử trên máy thật), sửa số trong `.github/version`, gộp PR khi CI xanh. `auto-release.yml` tạo tag, gọi `release.yml` dựng và
   tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
+* Lượt dựng trên tag hỏng: chạy lại một lần; vẫn hỏng thì sửa rồi tăng số `.github/version` (không dời tag). Tag luôn dựng công cụ
+  từ đầu, không dùng cache; nguồn tải có dự phòng ở cột 5 của `tools/android/versions.txt`.
 * Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng
