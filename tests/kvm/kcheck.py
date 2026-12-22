@@ -39,7 +39,7 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         img = os.path.join(t, "Image"); open(img, "wb").write(k)
         if len(sys.argv) > 3: open(sys.argv[3], "wb").write(k)
-        run = lambda f: subprocess.run([kpt, f, "-i", img], capture_output=True, text=True, errors="replace").stdout
+        run = lambda f: subprocess.run([kpt, f, "-i", img], capture_output=True, text=True, errors="replace", cwd=t).stdout
         sym = {}
         for l in run("-d").splitlines():
             p = l.split()
