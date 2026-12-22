@@ -21,7 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KP_TAG: '0.14.0'
+      KP_SHA: 48c21d793958d9f026c85ef815283718fc5cacdd   # tag 0.14.0; tag bị dời thì dừng
       TC: arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
+      TC_SHA256: 62d66e0ad7bd7f2a183d236ee301a5c73c737c886c7944aa4f39415aab528daf
     steps:
       - uses: actions/checkout@v4
 
@@ -34,10 +36,24 @@ jobs:
       - name: Cài công cụ
         run: |
           sudo apt-get update -q && sudo apt-get install -yq fonts-liberation fonts-dejavu-core zip mksh
-          pip install --quiet ziglang pillow numpy
-          curl -sSL "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          pip install --quiet ziglang==0.17.1 pillow==13.0.0.post1 numpy==2.5.3
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tc.tar.xz" "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz"
+          echo "$TC_SHA256  $RUNNER_TEMP/tc.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/tc.tar.xz" -C "$RUNNER_TEMP" && rm "$RUNNER_TEMP/tc.tar.xz"
           echo "$RUNNER_TEMP/$TC/bin" >> "$GITHUB_PATH"
           git clone -q --depth 1 --branch "$KP_TAG" https://github.com/bmax121/KernelPatch "$RUNNER_TEMP/KernelPatch"
+          [ "$(git -C "$RUNNER_TEMP/KernelPatch" rev-parse HEAD)" = "$KP_SHA" ] || { echo "::error::KernelPatch $KP_TAG không còn trỏ tới $KP_SHA"; exit 1; }
+
+      - name: Ghi chú phát hành phải nói đúng bản đang dựng
+        run: |
+          A=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
+          M=$(sed -n 's/^version=//p' modules/root_guard/module.prop)
+          K=$(sed -n 's/^MYKPM_VERSION := //p' kpm/rootguardk/Makefile)
+          for v in "app $A" "module $M" "RootGuardK $K"; do
+            grep -qF "$v" .github/release-notes.md || { echo "::error file=.github/release-notes.md::Ghi chú chưa nhắc '$v'"; exit 1; }
+          done
+          grep -qF "**$A**" docs/changelog.md && grep -qF "**${M#v}**" docs/changelog.md && grep -qF "**$K**" docs/changelog.md \
+            || { echo "::error file=docs/changelog.md::Thiếu dòng lịch sử cho bản mới"; exit 1; }
 
       - name: Dựng KPM RootGuardK
         run: |
@@ -48,6 +64,9 @@ jobs:
 
       - name: Thử quét virus (mksh như trên máy, và dash)
         run: sudo bash tests/av_scan.sh
+
+      - name: Thử lõi rguard (quét né tránh, vân tay module, móc boot…)
+        run: sudo bash tests/rg_core.sh
 
       - name: Dựng module
         run: ./build.sh
@@ -93,9 +112,19 @@ jobs:
           name: rootguard-build
           path: out/*
 
+      # dùng gh có sẵn của GitHub, không dùng action bên thứ ba (bước này có quyền ghi vào kho).
+      # Release đã tạo sẵn trên web: chỉ gắn tệp, giữ ghi chú người viết; để trống thì điền ghi chú của kho.
       - name: Phát hành
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: out/*
-          body_path: .github/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          N=.github/release-notes.md
+          M=$(sed -n 's/^version=//p' modules/root_guard/module.prop)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            [ -n "$(gh release view "$TAG" --json body --jq .body | tr -d '[:space:]')" ] || gh release edit "$TAG" --notes-file "$N"
+          else
+            gh release create "$TAG" out/* --verify-tag --latest --title "$TAG · Root Guard $M" --notes-file "$N"
+          fi

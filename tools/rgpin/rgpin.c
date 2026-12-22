@@ -39,7 +39,7 @@ static void b32(const unsigned char* b, int n) {
   if (bits) putchar(A[(buf << (5 - bits)) & 31]);
 }
 int main(int c, char** v) {
-  char pin[128];
+  char pin[300]; /* PIN tối đa 64 ký tự; dạng hex (-x) dài gấp đôi, 128 byte là thiếu */
   unsigned char salt[16], h[32], h2[32];
   if (c > 2 && !strcmp(v[c - 1], "-x")) { hexmode = 1; c--; }
   if (c < 2) { fprintf(stderr, "dung: rgpin hash [vong] | verify DONG | totp-new | totp-code HEX\n"); return 2; }

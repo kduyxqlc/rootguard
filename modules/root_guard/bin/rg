@@ -868,7 +868,7 @@ secret_hex() {
   case "$SX" in *[!0-9a-f]*) SX=;; esac
   if [ -z "$SX" ]; then
     s_=${RG_SECRET-}; unset RG_SECRET; [ -n "$s_" ] || IFS= read -r s_
-    [ -n "$s_" ] && SX=$(pin_out "$s_" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); s_=
+    [ -n "$s_" ] && SX=$(pin_out "$s_" | tr -d '\n' | od -v -An -tx1 | tr -d ' \n'); s_=
   fi
   [ -n "$SX" ]
 }
@@ -957,7 +957,7 @@ uids=${tu:+$tu,}2000"
         sec=${RG_SECRET-}; unset RG_SECRET
         [ -n "$sec" ] || IFS= read -r sec
         [ -n "$sec" ] || { say "Thiếu mã." "Missing code."; return 1; }
-        hx=$(pin_out "$sec" | tr -d '\n' | od -An -tx1 | tr -d ' \n'); sec=
+        hx=$(pin_out "$sec" | tr -d '\n' | od -v -An -tx1 | tr -d ' \n'); sec=
       fi
       ( : < "/dev/.rgk_su_$hx" ) 2>/dev/null; hx=
       cmd_sugate result;;
@@ -2057,7 +2057,7 @@ app_sync_() {
   fw_rows | awk '{printf "%s\t%s\t%s\n", $1, $2, $3}' > "$at_/fw.txt"; fw_state > "$at_/fw_state.txt"
   chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
   [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
-  rn_=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
+  rn_=$(head -c 6 /dev/urandom | od -v -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
   mv "$at_" "./$nm_" || { rm -rf "$st_"; return 0; }
   rm -rf "$st_"
   # dọn bản cũ (đường tương đối trong thư mục đã kiểm; rm trên symlink chỉ xoá chính symlink)
@@ -2750,7 +2750,7 @@ test_sugate() {
   [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "[BỎ QUA] Bài này dành cho chế độ Bảo mật cao (PIN + mã TOTP) - bạn đang dùng chế độ khác." "[SKIP] This test is for High security mode (PIN + TOTP code) - you use another mode."; return 0; }
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   f() { kpm_dump | grep '^sugate' | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
-  hexs() { pin_out "$1" | tr -d '\n' | od -An -tx1 | tr -d ' \n'; }
+  hexs() { pin_out "$1" | tr -d '\n' | od -v -An -tx1 | tr -d ' \n'; }
   try() { ( : < "/dev/.rgk_su_$(hexs "$1")" ) 2>/dev/null; }
   shut() { ( : < /dev/.rgk_sgclose ) 2>/dev/null; }
   code() { "$RP" totp-code "$th"; }

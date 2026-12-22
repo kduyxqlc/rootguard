@@ -64,14 +64,14 @@ WebUI › nhập **PIN** › *Tiếp* › sang app xác thực xem mã › mở 
 
 ## Bảo vệ bộ nhớ app
 
-WebUI › ⚙ › **Bảo vệ bộ nhớ app** › bật cho app Root Guard, app xác thực, ngân hàng, ví… (cần bảo trì, tối đa 16 app). Hoặc trong
-Termux: `rguard protect add <tên gói>`, `rguard protect del <tên gói>`, xem danh sách bằng `rguard protect`.
+App › Cài đặt › Cổng root và RootGuardK › **Bảo vệ bộ nhớ app** › chọn app xác thực, ví… (cần bảo trì, tối đa 16 app). Hoặc
+lệnh: `rguard protect add <tên gói>`, `rguard protect del <tên gói>`, xem danh sách bằng `rguard protect`.
 
 **Vì sao cần:** khi app đang mở, những thứ quý nhất (mã OTP vừa tạo, mật khẩu bạn vừa nhập, khoá giải mã kho mã OTP)
 nằm **dạng rõ** trong bộ nhớ. Một app hay module có root bình thường có thể đọc thẳng vùng nhớ đó mà không cần phá mã hoá.
 
 **Chặn gì** (trong nhân, áp dụng cho mọi tiến trình khác, kể cả uid 0):
-* mở `/proc/<pid>/mem` của app được bảo vệ (đọc/ghi bộ nhớ),
+* mở `/proc/<pid>/mem` của app được bảo vệ (đọc/ghi bộ nhớ), kể cả qua `/proc/<pid>/task/…` (KPM 0.18),
 * `ptrace` gắn vào app (kiểu trình gỡ lỗi, tiêm mã),
 * `process_vm_readv` / `process_vm_writev` (đọc/ghi bộ nhớ trực tiếp giữa hai tiến trình).
 

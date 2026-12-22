@@ -631,7 +631,11 @@ static void vm_readv_before(hook_fargs6_t* args, void* udata) { vm_rw(args, 0); 
 static void ptac_before(hook_fargs2_t* args, void* udata) {
   if (!((uint32_t)args->arg1 & RGK_PTRACE_MODE_ATTACH) || !args->arg0) return;
   uint32_t sid, tu;
-  task_ident((void*)args->arg0, &sid, &tu); /* người gọi (nhân) đang giữ task_lock + RCU */
+  /* nhân đang giữ task_lock(task) nhưng đã nhả RCU trước khi gọi hàm này: tự giữ RCU khi đọc cred của đích */
+  if (!rcu_lock_fn || !rcu_unlock_fn) return;
+  rcu_lock_fn();
+  task_ident((void*)args->arg0, &sid, &tu);
+  rcu_unlock_fn();
   int g = ident_guard(sid, tu);
   if (!guard_deny(g, tu)) return;
   if (!enforce) {

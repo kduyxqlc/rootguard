@@ -9,7 +9,7 @@
     <string name="fm_sort_za">Z→A</string>
     <string name="fm_sort_size">Size</string>
     <string name="fm_sort_new">New</string>
-    <string name="fm_perm_text">To view and handle files in internal storage (Download, downloaded files…), the app needs the "All files access" permission. Root Guard has no Internet permission, so it never sends files anywhere. Without it you can still use ROOT mode while the root gate is open.</string>
+    <string name="fm_perm_text">To view and handle files in internal storage (Download, downloaded files…), the app needs the "All files access" permission. Root Guard never sends your files anywhere. Without it you can still use ROOT mode while the root gate is open.</string>
     <string name="fm_perm_btn">Grant storage access</string>
     <string name="fm_loading">Loading…</string>
     <string name="fm_empty">Empty folder.</string>

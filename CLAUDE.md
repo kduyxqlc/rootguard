@@ -19,7 +19,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 ## Bản đồ kho
 * `kpm/rootguardk/rootguardk.c` — KPM (`MYKPM_VERSION` trong Makefile). Hook `do_filp_open`, ptrace,
   `process_vm_*`, setprocattr, supercall cổng su. Khoá đường dẫn khi `zyg_sealed` và ngoài bảo trì (`maint`).
-* `modules/root_guard/bin/rg` — lệnh `rguard` (mksh/dash, ~1400 dòng; dispatcher ở cuối tệp). `bin/rules.txt` luật quét.
+* `modules/root_guard/bin/rg` — lệnh `rguard` (mksh/dash, ~3900 dòng; dispatcher ở cuối tệp). `bin/rules.txt` luật quét.
 * `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
 * `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
 * `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
@@ -31,6 +31,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   tiến trình `:web`, tiến trình chính tắt WebView), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
+* `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -38,8 +39,9 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Mọi thay đổi: nhánh mới → `sh -n` → commit → push → PR bằng `gh api repos/kduyxqlc/rootguard/pulls` (GraphQL bị
   chặn) → chờ CI → merge squash bằng `gh api -X PUT .../pulls/N/merge`. Người dùng đã cho phép merge không cần hỏi lại.
 * Đổi module: tăng `version`/`versionCode` trong `module.prop`, thêm dòng `docs/changelog.md`.
-* Không tạo/sửa release, tag, xoá nhánh từ phiên này (proxy 403): hướng dẫn người dùng làm trên web, rồi kiểm tra
-  asset + SHA256SUMS + attestation và cập nhật `update/root_guard.json`.
+* Phát hành: người dùng đã cho phép tự phát hành (22/12/2026), mỗi bản phải có ghi chú rõ trong `.github/release-notes.md`
+  (CI kiểm: nhắc đúng phiên bản app, module, KPM). Phiên bị chặn tạo release/tag (403) thì nói rõ và hướng dẫn làm trên web,
+  không tìm cách lách. Xong thì kiểm asset + SHA256SUMS + attestation và cập nhật `update/root_guard.json`.
 
 ## Máy thử của người dùng
 * Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID
@@ -70,4 +72,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Tệp pid trong `/data/adb/root_guard` còn sau khởi động lại, số pid có thể thuộc tiến trình khác: luôn dùng `pid_is`.
 * Việc lâu phải tách bằng `setsid` (cổng đóng là terminal bị tắt). `echo` trong trap có thể rơi vào stdout đã chuyển hướng.
 * `rm -rf` trên biến đường dẫn: viết `"${AV_D:?}/…"`. `/sdcard` thật là `/storage/emulated/0`: so đường dẫn bằng `readlink -f`.
-* Bố cục app: Trang chủ = thông tin + cổng root; Cài đặt = chức năng (Công cụ ở đầu). Không đặt nút trùng ở hai nơi.
+* Bố cục app: Trang chủ = thông tin + cổng root; Kiểm tra = mọi việc quét; Cài đặt = chức năng (Nâng cao ở gần cuối). Không đặt
+  nút trùng ở hai nơi (`UiShotTest.noDuplicateButtons` canh).
+* Vân tay module v2 = `2:<băm>` (có nội dung mã); bản duyệt v1 khớp thì tự chuyển lúc khởi động.
+* Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
+* PIN chỉ ASCII in được (app gửi khác byte với terminal nếu có dấu).

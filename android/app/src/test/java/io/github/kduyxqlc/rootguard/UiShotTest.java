@@ -553,6 +553,9 @@ public class UiShotTest {
             shot(a, l + "-v14-home");
             call(a, "show", new Class<?>[]{int.class}, 2);
             shot(a, l + "-v14-check");
+            // ảnh README: máy an toàn, cổng đang mở
+            put("status.txt", l.equals("en") ? "== 22/12 07:30 Root Guard: 0 danger, 0 warning ==\n" : "== 22/12 07:30 Root Guard: 0 nguy hiểm, 0 chú ý ==\n");
+            shot(start(), l + "-v14-home-ok");
             android.widget.ScrollView sv = settings(a);
             for (int k = 0; k < 5; k++) { sv.scrollTo(0, k * 1900); shot(a, l + "-v14-set-" + k); }
             for (android.app.AlertDialog d : new android.app.AlertDialog[]{a.advMenu(), a.avMenu(true, 1), a.baselineDialog()}) {

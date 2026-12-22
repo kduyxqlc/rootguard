@@ -42,6 +42,9 @@ static void put(int x, int y, const unsigned char* px, int r, int g, int b) {
 static unsigned int next_cp(const unsigned char** s) {
   const unsigned char* p = *s;
   unsigned int c = *p++;
+  /* chữ bị cắt giữa ký tự UTF-8: không đọc quá cuối chuỗi */
+  int need = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+  for (int i = 0; i < need; i++) if ((p[i] & 0xC0) != 0x80) { *s = p; return '?'; }
   if (c >= 0xF0) { c = ((c & 7) << 18) | ((p[0] & 63) << 12) | ((p[1] & 63) << 6) | (p[2] & 63); p += 3; }
   else if (c >= 0xE0) { c = ((c & 15) << 12) | ((p[0] & 63) << 6) | (p[1] & 63); p += 2; }
   else if (c >= 0xC0) { c = ((c & 31) << 6) | (p[0] & 63); p += 1; }
@@ -62,7 +65,7 @@ static void text(int x, int y, const char* s, char col, int boldf) {
       if (k < 0) k = find(freg_cp, FREG_N, '?');
       px = freg_px[k];
     }
-    int gx = x + (int)((long)n * FADV64 / 64 + (FADV64 * n % 64 >= 32 ? 0 : 0));
+    int gx = x + (int)((long)n * FADV64 / 64);
     put(gx, y - FPAD, px, r, g, b);
     n++;
   }
@@ -92,6 +95,7 @@ int main(int argc, char** argv) {
   FILE* f = fopen(argv[ck ? 2 : 1], "rb");
   if (!f) { perror("base"); return 1; }
   fseek(f, 0, SEEK_END); imgsz = ftell(f); fseek(f, 0, SEEK_SET);
+  if (imgsz < 54 || imgsz > 64L * 1024 * 1024) { fprintf(stderr, "base khong phai anh BMP\n"); return 1; }
   img = malloc(imgsz);
   if (!img || fread(img, 1, imgsz, f) != (size_t)imgsz) { fprintf(stderr, "doc base loi\n"); return 1; }
   fclose(f);

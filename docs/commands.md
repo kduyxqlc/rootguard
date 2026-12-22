@@ -118,7 +118,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
   thứ nhất. `rguard suwatch` xem trạng thái.
 * `rguard passive [on|off <mục>]` *(v2.26)*: bật/tắt rà quét thụ động khi máy giật/lỗi. Mục: `boot` (kiểm sau khởi
   động), `notify` (thông báo khi có thay đổi), `suwatch`, `screen` (= `watch`), `net` (quét cổng mạng trong check).
-  Không đối số: xem trạng thái. App: Cài đặt › Quét.
+  Không đối số: xem trạng thái. App: Cài đặt › Giám sát và thông báo.
 * `rguard check` *(v2.26)*: in `[OK]` trước, rồi `[THÔNG TIN]`, `[CHÚ Ý]`, **`[NGUY HIỂM]` cuối** (sát dấu nhắc).
 
 ## Cập nhật

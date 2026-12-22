@@ -4,7 +4,7 @@
 
 <p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
 
-<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard - bản ổn định v0.29"></p>
+<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard v0.30"></p>
 
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
@@ -111,12 +111,12 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
 3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
 4. **App Root Guard** (`RootGuard_app_*.apk`): cài, rồi APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
-   Control, mở app › Terminal › `rguard app link`. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
+   Control, mở app › Cài đặt › **Thiết lập cổng root**, đặt PIN. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
 5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
    không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
 
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
-6. Gặp lỗi: Cài đặt › Báo lỗi / chẩn đoán › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
+6. Gặp lỗi: Cài đặt › Báo lỗi › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
 
 ## Cập nhật
 
@@ -125,7 +125,7 @@ APatch, kể cả với root, để mã độc không sửa được. Mở: APat
 Gửi. Hết giờ tự đóng (đóng sớm: gõ `dong`).
 
 * **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → khởi động lại.
-* **Phương thức bảo mật** (luật quét): mở cổng root → tab **Kiểm tra** › **Cập nhật phương thức bảo mật**. Không cần `maint`.
+* **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
 * **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
 
 Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
@@ -155,19 +155,19 @@ rootguard/
 
 ## Ảnh giao diện
 
-> Bản ổn định **v0.29** (app 0.12.0, module v2.35). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
+> Bản **v0.30** (app 0.14.0, module v2.37). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
 
 <p align="center">
-<img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, thành phần, cổng root">
-<img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: cấu hình máy, soát tệp, quét virus">
-<img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
+<img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, cổng root, thành phần">
+<img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: máy, virus, module và script lạ">
+<img src="docs/screenshots/settings.jpg" width="250" alt="Cài đặt: công cụ, cổng root, RootGuardK">
 </p>
 <p align="center">
-<img src="docs/screenshots/browser.jpg" width="250" alt="Trình duyệt an toàn: tìm, tải và quét module">
+<img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Trang chủ · Kiểm tra · Tệp · Trình duyệt · Tường lửa · Terminal</sub></p>
+<p align="center"><sub>Trang chủ · Kiểm tra · Cài đặt · Tệp · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 

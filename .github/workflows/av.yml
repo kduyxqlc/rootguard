@@ -63,5 +63,5 @@ jobs:
           else TAG=$(gh release list -L 50 --json tagName -q '.[].tagName' | grep -E '^av-v[0-9]+$' | sort -V | tail -n1); fi
           [ -n "$TAG" ] || { echo "Chưa có release av-v* - tạo tag av-v1 trước"; exit 0; }
           gh release view "$TAG" >/dev/null 2>&1 && gh release edit "$TAG" --prerelease \
-            || gh release create "$TAG" --prerelease --title "Bộ quét virus $TAG" --notes "Cho rguard av (app > Kiểm tra > Quét virus). YARA + luật + mã băm APK độc. Kiểm: gh attestation verify <tệp> -R ${{ github.repository }}"
+            || gh release create "$TAG" --prerelease --title "Bộ quét virus $TAG" --notes "Cho rguard av (app > Kiểm tra > Virus). YARA + luật + mã băm APK độc. Kiểm: gh attestation verify <tệp> -R ${{ github.repository }}"
           gh release upload "$TAG" yara-aarch64 rules.yarc hashes.txt.gz LICENSES.txt index.txt SHA256SUMS.txt --clobber
