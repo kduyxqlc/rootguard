@@ -7,6 +7,7 @@
 
 **Sửa lỗi**
 * Android 8 và 9: tải tệp trong trình duyệt bị lỗi vì thiếu quyền Bộ nhớ, nay app hỏi quyền khi cần.
+* WebView cũ: bấm liên kết tải tệp làm thẻ kẹt ở trạng thái đang tải.
 * Trang chào của trình duyệt hiện `about:blank` trên thanh địa chỉ.
 * Test toàn bộ báo thiếu bộ công cụ oan khi app vừa cập nhật.
 

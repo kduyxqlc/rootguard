@@ -84,6 +84,8 @@ public class WebActivity extends Activity {
         boolean loading, desktop;
         /** thẻ mở lại sau khi trình duyệt bị đóng đột ngột: chỉ tải khi người dùng chuyển tới */
         String pending;
+        /** trang đang thật sự hiện trong thẻ (liên kết tải tệp không bao giờ thành trang) */
+        String shown;
         int blocked;
         final java.util.TreeMap<String, Integer> blockedHosts = new java.util.TreeMap<>();
         synchronized void resetBlocked() { blocked = 0; blockedHosts.clear(); }
@@ -343,6 +345,7 @@ public class WebActivity extends Activity {
     private void loadStart(Tab t) {
         t.url = START;
         t.title = S(R.string.web_start);
+        t.shown = START;
         t.pageHost = null;
         t.resetBlocked();
         t.wv.loadDataWithBaseURL(null, startHtml(), "text/html", "utf-8", null);
@@ -685,7 +688,7 @@ public class WebActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, prefs.getBoolean("tpc", false));
         wv.setWebViewClient(new Client(t));
         wv.setWebChromeClient(new Chrome(t));
-        wv.setDownloadListener((url, ua, cd, mime, len) -> askDownload(url, ua, cd, mime, len));
+        wv.setDownloadListener((url, ua, cd, mime, len) -> { notAPage(t); askDownload(url, ua, cd, mime, len); });
         wv.setOnLongClickListener(v -> longPress(t));
         t.shield = prefs.getBoolean("shield", true);
         wv.setFindListener((i, n, done) -> { if (t == cur) findN.setText(n == 0 ? "0" : (i + 1) + "/" + n); });
@@ -700,6 +703,15 @@ public class WebActivity extends Activity {
         if (u == null) return;
         hideKeyboard();
         route(cur, u, true);
+        saveTabs();
+    }
+
+    /** liên kết vừa bấm hoá ra là tệp tải: WebView cũ đã báo "bắt đầu trang" với địa chỉ của tệp -> trả thẻ về trang đang hiện */
+    private void notAPage(Tab t) {
+        t.loading = false;
+        if (t == cur) prog.setVisibility(View.INVISIBLE);
+        if (t.shown == null) loadStart(t);
+        else { t.url = t.shown; t.pageHost = WebPolicy.hostOf(t.shown); if (t == cur) paintAddr(); }
         saveTabs();
     }
 
@@ -783,10 +795,9 @@ public class WebActivity extends Activity {
 
         @Override public void onPageStarted(WebView v, String url, Bitmap fav) {
             if (url == null) return;
-            if (url.equals("about:blank")) { t.url = START; t.title = S(R.string.web_start); t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
+            if (url.equals("about:blank")) { t.url = t.shown = START; t.title = S(R.string.web_start); t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
             t.url = url;
             t.loading = true;
-            saveTabs();
             // biểu mẫu POST không đi qua shouldOverrideUrlLoading: soát tên miền giả lần nữa
             String fh = WebPolicy.hostOf(url), fake = fh == null || okHosts.contains(fh) ? null : WebShield.lookalike(fh);
             if (fake != null) { t.loading = false; v.stopLoading(); fakeWarning(t, url, fh, fake); return; }
@@ -794,6 +805,12 @@ public class WebActivity extends Activity {
             if (applySite(t, url)) { v.reload(); return; }
             if (t.upgradedFrom != null && !String.valueOf(WebPolicy.hostOf(t.upgradedFrom)).equals(WebPolicy.hostOf(url))) t.upgradedFrom = null;
             if (t == cur) { prog.setVisibility(View.VISIBLE); paintAddr(); }
+        }
+
+        @Override public void onPageCommitVisible(WebView v, String url) {
+            if (url == null || url.equals("about:blank")) return;
+            t.shown = url;
+            saveTabs();
         }
 
         @Override public void onPageFinished(WebView v, String url) {

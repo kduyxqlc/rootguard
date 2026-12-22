@@ -233,6 +233,9 @@ ck("danh sách thẻ", tap(r"^(Các thẻ|Tabs)$") and find(r"rg-test\.example",
 shot("danh-sach-the")
 back()
 
+n = find(r"^(Dừng tải|Stop loading)$", 0)
+ck("bấm liên kết tải xong thẻ vẫn ở trang cũ, không kẹt đang tải", n is None and find(r"^(Tải lại|Reload)$", 5))
+
 # ---- trình duyệt bị giết đột ngột: mở lại đúng thẻ
 moc = len(log())
 sh(f"kill -9 $(pidof {PKG}:web)")
@@ -240,7 +243,7 @@ time.sleep(3)
 sh(f"am start -n {PKG}/.WebActivity")
 ck("trình duyệt bị giết: mở lại đúng trang đang xem", page(r"RG TRANG THU", "js-chay", moc, 30))
 shot("mo-lai-the")
-n_the = len(re.findall("https://", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml")))
+n_the = len(re.findall("https:", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml")))
 ck("đủ các thẻ của lần trước", n_the >= 2)
 
 # ---- chế độ riêng tư: dữ liệu tách riêng và bị xoá thật
@@ -253,7 +256,7 @@ web(TEST, "PrivateWebActivity")
 ck("cookie của cửa sổ thường không lọt sang", page(r"LAN VAO 1\.", "lan-1", moc, 30))
 moc = len(log())
 tap(r"^(Tải lại|Reload)$")
-ck("riêng tư không ghi lại thẻ", len(re.findall("https://", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml"))) == n_the)
+ck("riêng tư không ghi lại thẻ", len(re.findall("https:", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml"))) == n_the)
 ck("trong cửa sổ riêng tư cookie vẫn dùng được", page(r"LAN VAO 2\.", "lan-2", moc))
 ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
 ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
