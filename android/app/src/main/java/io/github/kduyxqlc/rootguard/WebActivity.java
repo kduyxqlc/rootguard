@@ -254,8 +254,8 @@ public class WebActivity extends Activity {
             + ".c{background:#161b22;border:1px solid #30363d;border-radius:18px;padding:14px 16px;margin:14px 0}.c h2{font-size:15px;margin:0 0 6px}"
             + "ul{margin:0;padding-left:18px}li{margin:6px 0;color:#c9d1d9;font-size:14px;line-height:1.45}"
             + ".g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}"
-            + ".b{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:#1b222c;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px;min-width:0}"
-            + ".b i{flex:none;width:34px;height:34px;border-radius:11px;background:" + ac + "26;color:" + ac + ";font:600 16px/34px system-ui;text-align:center}"
+            + ".b{display:flex;align-items:center;padding:12px;border-radius:16px;background:#1b222c;border:1px solid #30363d;color:#e6edf3;text-decoration:none;font-size:14px;min-width:0}"
+            + ".b i{flex:none;margin-right:10px;width:34px;height:34px;border-radius:11px;background:" + ac + "26;color:" + ac + ";font:600 16px/34px system-ui;text-align:center}"
             + ".b span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}"
             + ".n{font-size:28px;font-weight:700;color:#3fb950}.f{color:#8b949e;font-size:12px;margin-top:16px}</style></head><body><main>"
             + "<h1><b>" + (pv ? (e ? "Private mode" : "Chế độ riêng tư") : "Root Guard") + "</b>" + (pv ? "" : e ? " Browser" : " · Trình duyệt") + "</h1>"
@@ -276,7 +276,7 @@ public class WebActivity extends Activity {
 
     private void loadStart(Tab t) {
         t.url = START;
-        t.title = en() ? "Start" : "Trang chào";
+        t.title = S(R.string.web_start);
         t.pageHost = null;
         t.resetBlocked();
         t.wv.loadDataWithBaseURL(null, startHtml(), "text/html", "utf-8", null);
@@ -709,7 +709,7 @@ public class WebActivity extends Activity {
 
         @Override public void onPageStarted(WebView v, String url, Bitmap fav) {
             if (url == null) return;
-            if (url.equals("about:blank")) { t.url = START; t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
+            if (url.equals("about:blank")) { t.url = START; t.title = S(R.string.web_start); t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
             t.url = url;
             t.loading = true;
             // biểu mẫu POST không đi qua shouldOverrideUrlLoading: soát tên miền giả lần nữa
@@ -759,7 +759,7 @@ public class WebActivity extends Activity {
         final Tab t;
         Chrome(Tab t) { this.t = t; }
         @Override public void onProgressChanged(WebView v, int p) { if (t == cur) prog.setProgress(p); }
-        @Override public void onReceivedTitle(WebView v, String title) { t.title = title != null ? title : ""; }
+        @Override public void onReceivedTitle(WebView v, String title) { if (!START.equals(t.url)) t.title = title != null ? title : ""; }
         @Override public void onPermissionRequest(PermissionRequest r) { r.deny(); }   // camera, micro…
         @Override public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback cb) { cb.invoke(o, false, false); }
         @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, android.os.Message m) { return false; }

@@ -57,6 +57,7 @@ class H(http.server.BaseHTTPRequestHandler):
 
 s = http.server.ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), H)
 c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+c.minimum_version = ssl.TLSVersion.TLSv1_2
 c.load_cert_chain(sys.argv[2], sys.argv[3])
 s.socket = c.wrap_socket(s.socket, server_side=True)
 s.serve_forever()

@@ -102,12 +102,17 @@ def log():
         return f.read()
 
 
+def seen(host):
+    return any(l.split(" ")[0] == host for l in log().splitlines())
+
+
 def clear_log():
     open(OUT + "/web.log", "w").close()
 
 
 def crashes():
-    return [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l or "FATAL" in l]
+    """chỉ lần văng của chính app (máy ảo vừa khởi động hay có app khác văng)"""
+    return [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
 
 
 # ---- app chính
@@ -131,7 +136,7 @@ ck("trang https hiện nội dung", find(r"RG TRANG THU", 40))
 ck("JavaScript chạy", find(r"JS DANG CHAY", 15))
 time.sleep(3)
 ck("phần của chính trang vẫn tải", "rg-test.example /anh.png" in log())
-ck("hai máy chủ theo dõi KHÔNG nhận được yêu cầu nào", "hotjar" not in log() and "taboola" not in log())
+ck("hai máy chủ theo dõi KHÔNG nhận được yêu cầu nào", not seen("static.hotjar.com") and not seen("cdn.taboola.com"))
 ck("số đã chặn hiện trên thanh địa chỉ", find(r"(Đã chặn 2 |^2 ads)", 10))
 shot("trang-thu-da-chan")
 
@@ -141,7 +146,7 @@ shot("bang-trang-nay")
 clear_log()
 ck("tắt chặn riêng trang này", tap(r"^(Chặn quảng cáo, theo dõi|Block ads and trackers)$", cls="Switch"))
 time.sleep(4)
-ck("tắt rồi thì yêu cầu đi qua (chứng tỏ lúc nãy bị chặn thật)", "static.hotjar.com" in log() and "cdn.taboola.com" in log())
+ck("tắt rồi thì yêu cầu đi qua (chứng tỏ lúc nãy bị chặn thật)", seen("static.hotjar.com") and seen("cdn.taboola.com"))
 tap(r"^(Chặn quảng cáo, theo dõi|Block ads and trackers)$", cls="Switch")
 tap(r"^JavaScript$", cls="Switch")
 back()
@@ -155,8 +160,8 @@ ck("bật lại JavaScript", find(r"JS DANG CHAY", 20))
 clear_log()
 ck("bấm liên kết giả thì hiện cảnh báo", tap(r"LIEN KET GIA") and find(r"(Coi chừng trang giả|may be a fake site)", 15))
 shot("canh-bao-trang-gia")
-ck("chưa gửi gì tới trang giả", "githud" not in log())
-ck("Không vào thì ở lại trang cũ", tap(r"^(Không vào|Stay away)$") and find(r"RG TRANG THU", 10) and "githud" not in log())
+ck("chưa gửi gì tới trang giả", not seen("githud.com"))
+ck("Không vào thì ở lại trang cũ", tap(r"^(Không vào|Stay away)$") and find(r"RG TRANG THU", 10) and not seen("githud.com"))
 
 # ---- tải tệp (máy ảo không có cổng root: phải nói rõ là chưa quét)
 ck("bấm liên kết tải thì hỏi trước", tap(r"TAI MODULE THU") and find(r"mod-thu\.zip", 15))
@@ -183,6 +188,7 @@ back()
 DIR = f"/data/data/{PKG}/app_webview_priv"
 ck("bật chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch") and find(r"(bị xoá khi đóng|erased when it closes)", 40))
 shot("rieng-tu")
+ck("trang chào ghi đúng tên, không phải about:blank", find(r"^(Trang chào|Start page)$", 5) and not find(r"about:blank", 0))
 web(TEST, "PrivateWebActivity")
 ck("cookie của cửa sổ thường không lọt sang", find(r"LAN VAO 1\.", 30))
 tap(r"^(Tải lại|Reload)$")
@@ -202,6 +208,8 @@ ck("mở riêng tư lần hai: không nhớ gì từ lần trước", find(r"LAN
 c = crashes()
 ck("không lần văng nào", not c and "crash.txt" not in sh(f"ls /data/data/{PKG}/files"))
 print("\n".join(c[:30]), sh(f"cat /data/data/{PKG}/files/crash.txt 2>/dev/null"))
+with open(OUT + "/crash-buffer.txt", "w") as f:
+    f.write(adb("logcat", "-d", "-b", "crash"))
 with open(OUT + "/logcat.txt", "w") as f:
     f.write(adb("logcat", "-d", "-t", "4000"))
 bad = [n for n, ok in res if not ok]

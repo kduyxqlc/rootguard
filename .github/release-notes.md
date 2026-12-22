@@ -1,4 +1,4 @@
-**app 0.16.0 · module v2.38.2 · RootGuardK 0.18.0** (thay đổi so với v0.31.1)
+**app 0.16.1 · module v2.38.2 · RootGuardK 0.18.0** (thay đổi so với v0.31.1)
 
 **Mới: trình duyệt trong app được làm lại**
 * **Chặn quảng cáo, theo dõi**: công tắc trong Menu, bật sẵn; tắt riêng được cho từng trang. Danh sách đi kèm app.
@@ -9,6 +9,7 @@
 * Menu, danh sách thẻ, bảng tải về, trang chào thiết kế lại; thêm tìm trong trang, cỡ chữ, bản máy tính.
 
 **Sửa lỗi**
+* Trang chào không còn hiện `about:blank` trên thanh địa chỉ.
 * Nút Khởi động lại sau cập nhật có thể cắt ngang lúc app đang cài: nay chờ app cài xong.
 * Bản trước ghi app Root Guard tự được bảo vệ bộ nhớ "sau khi khởi động lại" là **sai**: chỉ bật khi mở `maint`. Đã bật rồi thì vẫn giữ. Đã sửa lời ghi và bỏ lần thử vô ích lúc khởi động.
 

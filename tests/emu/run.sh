@@ -1,6 +1,6 @@
 #!/bin/bash
 # Chạy app trên máy Android ảo (GitHub Actions, có KVM) và thử như người dùng: bấm, đọc màn hình, chụp ảnh.
-# Dùng: run.sh <app.apk> <api> <thư mục kết quả>. Cần ANDROID_HOME, sudo (cổng 443 cho trang web thử).
+# Dùng: run.sh <app.apk> <api> <thư mục kết quả>. Cần ANDROID_HOME.
 set -eu
 apk=$(readlink -f "$1"); api=$2; mkdir -p "$3"; out=$(readlink -f "$3"); here=$(dirname "$(readlink -f "$0")")
 SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1); AM=${SM%sdkmanager}avdmanager
@@ -17,17 +17,20 @@ openssl req -newkey rsa:2048 -nodes -subj "/CN=rg-test.example" -keyout "$w/s.ke
 printf 'subjectAltName=DNS:rg-test.example,DNS:static.hotjar.com,DNS:cdn.taboola.com,DNS:githud.com\nextendedKeyUsage=serverAuth\n' > "$w/ext"
 openssl x509 -req -in "$w/s.csr" -CA "$w/ca.pem" -CAkey "$w/ca.key" -CAcreateserial -days 30 -extfile "$w/ext" -out "$w/s.pem" 2>/dev/null
 cp "$w/ca.pem" "$w/$(openssl x509 -subject_hash_old -noout -in "$w/ca.pem").0"
-: > "$out/web.log"; chmod 666 "$out/web.log"
-sudo python3 "$here/server.py" 443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
+: > "$out/web.log"
+python3 "$here/server.py" 8443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
 
 emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -change-locale vi-VN > "$out/emulator.log" 2>&1 & emu=$!
-trap 'sudo kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
+trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
 timeout 300 adb wait-for-device
 timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
 adb root > /dev/null; sleep 3; adb wait-for-device
 adb shell settings put global hide_error_dialogs 1
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
-adb shell svc power stayon true; adb shell input keyevent 82
+adb shell svc power stayon true || true
+# vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử
+timeout 120 sh -c 'until adb shell input keyevent 82 >/dev/null 2>&1; do sleep 3; done' || true
+sleep 40; adb shell input keyevent 3 || true
 
 adb push "$w"/*.0 /data/local/tmp/ > /dev/null
 adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
