@@ -43,9 +43,10 @@ def nodes():
         x = sh("cat /data/local/tmp/ui.xml")
         try:
             r = []
+            open(OUT + "/ui.xml", "w").write(x)
             for e in ET.fromstring(x[x.index("<?xml"):].split("\n", 1)[-1] if x.startswith("<?xml") and "\n" in x else x).iter("node"):
                 b = [int(v) for v in re.findall(r"\d+", e.get("bounds", ""))]
-                if len(b) == 4:
+                if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:   # vị trí rỗng = chưa bày xong, không bấm được
                     r.append((e.get("text", ""), e.get("content-desc", ""), b, e.get("checked") == "true", e.get("class", "")))
             return r
         except (ET.ParseError, ValueError):
@@ -125,6 +126,7 @@ for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("T�
                       ("Cài đặt", r"^Tường lửa$", "cai-dat"), ("Terminal", r"^Xoá màn$", "terminal")):
     ok = tap(f"^{ten}$") and find(dau, 8)
     if not ok:
+        os.replace(OUT + "/ui.xml", f"{OUT}/cham-{tep}.xml")
         with open(f"{OUT}/cham-{tep}.txt", "w") as f:
             f.write(sh("dumpsys input") + "\n=====\n" + sh("dumpsys window windows") + "\n=====\n" + sh("dumpsys activity top"))
         ok = tap(f"^{ten}$") and find(dau, 8)
