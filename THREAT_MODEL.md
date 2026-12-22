@@ -91,7 +91,8 @@ và người đóng góp biết nên tập trung vào đâu.
    Bộ đếm và vòng sự kiện trong nhân vốn chỉ xoá được bằng `reset` (cần superkey). **Còn lại:** tiến trình root vẫn
    *thêm* được dòng giả (không xoá được dòng thật); nhật ký lần chạy trước chỉ kiểm được khi máy có pstore
    (console-ramoops); sửa trước khi RootGuardK nạp lúc khởi động thì chỉ pstore phát hiện.
-5. **Offset cấu trúc nhân** chỉ được kiểm tra trên kernel 4.19 (NX659J); máy khác có thể sai.
+5. **Offset cấu trúc nhân** chỉ được chạy thử trên kernel 4.19 (NX659J). Nhân 5.x đến 6.4 mới đối chiếu bằng mã nguồn; từ nhân 6.5 phần khoá
+   tệp tự tắt (cổng root, chặn giả danh, bảo vệ bộ nhớ vẫn chạy) và `rguard check` báo rõ.
 6. **Kênh mở cổng cho tiến trình root** (`/dev/.rgk_su_<hex>`, dùng cho WebUI, từ RootGuardK 0.9.0): mọi tiến trình
    uid 0 đều thử mở cổng được qua kênh này. Vì đã là root, chúng không cần cổng; rủi ro chính là **cố ý nhập sai
    10 lần để khoá cổng của bạn tới lần khởi động sau** (từ chối dịch vụ). Cổng chỉ chặn Termux / adb shell.

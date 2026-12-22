@@ -361,9 +361,9 @@ static void dump_events(const char* tag) {
          enforce ? "CHAN" : "THEO_DOI", (task_getsecid_fn && secid_to_secctx_fn && abort_creds_fn) ? 1 : 0,
          (find_task_fn && rcu_lock_fn) ? 1 : 0, setprocattr_fn ? 1 : 0, vmw_hooked, vmr_hooked);
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
-         lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
+         !lock_hooks ? "KHONG" : lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=1 disks=%d dm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, ndisk, dm_devt_fn ? 1 : 0);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, dm_devt_fn ? 1 : 0);
   {
     char pl[128];
     int pos = 0;
@@ -662,6 +662,7 @@ static int (*filp_close_fn)(void* f, void* id);
 static void* (*override_creds_fn)(void* c);
 static void (*revert_creds_fn)(void* c);
 static void* init_cred_p;
+#define RGK_FILE_NEW VERSION(6, 5, 0)
 #define RGK_NPROT 24
 static void* prot_file[RGK_NPROT];
 static void* prot_dent[RGK_NPROT];
@@ -840,9 +841,12 @@ static void sb_mount_b(hook_fargs5_t* a, void* u) { mount_check(a, (void*)a->arg
 static void move_mount_b(hook_fargs4_t* a, void* u) { mount_check(a, (void*)a->arg1); }
 /* chỉ chặn truncate (ATTR_SIZE): chmod/chown không đưa được mã mới vào file, và apd chmod busybox mỗi lần cài module */
 static void ino_setattr_b(hook_fargs4_t* a, void* u) {
-  const uint32_t* iattr = (const uint32_t*)a->arg1;
+  /* nhân 6.0+ thêm một tham số (idmap) đứng đầu: đọc theo bố cục cũ là lấy nhầm con trỏ, có thể treo máy */
+  int sh = kver >= VERSION(6, 0, 0);
+  const uint32_t* iattr = (const uint32_t*)(sh ? a->arg2 : a->arg1);
+  void* d = (void*)(sh ? a->arg1 : a->arg0);
   if (!iattr || !(iattr[0] & (1u << 3))) return; /* ia_valid & ATTR_SIZE */
-  lock_check(a, (void*)a->arg0, 10);
+  lock_check(a, d, 10);
 }
 
 /* #4: guard.log được đặt cờ chỉ-ghi-thêm (chattr +a) lúc khởi động; sau khi máy lên không ai gỡ cờ được */
@@ -972,6 +976,11 @@ static void prot_parts_setup(void) {
 }
 
 static int lock_setup(void) {
+  /* từ nhân 6.5 struct file xếp lại trường (f_path không còn ở byte 16): dò theo bố cục cũ là đọc con trỏ rác -> KHÔNG dò, không khoá */
+  if (kver >= RGK_FILE_NEW) {
+    logk("nhan %x: chua ho tro khoa tep (struct file doi bo cuc), cac lop khac van chay\n", kver);
+    return -3;
+  }
   ktime_sec_fn = (void*)kallsyms_lookup_name("ktime_get_seconds");
   dentry_path_raw_fn = (void*)kallsyms_lookup_name("dentry_path_raw");
   fput_fn = (void*)kallsyms_lookup_name("fput");
@@ -1544,6 +1553,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   task_pid_nr_ns_fn = (void*)kallsyms_lookup_name("__task_pid_nr_ns");
   task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid");
   if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_subj");
+  if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_obj"); /* nhân 5.17+ */
   secid_to_secctx_fn = (void*)kallsyms_lookup_name("security_secid_to_secctx");
   release_secctx_fn = (void*)kallsyms_lookup_name("security_release_secctx");
   abort_creds_fn = (void*)kallsyms_lookup_name("abort_creds");

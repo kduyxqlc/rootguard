@@ -9,7 +9,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.19.0**: khoá thêm **bộ quét virus gốc** (`av/base`, `av/base-cv`: đặt vào được một lần khi còn trống, sau đó chỉ đổi khi mở bảo trì);
   **chặn gắn đè** (`mount --bind`, `move_mount`) lên mọi chỗ đang khoá; khoá thêm phân vùng `abl`, `xbl`, **cả ổ đĩa** chứa phân vùng boot và ổ ảo
   device-mapper trỏ vào đó; khoá tệp cài đặt của app Root Guard và APatch trong `/data/app` trước tiến trình su. Vá: tên tệp dài hơn khoảng 110
-  ký tự lách được mọi khoá thư mục; `approved/rg_test_*` để ngỏ theo tiền tố.
+  ký tự lách được mọi khoá thư mục; `approved/rg_test_*` để ngỏ theo tiền tố. **Nhân mới** (theo mã nguồn nhân, chưa chạy thử): nhân 6.0+ đọc
+  nhầm tham số `inode_setattr`; nhân 6.5+ `struct file` đổi bố cục nên tắt phần khoá tệp thay vì đọc con trỏ rác, và báo rõ là chưa khoá; nhân
+  5.17+ không nhận ra miền SELinux.
 * **0.18.0**: bảo vệ bộ nhớ app móc thêm `security_ptrace_access_check` (điểm chung của ptrace, `/proc/<pid>/mem`,
   `process_vm_*`) nên chặn cả đường vòng `/proc/<pid>/task/<tid>/mem`, đường tương đối và tiến trình 32-bit. Xoá tệp cấu
   hình cổng thì trạng thái trong nhân được đặt lại hết. Chưa nạp được móc này thì các lớp cũ vẫn chạy.
