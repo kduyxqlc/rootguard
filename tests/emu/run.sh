@@ -54,7 +54,15 @@ adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
 adb shell sh /data/local/tmp/guest.sh
 adb install -r "$apk"
 gms_off || { sleep 10; gms_off; } || { echo "Google Play Services tự bật lại"; exit 1; }
-python3 "$here/run.py" "$out" && exit 0
+# phần cần root: chỉ khi có gói module (RG_MODULE)
+goc() {
+  [ -n "${RG_MODULE:-}" ] || return 0
+  gcc -static -O1 -o "$w/su" "$here/su.c"; adb push "$w/su" /data/local/tmp/su > /dev/null; adb push "$RG_MODULE" /data/local/tmp/module.zip > /dev/null; adb push "$here/guest_root.sh" /data/local/tmp/ > /dev/null
+  adb shell sh /data/local/tmp/guest_root.sh || return 1
+  adb shell am force-stop io.github.kduyxqlc.rootguard; python3 "$here/run_root.py" "$out"
+}
+[ -z "${RG_ONLY_ROOT:-}" ] || { goc; exit; }
+python3 "$here/run.py" "$out" && { goc; exit; }
 # trình đồ hoạ của máy ảo tự văng (không có trên máy thật): chạy lại đúng một lần. Văng kiểu khác vẫn là trượt.
 grep -q 'QemuPipeStream' "$out/crash-buffer.txt" || exit 1
 echo "== máy ảo văng ở QemuPipeStream: chạy lại một lần =="

@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Bài thử phần cần root: app + module thật trên máy ảo, "su" giả (tests/emu/su.c). Không có APatch nên không thử KPM."""
+import os, re, sys, time
+sys.argv = [sys.argv[0], sys.argv[1], "chi-ham"]
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run.py"), encoding="utf-8").read()
+exec(compile(src.split("\nSDK = int(")[0], "run.py", "exec"))   # dùng lại các hàm bấm / đọc màn hình
+
+RG = "/data/adb/modules/root_guard/bin/rg"
+def rg(c, t=120): return sh(f"sh {RG} {c}", t)
+def wait(f, t=20):
+    end = time.time() + t
+    while time.time() < end:
+        r = f()
+        if r: return r
+        time.sleep(1)
+    return None
+def ps(rx): return [l for l in sh("ps -A -o PID,ARGS").splitlines() if re.search(rx, l) and "ps -A" not in l]
+def key(s):
+    for w in s.split(" "): sh(f"input text '{w}'"); sh("input keyevent 62")
+    sh("input keyevent 66"); time.sleep(1)
+
+adb("logcat", "-c")
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+print(sh("su -c id"), "|", rg("app sync")[:300])
+sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
+shot("goc-trang-chu")
+ck("mở Terminal: vào shell root", tap(r"^Terminal$") and wait(lambda: ps(r"libbash|bash.*bashrc|/system/bin/sh -i$"), 40))
+time.sleep(6); shot("goc-terminal")
+print("shell:", ps(r"bash|rg term|sh -i")[:6])
+# 1. việc bấm ở trang phải hiện trong Terminal
+ck("trang Kiểm tra", tap(r"^Kiểm tra$") and find(r"^Kiểm tra an toàn$", 10)); shot("goc-kiem-tra")
+n = [x[0] for x in nodes() if x[0]]; print("chữ:", n[:60])
+tap(r"^(Test toàn bộ|Test everything|Test all)$", 5, scroll=8); time.sleep(2); shot("goc-chay-tat-ca")
+print("việc:", ps("rg job")[:5], "| cmd:", sh("cat /data/adb/root_guard/job/cmd"))
+tap(r"^Terminal$"); ok = wait(lambda: ps(r"job xem"), 25)
+ck("việc chạy ở trang: Terminal hiện cùng lúc", ok); time.sleep(4); shot("goc-terminal-xem")
+print("sau:", ps("rg job|bash")[:8]); print("logcat:", adb("logcat", "-d", "-t", "60", "-s", "AndroidRuntime:E")[-1500:])
+sh("sh " + RG + " job stop"); time.sleep(6); shot("goc-terminal-dung")
+# 2. lệnh gõ trong Terminal phải hiện ở trang
+key("rguard check"); time.sleep(2); shot("goc-go-lenh")
+print("gõ:", ps("rg job")[:5])
+ck("lệnh gõ ở Terminal: trang hiện thẻ việc", wait(lambda: ps(r"job attach"), 15)); tap(r"^Kiểm tra$"); time.sleep(2); shot("goc-trang-theo-terminal")
+time.sleep(20); shot("goc-cuoi")
+bad = [n for n, ok in res if not ok]
+with open(OUT + "/logcat-root.txt", "w") as f: f.write(adb("logcat", "-d"))
+print(f"== phần root: {len(res) - len(bad)} đạt, {len(bad)} trượt ==")
+sys.exit(1 if bad else 0)
