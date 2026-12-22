@@ -57,7 +57,9 @@ gms_off || { sleep 10; gms_off; } || { echo "Google Play Services tự bật l�
 # phần cần root: chỉ khi có gói module (RG_MODULE)
 goc() {
   [ -n "${RG_MODULE:-}" ] || return 0
-  gcc -static -O1 -o "$w/su" "$here/su.c"; adb push "$w/su" /data/local/tmp/su > /dev/null; adb push "$RG_MODULE" /data/local/tmp/module.zip > /dev/null; adb push "$here/guest_root.sh" /data/local/tmp/ > /dev/null
+  # phải dựng bằng bộ thư viện của Android: bản glibc gọi lệnh nhân mà Android cấm app gọi (bị giết bằng SIGSYS)
+  cc=$(ls -d "${ANDROID_NDK_LATEST_HOME:-/khong}"/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang "${ANDROID_HOME:-/khong}"/ndk/*/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang 2>/dev/null | head -n 1)
+  "${cc:?không thấy NDK}" -static -O1 -o "$w/su" "$here/su.c" || return 1; adb push "$w/su" /data/local/tmp/su > /dev/null; adb push "$RG_MODULE" /data/local/tmp/module.zip > /dev/null; adb push "$here/guest_root.sh" /data/local/tmp/ > /dev/null
   adb shell sh /data/local/tmp/guest_root.sh || return 1
   adb shell am force-stop io.github.kduyxqlc.rootguard; python3 "$here/run_root.py" "$out"
 }
