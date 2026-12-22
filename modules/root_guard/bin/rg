@@ -3261,6 +3261,17 @@ test_kpm() {
   if [ -n "$hp" ]; then sh -c "exec 3<>/dev/block/by-name/$hp" 2>/dev/null && r=0 || r=1
     res $r "$(M "14. Mở được phân vùng $hp để ghi" "14. Could open partition $hp for writing")" "$(M "14. Phân vùng phần cứng ($hp…) được khoá" "14. Hardware partitions ($hp…) are locked")"
   else say "[?] 14. Không thấy phân vùng persist/modem để thử" "[?] 14. No persist/modem partition to test"; fi
+  # 15-19 (RootGuardK 0.21.1): đường vòng. Gắn đè làm trong không gian mount riêng, lệnh su chỉ đụng tiến trình thử, tệp chỉ mở rồi đóng
+  echo "$b" | grep -q '^lock5 ' || { say "[?] 15-19. Cần RootGuardK 0.21.1 trở lên" "[?] 15-19. Needs RootGuardK 0.21.1 or newer"; return 0; }
+  unshare -m sh -c 'mount -t tmpfs rgthu /data/adb/ap' 2>/dev/null && r=0 || r=1
+  res $r "$(M "15. Gắn đè được cả thư mục ap/ của APatch" "15. Could mount over the whole APatch ap/ folder")" "$(M "15. Thư mục cha (ap/, modules/…) không gắn đè, đổi tên được" "15. Parent folders (ap/, modules/…) cannot be mounted over or renamed")"
+  H="$RG_MOD/bin/rgsut"
+  case "$("$H" sutask "$MU" 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
+  [ -z "$r" ] || res $r "$(M "16. Lệnh su của KernelPatch: tự thành uid app APatch" "16. KernelPatch su command: became the APatch app uid")" "$(M "16. Lệnh su của KernelPatch không cho giả uid app APatch" "16. KernelPatch su command cannot fake the APatch app uid")"
+  case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
+  [ -z "$r" ] || res $r "$(M "17. Lệnh su của KernelPatch: tự nhận miền zygote" "17. KernelPatch su command: took the zygote domain")" "$(M "17. Lệnh su của KernelPatch không cho nhận miền hệ thống" "17. KernelPatch su command cannot take a system domain")"
+  ( exec 3>>/data/system/packages.list ) 2>/dev/null; r=$?; res $r "$(M "18. Mở được packages.list để ghi (khai gian uid)" "18. Could open packages.list for writing (fake a uid)")" "$(M "18. packages.list được khoá" "18. packages.list is locked")"
+  ( exec 3>>/proc/sys/kernel/core_pattern ) 2>/dev/null; r=$?; res $r "$(M "19. Sửa được core_pattern (nhân chạy hộ chương trình lạ)" "19. Could edit core_pattern (kernel runs a foreign program)")" "$(M "19. Các công tắc khiến nhân chạy hộ chương trình được khoá" "19. Switches that make the kernel run programs are locked")"
 }
 
 # RootGuardK 0.21 nhận ra lệnh do app Root Guard mở ra và cho phép khi có maint. Diễn tập phải đóng vai kẻ LẠ: chạy bài thử trong một tiến trình

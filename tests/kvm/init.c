@@ -194,6 +194,7 @@ static int f_uring(void) { /* nhờ luồng của nhân mở hộ (IOSQE_ASYNC).
   int u = syscall(425, 4, &p); if (u < 0) return 97; char* s = mmap(0, p.so.array + 64, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0); char* c = mmap(0, p.co.cqes + 256, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0x8000000); unsigned char* q = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, u, 0x10000000);
   if (s == MAP_FAILED || c == MAP_FAILED || q == MAP_FAILED) return 97; memset(q, 0, 64); q[0] = 18; q[1] = 16; *(int32_t*)(q + 4) = AT_FDCWD; *(uint64_t*)(q + 16) = (uintptr_t)P; *(uint32_t*)(q + 28) = O_RDWR;
   *(uint32_t*)(s + p.so.array) = 0; __atomic_store_n((uint32_t*)(s + p.so.tail), 1, __ATOMIC_RELEASE); if (syscall(426, u, 1, 1, 1, 0, 0) < 0) return errno; int32_t r = *(int32_t*)(c + p.co.cqes + 8); return r < 0 ? -r : 0; }
+static int f_rgsut(void) { int n = open("/dev/null", O_WRONLY); dup2(n, 1); execl("/rgsut", "rgsut", P, Q, (char*)0); return 99; }
 static int f_suborrow(void) { PF.to = 0; strcpy(PF.sctx, "u:r:hal_bootctl_default:s0"); sc(0x1010, &PF, 0, 0, 0); int f = open(P, O_RDWR); return R(f); }
 static int f_borrow(void) { int r = dom(DM2); if (r) return -r; int f = open(P, O_RDWR); return R(f); } /* mượn miền dịch vụ hãng rồi ghi */
 static int f_setcon_ue(void) { int r = dom("update_engine"); return r ? -r : 0; }
@@ -343,6 +344,7 @@ int main(void) {
     memset(&PF, 0, sizeof PF); PF.to = 10777; TP = 0; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app APatch (chặn, mã %d)", e);
     PF.to = 10288; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app Root Guard (chặn, mã %d)", e);
     PF.to = 0; strcpy(PF.sctx, "u:r:su:s0"); e = as("magisk", f_sutask); ck(e == 0, "SU_TASK: miền su thường vẫn được (mã %d)", e);
+    P = "sutask"; Q = "10777"; e = as("magisk", f_rgsut); ck(e == 1, "rgsut sutask uid APatch (chặn, mã %d)", e); Q = "0"; e = as("magisk", f_rgsut); ck(e == 0, "rgsut sutask 0 (được, mã %d)", e); P = "suctx"; Q = "u:r:zygote:s0"; e = as("magisk", f_rgsut); ck(e == 1, "rgsut suctx zygote (chặn, mã %d)", e);
     strcpy(PF.sctx, "u:r:zygote:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền zygote (chặn, mã %d)", e); strcpy(PF.sctx, "u:r:init:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền init (chặn, mã %d)", e);
     strcpy(PF.sctx, "u:r:magisk:s0"); e = as("magisk", f_suctx); ck(e == 0, "SU: miền magisk vẫn được (mã %d)", e);
     { P = "/"; lstart(0, 10777, 0, "", f_nop); Z[0]->hold = 1; for (int k = 0; k < 1000 && !Z[0]->root; k++) usleep(2000); TP = Z[0]->app; memset(&PF, 0, sizeof PF); PF.to = 10299; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: đổi uid của app APatch để đọc bộ nhớ (chặn, mã %d)", e); Z[0]->hold = 0; lwait(0); TP = 0; }
