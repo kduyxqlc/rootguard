@@ -28,9 +28,13 @@ timeout 300 adb wait-for-device
 timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
 timeout 60 sh -c 'until adb root >/dev/null 2>&1; do sleep 3; done'; sleep 3; adb wait-for-device
 adb logcat -G 16M || true
-# bật quyền root xong, dịch vụ hệ thống có thể chưa nhận lệnh ngay (Android 9 hay gặp)
-timeout 120 sh -c 'until adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1; do sleep 3; done'
-for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+# bật quyền root xong, dịch vụ hệ thống có thể chưa nhận lệnh ngay: thử lại tới khi được
+again() { for _ in $(seq 1 40); do adb shell "$@" >/dev/null 2>&1 && return 0; sleep 3; done; echo "máy ảo không nhận lệnh: $*"; return 1; }
+again settings put global hide_error_dialogs 1
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do again settings put global $s 0; done
+# Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
+# (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
+again pm disable-user --user 0 com.google.android.gms
 adb shell svc power stayon true || true
 # vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử
 timeout 120 sh -c 'until adb shell input keyevent 82 >/dev/null 2>&1; do sleep 3; done' || true
