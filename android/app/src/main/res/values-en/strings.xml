@@ -250,8 +250,6 @@
     <string name="al_relaxed_d">Camera/mic: first use only · no root-use alerts · only DANGER notifications</string>
     <string name="al_balanced_d">Camera/mic: every time · root-use alerts while the gate is open · notify every change</string>
     <string name="al_strict_d">Balanced + check on screen-on, hold module updates for approval (needs maintenance)</string>
-    <string name="web_home">Home page &amp; search</string>
-    <string name="web_guide">Browser guide</string>
     <string name="ign_btn">Alert ignore list</string>
     <string name="ign_title">Ignored alerts</string>
     <string name="ign_hint">Apps here are not reported for using root while the gate is open or for turning on the camera/mic. The root manager this device uses is always skipped (impersonating it is blocked and its memory is protected).</string>
@@ -274,7 +272,6 @@
     <string name="av_get">Get the virus scanner</string>
     <string name="av_none">No scanner yet. About 1 MB from Root Guard on GitHub, checksum verified. RootGuardK not required.</string>
     <string name="av_have">Scanner %1$s · %2$s rules · %3$s malicious APK hashes · built %4$s</string>
-    <string name="nav_web">Web</string>
     <string name="quick_title">Tools</string>
     <string name="q_apps">Apps</string>
     <string name="q_cm">Camera &amp; mic</string>
@@ -343,8 +340,6 @@
     <string name="chk_mod_title">Unknown modules and scripts</string>
     <string name="av_more">More…</string>
     <string name="pp_ascii">The PIN can use plain letters, digits and symbols only.</string>
-    <string name="web_dl_cookie">This site needs a login to download (send cookies)</string>
-    <string name="web_old">WebView is old (version %1$d): update \"Android System WebView\" in Play for security and correct pages.</string>
     <string name="btn_send_log">Send log file</string>
     <string name="send_log_msg">Pick Messenger, email… and send it PRIVATELY to the author, do not post it publicly: the log has no PIN or keys, but it does contain app names and paths from your device.\n\nNot connected with the author yet? Tap Open Facebook first.</string>
     <string name="send_log_go">Choose app</string>

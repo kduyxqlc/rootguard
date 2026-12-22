@@ -24,7 +24,6 @@
 
     <string name="open_with">Open with</string>
     <string name="open_gh_app">GitHub app</string>
-    <string name="open_inapp">In-app browser (safe)</string>
     <string name="open_browser">External browser</string>
 
     <string name="set_sec_protect">Root gate and RootGuardK</string>

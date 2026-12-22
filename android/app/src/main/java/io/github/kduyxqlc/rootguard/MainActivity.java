@@ -63,8 +63,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     static final int PAGE_FILES = 4;
     // Cài đặt: trang số 5, mở bằng nút bánh răng ở Trang chủ (không nằm trên thanh dưới)
     static final int PAGE_SETTINGS = 5;
-    // mục Web trên thanh dưới: mở trình duyệt (tiến trình riêng), không phải một trang
-    static final int NAV_WEB = 6;
     // thẻ thông tin dựng chung cho Trang chủ (khi chưa có dữ liệu) và Cài đặt
     private LinearLayout cardTarget;
     private LinearLayout cardInto() { return cardTarget != null ? cardTarget : homeCol; }
@@ -202,11 +200,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(Ui.px(this, 4), Ui.px(this, 2), Ui.px(this, 4), Ui.px(this, 2));
         // kiểu APatch (0.10): Cài đặt ở thanh dưới; Nhật ký mở từ thẻ trên Trang chủ hoặc Cài đặt
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title), S(R.string.nav_web)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings, R.drawable.ic_nav_web};
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings};
         navItems = new LinearLayout[names.length];
         // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Kiểm tra, Tệp, Cài đặt
-        for (int i : new int[]{0, 1, 2, PAGE_FILES, NAV_WEB, PAGE_SETTINGS}) {
+        for (int i : new int[]{0, 1, 2, PAGE_FILES, PAGE_SETTINGS}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -222,7 +220,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setText(names[i]);
             t.setGravity(Gravity.CENTER);
             it.addView(t);
-            it.setOnClickListener(v -> { if (idx == NAV_WEB) WebBridge.openUrl(this, null); else show(idx); });
+            it.setOnClickListener(v -> show(idx));
             nav.addView(it, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             navItems[i] = it;
         }
@@ -266,9 +264,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onNewIntent(android.content.Intent it) {
         super.onNewIntent(it);
         setIntent(it);
-        // thanh dưới trong trình duyệt: mở trang idx
-        int pg = it != null ? it.getIntExtra(AppNav.EXTRA_PAGE, -1) : -1;
-        if (pg >= 0 && pg < pages.length) { show(pg); return; }
         handleIntent(it);
     }
 
@@ -285,11 +280,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void handleIntent(android.content.Intent it) {
         if (it == null || files == null) return;
         String act = it.getAction();
-        // trình duyệt (tiến trình :web) gửi việc: quét / cài module / dán lệnh (có mã bí mật, xem WebBridge)
-        if (WebBridge.handle(this, it, new Files.Host() {
-            @Override public void runInTerm(String cmd) { MainActivity.this.runInTerm(cmd); }
-            @Override public void typeInTerm(String text) { MainActivity.this.typeInTerm(text); }
-        })) { setIntent(new android.content.Intent(this, MainActivity.class)); return; }
         if ("io.github.kduyxqlc.rootguard.FILES".equals(act)) {
             String p = it.getStringExtra("rg_fm_path");
             show(PAGE_FILES);
@@ -973,8 +963,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
     private String fullLog(String selftest) {
         String a = AppCheck.last(this);
-        // phần tự kiểm đã có phiên bản, lần khởi động, lần văng: chỉ thêm dòng webview + tường lửa
-        String x = a == null ? appSection() : a.trim() + "\n" + appSection().replaceFirst("(?s)^.*\n(webview: [^\n]*\n).*$", "$1");
+        // phần tự kiểm đã có phiên bản, lần khởi động, lần văng: chỉ thêm dòng tường lửa
+        String x = a == null ? appSection() : a.trim() + "\n" + appSection().replaceFirst("(?s)^.*\n(tường lửa: [^\n]*\n).*$", "$1");
         if (a != null) x = "\n" + x;
         if (selftest == null || selftest.isEmpty()) return x;
         return selftest + x;
@@ -1037,9 +1027,8 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private String appSection() {
         String st = App.lastStartup(this), cr = App.crash(this);
-        String wv = WebBridge.webViewVersion(this);
         return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
-                + "\nwebview: " + (wv != null ? wv : "không thấy") + " · tường lửa: " + Fw.state(this)
+                + "\ntường lửa: " + Fw.state(this)
                 + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n" + App.exits(this);
     }
 
@@ -1191,7 +1180,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         col.addView(sv, sl);
         AlertDialog.Builder db = new AlertDialog.Builder(this).setTitle(head).setView(col)
                 .setNegativeButton(S(R.string.btn_cancel), null)
-                // mở bằng app GitHub (nếu có), trình duyệt ngoài, hoặc trình duyệt trong app
+                // mở bằng app GitHub (nếu có) hoặc trình duyệt của máy
                 .setPositiveButton(S(R.string.btn_open_github), (x, y) -> openUrl(Report.url(title, body)));
         // không có tài khoản GitHub: chép nội dung rồi nhắn cho tác giả
         if (fb) db.setNeutralButton(S(R.string.kn_fb), (x, y) -> {
@@ -1371,7 +1360,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (current == PAGE_FILES && files.back()) return;
         if (current == PAGE_SETTINGS) { show(0); return; }
         if (current != 0) { show(0); return; }
-        // không đóng app chính (phiên terminal, trình duyệt nằm dưới): đưa cả thẻ về sau như nút Home
+        // không đóng app chính (phiên terminal): đưa cả thẻ về sau như nút Home
         moveTaskToBack(true);
     }
 
@@ -1493,8 +1482,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         cardInto().addView(c, Ui.cardLp(this));
     }
 
-    // ---------- mở liên kết: app GitHub / trình duyệt ngoài / trình duyệt trong app ----------
-    static final String GH_PKG = "com.github.android", WEB_ACTION = "io.github.kduyxqlc.rootguard.WEB";
+    // ---------- mở liên kết: app GitHub / trình duyệt của máy ----------
+    static final String GH_PKG = "com.github.android";
 
     /** các cách mở url có trên máy: {tên, Intent} */
     java.util.List<Object[]> openers(String url) {
@@ -1503,8 +1492,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         android.content.pm.PackageManager pm = getPackageManager();
         android.content.Intent gh = new android.content.Intent(android.content.Intent.ACTION_VIEW, u).setPackage(GH_PKG);
         if (url.contains("github.com") && gh.resolveActivity(pm) != null) l.add(new Object[]{S(R.string.open_gh_app), gh});
-        android.content.Intent web = new android.content.Intent(WEB_ACTION).setPackage(getPackageName()).putExtra("url", url);
-        if (web.resolveActivity(pm) != null) l.add(new Object[]{S(R.string.open_inapp), web});
         android.content.Intent ext = new android.content.Intent(android.content.Intent.ACTION_VIEW, u)
                 .addCategory(android.content.Intent.CATEGORY_BROWSABLE);
         l.add(new Object[]{S(R.string.open_browser), android.content.Intent.createChooser(ext, S(R.string.open_browser))});

@@ -251,8 +251,6 @@
     <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
     <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
     <string name="al_strict_d">Như Cân bằng + kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
-    <string name="web_home">Trang chủ &amp; tìm kiếm</string>
-    <string name="web_guide">Hướng dẫn trình duyệt</string>
     <string name="ign_btn">Danh sách bỏ qua thông báo</string>
     <string name="ign_title">Bỏ qua thông báo</string>
     <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
@@ -275,7 +273,6 @@
     <string name="av_get">Tải bộ quét virus</string>
     <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm. Không cần KPM.</string>
     <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
-    <string name="nav_web">Web</string>
     <string name="quick_title">Công cụ</string>
     <string name="q_apps">Quản lý app</string>
     <string name="q_cm">Camera &amp; mic</string>
@@ -344,8 +341,6 @@
     <string name="chk_mod_title">Module và script lạ</string>
     <string name="av_more">Thêm…</string>
     <string name="pp_ascii">PIN chỉ dùng chữ không dấu, số và ký hiệu.</string>
-    <string name="web_dl_cookie">Trang phải đăng nhập mới tải được (gửi kèm cookie)</string>
-    <string name="web_old">WebView đã cũ (bản %1$d): cập nhật \"Android System WebView\" trong Play để an toàn và hiện đúng trang.</string>
     <string name="btn_send_log">Gửi tệp log</string>
     <string name="send_log_msg">Chọn Messenger, Zalo, email… rồi gửi RIÊNG cho tác giả, đừng đăng công khai: log không chứa PIN hay khoá, nhưng có tên app và đường dẫn trên máy bạn.\n\nChưa kết nối với tác giả? Bấm Mở Facebook trước.</string>
     <string name="send_log_go">Chọn nơi gửi</string>

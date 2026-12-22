@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Ghi lại cho báo lỗi: thời gian app khởi động (files/startup.txt) và lần văng gần nhất (files/crash.txt).
- * Chỉ ghi trong thư mục riêng của app; không gửi đi đâu (chỉ trình duyệt ở tiến trình :web dùng mạng).
+ * Chỉ ghi trong thư mục riêng của app; không gửi đi đâu (chỉ UpdCheck dùng mạng, để hỏi số phiên bản).
  */
 public class App extends Application {
     static long appCreateAt;   // uptime ms lúc Application.onCreate
@@ -28,11 +28,9 @@ public class App extends Application {
         super.onCreate();
         appCreateAt = SystemClock.uptimeMillis();
         installCrashHandler(this);
-        // tiến trình chính giữ PIN/khoá TOTP: cấm WebView ở đây (trình duyệt chỉ chạy ở tiến trình :web)
-        if (!WebBridge.inWebProcess(this)) {
-            WebBridge.lockWebViewOut();
-            new Thread(() -> { if (!WebBridge.privateAlive(this)) WebBridge.wipePrivate(this); }, "rg-wipe").start();
-        }
+        // app giữ PIN/khoá TOTP: không bao giờ được chạy trang web trong app (kể cả thư viện nào đó lỡ gọi)
+        if (android.os.Build.VERSION.SDK_INT >= 28) try { android.webkit.WebView.disableWebView(); } catch (Throwable ignored) { }
+        new Thread(() -> OldWeb.clean(this), "rg-wipe").start();
     }
 
     static void installCrashHandler(Context ctx) {
