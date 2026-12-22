@@ -54,6 +54,13 @@ rm /sdcard/Download/eicar.txt
 
 Có ClamAV thì phải thấy `[NGUY HIỂM] eicar.txt: ClamAV:Eicar-Test-Signature`.
 
+## Bộ quét có bị mã độc tráo được không?
+
+Bộ quét nằm trong `/data/adb/root_guard/av`. App không có root không đụng tới được. App **có root** thì được: RootGuardK không khoá thư
+mục này vì bộ quét cập nhật hằng ngày. Từ module v2.39.0, trước mỗi lượt quét Root Guard so mã băm với bản trên GitHub: khác thì tải lại
+bản chính thức, xoá tệp lạ trong kho mẫu ClamAV; tải lại không được thì dừng chứ không báo sạch. Không có mạng thì vẫn quét nhưng ghi rõ
+chưa đối chiếu. Mã độc đang có root vẫn còn cách khác để đánh lừa (sửa kết quả, chặn mạng), nên cách chắc nhất là **đừng cấp root cho app lạ**.
+
 ClamAV nằm trong `/data/adb/root_guard/av/clamav` (khoảng 300 MB cùng kho mẫu), không tính vào dung lượng của app
 trong Cài đặt › Ứng dụng.
 

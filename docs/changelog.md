@@ -32,6 +32,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.17.0**: trình duyệt bị Android đóng đột ngột (thiếu RAM, Google Play Services khởi động lại) thì lần mở sau **tự mở lại các thẻ**;
+  chỉ tải thẻ đang xem, tự đóng trình duyệt thì quên, chế độ riêng tư không bao giờ ghi.
 * **0.16.1**: thẻ quét virus ghi dung lượng ClamAV và nơi cất; Android 8-9 tải được tệp trong trình duyệt (nay hỏi quyền Bộ nhớ khi cần); trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
 * **0.16.0**: **trình duyệt mới**: chặn quảng cáo và trình theo dõi (công tắc chung + từng trang, đếm số đã chặn), **chế độ riêng tư**
   (công tắc; tiến trình và dữ liệu riêng, đóng là xoá), **tự quét tệp vừa tải**, cảnh báo tên miền giả. Giao diện làm lại: chạm ổ khoá
@@ -90,6 +92,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.39.0**: trước mỗi lượt quét virus, **đối chiếu bộ quét và ClamAV với mã băm chính thức trên GitHub**; bị tráo hay cũ thì tải lại bản
+  đúng, xoá tệp lạ trong kho mẫu ClamAV; tải lại không được thì dừng chứ không báo sạch. Không có mạng: vẫn quét, ghi rõ chưa đối chiếu.
 * **2.38.3**: gửi dung lượng ClamAV cho app; Test toàn bộ không còn báo THIẾU bộ công cụ khi app vừa cập nhật mà chưa mở terminal (nay tự dựng lại trước khi kiểm).
 * **2.38.2**: nút Khởi động lại sau cập nhật chờ app cài xong (tối đa 2 phút), không còn cắt ngang. Bỏ lần tự bật bảo vệ bộ
   nhớ lúc khởi động: RootGuardK khoá tệp đó từ đầu nên luôn bị từ chối và cộng nhầm vào số lần chặn; bảo vệ được bật ở lần mở `maint`.

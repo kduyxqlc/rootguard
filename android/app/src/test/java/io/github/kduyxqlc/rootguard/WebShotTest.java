@@ -90,6 +90,7 @@ public class WebShotTest {
     public void browser() throws Exception {
         for (String l : new String[]{"vi", "en"}) {
             lang(l);
+            RuntimeEnvironment.getApplication().getSharedPreferences(WebActivity.TABS, 0).edit().clear().commit();
             WebActivity a = Robolectric.buildActivity(WebActivity.class).setup().get();
             ShadowLooper.idleMainLooper();
             assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
@@ -147,6 +148,44 @@ public class WebShotTest {
         }
         System.out.println("UI-LINT web:\n" + problems);
         assertTrue(problems.toString(), problems.length() == 0);
+    }
+
+    /** trình duyệt bị giết: mở lại đủ thẻ, chỉ tải thẻ đang xem; tự đóng thì quên; riêng tư không ghi gì */
+    @Test
+    public void reopenTabs() throws Exception {
+        android.content.SharedPreferences p = RuntimeEnvironment.getApplication().getSharedPreferences(WebActivity.TABS, 0);
+        p.edit().clear().commit();
+        org.robolectric.android.controller.ActivityController<WebActivity> c = Robolectric.buildActivity(WebActivity.class).setup();
+        c.get().newTab("https://example.com/a");
+        c.get().newTab("https://example.org/b");
+        ShadowLooper.idleMainLooper();
+        assertEquals(3, WebActivity.parseTabs(p.getString("list", null)).size());
+        // chết đột ngột = không có onDestroy
+        c = Robolectric.buildActivity(WebActivity.class).setup();
+        WebActivity a = c.get();
+        assertEquals(3, a.tabs.size());
+        assertEquals("https://example.org/b", a.cur.url);
+        assertNull(a.cur.pending);
+        assertEquals("https://example.com/a", a.tabs.get(1).pending);
+        assertEquals("", a.tabs.get(1).url);
+        // chết liên tục: không tự mở trang gây lỗi nữa, danh sách vẫn còn
+        Robolectric.buildActivity(WebActivity.class).setup();
+        a = Robolectric.buildActivity(WebActivity.class).setup().get();
+        assertEquals(WebActivity.START, a.cur.url);
+        assertEquals(4, a.tabs.size());
+        // riêng tư không đụng tới danh sách
+        String was = p.getString("list", null);
+        PrivateWebActivity v = (PrivateWebActivity) Robolectric.buildActivity(PrivateWebActivity.class).setup().get();
+        v.newTab("https://secret.example/");
+        ShadowLooper.idleMainLooper();
+        assertEquals(was, p.getString("list", null));
+        // tự đóng thì quên
+        c = Robolectric.buildActivity(WebActivity.class).setup();
+        c.get().finish();
+        c.pause().stop().destroy();
+        assertNull(p.getString("list", null));
+        assertTrue(WebActivity.parseTabs("hỏng").isEmpty());
+        assertTrue(WebActivity.parseTabs("[[\"http://x.com/\",\"\"],[\"javascript:1\",\"\"],[\"file:///data\",\"\"]]").isEmpty());
     }
 
     @Test

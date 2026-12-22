@@ -1684,6 +1684,38 @@ av_update() {
   av_watch_start
 }
 # quét một tệp: in "D <lý do>" (nguy hiểm) / "W <luật>" (nghi vấn)
+av_same() { # $1 tệp trên máy, $2 tên trong bản phát hành, $3 tệp SHA256SUMS vừa tải -> 0 nếu trùng
+  e_=$(awk -v n="$2" '{f=$2; sub(/^\*/,"",f)} f==n {print $1; exit}' "$3"); [ -n "$e_" ] && [ -f "$1" ] && [ ! -L "$1" ] && [ "$(sha256sum "$1" | cut -c1-64)" = "$e_" ]
+}
+# Thư mục này nằm ở vùng root nhưng RootGuardK KHÔNG khoá (bộ quét cập nhật hằng ngày): mã độc có root tráo được bộ quét để nó luôn
+# báo "sạch". Nên trước mỗi lượt quét đối chiếu với mã băm trên GitHub; khác thì tải lại bản chính thức. 1 = không tin được, đừng quét.
+av_verify() {
+  upd_client; vs_="$AV_D/.sum.$$"; vt_=$(cat "$AV_D/tag" 2>/dev/null); vb_=
+  case "$vt_" in av-v[0-9]*) pk_ok "$vt_" || vt_=;; *) vt_=;; esac
+  if [ -z "$UPC" ] || ! upd_get "$UPD_PFX${vt_:-av-v1}/SHA256SUMS.txt" "$vs_" 15 2>/dev/null; then rm -f "$vs_"
+    say "[!!] Chưa đối chiếu được bộ quét với bản chính thức (không có mạng): kết quả chỉ để tham khảo." "[!!] Could not compare the scanner with the official build (no network): treat the result as a hint."; return 0; fi
+  [ -n "$vt_" ] && av_same "$AV_D/yara" yara-aarch64 "$vs_" && av_same "$AV_D/rules.yarc" rules.yarc "$vs_" \
+    && av_same "$AV_D/hashes.txt.gz" hashes.txt.gz "$vs_" && av_same "$AV_D/index.txt" index.txt "$vs_" || vb_=1
+  if [ -n "$vb_" ]; then
+    vo_=$(av_val built); say "Bộ quét khác bản chính thức mới nhất: đang tải lại..." "The scanner differs from the latest official build: downloading again..."
+    av_update >/dev/null 2>&1 || { rm -f "$vs_"; say "[!!] Không tải lại được bộ quét. Dừng, vì bộ quét khác bản chính thức có thể báo sạch sai." "[!!] Could not download the scanner again. Stopped: a scanner that differs from the official build may wrongly report clean."; return 1; }
+    if [ -n "$vo_" ] && [ "$vo_" = "$(av_val built)" ]; then log "bộ quét virus trên máy khác bản chính thức cùng ngày dựng: đã tải lại"
+      say "[!!] Bộ quét có thể đã bị sửa trên máy. Đã thay bằng bản chính thức." "[!!] The scanner may have been modified on this phone. Replaced with the official build."; fi
+  fi
+  rm -f "$vs_"
+  # ClamAV: chỉ kiểm chương trình; kho mẫu .cvd có chữ ký số, chính chương trình kiểm khi nạp. Tệp lạ trong kho (vd danh sách bỏ qua) thì xoá.
+  [ -e "$CV_D/clamscan" ] || return 0
+  for x_ in "$CV_D"/db/* "$CV_D"/db/.[!.]*; do [ -e "$x_" ] || [ -L "$x_" ] || continue
+    case "${x_##*/}" in main.cvd|daily.cvd|bytecode.cvd|.last|.dl) [ -L "$x_" ] || continue;; esac
+    rm -rf "$x_"; log "ClamAV: xoá tệp lạ trong kho mẫu: ${x_##*/}"; say "[!!] Đã xoá tệp lạ trong kho mẫu ClamAV: ${x_##*/}" "[!!] Removed an unexpected file from the ClamAV database: ${x_##*/}"; done
+  upd_get "$UPD_PFX$(cat "$AV_D/tag")/SHA256SUMS-clamav.txt" "$vs_" 15 2>/dev/null || { rm -f "$vs_"; say "[!!] Chưa đối chiếu được ClamAV với bản chính thức." "[!!] Could not compare ClamAV with the official build."; return 0; }
+  if ! av_same "$CV_D/clamscan" clamscan-aarch64 "$vs_"; then
+    say "ClamAV khác bản chính thức: đang tải lại chương trình..." "ClamAV differs from the official build: downloading the program again..."; log "ClamAV trên máy khác bản chính thức: tải lại"
+    if upd_get "$UPD_PFX$(cat "$AV_D/tag")/clamscan-aarch64" "$CV_D/.new" 600 2>/dev/null && av_same "$CV_D/.new" clamscan-aarch64 "$vs_" && chmod 700 "$CV_D/.new" && mv -f "$CV_D/.new" "$CV_D/clamscan"; then :
+    else rm -f "$CV_D/.new" "$CV_D/clamscan"; say "[!!] Không tải lại được: đã gỡ ClamAV khác bản chính thức, chỉ quét bằng luật + mã băm." "[!!] Download failed: removed the unofficial ClamAV, scanning with rules + hashes only."; fi
+  fi
+  rm -f "$vs_"; return 0
+}
 av_hash() { # $1 tệp -> in dòng D nếu trùng mã độc đã biết
   h_=$(sha256sum "$1" 2>/dev/null | cut -c1-64)
   [ -n "$h_" ] && [ -s "$AV_D/hashes.txt.gz" ] && gzip -dc "$AV_D/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"
@@ -1819,6 +1851,7 @@ av_scan() {
     av_follow; return
   fi
   av_ready || { say "Chưa có bộ quét - đang tải..." "No scanner yet - downloading..."; av_update || return 1; av_ready || return 1; }
+  av_verify || return 1
   : > "$AV_D/scan.log"; rm -f "${AV_D:?}/prog" "${AV_D:?}/scan.pid"; rm -f "${AV_D:?}"/.cv.*; rm -rf "${CV_D:?}/tmp"
   if command -v setsid >/dev/null 2>&1; then setsid sh "$RG_MOD/bin/rg" av _scan "$@" >> "$AV_D/scan.log" 2>&1 < /dev/null &
   else nohup sh "$RG_MOD/bin/rg" av _scan "$@" >> "$AV_D/scan.log" 2>&1 < /dev/null & fi
@@ -1863,6 +1896,7 @@ av_watch() {
   "$BB" inotifyd - /data/system:nyw 2>/dev/null | while read -r ev_ d_ f_; do
     [ "$f_" = packages.list ] || continue
     sleep 3; av_new_pkgs > "$AV_D/pkgs.new"
+    [ -n "$(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new")" ] && { av_verify >/dev/null 2>&1 || log "quét app mới: bộ quét khác bản chính thức, chưa tải lại được"; }
     for p_ in $(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new"); do
       r_=$(av_targets "$p_" 2>/dev/null | while IFS="$TB" read -r nm_ ap_; do av_one "$ap_" </dev/null; done | sort -u)
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
