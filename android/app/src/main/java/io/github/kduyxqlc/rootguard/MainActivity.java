@@ -854,6 +854,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ac.setEnabled(!appChecking);
         ac.setOnClickListener(v -> { runAppCheck(() -> { fillSettings(); showAppCheck(); }); fillSettings(); });
         c.addView(ac, fullLp(8));
+        c.addView(note(S(R.string.diag_need), Ui.DIM, 6));
         cardInto().addView(c, Ui.cardLp(this));
     }
 
@@ -1153,10 +1154,12 @@ public class MainActivity extends Activity implements TermClient.Host {
             x.setOnClickListener(v -> runInTerm("rguard kernel"));
             c.addView(x, fullLp(8));
             c.addView(note(S(R.string.kn_check_d), Ui.DIM, 4));
+            c.addView(need(Need.ROOT | Need.NO_KPM, 2));
             Button y = Ui.secondary(this, S(R.string.kn_boot));
             y.setOnClickListener(v -> runInTerm("rguard kernel xuat"));
             c.addView(y, fullLp(8));
             c.addView(note(S(R.string.kn_boot_d), Ui.DIM, 4));
+            c.addView(need(Need.ROOT | Need.NO_KPM, 2));
             Button z = Ui.secondary(this, S(R.string.kn_guide));
             z.setOnClickListener(v -> openUrl(GUIDE_URL));
             c.addView(z, fullLp(8));
@@ -1409,6 +1412,19 @@ public class MainActivity extends Activity implements TermClient.Host {
         return t;
     }
 
+    /** dòng "Cần: quyền root …"; cổng đang đóng thì chạm vào là mở được luôn */
+    private TextView need(int what, int topDp) {
+        final Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        String st = g.get("rg") == null ? null : gateState(g);
+        TextView t = Need.line(this, what, st, topDp, true);
+        if ("closed".equals(st) && (what & Need.ROOT) != 0) {
+            t.setMinHeight(Ui.px(this, 44));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setOnClickListener(v -> pinDialog(g.getOrDefault("mode", "pin")));
+        }
+        return t;
+    }
+
     /** trạng thái cổng hiện tại (gate.txt + thay đổi app vừa làm): "open" / "closed" / "off" */
     private String gateState(Map<String, String> g) {
         String state = g.getOrDefault("state", "off");
@@ -1571,7 +1587,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         totpUi.addCard(settingsCol, g, state, mode);
         final String kpm = g.get("kpm");
         cardTarget = settingsCol;
-        try { addKpmCard(g, "open".equals(state)); } finally { cardTarget = null; }
+        try { addKpmCard(g, !"closed".equals(state)); } finally { cardTarget = null; }
 
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
         settingsCol.addView(Ui.section(this, S(R.string.al_title)));
@@ -1593,6 +1609,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ign.setOnClickListener(v -> IgnoreUi.show(this, this::runInTerm));
         if (!mod) { ign.setEnabled(false); ign.setAlpha(0.55f); }
         alc.addView(ign, fullLp(10));
+        if (mod) alc.addView(need(Need.ROOT, 6));
         settingsCol.addView(alc, Ui.cardLp(this));
 
         // --- từng mục rà quét thụ động: cùng phần Giám sát ---
@@ -1676,6 +1693,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ab1.setOnClickListener(v -> advMenu());
         if (!mod) { ab1.setEnabled(false); ab1.setAlpha(0.55f); }
         adv.addView(ab1, fullLp(10));
+        if (mod) adv.addView(need(Need.ROOT, 6));
         settingsCol.addView(adv, Ui.cardLp(this));
 
         // --- Giới thiệu ---
@@ -2445,6 +2463,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(row2(base, drill, 8));
+        if (rgOk) qc.addView(need(Need.ROOT, 6));
         if (!jobHere(moduleCol, "dev")) moduleCol.addView(qc, Ui.cardLp(this));
 
         // 2. virus: trạng thái bộ quét, chọn gì để quét
@@ -2473,6 +2492,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             avg.setOnClickListener(v -> runInTerm("rguard av update"));
             vc.addView(avg, fullLp(10));
         }
+        if (rgOk) vc.addView(need(avOk ? Need.ROOT : Need.ROOT | Need.NET, 6));
         if (!jobHere(moduleCol, "av")) moduleCol.addView(vc, Ui.cardLp(this));
 
         // 3. module và script lạ: soát trước khi cài + luật soát
@@ -2484,6 +2504,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));
         mdc.addView(row2(file, rules, 10));
+        if (rgOk) mdc.addView(need(Need.ROOT, 6));
         if (!jobHere(moduleCol, "mod")) moduleCol.addView(mdc, Ui.cardLp(this));
 
         moduleCol.addView(Ui.section(this, S(R.string.mod_title)));

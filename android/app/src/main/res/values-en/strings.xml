@@ -33,7 +33,7 @@
     <string name="report_title">rguard check report</string>
     <string name="btn_close">Close</string>
     <string name="diag_title">Bug report / diagnostics</string>
-    <string name="diag_hint">Test all runs every drill and measures performance (a few minutes, needs the root gate open), then you can send the log to the developer.</string>
+    <string name="diag_hint">Test all runs every drill and measures performance (a few minutes), then you can send the log to the developer.</string>
     <string name="diag_last">Last test%1$s: %2$d passed, %3$d failed</string>
     <string name="btn_test_all">Test all</string>
     <string name="btn_copy_log">Copy log</string>
@@ -234,7 +234,7 @@
     <string name="cm_revoke_q">Revoke camera and mic for %1$s? The app will be force-stopped; if it asks again Android will prompt you.</string>
     <string name="cm_allow">Approve</string>
     <string name="cm_unallow">Unapprove</string>
-    <string name="cm_empty">No data yet - tap Details (root gate must be open).</string>
+    <string name="cm_empty">No data yet - tap Details.</string>
     <string name="cm_details">Details</string>
     <string name="pin_obscured">Another app is drawing over the screen - Root Guard ignored this touch to prevent tapjacking. Turn off overlays/chat bubbles and try again.</string>
     <string name="a11y_title">Accessibility is on</string>
@@ -393,4 +393,12 @@
     <string name="swap_t">Updating the app</string>
     <string name="swap_d">The app will close in a few seconds and reopen by itself. This is not a crash: Android always closes an app while replacing it.\n\nIf it has not reopened after 30 seconds, open it yourself.</string>
     <string name="swap_done">App updated to %1$s</string>
+    <string name="need_line">Needs: %1$s</string>
+    <string name="need_root">root access</string>
+    <string name="need_net">internet</string>
+    <string name="need_no_kpm">(RootGuardK not required)</string>
+    <string name="need_grant">The app has no root yet or is not linked to the module: grant it root in your root manager.</string>
+    <string name="need_closed">Root gate is closed: tap to open ›</string>
+    <string name="diag_need">Test everything needs root access (gate open). Sending or copying the log, reporting and the app check do not.</string>
+    <string name="need_closed_dlg">Root gate is closed: just tap, the app asks for the PIN and then continues.</string>
 </resources>

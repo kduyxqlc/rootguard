@@ -43,6 +43,7 @@ final class CamMicUi {
         TextView hint = Ui.text(a, 13, Ui.DIM);
         hint.setText(a.getString(R.string.cm_hint));
         col.addView(hint);
+        col.addView(Need.line(a, Need.ROOT, Need.gate(a), 4, false));
         final AlertDialog[] d = new AlertDialog[1];
         String[] modes = {"now", "change", "off"};
         int[] labels = {R.string.cm_mode_now, R.string.cm_mode_change, R.string.cm_mode_off};

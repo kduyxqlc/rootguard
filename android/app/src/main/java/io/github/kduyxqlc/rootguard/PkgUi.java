@@ -49,6 +49,7 @@ final class PkgUi {
         TextView hint = Ui.text(a, 13, Ui.DIM);
         hint.setText(a.getString(ps.isEmpty() ? R.string.pkg_empty : R.string.pkg_hint));
         col.addView(hint);
+        col.addView(Need.line(a, Need.ROOT | Need.NET, Need.gate(a), 4, false));
         final AlertDialog[] d = new AlertDialog[1];
         for (Pkg p : ps) {
             LinearLayout row = new LinearLayout(a);
