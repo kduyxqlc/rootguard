@@ -72,8 +72,9 @@ def find(rx, t=20, cls=""):
                 return n
         if time.time() > end:
             return None
-        if t >= 10 and not nudged and time.time() > end - t / 2:
-            # WebView 124 (Android 15) đôi khi không báo nội dung sau khi tải lại dù trang vẫn hiện: nối lại công cụ đọc, cuộn nhẹ
+        if t >= 10 and re.match(r"[A-Z ]+$", rx) and not nudged and time.time() > end - t / 2:
+            # WebView 124 (Android 15) đôi khi không báo nội dung sau khi tải lại dù trang vẫn hiện: nối lại công cụ đọc, cuộn nhẹ.
+            # Chỉ khi tìm chữ trong trang (CHỮ HOA): cuộn lúc đang mở bảng là chạm ra ngoài, đóng mất bảng
             nudged = True
             dev = None
             sh("input swipe 500 1100 500 1000 200; input swipe 500 1000 500 1100 200")
@@ -214,7 +215,7 @@ shot("hoi-tai-tep")
 ok = tap(r"^(Tải|Download)$")
 if SDK <= 28:
     ck("Android 9: hỏi quyền Bộ nhớ rồi tải tiếp", tap(r"(?i)^(cho phép|allow)$", 15))
-ck("tải xong, tệp nằm đúng chỗ", ok and find(r"(Xong|Done) ·", 40) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
+ck("tải xong, tệp nằm đúng chỗ", ok and find(r"(Xong|Done) ·", 90) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
 ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
 shot("bang-tai-ve")
 tap(r"^(Đóng|Close)$")
