@@ -8,7 +8,9 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 img="system-images;android-$api;google_apis;x86_64"
 { yes || true; } | "$SM" --install platform-tools emulator "$img" > "$out/sdk.log" 2>&1 || { tail -n 20 "$out/sdk.log"; exit 1; }
 export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/avd"; mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$AM" create avd -f -n rg -k "$img" -d pixel_5 >> "$out/sdk.log" 2>&1
+# Android 11: uiautomator cắt phần dưới màn hình trên mẫu có khoét lỗ (thanh nút thành vị trí rỗng) -> dùng mẫu không khoét
+dev=pixel_5; [ "$api" -gt 30 ] || dev=pixel_2
+echo no | "$AM" create avd -f -n rg -k "$img" -d "$dev" >> "$out/sdk.log" 2>&1
 
 # CA riêng chỉ sống trong lượt thử này; đưa vào kho hệ thống của máy ảo (app không tin CA người dùng)
 w=$(mktemp -d)
