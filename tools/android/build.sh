@@ -54,7 +54,13 @@ fetch() {   # fetch <tên> -> giải nén vào $WORK/<tên>-<ver>, in đường 
         echo "$d"; return
     fi
     f=$DL/$(basename "$url")
-    if [ ! -f "$f" ]; then curl -fSL --retry 3 -o "$f.part" "$url" >&2 && mv "$f.part" "$f"; fi
+    # nguồn chính hỏng hoặc trả tệp sai băm -> thử nguồn dự phòng (cột 5)
+    for u in "$url" "$(field "$n" 5)"; do
+        [ -f "$f" ] && break
+        [ -n "$u" ] || continue
+        curl -fSL --connect-timeout 20 --speed-limit 1000 --speed-time 30 --retry 2 -o "$f.part" "$u" >&2 || { echo "!! $n: không tải được từ $u" >&2; rm -f "$f.part"; continue; }
+        if echo "$sum  $f.part" | sha256sum -c --quiet - >&2; then mv "$f.part" "$f"; else echo "!! $n: sai sha256 từ $u" >&2; rm -f "$f.part"; fi
+    done
     echo "$sum  $f" | sha256sum -c --quiet - >&2 || { echo "SAI sha256: $f" >&2; rm -f "$f"; exit 1; }
     # luôn giải nén lại: dựng sạch, không phụ thuộc lần dựng trước
     rm -rf "$d"
