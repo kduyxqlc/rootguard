@@ -142,4 +142,6 @@
     <string name="web_find_t">Tìm chữ</string>
     <string name="web_start">Trang chào</string>
     <string name="web_dl_perm">Android 9 trở xuống cần quyền Bộ nhớ để lưu tệp tải về. Cho phép rồi bấm Tải lại lần nữa.</string>
+    <string name="web_restored">Đã mở lại %1$d thẻ của lần trước</string>
+    <string name="web_restore_hold">Trình duyệt vừa bị đóng nhiều lần liền: các thẻ cũ nằm trong Các thẻ, chưa tự mở.</string>
 </resources>

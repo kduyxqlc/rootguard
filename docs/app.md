@@ -121,6 +121,8 @@ Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư
 * **Chế độ riêng tư** (công tắc, cần Android 9+): cửa sổ viền tím ở tiến trình và thư mục dữ liệu riêng; đóng cửa sổ hoặc tắt công
   tắc là xoá cookie, lịch sử, bộ nhớ đệm. Bị hệ thống dừng giữa chừng thì lần mở app sau xoá nốt. Tệp đã tải và dấu trang vẫn còn;
   nhà mạng và trang web vẫn thấy kết nối của bạn.
+* **Tự mở lại thẻ**: Android đóng trình duyệt giữa chừng thì lần mở sau các thẻ được dựng lại (chỉ tải thẻ đang xem). Tự đóng trình duyệt
+  hoặc xoá dữ liệu duyệt web thì danh sách này bị xoá; chế độ riêng tư không ghi. Trang làm trình duyệt chết hai lần liền sẽ không tự mở nữa.
 * **Cảnh báo tên miền giả**: địa chỉ bắt chước vài trang quen thuộc (sai một chữ, thay chữ bằng số, trộn bảng chữ cái, tên thật đứng
   trước tên miền lạ) thì dừng và hỏi trước khi tải. Danh sách ngắn nên không cảnh báo không có nghĩa là trang thật.
 * **Tải về**: lưu vào `Download/RootGuard/`. Module, script, app được **tự quét ngay khi tải xong** (công tắc; cần cổng root đang

@@ -139,4 +139,6 @@
     <string name="web_find_t">Find</string>
     <string name="web_start">Start page</string>
     <string name="web_dl_perm">Android 9 and older need the Storage permission to save downloads. Allow it, then tap Download again.</string>
+    <string name="web_restored">Reopened %1$d tabs from last time</string>
+    <string name="web_restore_hold">The browser was closed several times in a row: your old tabs are in Tabs, not opened yet.</string>
 </resources>

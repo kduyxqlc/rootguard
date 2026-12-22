@@ -82,6 +82,10 @@ public class WebActivity extends Activity {
         volatile String pageHost;
         volatile boolean shield;
         boolean loading, desktop;
+        /** thẻ mở lại sau khi trình duyệt bị đóng đột ngột: chỉ tải khi người dùng chuyển tới */
+        String pending;
+        /** trang đang thật sự hiện trong thẻ (liên kết tải tệp không bao giờ thành trang) */
+        String shown;
         int blocked;
         final java.util.TreeMap<String, Integer> blockedHosts = new java.util.TreeMap<>();
         synchronized void resetBlocked() { blocked = 0; blockedHosts.clear(); }
@@ -164,8 +168,72 @@ public class WebActivity extends Activity {
         serviceWorkers();
         setContentView(build());
         String first = getIntent() != null ? getIntent().getStringExtra(WebBridge.EXTRA_URL) : null;
-        newTab(first == null && isPrivate() ? START : urlFrom(getIntent()));
+        if (isPrivate() || !restoreTabs() || first != null) newTab(first == null && isPrivate() ? START : urlFrom(getIntent()));
+        keepTabs = !isPrivate();
+        saveTabs();
     }
+
+    // =================== nhớ thẻ đang mở ===================
+    // Android có thể giết tiến trình trình duyệt bất cứ lúc nào (thiếu RAM, Google Play Services khởi động lại). Cửa sổ thường ghi lại
+    // địa chỉ các thẻ; người dùng tự đóng trình duyệt hoặc xoá dữ liệu thì xoá theo. Chế độ riêng tư KHÔNG BAO GIỜ ghi.
+    static final String TABS = "rg_web_tabs";
+    private boolean keepTabs;
+
+    private void saveTabs() {
+        if (!keepTabs || isPrivate() || destroyed) return;
+        org.json.JSONArray a = new org.json.JSONArray();
+        int at = 0;
+        for (Tab t : tabs) {
+            String u = t.pending != null ? t.pending : t.url;
+            if (!savable(u)) continue;
+            if (t == cur) at = a.length();
+            a.put(new org.json.JSONArray().put(u).put(t.title.length() > 200 ? t.title.substring(0, 200) : t.title));
+        }
+        getSharedPreferences(TABS, 0).edit().putString("list", a.toString()).putInt("at", at).apply();
+    }
+
+    static boolean savable(String u) {
+        return u != null && u.length() <= 4000 && (START.equals(u) || u.startsWith("https://") && WebPolicy.classify(u) == WebPolicy.Kind.LOAD);
+    }
+
+    /** đọc danh sách đã lưu: {url, tiêu đề}; dữ liệu hỏng thì coi như không có */
+    static List<String[]> parseTabs(String json) {
+        ArrayList<String[]> l = new ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json == null ? "[]" : json);
+            for (int i = 0; i < a.length() && l.size() < MAX_TABS; i++) {
+                org.json.JSONArray x = a.getJSONArray(i);
+                if (savable(x.getString(0))) l.add(new String[]{x.getString(0), x.optString(1, "")});
+            }
+        } catch (org.json.JSONException e) { l.clear(); }
+        return l;
+    }
+
+    /** true nếu đã dựng lại thẻ. Trang nào làm trình duyệt chết hai lần liền thì lần sau không tự mở nữa. */
+    private boolean restoreTabs() {
+        SharedPreferences p = getSharedPreferences(TABS, 0);
+        List<String[]> l = parseTabs(p.getString("list", null));
+        if (l.isEmpty() || l.size() == 1 && (START.equals(l.get(0)[0]) || home().equals(l.get(0)[0]))) return false;
+        int tries = p.getInt("tries", 0), at = Math.max(0, Math.min(p.getInt("at", 0), l.size() - 1));
+        p.edit().putInt("tries", tries + 1).commit();   // ghi xong mới mở: chết ngay lúc mở vẫn đếm được
+        ui.postDelayed(() -> getSharedPreferences(TABS, 0).edit().remove("tries").apply(), 20_000);
+        for (String[] x : l) {
+            Tab t = new Tab();
+            t.pending = x[0];
+            t.title = x[1];
+            t.wv = makeWebView(t);
+            tabs.add(t);
+        }
+        if (tries >= 2) {   // thẻ vẫn còn trong danh sách, nhưng mở trang chào thay vì trang gây lỗi
+            if (tabs.size() < MAX_TABS) { newTab(START); toast(S(R.string.web_restore_hold)); return true; }
+            tabs.get(at).pending = START;
+        }
+        switchTo(tabs.get(at));
+        toast(S(R.string.web_restored, l.size()));
+        return true;
+    }
+
+    private void forgetTabs() { getSharedPreferences(TABS, 0).edit().clear().apply(); }
 
     /** hai tiến trình trình duyệt cùng dùng tệp này: đọc lại nếu tiến trình kia vừa ghi */
     @SuppressWarnings("deprecation")
@@ -277,6 +345,7 @@ public class WebActivity extends Activity {
     private void loadStart(Tab t) {
         t.url = START;
         t.title = S(R.string.web_start);
+        t.shown = START;
         t.pageHost = null;
         t.resetBlocked();
         t.wv.loadDataWithBaseURL(null, startHtml(), "text/html", "utf-8", null);
@@ -515,7 +584,13 @@ public class WebActivity extends Activity {
         holder.removeAllViews();
         holder.addView(t.wv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         t.wv.onResume();
+        if (t.pending != null) {
+            String u = t.pending;
+            t.pending = null;
+            go(u);
+        }
         paintAddr();
+        saveTabs();
     }
 
     private void closeTab(Tab t) {
@@ -527,6 +602,7 @@ public class WebActivity extends Activity {
         if (tabs.isEmpty()) { finish(); return; }
         if (cur == t) { cur = null; switchTo(tabs.get(Math.min(i, tabs.size() - 1))); }
         paintAddr();
+        saveTabs();
     }
 
     Dialog tabsDialog() {
@@ -539,7 +615,7 @@ public class WebActivity extends Activity {
             r.setPadding(px(12), px(8), px(4), px(8));
             r.setMinimumHeight(px(64));
             r.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, t == cur ? accent() : Ui.LINE, 16)));
-            String host = WebPolicy.hostOf(t.url);
+            String host = WebPolicy.hostOf(t.pending != null ? t.pending : t.url);
             r.addView(WebUi.badge(this, host), new LinearLayout.LayoutParams(px(40), px(40)));
             LinearLayout c = Ui.col(this);
             c.setPadding(px(12), 0, px(8), 0);
@@ -612,7 +688,7 @@ public class WebActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, prefs.getBoolean("tpc", false));
         wv.setWebViewClient(new Client(t));
         wv.setWebChromeClient(new Chrome(t));
-        wv.setDownloadListener((url, ua, cd, mime, len) -> askDownload(url, ua, cd, mime, len));
+        wv.setDownloadListener((url, ua, cd, mime, len) -> { notAPage(t); askDownload(url, ua, cd, mime, len); });
         wv.setOnLongClickListener(v -> longPress(t));
         t.shield = prefs.getBoolean("shield", true);
         wv.setFindListener((i, n, done) -> { if (t == cur) findN.setText(n == 0 ? "0" : (i + 1) + "/" + n); });
@@ -627,6 +703,16 @@ public class WebActivity extends Activity {
         if (u == null) return;
         hideKeyboard();
         route(cur, u, true);
+        saveTabs();
+    }
+
+    /** liên kết vừa bấm hoá ra là tệp tải: WebView cũ đã báo "bắt đầu trang" với địa chỉ của tệp -> trả thẻ về trang đang hiện */
+    private void notAPage(Tab t) {
+        t.loading = false;
+        if (t == cur) prog.setVisibility(View.INVISIBLE);
+        if (t.shown == null) loadStart(t);
+        else { t.url = t.shown; t.pageHost = WebPolicy.hostOf(t.shown); if (t == cur) paintAddr(); }
+        saveTabs();
     }
 
     private int zoom() { return Math.max(70, Math.min(200, prefs.getInt("zoom", 100))); }
@@ -709,7 +795,7 @@ public class WebActivity extends Activity {
 
         @Override public void onPageStarted(WebView v, String url, Bitmap fav) {
             if (url == null) return;
-            if (url.equals("about:blank")) { t.url = START; t.title = S(R.string.web_start); t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
+            if (url.equals("about:blank")) { t.url = t.shown = START; t.title = S(R.string.web_start); t.pageHost = null; if (t == cur) paintAddr(); return; }   // trang chào cục bộ (kể cả khi bấm Lùi)
             t.url = url;
             t.loading = true;
             // biểu mẫu POST không đi qua shouldOverrideUrlLoading: soát tên miền giả lần nữa
@@ -719,6 +805,12 @@ public class WebActivity extends Activity {
             if (applySite(t, url)) { v.reload(); return; }
             if (t.upgradedFrom != null && !String.valueOf(WebPolicy.hostOf(t.upgradedFrom)).equals(WebPolicy.hostOf(url))) t.upgradedFrom = null;
             if (t == cur) { prog.setVisibility(View.VISIBLE); paintAddr(); }
+        }
+
+        @Override public void onPageCommitVisible(WebView v, String url) {
+            if (url == null || url.equals("about:blank")) return;
+            t.shown = url;
+            saveTabs();
         }
 
         @Override public void onPageFinished(WebView v, String url) {
@@ -759,7 +851,7 @@ public class WebActivity extends Activity {
         final Tab t;
         Chrome(Tab t) { this.t = t; }
         @Override public void onProgressChanged(WebView v, int p) { if (t == cur) prog.setProgress(p); }
-        @Override public void onReceivedTitle(WebView v, String title) { if (!START.equals(t.url)) t.title = title != null ? title : ""; }
+        @Override public void onReceivedTitle(WebView v, String title) { if (!START.equals(t.url)) { t.title = title != null ? title : ""; saveTabs(); } }
         @Override public void onPermissionRequest(PermissionRequest r) { r.deny(); }   // camera, micro…
         @Override public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback cb) { cb.invoke(o, false, false); }
         @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, android.os.Message m) { return false; }
@@ -1455,6 +1547,7 @@ public class WebActivity extends Activity {
                     android.content.SharedPreferences.Editor e = sp.edit().remove("dl");
                     for (String k : sp.getAll().keySet()) if (k.matches("(js|tpc|ab):.*")) e.remove(k);   // tên các trang đã vào
                     e.apply();
+                    if (!isPrivate()) { forgetTabs(); saveTabs(); }
                     toast(S(R.string.web_cleared));
                 }).create());
     }
@@ -1497,6 +1590,7 @@ public class WebActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (keepTabs && isFinishing()) forgetTabs();   // người dùng tự đóng
         destroyed = true;
         ui.removeCallbacksAndMessages(null);
         for (Tab t : tabs) { holder.removeView(t.wv); t.wv.destroy(); }

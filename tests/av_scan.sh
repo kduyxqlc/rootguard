@@ -58,6 +58,25 @@ EOS
   o=$(rg av scan "$W/dl"); ck "chọn thư mục" 'grep -q "^AV_SCAN 5 3 1" <<<"$o"'
   o=$(rg av last); ck "xem lại kết quả" 'grep -q "Đã quét 5 tệp: 3 nguy hiểm, 1 nghi vấn" <<<"$o" && ! grep -q "^AV_" <<<"$o"'
   o=$(rg av test); ck "rguard av test" 'grep -q "ĐẠT.*YARA" <<<"$o" && grep -q "ĐẠT.*EICAR" <<<"$o" && ! ls "$W"/dl/rg_test_* 2>/dev/null | grep -q .'
+  # bộ quét bị tráo: mạng giả phục vụ từ $W/net
+  # (rguard chỉ nhận yara là tệp ELF: bọc bài giả bằng một chương trình C nhỏ)
+  mkdir -p "$W/net"; cp "$D/av/yara" "$W/yara.sh"
+  printf '#include <unistd.h>\nint main(int c, char **v) { v[0] = "%s"; return execv(v[0], v); }\n' "$W/yara.sh" > "$W/y.c"; cc -o "$W/net/yara-aarch64" "$W/y.c"; cp "$W/net/yara-aarch64" "$D/av/yara"; cp "$D/av/rules.yarc" "$D/av/hashes.txt.gz" "$W/net/"; echo built=2026-12-20 > "$W/net/index.txt"; cp "$W/net/index.txt" "$D/av/"
+  cp "$D/av/clamav/clamscan" "$W/net/clamscan-aarch64"; ( cd "$W/net" && sha256sum yara-aarch64 rules.yarc hashes.txt.gz index.txt > SHA256SUMS.txt && sha256sum clamscan-aarch64 > SHA256SUMS-clamav.txt )
+  echo '{"browser_download_url": "https://github.com/kduyxqlc/rootguard/releases/download/av-v1/rules.yarc"}' > "$W/net/releases"
+  cat > "$W/curl" <<'EOS'
+#!/bin/bash
+while [ $# -gt 0 ]; do case "$1" in -o) o=$2; shift;; http*) u=$1;; esac; shift; done
+b=${u##*/}; b=${b%%\?*}; [ -f "NET/$b" ] && cp "NET/$b" "$o"
+EOS
+  sed -i "s|NET|$W/net|g" "$W/curl"; chmod +x "$W/curl"; export RG_UPDATE_CURL="$W/curl"
+  o=$(rg av scan com.b.two); ck "bộ quét đúng bản chính thức: quét luôn" 'grep -q "^AV_SCAN 2 1 0" <<<"$o" && ! grep -q "khác bản\|Chưa đối chiếu" <<<"$o"'
+  printf '#!/bin/sh\nexit 0\n' > "$D/av/yara"; o=$(rg av scan com.b.two); ck "YARA bị tráo thành luôn sạch: tải lại, vẫn bắt được" 'grep -q "có thể đã bị sửa" <<<"$o" && grep -q "^AV_SCAN 2 1 0" <<<"$o" && cmp -s "$D/av/yara" "$W/net/yara-aarch64"'
+  printf '#!/bin/sh\nexit 0\n' > "$D/av/clamav/clamscan"; echo x > "$D/av/clamav/db/bo-qua.ign2"; o=$(rg av scan "$W/dl/clam.txt")
+  ck "ClamAV bị tráo + danh sách bỏ qua lạ: khôi phục, vẫn bắt được" 'grep -q "^AV_SCAN 1 1 0" <<<"$o" && [ ! -e "$D/av/clamav/db/bo-qua.ign2" ] && [ -x "$D/av/clamav/clamscan" ]'
+  printf '#!/bin/sh\nexit 0\n' > "$D/av/yara"; mv "$W/net/yara-aarch64" "$W/net/x"; o=$(rg av scan com.b.two); ck "tráo mà không tải lại được: dừng, không báo sạch" '! grep -q "^AV_SCAN" <<<"$o" && grep -q "Dừng" <<<"$o"'
+  mv "$W/net/x" "$W/net/yara-aarch64"; unset RG_UPDATE_CURL; cp "$W/net/yara-aarch64" "$D/av/yara"; chmod +x "$D/av/yara"
+  o=$(rg av scan com.b.two); ck "không có mạng: vẫn quét, nói rõ chưa đối chiếu" 'grep -q "Chưa đối chiếu" <<<"$o" && grep -q "^AV_SCAN 2 1 0" <<<"$o"'
   # terminal bị đóng giữa chừng: lượt quét nền vẫn xong
   ( export SLOW=4; rg av scan com.b.two >/dev/null ) & f=$!; sleep 2; pkill -HUP -P $f 2>/dev/null; kill -HUP $f 2>/dev/null; sleep 6
   ck "đóng terminal giữa chừng vẫn quét xong" 'grep -q "^AV_SCAN 2 1 0" "$D/av/scan.log"'
