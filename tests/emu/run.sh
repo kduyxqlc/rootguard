@@ -50,4 +50,10 @@ adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
 adb shell sh /data/local/tmp/guest.sh
 adb install -r "$apk"
 gms_off || { sleep 10; gms_off; } || { echo "Google Play Services tự bật lại"; exit 1; }
+python3 "$here/run.py" "$out" && exit 0
+# trình đồ hoạ của máy ảo tự văng (không có trên máy thật): chạy lại đúng một lần. Văng kiểu khác vẫn là trượt.
+grep -q 'QemuPipeStream' "$out/crash-buffer.txt" || exit 1
+echo "== máy ảo văng ở QemuPipeStream: chạy lại một lần =="
+mv "$out/shots" "$out/shots-lan1"; mv "$out/crash-buffer.txt" "$out/crash-lan1.txt"; : > "$out/web.log"
+adb shell "pm clear io.github.kduyxqlc.rootguard; rm -rf /sdcard/Download/RootGuard" > /dev/null
 python3 "$here/run.py" "$out"

@@ -34,7 +34,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
 * `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 9, 10, 11, 14, 15, 16 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình,
   `server.py` là trang https thử ghi lại mọi yêu cầu (trọng tài của phần chặn quảng cáo). Ảnh + kết quả ở artifact `emu-<api>`. Không có
-  APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. `codeql.yml` soi Java, Python, workflow (tab Security).
+  APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
+  `api=["34-1","34-2",…]` để lặp, xem `am_kill` trong `logcat.txt` trước khi đổ cho app. `codeql.yml` soi Java, Python, workflow (tab Security).
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
