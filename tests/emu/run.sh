@@ -26,7 +26,8 @@ emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshade
 trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
 timeout 300 adb wait-for-device
 timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
-adb root > /dev/null; sleep 3; adb wait-for-device
+timeout 60 sh -c 'until adb root >/dev/null 2>&1; do sleep 3; done'; sleep 3; adb wait-for-device
+adb logcat -G 16M || true
 # bật quyền root xong, dịch vụ hệ thống có thể chưa nhận lệnh ngay (Android 9 hay gặp)
 timeout 120 sh -c 'until adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1; do sleep 3; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done

@@ -103,6 +103,9 @@ def ck(name, ok):
     res.append((name, bool(ok)))
     print(("  [ĐẠT] " if ok else "  [TRƯỢT] ") + name, flush=True)
     if not ok:
+        if len([1 for _, k in res if not k]) <= 2:   # hai lần trượt đầu: lưu ai đang ở trước mặt
+            with open(f"{OUT}/truot-{len(res)}.txt", "w") as f:
+                f.write(name + "\n" + sh("dumpsys activity activities") + "\n=====\n" + sh("dumpsys window windows"))
         shot("TRUOT-" + re.sub(r"\W+", "-", name)[:40])
         print("   màn hình:", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40], flush=True)
     return ok
@@ -238,7 +241,7 @@ print("\n".join(c[:30]), sh(f"cat /data/data/{PKG}/files/crash.txt 2>/dev/null")
 with open(OUT + "/crash-buffer.txt", "w") as f:
     f.write(adb("logcat", "-d", "-b", "crash"))
 with open(OUT + "/logcat.txt", "w") as f:
-    f.write(adb("logcat", "-d", "-t", "4000"))
+    f.write(adb("logcat", "-d", "-b", "main,system,events,crash"))
 bad = [n for n, ok in res if not ok]
 with open(OUT + "/ket-qua.md", "w") as f:
     f.write(f"### Máy ảo Android {sh('getprop ro.build.version.release')}: {len(res) - len(bad)} đạt, {len(bad)} trượt\n\n")
