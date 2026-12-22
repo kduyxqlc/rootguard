@@ -2577,10 +2577,12 @@ sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx 
 # rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
 # trước để giăng symlink. App đọc thư mục rg.* mới nhất. Không chown/chmod qua đường dẫn nằm trong thư mục của app.
 app_sync() { ( app_sync_ ) >/dev/null 2>&1; return 0; }
+as_own() { chmod 600 "$1"/*; chmod 700 "$1"; chown "$au_:$au_" "$1"/* "$1"; [ -z "$ac_" ] || chcon "$ac_" "$1"/* "$1"; return 0; }
 app_sync_() {
   ad_=/data/user/0/$APP_PKG; [ -d "$ad_" ] && [ ! -L "$ad_" ] || return 0
   au_=$(stat -c %u "$ad_" 2>/dev/null); [ "${au_:-0}" -ge 10000 ] 2>/dev/null || return 0
-  ac_=$(stat -c %C "$ad_" 2>/dev/null); [ -n "$ac_" ] || ac_=$(ls -Zd "$ad_" 2>/dev/null | awk '{print $1}')
+  # nhãn SELinux: stat của Android 10 trở xuống in "?", ls -Z thì xếp cột mỗi đời một khác
+  ac_=$(stat -c %C "$ad_" 2>/dev/null); case "$ac_" in u:object_r:*) ;; *) ac_=$(ls -dZ "$ad_" 2>/dev/null | grep -oE 'u:object_r:[A-Za-z0-9_:.,]+' | head -n 1);; esac
   af_="$ad_/files"
   # vào hẳn thư mục rồi kiểm đường thật: từ đây chỉ dùng đường tương đối, app có đổi files/ thành symlink cũng vô ích
   cd "$af_" 2>/dev/null || return 0
@@ -2629,10 +2631,15 @@ app_sync_() {
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
   # tường lửa: uid<TAB>gói<TAB>nhãn (q = cách ly) và trạng thái (một từ, xem fw_state)
   fw_rows | awk '{printf "%s\t%s\t%s\n", $1, $2, $3}' > "$at_/fw.txt"; fw_state > "$at_/fw_state.txt"
-  chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
-  [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
+  as_own "$at_"
   rn_=$(head -c 6 /dev/urandom | od -v -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
-  mv "$at_" "./$nm_" || { rm -rf "$st_"; return 0; }
+  if ! mv "$at_" "./$nm_"; then
+    # /data mã hoá theo thư mục: nhiều nhân không cho chuyển thẳng từ /data/adb sang vùng của app. Chép qua /data/data (chỉ hệ thống ghi được,
+    # cùng khoá mã với thư mục app) rồi đổi tên vào: vẫn không ghi gì qua đường mà app đổi được thành symlink.
+    sp_="$(cd "$ad_/.." && pwd -P)/.rg_app_out"; rm -rf "$sp_".*; s2_="$sp_.$$"
+    mkdir -m 700 "$s2_" && mkdir -m 700 "$s2_/x" && cp "$at_"/* "$s2_/x/" && as_own "$s2_/x" && mv "$s2_/x" "./$nm_" || { rm -rf "$st_" "$s2_"; return 0; }
+    rm -rf "$s2_"
+  fi
   rm -rf "$st_"
   # dọn bản cũ (đường tương đối trong thư mục đã kiểm; rm trên symlink chỉ xoá chính symlink)
   for o_ in rg rg.*; do [ "$o_" = "$nm_" ] || rm -rf "./$o_"; done
