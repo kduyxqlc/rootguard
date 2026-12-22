@@ -39,9 +39,9 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
 > 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
-> thử. Hãy **Load thử trước** và báo kết quả, mọi máy đều được chào đón →
-> [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác). Nhân khác 4.19 chưa được thử; muốn hỗ trợ máy của bạn thì vào app ›
-> Cài đặt › RootGuardK › **Gửi thông tin máy**.
+> thử. Nhân Android 12 – 16 (5.10, 5.15, 6.1, 6.6, 6.12) mới đạt trong **máy ảo**, chưa ai thử trên máy thật: hãy cân nhắc, sao lưu,
+> **Load thử trước** rồi bấm **Gửi kết quả** trong app. Tốt hay xấu đều giúp dự án chạy ổn trên máy của bạn →
+> [Máy nào chạy được, giúp thế nào](docs/compat.md).
 >
 > **Máy không có KPM** (Magisk, KernelSU gốc…) vẫn cài được module Root Guard, chỉ **không đủ chức năng**:
 > * ✅ Vẫn có: quét module/script, `rguard run`, cách ly module lạ, cảnh báo sớm và thông báo, các lệnh `rguard check`,

@@ -351,12 +351,21 @@
     <string name="log_old_send">Send anyway</string>
     <string name="kn_untested">Kernel %1$s has not been tested with RootGuardK (only 4.19 has). Try it with Load first, do not Install yet. To get support for this phone, send its details to the author.</string>
     <string name="kn_nolock">Kernel %1$s has no file-lock support yet (KPM, boot, virus scanner). The root gate and impersonation blocking are untested on it too. To get a build for this phone, send its details to the author.</string>
+    <string name="kn_emu">Kernel %1$s passed only in an emulator (Google\'s stock kernel); nobody has tried it on a real phone like yours. Back up first, try it with Load, do not Install yet. Then send the result so the project can make it stable on this phone.</string>
+    <string name="kn_result">Send result</string>
     <string name="kn_send">Send device details</string>
     <string name="kn_fb">Message on Facebook</string>
     <string name="kn_copied">Copied, paste it into your message</string>
     <string name="kpm_lock_none">not supported on this kernel</string>
-    <string name="job_in_trial">Try the new RootGuardK first</string>
-    <string name="job_in_trial_d">Not installed automatically: it is untested on this exact phone, and installing it directly could hang the phone at boot. The old version keeps working.\n1. APatch › KPModule › unload the running one\n2. Load (not Install) the file in Download/RootGuard_update\n3. Settings › Advanced › Single drills › RootGuardK\nIf something goes wrong, a reboot brings the old version back. If it works, tap Update again to keep it.</string>
+    <string name="job_in_trial">New RootGuardK downloaded</string>
+    <string name="job_in_keep">New RootGuardK is on trial</string>
+    <string name="kpm_new">New RootGuardK: %s</string>
+    <string name="kpm_new_d">You have %s and it keeps working. Root Guard never installs this part by itself because it runs in the kernel: it only downloads the file, you Load it.</string>
+    <string name="kpm_get">Download</string>
+    <string name="kpm_got_d">The file is in Download/RootGuard_update. The old version keeps running.\n1. APatch › KPModule › unload the running one\n2. Load (not Install) the downloaded file\n3. Come back here and tap Test\nIf something goes wrong, a reboot brings the old version back.</string>
+    <string name="kpm_try">Trying RootGuardK %s</string>
+    <string name="kpm_try_d">Not saved: a reboot brings the old version back. If the test passes and the phone is fine, keep it:\n1. APatch › KPModule › RootGuardK › Control: maint\n2. Install the file in Download/RootGuard_update\n3. Reboot</string>
+    <string name="kpm_test">Test RootGuardK</string>
     <string name="av_locked">Base scanner locked in the kernel: even apps with root cannot modify it</string>
     <string name="av_cv_size">ClamAV: %1$s, kept in the root area, so Android does not count it as app storage</string>
 </resources>

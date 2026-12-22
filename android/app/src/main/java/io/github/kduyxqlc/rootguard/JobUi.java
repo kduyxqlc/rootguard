@@ -25,6 +25,7 @@ final class JobUi {
         void openTerminal();
         void closeJob();
         void sendLog();
+        void sendKpm();
         void manageApp(String pkg);
         void secureShow(AlertDialog d);
     }
@@ -349,17 +350,23 @@ final class JobUi {
                 StringBuilder b = new StringBuilder();
                 for (String l : j.lines) if (l.contains("[CÓ BẢN MỚI]") || l.contains("[NEW]")) b.append(b.length() > 0 ? "\n" : "").append(l.trim().replaceAll(" *\\[[^]]*\\]$", ""));
                 r.sub = b.toString();
-                if (avail) { r.act = R.string.btn_update_install; r.actCmd = "rguard update install"; }
+                if (avail) {
+                    // chỉ có RootGuardK mới: nút chỉ tải về, không cài
+                    String al = j.find("UPDATE_AVAILABLE");
+                    boolean onlyKpm = al.contains("module=- ") && al.contains("app=- ");
+                    r.act = onlyKpm ? R.string.kpm_get : R.string.btn_update_install;
+                    r.actCmd = onlyKpm ? "rguard update install kpm" : "rguard update install";
+                }
                 return r;
             }
         }
         String ud = j.find("UPDATE_DONE");
         if (ud != null) {
-            boolean ok = ud.contains("=ok"), trial = ud.contains("kpm=trial"), maint = ud.contains("=maint"), bad = ud.contains("=fail") || ud.contains("=manual");
-            r.level = maint || bad || trial ? 1 : 0;
-            r.title = S(maint ? R.string.job_in_maint : trial ? R.string.job_in_trial : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
+            boolean ok = ud.contains("=ok"), trial = ud.contains("kpm=trial"), keep = ud.contains("kpm=keep"), maint = ud.contains("=maint"), bad = ud.contains("=fail") || ud.contains("=manual");
+            r.level = maint || bad ? 1 : 0;
+            r.title = S(maint ? R.string.job_in_maint : trial ? R.string.job_in_trial : keep ? R.string.job_in_keep : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
             r.sub = S(maint ? R.string.job_in_maint_d : ud.contains("app=started") ? R.string.job_in_app_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
-            if (trial) r.sub = S(R.string.job_in_trial_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
+            if (trial || keep) r.sub = S(trial ? R.string.kpm_got_d : R.string.kpm_try_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
             if (ok) { r.act = R.string.job_reboot; r.actCmd = "rguard update reboot"; } else if (maint) { r.act = R.string.job_again; r.actCmd = j.cmd; }
             return r;
         }
@@ -379,6 +386,7 @@ final class JobUi {
                 r.title = S(R.string.job_test, n[0], n[1]);
                 r.sub = took;
                 for (String l : j.lines) if (l.matches("^ *\\[(TRƯỢT|FAIL|LỌT|LEAK|SAI|WRONG|SÓT|MISSED)\\].*")) r.hits.add(new String[]{"1", "", l.trim()});
+                if (j.cmd.equals("rguard test kpm")) { r.act = R.string.kn_result; r.actCmd = "#kpm"; }
                 return r;
             }
         }
@@ -449,6 +457,7 @@ final class JobUi {
     private void act(Job j, String cmd) {
         if ("#gate".equals(cmd)) host.openGateThen(j.cmd);
         else if ("#log".equals(cmd)) host.sendLog();
+        else if ("#kpm".equals(cmd)) host.sendKpm();
         else if ("#attach".equals(cmd)) JobRunner.reattach(j.busyWith);
         else host.run(cmd);
     }

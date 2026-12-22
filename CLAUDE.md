@@ -36,6 +36,9 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   `server.py` là trang https thử ghi lại mọi yêu cầu (trọng tài của phần chặn quảng cáo). Ảnh + kết quả ở artifact `emu-<api>`. Không có
   APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
   `api=["34-1","34-2",…]` để lặp, xem `am_kill` trong `logcat.txt` trước khi đổ cho app. `codeql.yml` soi Java, Python, workflow (tab Security).
+* `tests/kvm/` + `kvm.yml` — nạp RootGuardK vào **nhân thật** trong QEMU rồi tấn công thử (`ci.sh <đời nhân> <kpm>`; `init.c` là bộ phép thử, `kcheck.py` soi
+  boot.img gốc, `btf.py` đo bố cục). **Sửa KPM là phải chạy.** Nhân hãng (Qualcomm): thêm `MACH=,dtb-randomness=off,virtualization=on`, `semi=1` + semihosting.
+  Dựng KPM bằng Arm GNU 12.2 như CI (gcc khác → KernelPatch từ chối nạp, mã -8). Không nhận boot đã vá APatch (chứa superkey).
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -49,8 +52,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
 * Lượt dựng trên tag hỏng: chạy lại một lần; vẫn hỏng thì sửa rồi tăng số `.github/version` (không dời tag). Tag luôn dựng công cụ
   từ đầu, không dùng cache; nguồn tải có dự phòng ở cột 5 của `tools/android/versions.txt`.
-* **RootGuardK không được tự cài lên máy chưa thử** (treo máy): asset tên `RootGuardK-x.y.z.kpm` (gạch ngang, module trước 2.40 không nhận ra).
-  Người dùng báo `rguard test kpm` đạt trên máy thật thì thêm dòng "<bản KPM> <nhân x.y> <model>" vào `update/kpm-tested.txt`.
+* **RootGuardK KHÔNG BAO GIỜ tự cài** (người dùng chọn 22/12/2026), kể cả máy đã thử: chỉ báo có bản mới, tải về, người dùng tự Load. Asset tên
+  `RootGuardK-x.y.z.kpm` (gạch ngang, module trước 2.40 không nhận ra). Máy nào báo `rguard test kpm` đạt thì ghi vào bảng `docs/compat.md`.
 * Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng
@@ -93,5 +96,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Số đọc từ tệp phải qua `int0`** (hoặc `case` lọc chữ số) trước khi vào `$((…))` hay `[ -gt ]`: mksh chạy lệnh giấu trong `x[$(lệnh)]`, ash/dash thì
   chết cả script. `case` không khớp nhánh nào vẫn an toàn; `sed`/`grep -oE` chỉ lấy chữ số cũng được.
 * Bộ quét virus: `av/base`, `av/base-cv` do KPM khoá (đổi tên vào MỘT lần khi còn trống), `av/*` là bản mới chỉ cộng thêm. `av_kst` = 0/1/2.
+* **Móc "thành công" chưa chắc đã chạy**: nhân dựng bằng LTO nhúng `security_*` vào nơi gọi. Luôn móc hàm gọi qua con trỏ (`selinux_*`) và có phép thử tấn công
+  thật cho từng khoá. `selinux_*` khác tham số `security_*`: rename không có cờ, setattr chỉ có idmap từ 6.9, setprocattr không có lsm.
 * **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
   Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

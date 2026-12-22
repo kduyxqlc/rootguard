@@ -96,14 +96,14 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Diễn tập (vô hại)
 
-* `rguard device`: thông tin máy để nhờ hỗ trợ khi nhân chưa được thử *(v2.40)*.
-* `rguard test kpm`: các lớp chặn của KPM *(9, khoá mốc: v2.11; 10-13, bộ quét virus, gắn đè, tên dài, cả ổ đĩa: v2.40)*.
+* `rguard device`: thông tin máy để nhờ hỗ trợ khi nhân chưa được thử *(v2.40)*, kèm kết quả `test kpm` và lần sập nhân gần nhất *(v2.41)*. Xem [Máy nào chạy được](compat.md).
+* `rguard test kpm`: các lớp chặn của KPM *(9, khoá mốc: v2.11; 10-13, bộ quét virus, gắn đè, tên dài, cả ổ đĩa: v2.40; 14, phân vùng phần cứng: v2.41)*. Kết quả được giữ lại để gửi giúp.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
 * `rguard test sugate` *(v2.6)*: diễn tập tấn công vào cổng root PIN + mã.
 * `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.
 * `rguard test fw` *(v2.26)*: tường lửa từ chối uid hệ thống, nạp/gỡ luật thử trên IPv4/IPv6.
 * `rguard test redteam`: đóng vai kẻ tấn công đã có root (module độc, app được cấp su) thử vượt Root Guard.
-* `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 khoảng 16 mục (tuỳ máy có mục để thử).
+* `rguard test canhbao` *(v2.9)*: cảnh báo sớm (chỉ đọc). Từ v2.14 khoảng 16 mục (tuỳ máy có mục để thử). Từ v2.41 luôn gửi một thông báo thật và kiểm nó có hiện không.
 * `rguard test boot` rồi `rguard test boot-result`: diễn tập qua một lần khởi động thật. `rguard test clean`: dọn mẫu thử.
 
 ## Thông báo
@@ -132,11 +132,11 @@ Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** kh
   GitHub (cần mạng; dùng `curl` của app). Dòng cuối cho máy đọc: `UPDATE_AVAILABLE module=… kpm=… app=…`
   (`-` = không có bản mới) hoặc `UPDATE_NONE`.
 * `rguard update install [all|module|kpm|app]` *(v2.24)*: tải về `/data/adb/root_guard/update`, đối chiếu **mọi** tệp
-  với `SHA256SUMS.txt` rồi mới cài. Module (qua `apd`) và KPM (thay tệp tự nạp) cần `maint`; đang khoá thì chỉ cài
-  app và chỉ chỗ cài tay. App cài bằng `pm install` (Android buộc cùng chữ ký); app tự đóng và mở lại.
-  Không bao giờ tự khởi động lại: module và KPM mới có hiệu lực sau lần khởi động sau.
+  với `SHA256SUMS.txt` rồi mới cài. Module (qua `apd`) cần `maint`. **RootGuardK chỉ được tải về** `Download/RootGuard_update`, không
+  bao giờ tự cài *(v2.41)*: bạn tự Load trong APatch. App cài bằng `pm install` (Android buộc cùng chữ ký); app tự đóng và mở lại.
+  Không bao giờ tự khởi động lại: module mới có hiệu lực sau lần khởi động sau.
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
-* `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này (lựa chọn được giữ qua các lần cập nhật).
+* `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này và việc tự hỏi GitHub tối đa 12 giờ một lần (lựa chọn được giữ qua các lần cập nhật).
 
 ## Quét virus (thử nghiệm)
 

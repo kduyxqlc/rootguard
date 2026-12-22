@@ -261,10 +261,19 @@ public class FsTest {
         for (String x : new String[]{"root:~# ", "root:~# rgua", "bash-5.2$ ", "NX659J:/ $ ls -", "1|NX659J:/ # "}) assertTrue(x, TermClient.hasPrompt(x));
         for (String x : new String[]{"Vẫn chạy? Gõ \"chay\" để chạy: ", "Cập nhật ngay? [y/n] ", "  ClamAV 12/47 ", "", "[OK] xong"}) assertFalse(x, TermClient.hasPrompt(x));
         String u = "UPDATE_AVAILABLE module=v2.37.0 kpm=- app=0.14.0 tag=v0.30.0\ntime=1\n";
-        assertTrue(MainActivity.updatePending(u, "v2.36.0", "0.17.1", "0.14.0"));
-        assertFalse(MainActivity.updatePending(u, "v2.37.0", "0.17.1", "0.14.0"));   // đã cài xong: tắt nút
-        assertFalse(MainActivity.updatePending("UPDATE_NONE tag=v0.30.0\n", "v1", "1", "1"));
-        assertFalse(MainActivity.updatePending(null, "v1", "1", "1"));
+        assertTrue(MainActivity.updatePending(u, "v2.36.0", "0.14.0"));
+        assertFalse(MainActivity.updatePending(u, "v2.37.0", "0.14.0"));   // đã cài xong: tắt nút
+        assertFalse(MainActivity.updatePending("UPDATE_NONE tag=v0.30.0\n", "v1", "1"));
+        assertFalse(MainActivity.updatePending(null, "v1", "1"));
+        // RootGuardK mới: thẻ riêng, không bao giờ bật nút cài
+        String k = "UPDATE_AVAILABLE module=- kpm=0.19.1 app=- tag=v0.35.0\ntime=1\n";
+        assertFalse(MainActivity.updatePending(k, "v2.41.0", "0.18.0"));
+        assertEquals("new", MainActivity.kpmNews(k + "kf=0.19.0\n", "0.19.0")[1]);
+        assertEquals("got", MainActivity.kpmNews(k + "kd=1\nkf=0.19.0\n", "0.19.0")[1]);
+        assertEquals("try", MainActivity.kpmNews(k + "kd=1\nkf=0.19.0\n", "0.19.1")[1]);
+        assertNull(MainActivity.kpmNews(k + "kd=1\nkf=0.19.1\n", "0.19.1"));
+        assertNull(MainActivity.kpmNews(u, "0.19.0"));
+        assertNull(MainActivity.kpmNews(null, null));
     }
 
     @Test
