@@ -367,6 +367,22 @@ boot_safety() {
 boot_ok() { echo 0 > "$RG_DATA/boot_count"; }
 
 # Đọc sự kiện từ RootGuardK: mở /dev/.rgk_status_<mã> khiến KPM in bản kết xuất vào dmesg
+# nhân đã thử với RootGuardK chưa: 0 = đã thử (4.19), 1 = chưa thử, 2 = chưa khoá được tệp (6.5+). Khớp KernelInfo.java của app
+kn_level() { k_=${1:-$(uname -r)}; k1_=$(int0 "${k_%%.*}"); k2_=; case "$k_" in *.*) k2_=${k_#*.};; esac; k2_=$(int0 "${k2_%%[!0-9]*}")
+  if [ "$k1_" = 4 ] && [ "$k2_" = 19 ]; then echo 0; elif [ "$k1_" -gt 6 ] || { [ "$k1_" = 6 ] && [ "$k2_" -ge 5 ]; }; then echo 2; else echo 1; fi; }
+KN_URL="https://github.com/kduyxqlc/rootguard/issues/5"
+cmd_device() { # thông tin máy để nhờ hỗ trợ: không có số máy, tài khoản, danh sách app
+  say "== Thông tin máy (chép gửi khi nhờ hỗ trợ) ==" "== Device details (copy when asking for support) =="
+  echo "$(getprop ro.product.manufacturer) $(getprop ro.product.model) · Android $(getprop ro.build.version.release) (SDK $(getprop ro.build.version.sdk))"
+  echo "kernel $(uname -r | cut -d- -f1) · root: $([ -d /data/adb/ap ] && echo "APatch $(cat /data/adb/ap/version 2>/dev/null)"; [ -d /data/adb/ksu ] && echo KernelSU; [ -d /data/adb/magisk ] && echo Magisk)"
+  echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1 | grep . || echo -) · module $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · $(kpm_dump | grep -E '^lock2? ' | tr '\n' ' ')"
+  case "$(kn_level)" in
+    0) say "Nhân này đã được thử với RootGuardK." "This kernel has been tested with RootGuardK.";;
+    1) say "Nhân này CHƯA được thử với RootGuardK: Load thử trước, chạy rguard test kpm, ổn mới Install." "This kernel has NOT been tested with RootGuardK: try Load first, run rguard test kpm, Install only if it passes.";;
+    *) say "Nhân này chưa được hỗ trợ khoá tệp." "File locks are not supported on this kernel yet.";;
+  esac
+  say "Muốn có hỗ trợ cho máy này: gửi phần trên kèm kết quả rguard test kpm tới $KN_URL (hoặc app > Cài đặt > RootGuardK > Gửi thông tin máy)." "To get support for this device: send the lines above plus the rguard test kpm result to $KN_URL (or app > Settings > RootGuardK > Send device details)."
+}
 kpm_dump() {
   tok=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tok" ] || tok="$$$(date +%s%N)$RANDOM"
   cat "/dev/.rgk_status_$tok" >/dev/null 2>&1
@@ -723,6 +739,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     [ "${mblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $mblk lần đọc/ghi bộ nhớ app APatch hoặc app được bảo vệ$(tb_note 4) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED $mblk reads/writes of the APatch app or a protected app memory$(tb_note 4) - see: rguard kpm log"; }
     [ "${blk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Có $blk lần ghi phân vùng boot lúc đang mở bảo trì/mở khoá - bình thường nếu bạn vừa cập nhật APatch" "[WARN] $blk writes to the boot partition while maintenance/unlock was open - normal if you just updated APatch"; }
     case "$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) .*/\1/p')" in KHONG) WARN=$((WARN+1)); lk=; add "[CHÚ Ý] RootGuardK chưa khoá được tệp trên nhân này (nhân 6.5 trở lên): cổng root và chặn giả danh vẫn chạy, còn KPM/boot/module Root Guard/bộ quét virus KHÔNG được khoá" "[WARN] RootGuardK cannot lock files on this kernel yet (6.5 or newer): the root gate and impersonation blocking still work, but KPM/boot/Root Guard module/virus scanner are NOT locked";; esac
+    [ "$(kn_level)" = 0 ] || add "[THÔNG TIN] Nhân $(uname -r | cut -d- -f1) chưa được thử với RootGuardK. Nhờ hỗ trợ máy này: app > Cài đặt > RootGuardK > Gửi thông tin máy, hoặc rguard device" "[INFO] Kernel $(uname -r | cut -d- -f1) has not been tested with RootGuardK. To ask for support: app > Settings > RootGuardK > Send device details, or rguard device"
     case "$lk" in KHOA*) add "[OK] Khoá bảo trì: ĐÓNG (kpm/bin/apd/boot chỉ ghi được khi mở bảo trì)" "[OK] Maintenance lock: CLOSED (kpm/bin/apd/boot writable only in maintenance)";; MO\ [1-9]*) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ, còn ${lk#MO }s" "[INFO] Maintenance lock: OPEN, ${lk#MO }s left";; MO*) add "[THÔNG TIN] Khoá bảo trì: không hoạt động (RootGuardK đang mở khoá)" "[INFO] Maintenance lock: inactive (RootGuardK is unlocked)";; esac
     [ "${scon:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có tiến trình root tự đổi miền SELinux $scon lần - xem: rguard kpm log" "[WARN] RootGuardK: a root process changed its own SELinux domain $scon times - see: rguard kpm log"; }
   fi
@@ -1198,7 +1215,7 @@ upd_fetch() {
     n_=${u_##*/}; case "$n_" in ''|*[!A-Za-z0-9._-]*) continue;; esac
     case "$n_" in
       root_guard_v*.zip) U_MOD_N=$n_; v_=${n_#root_guard_}; U_MOD_V=${v_%.zip};;
-      RootGuardK_*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK_}; U_KPM_V=${v_%.kpm};;
+      RootGuardK[-_]*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK?}; U_KPM_V=${v_%.kpm};;
       RootGuard_app_*.apk) U_APP_N=$n_; v_=${n_#RootGuard_app_}; U_APP_V=${v_%.apk};;
       SHA256SUMS.txt) U_SUM_N=$n_;;
     esac
@@ -1244,6 +1261,7 @@ upd_check() {
     upd_row "Module Root Guard" "$cur_mod" "$U_MOD_V" $new_mod
     upd_row "RootGuardK (KPM)" "$cur_kpm" "$U_KPM_V" $new_kpm
     upd_row "$(M "App Root Guard" "Root Guard app")" "$cur_app" "$U_APP_V" $new_app
+    [ $new_kpm = 0 ] || say "(RootGuardK chỉ tự cài trên đời máy đã thử thật; máy khác sẽ được hướng dẫn nạp thử trước để khỏi treo máy)" "(RootGuardK is installed automatically only on device models that were really tested; others are guided to try it first so the phone does not hang)"
     if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
@@ -1255,6 +1273,15 @@ upd_sum_ok() { # $1 tên tệp trong $UPD_DIR/dl
   e_=$(awk -v n="$1" '{f=$2; sub(/^\*/,"",f)} f==n{print $1; exit}' "$UPD_DIR/dl/SHA256SUMS.txt")
   g_=$(sha256sum "$UPD_DIR/dl/$1" 2>/dev/null | cut -c1-64)
   [ ${#e_} = 64 ] && [ "$e_" = "$g_" ]
+}
+# RootGuardK chạy trong nhân: bản không hợp máy mà tự nạp lúc khởi động thì có thể treo máy mãi. Nên chỉ TỰ cài khi:
+#  * đúng bản đó đang chạy trên máy này rồi (bạn đã Load thử và máy vẫn sống), hoặc
+#  * đúng bộ ba "phiên bản - đời nhân - đời máy" có trong danh sách đã thử thật (update/kpm-tested.txt của kho).
+KT_URL=${RG_KPM_TESTED:-https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/kpm-tested.txt}
+kpm_auto_ok() {
+  [ "$(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1)" = "$U_KPM_V" ] && return 0
+  upd_get "$KT_URL" "$UPD_DIR/kpm-tested" 15 2>/dev/null || return 1
+  grep -qxF -- "$U_KPM_V $(uname -r | cut -d. -f1,2) $(getprop ro.product.model)" "$UPD_DIR/kpm-tested"
 }
 upd_manual() { # chép tệp ra Download để cài tay qua APatch
   mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
@@ -1293,8 +1320,9 @@ upd_install() {
   [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
   rm -rf "$UPD_DIR/dl"; mkdir -m 700 "$UPD_DIR/dl" || return 1
   L_="SHA256SUMS.txt"; [ $new_mod = 1 ] && L_="$L_ $U_MOD_N"; [ $new_kpm = 1 ] && L_="$L_ $U_KPM_N"; [ $new_app = 1 ] && L_="$L_ $U_APP_N"
+  ka_=0; [ $new_kpm = 1 ] && kpm_auto_ok && ka_=1
   # chạy từ app mà chưa mở bảo trì: báo ngay, không tải rồi chỉ cài được mỗi app
-  if [ -n "$JOB_" ] && [ "$new_mod$new_kpm" != 00 ] && kpm_dump | grep -q '^lock KHOA'; then
+  if [ -n "$JOB_" ] && [ "$new_mod$ka_" != 00 ] && kpm_dump | grep -q '^lock KHOA'; then
     say "Cần mở bảo trì trước (APatch > KPModule > RootGuardK > Điều khiển: maint). Chưa tải hay cài gì." "Open maintenance first (APatch > KPModule > RootGuardK > Control: maint). Nothing downloaded or installed yet."
     echo "UPDATE_DONE module=maint kpm=maint app=skip"; return 0; fi
   up_=$((2+new_kpm+new_mod+new_app)); uj_=0
@@ -1316,10 +1344,14 @@ upd_install() {
   if [ $new_kpm = 1 ]; then prog $uj_ $up_ "RootGuardK $U_KPM_V"; uj_=$((uj_+1))
     kf_=$(kpm_file); f_="$UPD_DIR/dl/$U_KPM_N"
     if [ "$(kpm_fver "$f_")" != "$U_KPM_V" ]; then r_kpm=fail; say "  [!!] KPM: tệp tải về không ghi phiên bản $U_KPM_V - bỏ qua" "  [!!] KPM: downloaded file does not carry version $U_KPM_V - skipped"
+    elif [ $ka_ = 0 ]; then r_kpm=trial; upd_manual "$U_KPM_N"; log "cập nhật: RootGuardK $U_KPM_V chờ bạn nạp thử (chưa thử trên máy này)"
+      say "  [--] RootGuardK $U_KPM_V KHÔNG tự cài: chưa ai thử trên đúng máy này, cài thẳng có thể treo máy lúc khởi động. Bản cũ vẫn chạy bình thường." "  [--] RootGuardK $U_KPM_V was NOT installed automatically: untested on this exact device, installing it directly could hang the phone at boot. The old version keeps working."
+      say "     Cách làm: APatch > KPModule > gỡ nạp bản đang chạy > Nạp (Load, KHÔNG chọn Install) tệp trên > rguard test kpm. Lỗi thì chỉ cần khởi động lại là về bản cũ. Chạy ổn thì bấm Cập nhật lần nữa để lưu." "     How: APatch > KPModule > unload the running one > Load (NOT Install) the file above > rguard test kpm. If anything goes wrong, a reboot brings the old version back. If it works, tap Update again to keep it."
     elif [ -z "$kf_" ]; then r_kpm=manual; say "  [--] KPM: chưa cài tự nạp - cài tay: APatch > KPModule > Cài đặt" "  [--] KPM: no auto-load install - install manually: APatch > KPModule > Install"; upd_manual "$U_KPM_N"
     elif [ $lk_ = 1 ]; then r_kpm=maint; say "  [--] KPM: cần mở bảo trì (APatch > KPModule > RootGuardK > Điều khiển: maint) rồi chạy lại" "  [--] KPM: needs maintenance (APatch > KPModule > RootGuardK > Control: maint), then run again"
     elif cp "$f_" "$KPM_AUTO/.rg_new" 2>/dev/null && mv -f "$KPM_AUTO/.rg_new" "$kf_" 2>/dev/null; then
       r_kpm=ok; say "  [OK] RootGuardK $U_KPM_V: đã thay tệp tự nạp - có hiệu lực từ lần khởi động sau" "  [OK] RootGuardK $U_KPM_V: auto-load file replaced - takes effect from the next boot"; log "cập nhật: RootGuardK -> $U_KPM_V (lần khởi động sau)"
+      echo 1 > "$RG_DATA/boot_count"   # lần khởi động đầu với nhân mới: hỏng MỘT lần là cất RootGuardK (bình thường: hai lần)
     else rm -f "$KPM_AUTO/.rg_new" 2>/dev/null; r_kpm=fail; say "  [!!] KPM: không ghi được (bị khoá?) - cài tay: APatch > KPModule" "  [!!] KPM: could not write (locked?) - install manually: APatch > KPModule"; upd_manual "$U_KPM_N"; fi
   fi
   if [ $new_mod = 1 ]; then prog $uj_ $up_ "Module $U_MOD_V"; uj_=$((uj_+1))
@@ -3848,6 +3880,7 @@ usage() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
+  rguard device           Thông tin máy để nhờ hỗ trợ (nhân chưa được thử)
   rguard kpm              Trạng thái: tự nạp / đang bị cất / nạp tay
   rguard kpm log          Bộ đếm và các sự kiện gần nhất (chặn gì, ai làm)
   rguard kpm park         Cất KPM: lần khởi động sau KHÔNG tự nạp
@@ -3974,6 +4007,7 @@ usage_en() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
+  rguard device           Device details for asking support (untested kernels)
   rguard kpm              Status: auto-load / parked / manual load
   rguard kpm log          Counters and recent events (what was blocked, by whom)
   rguard kpm park         Park the KPM: it will NOT auto-load next boot
@@ -4146,6 +4180,7 @@ case "$1" in
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$@";;
   watch) shift; cmd_watch "$@";;
+  device|may) cmd_device;;
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$@";;

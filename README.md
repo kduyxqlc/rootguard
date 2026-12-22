@@ -40,7 +40,8 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 
 > 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
 > thử. Hãy **Load thử trước** và báo kết quả, mọi máy đều được chào đón →
-> [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác).
+> [Dùng trên máy khác](docs/build.md#dùng-trên-máy-khác). Nhân khác 4.19 chưa được thử; muốn hỗ trợ máy của bạn thì vào app ›
+> Cài đặt › RootGuardK › **Gửi thông tin máy**.
 >
 > **Máy không có KPM** (Magisk, KernelSU gốc…) vẫn cài được module Root Guard, chỉ **không đủ chức năng**:
 > * ✅ Vẫn có: quét module/script, `rguard run`, cách ly module lạ, cảnh báo sớm và thông báo, các lệnh `rguard check`,

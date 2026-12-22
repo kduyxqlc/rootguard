@@ -49,6 +49,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
 * Lượt dựng trên tag hỏng: chạy lại một lần; vẫn hỏng thì sửa rồi tăng số `.github/version` (không dời tag). Tag luôn dựng công cụ
   từ đầu, không dùng cache; nguồn tải có dự phòng ở cột 5 của `tools/android/versions.txt`.
+* **RootGuardK không được tự cài lên máy chưa thử** (treo máy): asset tên `RootGuardK-x.y.z.kpm` (gạch ngang, module trước 2.40 không nhận ra).
+  Người dùng báo `rguard test kpm` đạt trên máy thật thì thêm dòng "<bản KPM> <nhân x.y> <model>" vào `update/kpm-tested.txt`.
 * Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng

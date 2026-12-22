@@ -38,7 +38,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.17.1**: thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
+* **0.17.1**: máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
 * **0.17.0**: trình duyệt bị Android đóng đột ngột (thiếu RAM, Google Play Services khởi động lại) thì lần mở sau **tự mở lại các thẻ**;
   chỉ tải thẻ đang xem, tự đóng trình duyệt thì quên, chế độ riêng tư không bao giờ ghi.
 * **0.16.1**: thẻ quét virus ghi dung lượng ClamAV và nơi cất; Android 8-9 tải được tệp trong trình duyệt (nay hỏi quyền Bộ nhớ khi cần); trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
@@ -99,7 +99,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **2.40.0** (cần RootGuardK 0.19 cho phần khoá): **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi
+* **2.40.0** (cần RootGuardK 0.19 cho phần khoá): **nút Cập nhật không còn tự cài RootGuardK lên máy chưa thử**: chỉ tự cài khi bản đó đang chạy
+  trên máy rồi (đã Load thử) hoặc đúng đời máy + đời nhân có trong `update/kpm-tested.txt`; nếu không thì để tệp ở Download và chỉ cách nạp thử.
+  Tệp phát hành đổi tên `RootGuardK-x.y.z.kpm` để module cũ cũng không tự cài. Lần khởi động đầu với bản mới hỏng một lần là tự cất. **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi
   ngày chỉ cộng thêm luật; ClamAV chỉ nạp đích danh ba kho `.cvd` có chữ ký và đếm số mẫu đã nạp. Vá: "số" đọc từ tệp (`boot_count`, `bl_user`…)
   có lệnh giấu bên trong thì `mksh` chạy lệnh đó bằng root, hoặc làm chốt chặn khởi động dừng giữa chừng; module tên `rg_test_*` tự ghi "đã duyệt";
   lệnh tắt `rguard` và liên kết lạ trong `ap/bin`; lệnh hệ thống luôn đứng trước trong PATH; công cụ terminal root dựng lại sau mỗi lần khởi động.

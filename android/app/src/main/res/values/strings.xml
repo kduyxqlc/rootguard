@@ -350,6 +350,14 @@
     <string name="log_old">Log này của bản cũ</string>
     <string name="log_old_d">Log chạy lúc %2$s, khi module còn là %1$s. Máy đang dùng %3$s. Nên chạy lại Test toàn bộ rồi hãy gửi.</string>
     <string name="log_old_send">Vẫn gửi</string>
+    <string name="kn_untested">Nhân %1$s chưa ai thử với RootGuardK (mới thử trên 4.19). Nạp thử bằng Load trước, đừng Install ngay. Muốn được hỗ trợ cho máy này thì gửi thông tin máy cho tác giả.</string>
+    <string name="kn_nolock">Nhân %1$s chưa được hỗ trợ khoá tệp (KPM, boot, bộ quét virus). Cổng root và chặn giả danh cũng chưa được thử trên nhân này. Muốn có bản cho máy này thì gửi thông tin máy cho tác giả.</string>
+    <string name="kn_send">Gửi thông tin máy</string>
+    <string name="kn_fb">Nhắn Facebook</string>
+    <string name="kn_copied">Đã chép nội dung, dán vào tin nhắn</string>
+    <string name="kpm_lock_none">chưa hỗ trợ trên nhân này</string>
+    <string name="job_in_trial">RootGuardK mới cần bạn nạp thử</string>
+    <string name="job_in_trial_d">Không tự cài vì chưa ai thử trên đúng máy này, cài thẳng có thể treo máy lúc khởi động. Bản cũ vẫn chạy.\n1. APatch › KPModule › gỡ nạp bản đang chạy\n2. Nạp (Load, đừng chọn Install) tệp trong Download/RootGuard_update\n3. Cài đặt › Nâng cao › Diễn tập từng phần › RootGuardK\nLỗi thì khởi động lại là về bản cũ. Ổn thì bấm Cập nhật lần nữa để lưu.</string>
     <string name="av_locked">Bộ quét gốc đã khoá trong nhân: app có root cũng không sửa được</string>
     <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>
 </resources>

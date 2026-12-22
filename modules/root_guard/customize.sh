@@ -40,6 +40,7 @@ elif [ -n "$KSU" ]; then warn "$(M "KernelSU: chạy được phần module, nh�
 else warn "$(M "Không phải APatch: lớp bảo vệ trong nhân sẽ không có" "Not APatch: the in-kernel protection layer will be missing")"; fi
 case "$ARCH" in arm64) ok "$(M "Kiến trúc arm64" "Architecture arm64")";; *) warn "$(M "Kiến trúc $ARCH: công cụ đi kèm chỉ dựng cho arm64" "Architecture $ARCH: bundled tools are built for arm64 only")";; esac
 ok "$(M "Nhân $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)" "Kernel $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)")"
+case "$(uname -r)" in 4.19.*) ;; *) [ -z "$APATCH" ] || warn "$(M "RootGuardK chưa được thử trên nhân này: Load thử trước, đừng Install ngay. Nhờ hỗ trợ: rguard device" "RootGuardK is untested on this kernel: Load it first, do not Install yet. Ask for support: rguard device")";; esac
 bar 20
 
 # ---------- 2. Quyền tệp ----------

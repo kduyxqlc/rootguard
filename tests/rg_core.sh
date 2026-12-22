@@ -65,6 +65,15 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "độ sáng, trạng thái cập nhật, danh mục gói có lệnh giấu: không chạy" '[ ! -e "$W/pwn" ]'
   o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
   ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
+  o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6; do lib "kn_level $k"; done)
+  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 1 1 1 1 2 2 2 1 1" ]'
+  ck "rguard device: có nhân và nơi gửi" 'rg device | grep -q "issues/5"'
+  # cập nhật KPM: chỉ tự cài khi đang chạy đúng bản đó, hoặc đúng bộ ba bản/nhân/máy đã thử
+  kv=$(uname -r | cut -d. -f1,2)
+  ka() { lib 'U_KPM_V=0.19.0; UPD_DIR=$RG_DATA/update; mkdir -p "$UPD_DIR"; kpm_dump() { echo "begin RootGuardK '"$1"'"; }; getprop() { echo MAY1; }; upd_get() { '"$2"'; }; kpm_auto_ok && echo co || echo khong'; }
+  ck "KPM mới: chưa thử, mất mạng -> không tự cài" '[ "$(ka 0.18.0 "return 1")" = khong ]'
+  ck "KPM mới: danh sách ghi máy khác / bản khác -> không tự cài" '[ "$(ka 0.18.0 "printf \"0.19.0 $kv MAY2\n0.18.0 $kv MAY1\n0.19.0 9.9 MAY1\n\" > \"\$2\"")" = khong ]'
+  ck "KPM mới: đúng máy đã thử, hoặc đang chạy đúng bản đó -> tự cài" '[ "$(ka 0.18.0 "echo 0.19.0 $kv MAY1 > \"\$2\"")" = co ] && [ "$(ka 0.19.0 "return 1")" = co ]'
   # module mượn tên của bài diễn tập, kèm tệp "đã duyệt" tự viết
   mkdir -p "$MODS/rg_test_x"; printf 'id=rg_test_x\n' > "$MODS/rg_test_x/module.prop"; printf '%s\n' "$EVIL" > "$MODS/rg_test_x/service.sh"
   lib 'mod_fp "$MODS/rg_test_x" > "$RG_DATA/approved/rg_test_x"'; rg boot-guard tay

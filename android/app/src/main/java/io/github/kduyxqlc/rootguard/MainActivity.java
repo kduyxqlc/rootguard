@@ -577,6 +577,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setText(S(R.string.kpm_none) + "\n" + S(R.string.set_maint_nokpm));
             t.setPadding(0, Ui.px(this, 4), 0, 0);
             c.addView(t);
+            addKernelNote(c);
             cardInto().addView(c, Ui.cardLp(this));
             return;
         }
@@ -594,12 +595,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         long ml = parseLong(maint.replaceAll("[^0-9]", ""));
         TextView t = Ui.text(this, 13, Ui.DIM);
         t.setText(S(R.string.kpm_line, S("CHAN".equals(mode) ? R.string.kpm_mode_block : R.string.kpm_mode_watch),
-                S("KHOA".equals(lock) ? R.string.kpm_lock_on : R.string.kpm_lock_off))
+                S("KHONG".equals(lock) ? R.string.kpm_lock_none : "KHOA".equals(lock) ? R.string.kpm_lock_on : R.string.kpm_lock_off))
                 + "\n" + (maint.startsWith("MO") && ml > 0 ? S(R.string.kpm_maint_left, secs(String.valueOf(ml)))
                         : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed)));
         t.setPadding(0, Ui.px(this, 4), 0, 0);
         c.addView(t);
         c.addView(note(S(R.string.set_maint_how), Ui.DIM, 4));
+        addKernelNote(c);
 
         // app được bảo vệ: protect.txt (uid<TAB>gói, gói trống = đã gỡ); bản module cũ chỉ có uid trong kpm.txt
         java.util.LinkedHashMap<String, String> prot = new java.util.LinkedHashMap<>();
@@ -1004,7 +1006,28 @@ public class MainActivity extends Activity implements TermClient.Host {
     AlertDialog issueDialog() {
         Report.Info info = reportInfo();
         Report.Parsed p = Report.parse(fullLog(RgFiles.read(this, "selftest.txt")));
-        final String title = Report.title(info, p), body = Report.fitBody(info, p);
+        return postDialog(S(R.string.btn_github), Report.title(info, p), Report.fitBody(info, p), false);
+    }
+
+    /** nhờ hỗ trợ cho đời nhân này: chỉ có tên máy và phiên bản, người dùng xem trước rồi mới gửi */
+    AlertDialog kernelDialog() {
+        Report.Info i = reportInfo();
+        String k = System.getProperty("os.version");
+        return postDialog(S(R.string.kn_send), KernelInfo.title(i, k), KernelInfo.body(i, k, Build.MANUFACTURER), true);
+    }
+
+    /** lời nhắc nhân chưa thử + nút gửi thông tin máy; nhân đã thử thì không hiện gì */
+    private void addKernelNote(LinearLayout c) {
+        String k = System.getProperty("os.version");
+        int lv = KernelInfo.level(k);
+        if (lv == KernelInfo.TESTED) return;
+        c.addView(note(getString(lv == KernelInfo.NO_LOCK ? R.string.kn_nolock : R.string.kn_untested, KernelInfo.shortVer(k)), Ui.WARN, 8));
+        Button b = Ui.secondary(this, S(R.string.kn_send));
+        b.setOnClickListener(v -> kernelDialog());
+        c.addView(b, fullLp(8));
+    }
+
+    private AlertDialog postDialog(String head, final String title, final String body, boolean fb) {
         LinearLayout col = Ui.col(this);
         int pad = Ui.px(this, 20);
         col.setPadding(pad, Ui.px(this, 8), pad, 0);
@@ -1022,10 +1045,18 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 340));
         sl.setMargins(0, Ui.px(this, 12), 0, 0);
         col.addView(sv, sl);
-        AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.btn_github)).setView(col)
+        AlertDialog.Builder db = new AlertDialog.Builder(this).setTitle(head).setView(col)
                 .setNegativeButton(S(R.string.btn_cancel), null)
                 // mở bằng app GitHub (nếu có), trình duyệt ngoài, hoặc trình duyệt trong app
-                .setPositiveButton(S(R.string.btn_open_github), (x, y) -> openUrl(Report.url(title, body))).create();
+                .setPositiveButton(S(R.string.btn_open_github), (x, y) -> openUrl(Report.url(title, body)));
+        // không có tài khoản GitHub: chép nội dung rồi nhắn cho tác giả
+        if (fb) db.setNeutralButton(S(R.string.kn_fb), (x, y) -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", title + "\n\n" + body));
+            android.widget.Toast.makeText(this, S(R.string.kn_copied), android.widget.Toast.LENGTH_LONG).show();
+            openUrl(AUTHOR_FB);
+        });
+        AlertDialog d = db.create();
         secure(d).show();
         return d;
     }

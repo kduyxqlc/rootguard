@@ -355,10 +355,11 @@ final class JobUi {
         }
         String ud = j.find("UPDATE_DONE");
         if (ud != null) {
-            boolean ok = ud.contains("=ok"), maint = ud.contains("=maint"), bad = ud.contains("=fail") || ud.contains("=manual");
-            r.level = maint || bad ? 1 : 0;
-            r.title = S(maint ? R.string.job_in_maint : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
+            boolean ok = ud.contains("=ok"), trial = ud.contains("kpm=trial"), maint = ud.contains("=maint"), bad = ud.contains("=fail") || ud.contains("=manual");
+            r.level = maint || bad || trial ? 1 : 0;
+            r.title = S(maint ? R.string.job_in_maint : trial ? R.string.job_in_trial : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
             r.sub = S(maint ? R.string.job_in_maint_d : ud.contains("app=started") ? R.string.job_in_app_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
+            if (trial) r.sub = S(R.string.job_in_trial_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
             if (ok) { r.act = R.string.job_reboot; r.actCmd = "rguard update reboot"; } else if (maint) { r.act = R.string.job_again; r.actCmd = j.cmd; }
             return r;
         }
