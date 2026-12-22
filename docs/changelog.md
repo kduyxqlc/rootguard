@@ -6,6 +6,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.18.0**: bảo vệ bộ nhớ app móc thêm `security_ptrace_access_check` (điểm chung của ptrace, `/proc/<pid>/mem`,
+  `process_vm_*`) nên chặn cả đường vòng `/proc/<pid>/task/<tid>/mem`, đường tương đối và tiến trình 32-bit. Xoá tệp cấu
+  hình cổng thì trạng thái trong nhân được đặt lại hết. Chưa nạp được móc này thì các lớp cũ vẫn chạy.
 * **0.17.1**: vá rò PIN: lệnh Control gõ nhầm (vd `su1234` thiếu dấu cách) không còn bị in lại vào dmesg/pstore; xoá bản
   sao lệnh khỏi bộ nhớ sau khi xử lý.
 * **0.17.0**: in dòng neo nhật ký ở mức KERN_ERR để pstore (console-ramoops) giữ được cả phiên; trước đây máy có
@@ -29,6 +32,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.14.0**: xếp lại giao diện: Trang chủ = thông tin, Kiểm tra = mọi việc quét (Máy, Virus, Module và script lạ), Cài đặt = chức năng, thêm **Nâng cao** (chờ duyệt mọi bản cập nhật module, cách mở cổng, đổi PIN, tạm cất RootGuardK, logo khởi động, diễn tập từng phần). Không nút nào có ở hai nơi (có bài thử canh). Lệnh đang chạy thì hỏi dừng/chờ/huỷ. Tab Tệp: không cắt mất nội dung khi sửa tệp lớn hay tệp không phải UTF-8, ghi qua tệp tạm, nén trùng tên không xoá tệp cũ. Trình duyệt: cookie chỉ gửi khi bạn chọn, nút quét virus sau khi tải, nhắc WebView cũ. PIN có dấu bị từ chối ngay.
 * **0.13.0**: Quét virus: **chọn một hoặc nhiều app**, quét tệp/thư mục ngay trong tab Tệp, thử bộ quét, dừng quét, xem kết quả gần nhất. Cài đặt không lặp lại trạng thái và nút Mở/Đóng cổng root (chỉ ở Trang chủ); tab Kiểm tra bỏ các nút đã có ở Công cụ. Tên tệp có ký tự điều khiển ẩn không được đưa vào terminal.
 * **0.12.1**: chữ trong app: quét virus cần root, không cần KPM.
 * **0.12.0**: trình duyệt **chung một thẻ đa nhiệm** với app (vẫn tiến trình riêng, bật lại chống chụp/ghi màn hình), có thanh dưới của app để sang Terminal… rồi quay lại trang đang xem; Trang chủ chỉ để thông tin (trạng thái, cổng root, Thành phần, nhật ký), Công cụ chuyển lên đầu Cài đặt; bỏ thẻ Mạng và nút Nhật ký trùng; công tắc vân tay chỉ còn trong Cài đặt.
@@ -80,6 +84,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.37.0**: rà soát toàn bộ. Quét: không bỏ sót tên có dấu cách, script giả đuôi ảnh/zip, script quá lớn; nhanh hơn nhiều nhờ lọc trước bằng một lượt grep (có tự kiểm). Vân tay module tính theo nội dung, bản duyệt cũ tự chuyển. `check` báo thêm: móc khởi động bị sửa, `updateJson` bị đổi, thư mục Root Guard bị gắn đè, mục giám sát đang tắt, chưa có mốc. Tệp pid cũ không còn làm dừng nhầm tiến trình khác. `sugate off` giữ danh sách bảo vệ bộ nhớ; `sugate setup` tự liên kết app. Rời mức Nghiêm ngặt tắt đủ phần của mức đó. Lệnh sai báo lỗi; xác nhận nhận cả `yes`/`run`. PIN chỉ nhận chữ không dấu, 64 ký tự dùng được.
 * **v2.36.0**: quét virus chạy nền, cổng root đóng hay thoát terminal vẫn quét tới cùng, xong gửi thông báo (`rguard av last` xem lại, `av stop` dừng); quét nhiều app/tệp/thư mục một lần; app chia nhỏ (split APK) và gói `.xapk`/`.apks` được quét đủ các phần; `rguard av test` thử bộ quét; tệp quá 200 MB ClamAV bỏ qua thì báo rõ; sau khởi động lại không còn nhận nhầm tiến trình khác là của Root Guard.
 * **v2.35.7**: lệnh `fm` và nút "Mở app" của WebUI vẫn chạy với app cũ (chưa có EntryActivity): thử lối mới rồi lùi về MainActivity.
 * **v2.35.6**: quét virus với ClamAV hiện tiến độ "ClamAV 12/47" (trước đây im lặng nhiều phút trông như treo).

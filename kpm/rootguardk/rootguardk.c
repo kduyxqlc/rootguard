@@ -135,6 +135,7 @@ static inline uint32_t cred_id(void* cred, int16_t off);
 static int maint_left(void);
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
+static void* ptac_fn;
 static int vmw_hooked;
 
 static int starts(const char* s, const char* p) {
@@ -185,21 +186,20 @@ static int cur_is_zygote_domain(char* out, int cap) {
 
 /* pid cần bảo vệ: 1 = miền zygote/installd, 2 = app APatch (bộ nhớ giữ superkey),
  * 3 = app người dùng chọn bảo vệ (ví, ngân hàng...), 0 = không */
-static int pid_guard(int pid, uint32_t* tu_out) {
-  if (!find_task_fn || !rcu_lock_fn || !rcu_unlock_fn || pid <= 0) return 0;
-  uint32_t sid = 0, len = 0, tuid = (uint32_t)-1;
-  char* ctx = 0;
-  rcu_lock_fn();
-  void* t = find_task_fn(pid);
-  if (t) {
-    if (task_getsecid_fn) task_getsecid_fn(t, &sid);
-    if (task_struct_offset.real_cred_offset > 0) {
-      void* c = *(void**)((uintptr_t)t + task_struct_offset.real_cred_offset);
-      if (c) tuid = cred_id(c, cred_offset.uid_offset);
-    }
+/* đọc sid SELinux + uid của một task (người gọi giữ RCU hoặc tham chiếu tới task) */
+static void task_ident(void* t, uint32_t* sid, uint32_t* tuid) {
+  *sid = 0;
+  *tuid = (uint32_t)-1;
+  if (!t) return;
+  if (task_getsecid_fn) task_getsecid_fn(t, sid);
+  if (task_struct_offset.real_cred_offset > 0) {
+    void* c = *(void**)((uintptr_t)t + task_struct_offset.real_cred_offset);
+    if (c) *tuid = cred_id(c, cred_offset.uid_offset);
   }
-  rcu_unlock_fn();
-  if (tu_out) *tu_out = tuid;
+}
+static int ident_guard(uint32_t sid, uint32_t tuid) {
+  uint32_t len = 0;
+  char* ctx = 0;
   if (tuid != (uint32_t)-1 && is_trusted_manager_uid_android(tuid)) return 2;
   if (tuid != (uint32_t)-1 && tuid >= 10000)
     for (int i = 0; i < pa_n; i++)
@@ -209,13 +209,19 @@ static int pid_guard(int pid, uint32_t* tu_out) {
   if (release_secctx_fn) release_secctx_fn(ctx, len);
   return z ? 1 : 0;
 }
-/* có được phép chạm vào pid được bảo vệ không: APatch tự chạm vào chính nó thì được */
-static int guard_hit(int pid, int* kind) {
-  uint32_t tu = (uint32_t)-1;
-  int g = pid_guard(pid, &tu);
-  *kind = g;
+static int pid_guard(int pid, uint32_t* tu_out) {
+  if (!find_task_fn || !rcu_lock_fn || !rcu_unlock_fn || pid <= 0) return 0;
+  uint32_t sid, tuid;
+  rcu_lock_fn();
+  task_ident(find_task_fn(pid), &sid, &tuid);
+  rcu_unlock_fn();
+  if (tu_out) *tu_out = tuid;
+  return ident_guard(sid, tuid);
+}
+/* loại bảo vệ g (đã biết) + uid đích tu: tiến trình hiện tại có bị cấm chạm vào không */
+static int guard_deny(int g, uint32_t tu) {
   if (!g) return 0;
-  if (g == 2 && is_trusted_manager_uid_android(current_uid())) return 0;
+  if (g == 2 && is_trusted_manager_uid_android(current_uid())) return 0; /* APatch tự chạm vào chính nó thì được */
   if (g == 3) {
     /* chính app đó (cùng app id) được chạm vào mình; trình ghi lỗi của Android được đọc để ghi báo cáo */
     if (current_uid() % 100000 == tu % 100000) return 0;
@@ -226,11 +232,16 @@ static int guard_hit(int pid, int* kind) {
   if (g == 1 && !zyg_sealed) return 0; /* giai đoạn Zygisk chèn mã lúc khởi động */
   if (g == 1) {
     /* crash_dump (trình ghi tombstone của Android) chỉ đọc để ghi báo cáo lỗi, không chèn được mã.
-     * Chặn nó tạo ra dấu hiệu bất thường mà công cụ dò root có thể nhận ra. Vẫn chặn với app APatch. */
+     * Chặn nó làm hỏng báo cáo lỗi của hệ thống. Vẫn chặn với app APatch. */
     char dom[40];
     if (cur_is_zygote_domain(dom, sizeof(dom)) >= 0 && ctx_is(dom, 40, "u:r:crash_dump:s0")) return 0;
   }
   return 1;
+}
+static int guard_hit(int pid, int* kind) {
+  uint32_t tu = (uint32_t)-1;
+  *kind = pid_guard(pid, &tu);
+  return guard_deny(*kind, tu);
 }
 
 /* tên tiến trình của pid khác (đọc an toàn dưới RCU); 0 nếu không đọc được */
@@ -350,7 +361,7 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0);
   {
     char pl[128];
     int pos = 0;
@@ -611,6 +622,30 @@ static void vm_rw(hook_fargs6_t* args, int is_write) {
 static void vm_writev_before(hook_fargs6_t* args, void* udata) { vm_rw(args, 1); }
 #define RGK_NR_process_vm_readv 270
 static void vm_readv_before(hook_fargs6_t* args, void* udata) { vm_rw(args, 0); }
+
+/* ---------- 8b. chốt chung của nhân cho mọi đường chạm vào bộ nhớ tiến trình khác (0.18) ----------
+ * ptrace, /proc/<pid>/mem, process_vm_* đều phải qua security_ptrace_access_check(task, mode). Các lớp ở trên nhìn
+ * đường dẫn / số hiệu lệnh gọi nên lọt: mở "mem" bằng đường tương đối (cd /proc/<pid>), /proc/<pid>/task/<tid>/mem,
+ * symlink, tiến trình 32-bit. Lớp này nhìn thẳng tiến trình đích. Chỉ xét mode ATTACH: đọc thông tin thường (ps…) không bị động. */
+#define RGK_PTRACE_MODE_ATTACH 0x02
+static void ptac_before(hook_fargs2_t* args, void* udata) {
+  if (!((uint32_t)args->arg1 & RGK_PTRACE_MODE_ATTACH) || !args->arg0) return;
+  uint32_t sid, tu;
+  /* nhân đang giữ task_lock(task) nhưng đã nhả RCU trước khi gọi hàm này: tự giữ RCU khi đọc cred của đích */
+  if (!rcu_lock_fn || !rcu_unlock_fn) return;
+  rcu_lock_fn();
+  task_ident((void*)args->arg0, &sid, &tu);
+  rcu_unlock_fn();
+  int g = ident_guard(sid, tu);
+  if (!guard_deny(g, tu)) return;
+  if (!enforce) {
+    record(EV_PTRACE, current_uid(), tu, "(chot chung)");
+    return;
+  }
+  args->skip_origin = 1;
+  args->ret = (uint64_t)(long)-1; /* -EPERM */
+  record(g >= 2 ? EV_MEM_BLK : EV_ZYG_BLK, current_uid(), tu, "(chot chung: ptrace/mem)");
+}
 
 /* ---------- 9. khoá bảo trì: kpm/, bin/, apd và phân vùng boot ----------
  * Khi khoá (mặc định), không ai được tạo/ghi/xoá/đổi tên trong các chỗ trên.
@@ -948,7 +983,18 @@ static void sg_load(void) {
   void* f = filp_open_fn("/data/adb/ap/kpm/RootGuardK/sugate", 0, 0);
   if (!f || IS_ERRP(f)) {
     sg_lerr = f ? (int)(long)f : -1;
-    if (sg_lerr == -2) { sg_n = 0; sg_pin = 0; sg_loaded = 1; } /* chưa cài cổng root */
+    if (sg_lerr == -2) { /* chưa cài cổng root, hoặc vừa tắt: bỏ hết cấu hình cũ (trước 0.18 còn sót PIN/TOTP/app) */
+      sg_n = 0;
+      sg_pin = 0;
+      sg_v2 = 0;
+      sg_has_totp = 0;
+      sg_mode = 0;
+      sg_app_uid = 0;
+      sg_until = 0;
+      sg_pin_ok_until = 0;
+      pa_n = 0;
+      sg_loaded = 1;
+    }
     return;
   }
   char buf[1024];
@@ -1254,7 +1300,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
   buf[0] = 0;
   /* chuẩn hoá lệnh: bỏ khoảng trắng/xuống dòng hai đầu, chữ thường (bàn phím hay tự viết hoa chữ đầu).
    * Giữ nguyên phần PIN sau "su " vì PIN có thể có chữ hoa. */
-  char cmd[64];
+  char cmd[128]; /* su <PIN tới 64 ký tự> <mã> <phút>; 64 byte thì PIN dài bị cắt và tính là nhập sai */
   const char* a = 0;
   if (a0) {
     while (*a0 == ' ' || *a0 == '\n' || *a0 == '\t' || *a0 == '\r') a0++;
@@ -1356,6 +1402,10 @@ static void unhook_all(void) {
     unhook_syscalln(RGK_NR_process_vm_writev, vm_writev_before, 0);
     vmw_hooked = 0;
   }
+  if (ptac_fn) {
+    unhook(ptac_fn);
+    ptac_fn = 0;
+  }
   if (setprocattr_fn) {
     unhook(setprocattr_fn);
     setprocattr_fn = 0;
@@ -1434,6 +1484,11 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   }
   if (!hook_syscalln(RGK_NR_process_vm_writev, 6, vm_writev_before, 0, 0)) vmw_hooked = 1;
   if (!hook_syscalln(RGK_NR_process_vm_readv, 6, vm_readv_before, 0, 0)) vmr_hooked = 1;
+  {
+    void* pa = (void*)kallsyms_lookup_name("security_ptrace_access_check");
+    if (pa && !hook_wrap2(pa, ptac_before, 0, 0)) ptac_fn = pa;
+    else logk("khong moc duoc security_ptrace_access_check - bao ve bo nho chi con lop duong dan\n");
+  }
   kernel_read_fn = (void*)kallsyms_lookup_name("kernel_read");
   real_sec_fn = (void*)kallsyms_lookup_name("ktime_get_real_seconds");
   if (!hook_wrap3((void*)su_add_allow_uid, su_add_before, 0, 0)) {

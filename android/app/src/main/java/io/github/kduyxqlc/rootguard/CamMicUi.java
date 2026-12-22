@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tab Quét › "Camera & micro": chọn chế độ báo ngay (mỗi lần / chỉ lần đầu / tắt), danh sách app có quyền camera/micro,
+ * Cài đặt › Công cụ › "Camera & mic": chọn chế độ báo ngay (mỗi lần / chỉ lần đầu / tắt), danh sách app có quyền camera/micro,
  * nút Thu hồi và Duyệt (không báo nữa). Đọc files/rg…/cammic.txt do rguard app_sync ghi; mọi thay đổi chạy
  * rguard privacy … trong terminal root (tên gói đã lọc bằng RgFiles.safeId trước khi ghép vào lệnh).
  */

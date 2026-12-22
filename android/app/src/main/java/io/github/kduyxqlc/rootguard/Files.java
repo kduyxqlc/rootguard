@@ -569,13 +569,13 @@ final class Files {
         final boolean sh = low.endsWith(".sh"), zip = low.endsWith(".zip");
         final List<Runnable> acts = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
-        if (kind == null && e.type == 'f') item(labels, acts, S(R.string.fm_open_text), () -> openText(p, e.size));
+        if (kind == null && (e.type == 'f' || e.type == 'l')) item(labels, acts, S(R.string.fm_open_text), () -> openText(p, e.size));
         if (kind != null) {
             item(labels, acts, S(R.string.fm_arc_list), () -> archiveList(p, kind));
             item(labels, acts, S(R.string.fm_extract), () -> extract(p, kind));
         }
         if (sh || zip) item(labels, acts, S(R.string.fm_scan), () -> host.runInTerm("rguard scan " + Fs.sq(p)));
-        if (e.type == 'f' || kind != null) item(labels, acts, S(R.string.fm_av), () -> avScan(Collections.singletonList(p)));
+        if (e.type != 'o') item(labels, acts, S(R.string.fm_av), () -> avScan(Collections.singletonList(p)));
         if (zip) item(labels, acts, S(R.string.fm_install_mod), () -> installModule(p));
         if (sh) item(labels, acts, S(R.string.fm_run_safe), () -> host.runInTerm("rguard run " + Fs.sq(p)));
         if (kind == null) item(labels, acts, S(R.string.fm_nano), () -> host.runInTerm("nano " + Fs.sq(p)));
@@ -840,8 +840,10 @@ final class Files {
             ui.post(() -> {
                 if (destroyed) return;
                 if (!res.ok()) { show(dlg().setTitle(Fs.base(p)).setMessage(explain(p, res)).setPositiveButton(S(R.string.btn_close), null).create()); return; }
-                if (res.out.indexOf('\0') >= 0) { askNano(p, S(R.string.fm_binary)); return; }
-                if (res.out.length() > TEXT_MAX) { askNano(p, S(R.string.fm_too_big)); return; }
+                // U+FFFD = có byte không phải UTF-8: Lưu sẽ ghi hỏng những byte đó
+                if (res.out.indexOf('\0') >= 0 || res.out.indexOf('\uFFFD') >= 0) { askNano(p, S(R.string.fm_binary)); return; }
+                // đếm BYTE (liên kết tới tệp lớn, chữ nhiều byte): tệp bị cắt mà cho Lưu là mất phần sau
+                if (res.out.getBytes(StandardCharsets.UTF_8).length > TEXT_MAX) { askNano(p, S(R.string.fm_too_big)); return; }
                 editor(p, r, res.out);
             });
         });
@@ -1003,6 +1005,8 @@ final class Files {
         args.add("files"); args.add(dir); args.addAll(rel);
         Fs.Result fl = Fs.run(r, null, 16 * 1024 * 1024, args.toArray(new String[0]));
         if (!fl.ok() && fl.out.isEmpty()) return explain(dir, fl);
+        // đã có tệp cùng tên: dừng NGAY (trước đây ống ghi vỡ giữa chừng rồi bước dọn dẹp xoá luôn tệp cũ)
+        if (Fs.run(r, null, 4096, "stat", out).ok()) return S(R.string.fm_exists, Fs.base(out));
         Process w = null;
         try {
             w = Fs.start(r, true, "newout", out);
@@ -1032,7 +1036,10 @@ final class Files {
             if (code != 0) throw new Exception("exit " + code);
             return null;
         } catch (Exception e) {
-            if (w != null) w.destroy();
+            int code = -1;
+            if (w != null) try { w.getOutputStream().close(); } catch (Exception ignored) { }
+            if (w != null) try { code = w.waitFor(); } catch (Exception ignored) { w.destroy(); }
+            if (code == 17) return S(R.string.fm_exists, Fs.base(out));   // tệp của người khác tạo xen vào: không đụng
             Fs.run(r, null, 1024, "rm", out);   // không để lại tệp zip dở
             return Fs.lockedHint(out, String.valueOf(e.getMessage())) ? S(R.string.fm_locked) : String.valueOf(e.getMessage());
         }

@@ -141,20 +141,6 @@ public class WebShotTest {
             }
             MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
             ShadowLooper.idleMainLooper();
-            java.lang.reflect.Method sm = MainActivity.class.getDeclaredMethod("show", int.class);
-            sm.setAccessible(true);
-            sm.invoke(a, MainActivity.PAGE_SETTINGS);   // thẻ Mạng nay ở Cài đặt › Thông tin
-            ShadowLooper.idleMainLooper();
-            ViewGroup home = (ViewGroup) getField(a, "settingsCol");
-            android.widget.ScrollView sv = (android.widget.ScrollView) home.getParent();
-            View card = null;
-            for (int i = 0; i < home.getChildCount(); i++) {
-                View c = home.getChildAt(i);
-                if (c instanceof ViewGroup && ((ViewGroup) c).getChildCount() > 0 && ((ViewGroup) c).getChildAt(0) instanceof TextView
-                        && a.getString(R.string.net_title).contentEquals(((TextView) ((ViewGroup) c).getChildAt(0)).getText())) card = c;
-            }
-            // thẻ Mạng đã bỏ (Web ở thanh dưới, Tường lửa ở Cài đặt › Công cụ); chỉ chụp màn Tường lửa
-            if (card != null) { sv.scrollTo(0, card.getTop() - 40); full(a.getWindow().getDecorView(), l + "-net-b-card"); }
             Dialog d = NetUi.firewall(a);
             for (int i = 0; i < 50; i++) { Thread.sleep(40); ShadowLooper.idleMainLooper(); }
             ShadowLooper.idleMainLooper();
@@ -169,11 +155,5 @@ public class WebShotTest {
         }
         System.out.println("UI-LINT net:\n" + problems);
         assertTrue(problems.toString(), problems.length() == 0);
-    }
-
-    private static Object getField(Object o, String n) throws Exception {
-        java.lang.reflect.Field f = o.getClass().getDeclaredField(n);
-        f.setAccessible(true);
-        return f.get(o);
     }
 }

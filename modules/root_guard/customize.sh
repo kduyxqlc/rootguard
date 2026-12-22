@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Root Guard - màn hình cài đặt
-VER=$(grep_prop version "$MODPATH/module.prop" 2>/dev/null); VER=${VER:-v2.5}
+VER=$(grep_prop version "$MODPATH/module.prop" 2>/dev/null); VER=${VER:-?}
 OK=0; WARN=0
 # ngôn ngữ: lựa chọn đã lưu (rguard lang), không có thì theo máy (vi* -> tiếng Việt, còn lại -> English)
 RG_LANG=$(cat /data/adb/root_guard/lang 2>/dev/null)
@@ -107,13 +107,13 @@ vol_key() { # 0 = âm lượng +, 1 = âm lượng -, 2 = hết giờ
 }
 mkdir -p /data/adb/root_guard 2>/dev/null
 CURM=$(sed -n 's/^mode=//p' "$KD/sugate" 2>/dev/null)
-if [ -f "$KD/sugate" ]; then
+if grep -qE '^(pin2?|totp)=' "$KD/sugate" 2>/dev/null; then
   case "$CURM" in pin+totp|totp) ok "$(M "Đang dùng: Bảo mật cao (PIN + mã dùng một lần) - giữ nguyên" "In use: High security (PIN + one-time code) - kept")";;
     *) ok "$(M "Đang dùng: Đơn giản (PIN) - giữ nguyên" "In use: Simple (PIN) - kept")";; esac
-  info "$(M "Đổi chế độ: chạm thẻ Root Guard > WebUI > Cài đặt" "Change mode: tap the Root Guard card > WebUI > Settings")"
+  info "$(M "Đổi chế độ: rguard sugate mode (trong Terminal của app)" "Change mode: rguard sugate mode (in the app Terminal)")"
 else
   ui_print "$(M "    Âm lượng +  =  ĐƠN GIẢN (khuyên dùng)" "    Volume +  =  SIMPLE (recommended)")"
-  ui_print "$(M "                   chỉ cần PIN, nhập trên WebUI" "                   PIN only, entered in the WebUI")"
+  ui_print "$(M "                   chỉ cần PIN, nhập trong app Root Guard" "                   PIN only, entered in the Root Guard app")"
   ui_print "$(M "    Âm lượng -  =  BẢO MẬT CAO" "    Volume -  =  HIGH SECURITY")"
   ui_print "$(M "                   PIN + mã 6 số từ app xác thực," "                   PIN + 6-digit authenticator code,")"
   ui_print "$(M "                   an toàn cả khi bị quay màn hình" "                   safe even if the screen is recorded")"
@@ -121,7 +121,7 @@ else
   vol_key; k=$?
   if [ $k = 1 ]; then echo strong > /data/adb/root_guard/mode_pref; ok "$(M "Đã chọn: BẢO MẬT CAO" "Chosen: HIGH SECURITY")"
   else echo simple > /data/adb/root_guard/mode_pref; ok "$(M "Đã chọn: ĐƠN GIẢN" "Chosen: SIMPLE")"; fi
-  info "$(M "Đặt PIN sau khi khởi động lại: chạm thẻ Root Guard > Cài đặt" "Set the PIN after reboot: tap the Root Guard card > Settings")"
+  info "$(M "Đặt PIN sau khi khởi động lại: app Root Guard > Cài đặt > Thiết lập cổng root" "Set the PIN after reboot: Root Guard app > Settings > Set up root gate")"
 fi
 
 bar 85
@@ -162,8 +162,8 @@ ui_print "$(M "     Xong: $OK mục đạt, $WARN mục cần chú ý" "     Don
 ui_print "  └──────────────────────────────────┘"
 ui_print "$(M "  Tiếp theo:" "  Next:")"
 ui_print "$(M "   1. Khởi động lại máy" "   1. Reboot the device")"
-ui_print "   2. Termux: rguard check"
-ui_print "$(M "   3. Chạm vào thẻ Root Guard: mở WebUI (cổng root)" "   3. Tap the Root Guard card: open the WebUI (root gate)")"
+ui_print "$(M "   2. Mở app Root Guard (hoặc Termux: rguard check)" "   2. Open the Root Guard app (or Termux: rguard check)")"
+ui_print "$(M "   3. Không có app: chạm thẻ Root Guard để mở trang cứu hộ" "   3. Without the app: tap the Root Guard card for the rescue page")"
 ui_print " "
 ui_print "$(M "  Mẹo: $(echo "$TIPS" | sed -n "${pick}p")" "  Tip: $(echo "$TIPS" | sed -n "${pick}p")")"
 ui_print " "

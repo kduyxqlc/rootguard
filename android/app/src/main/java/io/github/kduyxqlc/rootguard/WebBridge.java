@@ -87,7 +87,7 @@ final class WebBridge {
         return t != null && t.trim().matches("[0-9a-f]{64}") ? t.trim() : b.toString();
     }
 
-    /** trình duyệt gửi việc cho app chính. kind: scan | install | type */
+    /** trình duyệt gửi việc cho app chính. kind: scan | av | install | type */
     static void send(Context c, String kind, String arg) {
         Intent it = new Intent(ACTION_CMD).setClassName(c.getPackageName(), c.getPackageName() + ".MainActivity");
         it.putExtra("kind", kind).putExtra("arg", arg).putExtra("tok", token(c));
@@ -108,6 +108,11 @@ final class WebBridge {
             case "scan": {
                 String p = WebPolicy.downloadPath(arg);
                 if (p != null) host.runInTerm("rguard scan " + Fs.sq(p));
+                break;
+            }
+            case "av": {
+                String p = WebPolicy.downloadPath(arg);
+                if (p != null) host.runInTerm("rguard av scan " + Fs.sq(p));
                 break;
             }
             case "install": {

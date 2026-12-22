@@ -96,7 +96,24 @@ async function refresh() {
   $("appstate").className = "sub " + (has ? "o" : "w");
   $("b_open").style.display = has ? "" : "none";
   const st = await exec(RG + " sugate info 2>&1 | head -n 12");
-  show($("st"), st.out);
+  show($("st"), human(st.out || ""));
+}
+// "sugate … open_left=… / lock … / protect …" -> chữ dễ hiểu; không đọc được thì in nguyên văn
+function human(raw) {
+  const f = (line, k) => { const m = new RegExp("(?:^| )" + k + "=([^ ]*)").exec(line || ""); return m ? m[1] : ""; };
+  const ls = raw.split("\n"), sg = ls.find(l => l.startsWith("sugate ")), lk = ls.find(l => l.startsWith("lock ")), pr = ls.find(l => l.startsWith("protect "));
+  if (!sg) return /^pref /m.test(raw) ? t("[CHÚ Ý] RootGuardK (KPM) chưa nạp: không có cổng root và khoá bảo trì.", "[WARN] RootGuardK (KPM) is not loaded: no root gate or maintenance lock.") : raw;
+  const left = +f(sg, "open_left") || 0, wait = +f(sg, "cho") || 0, out = [];
+  if (f(sg, "uids") === "0") out.push(t("[CHÚ Ý] Cổng root: chưa bật", "[WARN] Root gate: not set up"));
+  else if (left > 0) out.push(t("[CHÚ Ý] Cổng root: ĐANG MỞ, còn " + Math.ceil(left / 60) + " phút", "[WARN] Root gate: OPEN, " + Math.ceil(left / 60) + " min left"));
+  else out.push(t("[OK] Cổng root: đóng", "[OK] Root gate: closed"));
+  if (f(sg, "khoa_cung") === "1") out.push(t("Nhập sai quá nhiều: khoá tới khi khởi động lại", "Too many wrong tries: locked until reboot"));
+  else if (wait > 0) out.push(t("Nhập sai nhiều lần: thử lại sau " + wait + " giây", "Too many wrong tries: retry in " + wait + " s"));
+  const mt = +f(lk, "maint_left") || 0;
+  out.push(mt > 0 ? t("[CHÚ Ý] Bảo trì: đang mở, còn " + Math.ceil(mt / 60) + " phút", "[WARN] Maintenance: open, " + Math.ceil(mt / 60) + " min left")
+    : /^lock KHOA/.test(lk || "") ? t("[OK] Khoá bảo trì: đóng", "[OK] Maintenance lock: closed") : t("[CHÚ Ý] RootGuardK chỉ theo dõi, không chặn (đang unlock)", "[WARN] RootGuardK only monitors, not blocking (unlocked)"));
+  out.push(t("Bảo vệ bộ nhớ: " + (f(pr, "n") || 0) + " app", "Memory protection: " + (f(pr, "n") || 0) + " apps"));
+  return out.join("\n");
 }
 (async () => {
   const l = await exec(RG + " lang get");
@@ -111,7 +128,7 @@ async function refresh() {
   $("h_help").textContent = t("Khi không có app", "Without the app");
   help();
   $("b_open").onclick = () => exec("am start -n " + APP + "/.EntryActivity 2>&1 | grep -q Error && am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
-  $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), r.out); refresh(); };
+  $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), /DONG/.test(r.out) ? t("Đã đóng cổng root.", "Root gate closed.") : r.out); refresh(); };
   // chạy ngầm rồi đọc dần kết quả: lệnh kiểm tra mất ~10 giây, gọi thẳng làm trang đơ tới khi xong
   let busy = false;
   $("b_check").onclick = async () => {

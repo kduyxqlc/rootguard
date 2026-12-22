@@ -2,8 +2,6 @@
 <resources>
     <string name="set_title">Settings</string>
     <string name="btn_back">Back</string>
-    <string name="set_more_diag">App check, updates… (Settings)</string>
-    <string name="st_kicker">Device status</string>
 
     <string name="part_title">Components</string>
     <string name="part_count">%1$d/%2$d present</string>
@@ -17,7 +15,7 @@
     <string name="part_gate">Root gate</string>
     <string name="part_gate_on">enabled</string>
     <string name="part_gate_none">not enabled</string>
-    <string name="part_gate_off">root by PIN/fingerprint/6-digit code - the app has root at all times if granted. Enable: Settings › Protection</string>
+    <string name="part_gate_off">open root with PIN/fingerprint/6-digit code - apps granted root have it at all times. Turn on: Settings › Root gate</string>
     <string name="part_gate_off_nomod">root by PIN (needs module + KPM)</string>
     <string name="part_tools">Terminal tools</string>
     <string name="part_tools_on">bash, nano, git…</string>
@@ -29,10 +27,9 @@
     <string name="open_inapp">In-app browser (safe)</string>
     <string name="open_browser">External browser</string>
 
-    <string name="set_sec_protect">Protection</string>
+    <string name="set_sec_protect">Root gate and RootGuardK</string>
     <string name="set_gate_setup">Set up the root gate</string>
     <string name="set_need_module">Needs the Root Guard module (not found)</string>
-    <string name="set_maint_title">Maintenance (RootGuardK lock)</string>
     <string name="set_maint_nokpm">RootGuardK not loaded: no maintenance lock.</string>
     <string name="set_maint_how">Open: APatch › KPModule › RootGuardK › Control › type maint (then seal). Needed before updating APatch, approving modules, recording a baseline.</string>
 
@@ -49,12 +46,9 @@
     <string name="set_sec_look">Appearance</string>
     <string name="set_lang">Language: %1$s</string>
     <string name="set_lang_note">Text already printed in the terminal keeps its old language; commands run afterwards follow the new one.</string>
-    <string name="set_theme">Theme</string>
     <string name="part_none">none</string>
-    <string name="set_theme_soon">In use: Dark (default). More themes in a later version.</string>
     <string name="set_term_font">Terminal font size</string>
 
-    <string name="set_sec_update">Updates</string>
     <string name="set_versions">App %1$s · module %2$s · KPM %3$s</string>
     <string name="set_sec_report">Bug report</string>
     <string name="set_sec_about">About</string>
@@ -68,8 +62,8 @@
     <string name="key_clear">Clear</string>
 
     <string name="scan_title">Safety check</string>
-    <string name="scan_sub">Checks device settings and files/modules against rules for dangerous signs. Root Guard is NOT an antivirus.</string>
-    <string name="scan_device">Check device settings</string>
+    <string name="scan_sub">Checks the device, apps and files. An extra layer, not a replacement for a dedicated antivirus.</string>
+    <string name="scan_device">Check device</string>
     <string name="scan_file">Check a file</string>
     <string name="scan_file_hint">Tap a .zip or .sh file › Check</string>
     <string name="scan_need_module">Needs the Root Guard module and an open root gate.</string>

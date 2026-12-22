@@ -10,21 +10,21 @@ mã băm trước khi cài. Đây là tính năng **thử nghiệm**, không tha
 
 ## Tải và dùng trong app
 
-Vào **Cài đặt › Công cụ › Quét virus**:
+Vào tab **Kiểm tra**, thẻ **Virus** (các mục phụ ở nút **Thêm…**):
 
-1. **Cập nhật bộ quét**: YARA + luật + mã băm mã độc công khai (khoảng 1 MB).
+1. **Tải bộ quét virus**: YARA + luật + mã băm mã độc công khai (khoảng 1 MB).
 2. *(Tuỳ chọn)* **ClamAV: tải bộ quét lớn**: khoảng 120 MB (nên dùng Wi-Fi); khi quét dùng khoảng 1 GB RAM.
    Kho mẫu ClamAV tải thẳng từ máy chủ ClamAV, không qua GitHub.
-3. **Quét app tôi đã cài**. Lần đầu có thể mất vài phút; terminal hiện tiến độ `ClamAV 12/47`.
+3. **Quét mọi app**. Lần đầu có thể mất vài phút; terminal hiện tiến độ `ClamAV 12/47`.
    Có ClamAV thì lượt quét **chạy nền**: cổng root đóng hay thoát terminal vẫn quét tiếp, xong có thông báo;
    xem lại kết quả bằng `rguard av last`.
 
 **Chỉ quét thứ cần quét** (nhanh hơn nhiều):
 
-* **Chọn app để quét…**: đánh dấu một hoặc nhiều app rồi bấm **Quét**.
-* **Tệp**: trong tab Tệp, chạm vào tệp › **Quét virus**. Nhiều tệp/thư mục: giữ để chọn › Thêm › **Quét virus**.
+* **Chọn app**: đánh dấu một hoặc nhiều app rồi bấm **Quét**.
+* **Chọn tệp**: mở tab Tệp, chạm vào tệp › **Quét virus**. Nhiều tệp/thư mục: giữ để chọn › Thêm › **Quét virus**.
 
-Các mục khác trong cùng danh sách: quét thư mục Download, quét cả app hệ thống, xem kết quả gần nhất, dừng quét, thử bộ
+Trong **Thêm…**: quét thư mục Download, quét cả app hệ thống, xem kết quả gần nhất, dừng quét, thử bộ
 quét, bật/tắt tự quét app mới cài, cập nhật hoặc xoá ClamAV. Mỗi lúc chỉ chạy một lượt quét.
 
 ## Lệnh (terminal)
@@ -42,7 +42,7 @@ quét, bật/tắt tự quét app mới cài, cập nhật hoặc xoá ClamAV. M
 
 ## Thử xem bộ quét có hoạt động
 
-Nhanh nhất: **Quét virus › Thử xem bộ quét có hoạt động** (hoặc `rguard av test`). Muốn tự thử với ClamAV:
+Nhanh nhất: **Thêm… › Thử xem bộ quét có hoạt động** (hoặc `rguard av test`). Muốn tự thử với ClamAV:
 
 Tệp thử EICAR là tệp chuẩn, **vô hại**, mọi phần mềm diệt virus đều nhận ra:
 

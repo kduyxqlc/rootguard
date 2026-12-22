@@ -47,5 +47,5 @@ jobs:
         run: |
           cd out
           if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" --prerelease
-          else gh release create "$TAG" --prerelease --title "Phương thức bảo mật $TAG" --notes "Luật quét cho rguard rules update (app > Quét > Cập nhật phương thức bảo mật). Kiểm: gh attestation verify rules.txt -R ${{ github.repository }}"; fi
+          else gh release create "$TAG" --prerelease --title "Phương thức bảo mật $TAG" --notes "Luật quét cho rguard rules update (app > Kiểm tra > Cập nhật luật soát). Kiểm: gh attestation verify rules.txt -R ${{ github.repository }}"; fi
           gh release upload "$TAG" rules.txt SHA256SUMS.txt --clobber

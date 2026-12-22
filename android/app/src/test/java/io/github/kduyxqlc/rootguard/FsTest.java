@@ -255,4 +255,28 @@ public class FsTest {
         assertTrue(Fs.hasControl("a\u001b[A"));
         assertFalse(Fs.hasControl("rguard scan '/sdcard/tệp có dấu [1].zip'"));
     }
+
+    @Test
+    public void promptAndUpdate() {
+        for (String x : new String[]{"root:~# ", "root:~# rgua", "bash-5.2$ ", "NX659J:/ $ ls -", "1|NX659J:/ # "}) assertTrue(x, TermClient.hasPrompt(x));
+        for (String x : new String[]{"Vẫn chạy? Gõ \"chay\" để chạy: ", "Cập nhật ngay? [y/n] ", "  ClamAV 12/47 ", "", "[OK] xong"}) assertFalse(x, TermClient.hasPrompt(x));
+        String u = "UPDATE_AVAILABLE module=v2.37.0 kpm=- app=0.14.0 tag=v0.30.0\ntime=1\n";
+        assertTrue(MainActivity.updatePending(u, "v2.36.0", "0.17.1", "0.14.0"));
+        assertFalse(MainActivity.updatePending(u, "v2.37.0", "0.17.1", "0.14.0"));   // đã cài xong: tắt nút
+        assertFalse(MainActivity.updatePending("UPDATE_NONE tag=v0.30.0\n", "v1", "1", "1"));
+        assertFalse(MainActivity.updatePending(null, "v1", "1", "1"));
+    }
+
+    @Test
+    public void writeKeepsOldFileWhenItCannotFinish() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("rgwr");
+        java.nio.file.Path f = d.resolve("a.txt");
+        java.nio.file.Files.write(f, "cu".getBytes(StandardCharsets.UTF_8));
+        assertTrue(Fs.run(false, "mới".getBytes(StandardCharsets.UTF_8), 1024, "write", f.toString()).ok());
+        assertEquals("mới", new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+        try (java.util.stream.Stream<java.nio.file.Path> l = java.nio.file.Files.list(d)) { assertEquals(1, l.count()); }   // không sót tệp tạm
+        // tệp nén đã có: "newout" phải từ chối, không đụng tệp cũ
+        assertEquals(17, Fs.run(false, new byte[200000], 1024, "newout", f.toString()).code);
+        assertEquals("mới", new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+    }
 }

@@ -7,27 +7,20 @@ Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.c
 
 ## Cài lần đầu
 
-1. Cài module Root Guard **v2.18** trở lên, nạp RootGuardK **0.15** trở lên, cài APK.
+1. Nạp RootGuardK, cài module Root Guard trong APatch, khởi động lại, cài APK.
 2. APatch › Siêu người dùng › bật **Root Guard**.
-3. Mở bảo trì (Control: `maint`), mở cổng root (lần cuối bằng WebUI), vào tab **Terminal** của app, gõ
-   `rguard app link`, rồi `seal` + `dong`. App vào cổng root: **chỉ có root khi bạn mở cổng**, như Termux.
-4. Từ giờ mở cổng ngay trong app: **Trang chủ › Mở bằng PIN**.
+3. APatch › KPModule › RootGuardK › Điều khiển › gõ `maint`.
+4. Trong app: **Cài đặt › Thiết lập cổng root**, đặt PIN. App tự được đưa vào cổng: **chỉ có root khi bạn mở cổng**.
+   Từ đó mở cổng ở **Trang chủ › Mở bằng PIN**. Đã có PIN từ trước: gõ `rguard app link` trong Terminal.
 
 ## Ngôn ngữ
 
-Nút 🌐 góc trên Trang chủ: **Tiếng Việt**, **English** hoặc **Theo máy** (mặc định; máy đặt tiếng Việt thì tiếng Việt,
+Cài đặt › Giao diện › **Ngôn ngữ**: **Tiếng Việt**, **English** hoặc **Theo máy** (mặc định; máy đặt tiếng Việt thì tiếng Việt,
 còn lại tiếng Anh). Cổng đang mở thì app chạy `rguard lang …` để thông báo và lệnh rguard đổi theo; gõ `rguard lang …`
 trong terminal thì app theo ở lần mở sau. Báo lỗi GitHub giữ tiếng Việt (gửi cho nhà phát triển).
 
 Chữ **đã in** trong terminal không dịch lại khi đổi ngôn ngữ (terminal chỉ giữ chữ, không biết dòng nào là lời nhắn
 nào); lệnh chạy **sau** khi đổi sẽ theo ngôn ngữ mới. Muốn xem lại: **Xoá màn** rồi chạy lại lệnh.
-
-## Cài đặt (nút bánh răng ở Trang chủ)
-
-* **Bảo vệ**: cổng root (mở/đóng/thiết lập), vân tay, mã 6 số tự động, cách mở bảo trì.
-* **Quét**: bật/tắt từng rà quét thụ động (kiểm sau khởi động, thông báo khi có thay đổi, báo ngay app mới có root,
-  kiểm khi mở màn hình, quét cổng mạng) = `rguard passive on|off <mục>`. Máy giật hoặc báo lỗi thì tắt mục đó.
-* **Giao diện**: ngôn ngữ, chủ đề (hiện chỉ có Tối), cỡ chữ terminal. **Cập nhật**, **Báo lỗi**, **Giới thiệu**.
 
 ## Thành phần (thẻ ở Trang chủ)
 
@@ -36,8 +29,8 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
 
 ## Các tab (thanh dưới)
 
-* **Trang chủ**: thẻ trạng thái (AN TOÀN / CẦN XEM / NGUY HIỂM), thẻ cổng root (**Mở bằng PIN**, **Đóng cổng**),
-  Thành phần, 3 dòng nhật ký gần nhất, báo cáo đầy đủ. Góc trên: nút nhật ký (con bọ) và nút cập nhật.
+* **Trang chủ** (chỉ thông tin): trạng thái máy (nguy hiểm hiện trước), cổng root (**Mở bằng PIN**, **Đóng cổng**),
+  Thành phần, nhật ký gần nhất. Góc trên: nút nhật ký (con bọ) và nút cập nhật (đỏ khi có bản mới).
 * **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
   nhanh (check, kpm log, log verify, redteam…) và hàng phím 2 dòng (mũi tên xếp như bàn phím, mỗi phím một ô).
   **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép; **Xoá màn** xoá cả phần đã cuộn. Vuốt không trôi quá ~3 màn;
@@ -47,11 +40,18 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
   Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
   root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
 * **Tệp**: trình quản lý tệp (xem mục dưới).
-* **Kiểm tra**: kiểm tra toàn máy, diễn tập, quét virus, cập nhật phương thức bảo mật; module bị cách ly với **Xem báo cáo** và
-  **Duyệt** (cần `maint`).
+* **Kiểm tra** (mọi việc quét):
+  * **Máy**: kiểm tra máy, ghi mốc mới, diễn tập tấn công.
+  * **Virus**: chọn app, chọn tệp, quét mọi app, **Thêm…** ([hướng dẫn](virus-scan.md)).
+  * **Module và script lạ**: soát tệp trước khi cài, cập nhật luật soát, duyệt module đang bị cách ly (cần `maint`).
 * **Web**: trình duyệt trong app.
-* **Cài đặt**: đầu trang là **Công cụ** (Quản lý app, Tường lửa, [Quét virus](virus-scan.md), Camera & mic, Soát tệp, Gói terminal);
-  dưới là vân tay, mã 6 số, mức giám sát, giao diện, cập nhật, Báo lỗi / chẩn đoán.
+* **Cài đặt** (mọi chức năng):
+  * **Công cụ**: Quản lý app, Tường lửa, Camera & mic, Gói terminal.
+  * **Cổng root và RootGuardK**: thiết lập cổng, vân tay, mã 6 số tự động, bảo trì, bảo vệ bộ nhớ app.
+  * **Giám sát và thông báo**: mức giám sát, danh sách bỏ qua, bật/tắt từng mục rà soát tự động (`rguard passive`).
+  * **Giao diện**, **Báo lỗi**, **Giới thiệu**.
+  * **Nâng cao** (cho người rành, mục nào cũng có giải thích và hỏi lại): giữ mọi bản cập nhật module chờ duyệt, đổi cách mở
+    cổng, đổi PIN/tắt cổng, tạm cất RootGuardK, logo khởi động, độ sáng lúc tắt/mở máy, diễn tập từng phần.
 * **Nhật ký** (nút con bọ): nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
 ## Mở cổng bằng PIN trong app
@@ -89,7 +89,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 * Chép / cắt / dán, đổi tên, xoá (hỏi lại; xoá bằng root hỏi lần hai; liên kết chỉ xoá chính nó), thư mục/tệp mới,
   thuộc tính (quyền, chủ, SELinux, SHA-256, dung lượng thư mục), chmod (root).
 * Nén zip / tar.gz / tar, xem và giải nén (từ chối mục `../`, đường tuyệt đối, liên kết trong tar).
-* Xem/sửa văn bản nhỏ (≤ 1 MB), mở trong nano, mở bằng app khác / chia sẻ (chỉ tệp ở bộ nhớ trong, chỉ đọc).
+* Xem/sửa văn bản nhỏ (≤ 1 MB, UTF-8), mở trong nano, mở bằng app khác / chia sẻ (chỉ tệp ở bộ nhớ trong, chỉ đọc).
 * **Quét bằng Root Guard** (.sh/.zip), **Cài module** (quét trước, gõ `cai` để cài bằng APatch), **Chạy an toàn**
   (`rguard run`). **Terminal: cd tới đây / dán đường dẫn**.
 * App khác **Chia sẻ** tệp tới Root Guard: tệp được chép vào `Download/RootGuard` rồi mở bảng thao tác.
@@ -98,13 +98,13 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
 `sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
 
-## Mạng & trình duyệt (thẻ ở Trang chủ)
+## Trình duyệt và tường lửa
 
 **Trình duyệt** trong app, để tải tệp/module và chép lệnh từ GitHub mà không rời app:
 
 * Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), lùi/tiến/tải lại, nhiều thẻ (tối đa 8), dấu trang có sẵn (GitHub Root
   Guard, Bản phát hành, Tài liệu, Báo lỗi) + của bạn (giữ lâu để xoá).
-* **Tải về**: hỏi tên tệp, lưu vào `Download/RootGuard/`, bảng Tải về có tiến độ; xong thì **Mở trong Tệp**, **Quét**,
+* **Tải về**: hỏi tên tệp, lưu vào `Download/RootGuard/`, bảng Tải về có tiến độ; xong thì **Mở trong Tệp**, **Quét**, **Quét virus**,
   **Cài module** (quét trước, gõ `cai`).
 * Giữ lâu liên kết: sao chép, mở thẻ mới, tải. Bôi đen chữ → **Gửi vào Terminal**; hoặc bấm Copy trên GitHub rồi Menu ›
   **Dán lệnh từ bộ nhớ tạm**. Lệnh được hiện trước, gộp thành **một dòng** (bỏ dòng trống, chú thích, ký tự ẩn) và chỉ

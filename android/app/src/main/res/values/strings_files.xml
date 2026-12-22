@@ -10,7 +10,7 @@
     <string name="fm_sort_za">Z→A</string>
     <string name="fm_sort_size">Lớn</string>
     <string name="fm_sort_new">Mới</string>
-    <string name="fm_perm_text">Để xem và xử lý tệp trong bộ nhớ trong (Download, tệp tải về…), app cần quyền "Quản lý mọi tệp". Root Guard không có quyền Internet nên không gửi tệp đi đâu. Không cấp vẫn dùng được chế độ ROOT khi cổng root mở.</string>
+    <string name="fm_perm_text">Để xem và xử lý tệp trong bộ nhớ trong (Download, tệp tải về…), app cần quyền "Quản lý mọi tệp". Root Guard không gửi tệp của bạn đi đâu. Không cấp vẫn dùng được chế độ ROOT khi cổng root mở.</string>
     <string name="fm_perm_btn">Cấp quyền bộ nhớ</string>
     <string name="fm_loading">Đang tải…</string>
     <string name="fm_empty">Thư mục trống.</string>

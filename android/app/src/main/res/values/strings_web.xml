@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- thẻ Trang chủ -->
-    <string name="net_title">Mạng &amp; trình duyệt</string>
-    <string name="net_btn_browser">Trình duyệt</string>
     <string name="net_btn_firewall">Tường lửa</string>
-    <string name="net_webview">WebView hệ thống: %1$s</string>
-    <string name="net_webview_none">Không thấy WebView hệ thống: trình duyệt có thể không mở được. Cài/bật \"Android System WebView\" trong Play.</string>
-    <string name="net_webview_old">WebView cũ (dưới %1$d): trang mới có thể lỗi, thiếu vá bảo mật. Cập nhật \"Android System WebView\" trong Play.</string>
     <!-- tường lửa -->
     <string name="fw_title">Tường lửa theo app</string>
     <string name="fw_master">Bật tường lửa</string>
@@ -95,7 +90,4 @@
     <string name="web_about_msg">Dùng WebView của hệ thống: %1$s (cập nhật qua Play: Android System WebView).\nTiến trình riêng: %2$s - không chung bộ nhớ với PIN/khoá của app.\nChỉ https · Safe Browsing · không cookie bên thứ ba · không camera/micro/vị trí · chặn chụp màn hình.</string>
     <string name="web_quit">Đóng trình duyệt</string>
     <string name="web_cmd_rejected">Đã bỏ qua lệnh không đến từ trình duyệt của Root Guard.</string>
-    <string name="web_se_google">Tìm kiếm: Google (bấm để đổi sang DuckDuckGo)</string>
-    <string name="web_se_ddg">Tìm kiếm: DuckDuckGo (bấm để đổi sang Google)</string>
-    <string name="web_task_label">Trình duyệt Root Guard</string>
 </resources>

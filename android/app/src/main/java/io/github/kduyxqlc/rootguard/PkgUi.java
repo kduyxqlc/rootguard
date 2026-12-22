@@ -11,9 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Nút "Gói thêm" (thẻ chẩn đoán ở Trang chủ): danh sách gói của kho pkgs-v* và nút Cài/Gỡ, chạy lệnh
+ * Cài đặt › Công cụ › "Gói terminal": danh sách gói của kho pkgs-v* và nút Cài/Gỡ, chạy lệnh
  * rguard pkg … trong terminal (root tải, kiểm SHA256, cài). App chỉ đọc files/rg.../pkgs.txt do rguard đưa vào
- * (tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả); app không có quyền Internet và không tự tải gì.
+ * (tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả); app không tự tải gói, mọi việc tải và kiểm băm do rguard làm.
  */
 final class PkgUi {
     interface Runner { void run(String cmd); }
@@ -39,14 +39,6 @@ final class PkgUi {
             out.add(new Pkg(f[0], f[1].trim(), f[2].trim(), f[3].trim()));
         }
         return out;
-    }
-
-    static void addButton(Activity a, LinearLayout card, Runner run) {
-        Button b = Ui.secondary(a, a.getString(R.string.pkg_btn));
-        b.setOnClickListener(v -> show(a, run));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44));
-        lp.setMargins(0, Ui.px(a, 8), 0, 0);
-        card.addView(b, lp);
     }
 
     static void show(Activity a, Runner run) {
