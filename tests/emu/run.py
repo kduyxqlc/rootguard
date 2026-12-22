@@ -64,13 +64,19 @@ def nodes():
 
 
 def find(rx, t=20, cls=""):
-    end = time.time() + t
+    global dev
+    end, nudged = time.time() + t, False
     while True:
         for n in nodes():
             if (re.search(rx, n[0]) or re.search(rx, n[1])) and cls in n[4]:
                 return n
         if time.time() > end:
             return None
+        if t >= 10 and not nudged and time.time() > end - t / 2:
+            # WebView 124 (Android 15) đôi khi không báo nội dung sau khi tải lại dù trang vẫn hiện: nối lại công cụ đọc, cuộn nhẹ
+            nudged = True
+            dev = None
+            sh("input swipe 500 1100 500 1000 200; input swipe 500 1000 500 1100 200")
         time.sleep(1)
 
 
