@@ -34,7 +34,7 @@
 
 ## Máy nào chạy được
 
-* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.21.0; bản 0.22 đang chờ thử).
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.22.0).
 * 🧪 **Mới đạt trong máy ảo** (nhân thật của máy, chưa ai thử trên điện thoại):
   * Red Magic 6, 6R, 7, 8 Pro, 9 Pro, 10 Pro
   * Redmi Note 7, 8, 10, 11, 12 4G, 12 Turbo, 13 4G, 13 Pro 5G · Redmi 10C, 12, 12 5G, 13C

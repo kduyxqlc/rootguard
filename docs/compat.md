@@ -11,7 +11,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 | 4.4 | – | Redmi Note 7, Vsmart Active 1 | chưa có |
 | 4.9 | – | Vsmart Joy 3 | chưa có |
 | 4.14 | – | Redmi Note 8, Note 10, Mi 9T, Mi 11 Lite, OnePlus 7 Pro, realme 7 Pro, 8 Pro, Axon 10 Pro | chưa có |
-| 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, 10C, Poco F3, F4, Mi 10 Lite 5G, OnePlus 8, Nord, Xperia 5 II, ROG Phone 3 | **Red Magic 5G** (RootGuardK 0.21.0) |
+| 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, 10C, Poco F3, F4, Mi 10 Lite 5G, OnePlus 8, Nord, Xperia 5 II, ROG Phone 3 | **Red Magic 5G** (RootGuardK 0.22.0) |
 | 5.4 | – | Red Magic 6, 6R, itel S665L | chưa có |
 | 5.10 | đạt | Red Magic 7, Pixel 6, Redmi 12 5G, Poco F5, Redmi Note 13 Pro 5G / Poco X6 | chưa có |
 | 5.15 | đạt | Red Magic 8 Pro, Redmi Note 12 4G, Redmi Note 13 4G, ROG Phone 7 | chưa có |
