@@ -56,7 +56,7 @@ EOS
   o=$(rg av scan "$W/dl/clam.txt" "$W/dl/sach.txt"); ck "chọn nhiều tệp, ClamAV bắt được" 'grep -q "clam.txt: ClamAV:Eicar" <<<"$o" && grep -q "^AV_SCAN 2 1 0" <<<"$o"'
   o=$(cd "$W/dl" && rg av scan goi.xapk); ck "đường dẫn tương đối + APK nằm trong .xapk" 'grep -q "^AV_SCAN 1 1 0" <<<"$o"'
   o=$(rg av scan "$W/dl"); ck "chọn thư mục" 'grep -q "^AV_SCAN 5 3 1" <<<"$o"'
-  o=$(rg av last); ck "xem lại kết quả" 'grep -q "^AV_SCAN 5 3 1" <<<"$o"'
+  o=$(rg av last); ck "xem lại kết quả" 'grep -q "Đã quét 5 tệp: 3 nguy hiểm, 1 nghi vấn" <<<"$o" && ! grep -q "^AV_" <<<"$o"'
   o=$(rg av test); ck "rguard av test" 'grep -q "ĐẠT.*YARA" <<<"$o" && grep -q "ĐẠT.*EICAR" <<<"$o" && ! ls "$W"/dl/rg_test_* 2>/dev/null | grep -q .'
   # terminal bị đóng giữa chừng: lượt quét nền vẫn xong
   ( export SLOW=4; rg av scan com.b.two >/dev/null ) & f=$!; sleep 2; pkill -HUP -P $f 2>/dev/null; kill -HUP $f 2>/dev/null; sleep 6

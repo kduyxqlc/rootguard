@@ -10,7 +10,7 @@ sleep 30
 R=/data/adb/root_guard
 sh "$MODDIR/bin/rg" bt-mark svc_check_start
 sh "$MODDIR/bin/rg" boot-ok
-# tắt được nếu máy yếu/giật lúc khởi động: rguard passive off boot (app: Cài đặt › Quét)
+# tắt được nếu máy yếu/giật lúc khởi động: rguard passive off boot (app: Cài đặt › Rà soát tự động)
 [ -f "$R/boot_check_off" ] || sh "$MODDIR/bin/rg" check > "$R/last_check.txt" 2>&1
 sh "$MODDIR/bin/rg" bt-mark svc_check_end
 head=$(head -n1 "$R/last_check.txt")
