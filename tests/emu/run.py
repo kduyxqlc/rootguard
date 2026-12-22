@@ -81,6 +81,8 @@ def find(rx, t=20, cls=""):
 
 
 def tap(rx, t=20, cls="", scroll=0):
+    if t >= 20 and re.match(r"[A-Z ]+$", rx) and not find(rx, t):   # chữ trong trang web mà WebView chưa báo: tải lại một lần
+        tap(r"^(Tải lại|Reload)$")
     for i in range(scroll + 1):
         n = find(rx, t if i == 0 else 3, cls)
         if n:
@@ -125,6 +127,19 @@ def seen(host):
     return any(l.split(" ")[0] == host for l in log().splitlines())
 
 
+def page(rx, bao, tu, t=20):
+    """trang ở đúng trạng thái: thấy chữ trên màn hình, HOẶC chính trang báo về máy chủ (/bao/...) sau mốc tu. WebView mới đôi khi
+    không báo nội dung cho công cụ đọc dù trang vẫn hiện đúng."""
+    end = time.time() + t
+    while time.time() < end:
+        if f"rg-test.example /bao/{bao}\n" in log()[tu:]:
+            return True
+        if find(rx, 0):
+            return True
+        time.sleep(1)
+    return False
+
+
 def clear_log():
     open(OUT + "/web.log", "w").close()
 
@@ -160,7 +175,7 @@ print("WebView:", re.findall(r"versionName=(\S+)", sh("dumpsys package com.googl
 clear_log()
 web(TEST)
 ck("trang https hiện nội dung", find(r"RG TRANG THU", 40))
-ck("JavaScript chạy", find(r"JS DANG CHAY", 15))
+ck("JavaScript chạy", page(r"JS DANG CHAY", "js-chay", 0))
 time.sleep(3)
 ck("phần của chính trang vẫn tải", "rg-test.example /anh.png" in log())
 ck("hai máy chủ theo dõi KHÔNG nhận được yêu cầu nào", not seen("static.hotjar.com") and not seen("cdn.taboola.com"))
@@ -175,13 +190,16 @@ ck("tắt chặn riêng trang này", tap(r"^(Chặn quảng cáo, theo dõi|Bloc
 time.sleep(4)
 ck("tắt rồi thì yêu cầu đi qua (chứng tỏ lúc nãy bị chặn thật)", seen("static.hotjar.com") and seen("cdn.taboola.com"))
 tap(r"^(Chặn quảng cáo, theo dõi|Block ads and trackers)$", cls="Switch")
+time.sleep(2)
+moc = len(log())
 tap(r"^JavaScript$", cls="Switch")
 back()
-ck("tắt JavaScript riêng trang này", find(r"JS DANG TAT", 20))
+ck("tắt JavaScript riêng trang này", page(r"JS DANG TAT", "js-tat", moc) and "/bao/js-chay" not in log()[moc:])
 tap(r"^(Trang này|This site)$")
+moc = len(log())
 tap(r"^JavaScript$", cls="Switch")
 back()
-ck("bật lại JavaScript", find(r"JS DANG CHAY", 20))
+ck("bật lại JavaScript", page(r"JS DANG CHAY", "js-chay", moc))
 
 # ---- tên miền giả
 clear_log()
@@ -219,10 +237,12 @@ DIR = f"/data/data/{PKG}/app_webview_priv"
 ck("bật chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch") and find(r"(bị xoá khi đóng|erased when it closes)", 40))
 shot("rieng-tu")
 ck("trang chào ghi đúng tên, không phải about:blank", find(r"^(Trang chào|Start page)$", 5) and not find(r"about:blank", 0))
+moc = len(log())
 web(TEST, "PrivateWebActivity")
-ck("cookie của cửa sổ thường không lọt sang", find(r"LAN VAO 1\.", 30))
+ck("cookie của cửa sổ thường không lọt sang", page(r"LAN VAO 1\.", "lan-1", moc, 30))
+moc = len(log())
 tap(r"^(Tải lại|Reload)$")
-ck("trong cửa sổ riêng tư cookie vẫn dùng được", find(r"LAN VAO 2\.", 20))
+ck("trong cửa sổ riêng tư cookie vẫn dùng được", page(r"LAN VAO 2\.", "lan-2", moc))
 ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
 ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
 time.sleep(4)
@@ -231,8 +251,9 @@ ck("tiến trình riêng tư đã tắt", sh(f"pidof {PKG}:webp") == "")
 ck("về cửa sổ thường", find(r"RG TRANG THU|Google", 20))
 shot("ve-cua-so-thuong")
 tap(r"^Menu$"), tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch")
+moc = len(log())
 web(TEST, "PrivateWebActivity")
-ck("mở riêng tư lần hai: không nhớ gì từ lần trước", find(r"LAN VAO 1\.", 30))
+ck("mở riêng tư lần hai: không nhớ gì từ lần trước", page(r"LAN VAO 1\.", "lan-1", moc, 30))
 
 # ---- không văng
 c = crashes()

@@ -5,7 +5,7 @@ import http.server, io, ssl, sys, zipfile
 
 PAGE = """<!DOCTYPE html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>RG trang thu</title><body style="font:18px sans-serif">
-<h1>RG TRANG THU</h1><p id=js>chua chay</p><noscript><p>JS DANG TAT</p></noscript><p id=ck></p>
+<h1>RG TRANG THU</h1><p id=js>chua chay</p><noscript><p>JS DANG TAT</p><img src="/bao/js-tat" alt=""></noscript><p id=ck></p>
 <p><a href="/mod.zip">TAI MODULE THU</a></p>
 <p><a href="https://githud.com/bay">LIEN KET GIA</a></p>
 <img src="/anh.png" alt="">
@@ -14,6 +14,7 @@ document.getElementById('js').textContent='JS DANG CHAY';
 var m=/visit=(\\d+)/.exec(document.cookie),n=m?+m[1]+1:1;
 document.cookie='visit='+n+';max-age=86400;path=/;secure';
 document.getElementById('ck').textContent='LAN VAO '+n+'.';
+new Image().src='/bao/js-chay';new Image().src='/bao/lan-'+n;
 </script>
 <script src="https://static.hotjar.com/theo-doi.js"></script>
 <img src="https://cdn.taboola.com/quang-cao.png" alt="">
@@ -38,7 +39,7 @@ class H(http.server.BaseHTTPRequestHandler):
             extra["Content-Disposition"] = 'attachment; filename="mod-thu.zip"'
         elif self.path.endswith(".js"):
             body, ct = b"/* */", "text/javascript"
-        elif self.path.endswith((".png", ".ico")):
+        elif self.path.endswith((".png", ".ico")) or self.path.startswith("/bao/"):
             body, ct = b"", "image/png"
         else:
             body, ct = PAGE.encode(), "text/html; charset=utf-8"
