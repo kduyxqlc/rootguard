@@ -360,14 +360,51 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     /** kết quả "rguard update" gần nhất do rguard gửi (update.txt): còn bản mới hơn bản đang cài không */
-    static boolean updatePending(String t, String mod, String kpm, String app) {
+    /** module hoặc app có bản mới (nút cài ở góc). RootGuardK không cài bằng nút nên có thẻ riêng, xem {@link #kpmNews}. */
+    static boolean updatePending(String t, String mod, String app) {
         if (t == null || !t.startsWith("UPDATE_AVAILABLE")) return false;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(module|kpm|app)=(\\S+)").matcher(t.split("\n")[0]);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(module|app)=(\\S+)").matcher(t.split("\n")[0]);
         while (m.find()) {
-            String v = m.group(2), cur = "module".equals(m.group(1)) ? mod : "kpm".equals(m.group(1)) ? kpm : app;
+            String v = m.group(2), cur = "module".equals(m.group(1)) ? mod : app;
             if (!"-".equals(v) && !v.equals(cur)) return true;
         }
         return false;
+    }
+
+    /** RootGuardK mới: null = không có; {phiên bản, "new" chưa tải | "got" đã tải, chờ Load | "try" đang chạy thử, chưa lưu, bản đang chạy} */
+    static String[] kpmNews(String t, String running) {
+        if (t == null || !t.startsWith("UPDATE_AVAILABLE")) return null;
+        String v = null, saved = "";
+        boolean got = false;
+        for (String l : t.split("\n")) {
+            if (l.startsWith("UPDATE_AVAILABLE")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile(" kpm=([0-9][0-9.]{0,20})( |$)").matcher(l);
+                if (m.find()) v = m.group(1);
+            } else if (l.startsWith("kf=")) saved = l.substring(3).trim();
+            else if (l.equals("kd=1")) got = true;
+        }
+        if (v == null || v.equals(saved)) return null;
+        String run = running == null ? "" : running.trim();
+        return new String[]{v, v.equals(run) ? "try" : got ? "got" : "new", run.isEmpty() ? saved : run};
+    }
+
+    /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
+    private void addKpmNews(String running) {
+        String[] k = kpmNews(RgFiles.read(this, "update.txt"), running);
+        if (k == null || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, S("try".equals(k[1]) ? R.string.kpm_try : R.string.kpm_new, k[0]), 16));
+        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? R.string.kpm_got_d : R.string.kpm_try_d), Ui.DIM, 4));
+        if ("new".equals(k[1])) {
+            Button b = Ui.primary(this, S(R.string.kpm_get));
+            b.setOnClickListener(v -> runInTerm("rguard update install kpm"));
+            c.addView(b, fullLp(10));
+        } else if ("try".equals(k[1])) {
+            Button b = Ui.secondary(this, S(R.string.kpm_test));
+            b.setOnClickListener(v -> runInTerm("rguard test kpm"));
+            c.addView(b, fullLp(10));
+        }
+        homeCol.addView(c, Ui.cardLp(this));
     }
 
     private void fillHome() {
@@ -394,7 +431,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         // dòng phiên bản đặt dưới cả hàng (không chung hàng với nút 🌐, kẻo bị bẻ dòng)
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
-        if (!updWatch && updatePending(RgFiles.read(this, "update.txt"), rg, kpm, BuildConfigInfo.version(this))) updAvail = true;
+        if (!updWatch && updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
                 + S(R.string.ver_app, BuildConfigInfo.version(this)));
@@ -433,6 +470,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             rc.addView(rb, fullLp(10));
             homeCol.addView(rc, Ui.cardLp(this));
         }
+        addKpmNews(kpm);
 
         if (st == null && g.isEmpty()) {
             // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
@@ -1013,7 +1051,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     AlertDialog kernelDialog() {
         Report.Info i = reportInfo();
         String k = System.getProperty("os.version");
-        return postDialog(S(R.string.kn_send), KernelInfo.title(i, k), KernelInfo.body(i, k, Build.MANUFACTURER), true);
+        return postDialog(S(R.string.kn_send), KernelInfo.title(i, k), KernelInfo.body(i, k, Build.MANUFACTURER, RgFiles.read(this, "kpmtest.txt"), RgFiles.read(this, "kpmcrash.txt")), true);
     }
 
     /** lời nhắc nhân chưa thử + nút gửi thông tin máy; nhân đã thử thì không hiện gì */
@@ -1021,7 +1059,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         String k = System.getProperty("os.version");
         int lv = KernelInfo.level(k);
         if (lv == KernelInfo.TESTED) return;
-        c.addView(note(getString(lv == KernelInfo.NO_LOCK ? R.string.kn_nolock : R.string.kn_untested, KernelInfo.shortVer(k)), Ui.WARN, 8));
+        c.addView(note(getString(lv == KernelInfo.NO_LOCK ? R.string.kn_nolock : lv == KernelInfo.EMULATED ? R.string.kn_emu : R.string.kn_untested, KernelInfo.shortVer(k)), Ui.WARN, 8));
         Button b = Ui.secondary(this, S(R.string.kn_send));
         b.setOnClickListener(v -> kernelDialog());
         c.addView(b, fullLp(8));
@@ -2144,6 +2182,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             @Override public void openTerminal() { if (jobSheet != null) jobSheet.dismiss(); show(1); }
             @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
             @Override public void sendLog() { sendLogDialog(); }
+            @Override public void sendKpm() { kernelDialog(); }
             @Override public void manageApp(String pkg) { new AppManager(MainActivity.this, MainActivity.this::refreshAll).open(pkg); }
             @Override public void secureShow(AlertDialog d) { secure(d).show(); }
         }, this::goJob);

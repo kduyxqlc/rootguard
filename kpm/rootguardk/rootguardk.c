@@ -134,7 +134,8 @@ static void prot_parts_setup(void);
 static inline uint32_t cred_id(void* cred, int16_t off);
 static int maint_left(void);
 static int ndisk;
-static void* dm_devt_fn;
+static int bdev_hooked;
+static int lsm_hooks;
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
 static void* ptac_fn;
@@ -363,7 +364,7 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          !lock_hooks ? "KHONG" : lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, dm_devt_fn ? 1 : 0);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
   {
     char pl[128];
     int pos = 0;
@@ -662,13 +663,27 @@ static int (*filp_close_fn)(void* f, void* id);
 static void* (*override_creds_fn)(void* c);
 static void (*revert_creds_fn)(void* c);
 static void* init_cred_p;
-#define RGK_FILE_NEW VERSION(6, 5, 0)
 #define RGK_NPROT 24
 static void* prot_file[RGK_NPROT];
 static void* prot_dent[RGK_NPROT];
-#define F_DENTRY(f) (*(void**)((uintptr_t)(f) + 24))
-#define F_MODE(f) (*(uint32_t*)((uintptr_t)(f) + 68))
-#define F_INODE(f) (*(void**)((uintptr_t)(f) + 32))
+/* struct file xếp lại trường ở nhân 6.5 và 6.12. Số lấy từ BTF của nhân GKI Google phát hành (tests/kvm/btf.py), không đoán:
+ *            f_path.dentry  f_inode  f_mode
+ *   < 6.5         24           32      68     (4.19, 5.x, 6.1)
+ *   6.6          176          184      20     (android15-6.6)
+ *   6.12          72           40      12     (android16-6.12)
+ * Đời khác từ 6.5 trở lên: chưa biết chắc -> không đọc, không khoá tệp. */
+static struct { int dentry, inode, mode; } fo = { 24, 32, 68 };
+static int file_layout(void) {
+  if (kver < VERSION(6, 5, 0)) return 1;
+  if (kver >= VERSION(6, 6, 0) && kver < VERSION(6, 7, 0)) { fo.dentry = 176; fo.inode = 184; fo.mode = 20; return 1; }
+  if (kver >= VERSION(6, 12, 0) && kver < VERSION(6, 13, 0)) { fo.dentry = 72; fo.inode = 40; fo.mode = 12; return 1; }
+  return 0;
+}
+#define F_DENTRY(f) (*(void**)((uintptr_t)(f) + fo.dentry))
+#define F_MODE(f) (*(uint32_t*)((uintptr_t)(f) + fo.mode))
+#define F_INODE(f) (*(void**)((uintptr_t)(f) + fo.inode))
+#define D_INODE(d) (*(void**)((uintptr_t)(d) + 48)) /* struct dentry.d_inode, kiểm lại lúc nạp (dino_ok) */
+static int dino_ok;
 #define I_MODE(i) (*(uint16_t*)((uintptr_t)(i) + 0))
 #define I_RDEV(i) (*(uint32_t*)((uintptr_t)(i) + 76))
 
@@ -802,7 +817,7 @@ static int av_first_place(void* d, int mk) {
   return !strcmp(r, "/adb/root_guard/av/base") || !strcmp(r, "/adb/root_guard/av/base-cv");
 }
 /* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate, 11 gỡ cờ chỉ-ghi-thêm,
- *     12 gắn đè (mount) */
+ *     12 gắn đè (mount), 13 lệnh thô xuống ổ đĩa */
 static void ino_create_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 2); }
 static void ino_link_b(hook_fargs4_t* a, void* u) {
   lock_check(a, (void*)a->arg0, 3); /* liên kết cứng TỪ file được khoá rồi ghi qua tên khác */
@@ -831,6 +846,13 @@ static void ino_rename_b(hook_fargs5_t* a, void* u) {
   if (!a->skip_origin && !(((uint32_t)a->arg4 & ~1u) == 0 && lock_active() && av_first_place((void*)a->arg3, 0)))
     lock_check(a, (void*)a->arg3, 9);
 }
+/* selinux_inode_rename không có tham số cờ (thanh ghi thứ 5 là rác): "lần đặt đầu tiên" nhận ra bằng việc chỗ đích chưa có gì (dentry chưa
+ * gắn inode). Tráo (RENAME_EXCHANGE) luôn cần đích đã có nên không lọt. Không chắc vị trí d_inode thì không miễn. */
+static void sel_rename_b(hook_fargs5_t* a, void* u) {
+  lock_check(a, (void*)a->arg1, 9);
+  if (!a->skip_origin && !(dino_ok && a->arg3 && !D_INODE(a->arg3) && lock_active() && av_first_place((void*)a->arg3, 0)))
+    lock_check(a, (void*)a->arg3, 9);
+}
 /* gắn đè (mount --bind, tmpfs…) lên chỗ đang khoá: tệp thật còn nguyên nhưng ai đọc cũng thấy tệp giả.
  * struct path { mnt; dentry } - cùng bố cục đã kiểm qua F_DENTRY (file_off_ok). */
 static void mount_check(void* a, void* path) {
@@ -840,18 +862,35 @@ static void mount_check(void* a, void* path) {
 static void sb_mount_b(hook_fargs5_t* a, void* u) { mount_check(a, (void*)a->arg1); }
 static void move_mount_b(hook_fargs4_t* a, void* u) { mount_check(a, (void*)a->arg1); }
 /* chỉ chặn truncate (ATTR_SIZE): chmod/chown không đưa được mã mới vào file, và apd chmod busybox mỗi lần cài module */
-static void ino_setattr_b(hook_fargs4_t* a, void* u) {
-  /* nhân 6.0+ thêm một tham số (idmap) đứng đầu: đọc theo bố cục cũ là lấy nhầm con trỏ, có thể treo máy */
-  int sh = kver >= VERSION(6, 0, 0);
+static void setattr_check(hook_fargs4_t* a, int sh) {
   const uint32_t* iattr = (const uint32_t*)(sh ? a->arg2 : a->arg1);
   void* d = (void*)(sh ? a->arg1 : a->arg0);
   if (!iattr || !(iattr[0] & (1u << 3))) return; /* ia_valid & ATTR_SIZE */
   lock_check(a, d, 10);
 }
+/* tham số idmap đứng đầu có từ nhân 6.0 ở security_*, từ 6.9 ở selinux_*: đọc nhầm bố cục là lấy nhầm con trỏ, có thể treo máy */
+static void ino_setattr_b(hook_fargs4_t* a, void* u) { setattr_check(a, kver >= VERSION(6, 0, 0)); }
+static void sel_setattr_b(hook_fargs4_t* a, void* u) { setattr_check(a, kver >= VERSION(6, 9, 0)); }
 
+static int hw_block(uint32_t d);
+static int raw_disk_cmd(uint32_t c);
+static uint32_t parent_disk(uint32_t d);
 /* #4: guard.log được đặt cờ chỉ-ghi-thêm (chattr +a) lúc khởi động; sau khi máy lên không ai gỡ cờ được */
 static void file_ioctl_b(hook_fargs4_t* a, void* u) {
   uint32_t cmd = (uint32_t)a->arg1;
+  if (raw_disk_cmd(cmd)) {
+    if (!zyg_sealed || !lock_active() || !rdev_ok || !nprot || !a->arg0) return;
+    void* ino = F_INODE((void*)a->arg0);
+    if (!ino) return;
+    uint32_t t = I_MODE(ino) & 0170000;
+    if (!(t == 0020000 && cmd == 0x2285u) && t != 0060000) return;
+    if (!cur_is_su_dom()) return;
+    if (t == 0060000 && !hw_block(I_RDEV(ino)) && (parent_disk(I_RDEV(ino)) >> 20) <= 7) return; /* cả userdata: lệnh thô không theo ranh giới phân vùng */
+    a->skip_origin = 1;
+    a->ret = (uint64_t)(long)-13;
+    record(EV_LOCK_BLK, current_uid(), 13, "(lenh tho xuong o dia)");
+    return;
+  }
   if (cmd != 0x40086602u && cmd != 0x40046602u && cmd != 0x401c5820u) return; /* FS_IOC(32)_SETFLAGS, FS_IOC_FSSETXATTR */
   if (!zyg_sealed || !lock_active() || !file_off_ok || !dentry_path_raw_fn || !a->arg0) return;
   char buf[128];
@@ -862,23 +901,74 @@ static void file_ioctl_b(hook_fargs4_t* a, void* u) {
   record(EV_LOCK_BLK, current_uid(), 11, r);
 }
 
+/* Mỗi việc móc ở HAI nơi. Nhân GKI 5.10 và 5.15 (Android 12-14) dựng bằng LTO: trình biên dịch nhúng thẳng security_inode_* vào
+ * nơi gọi, hàm gốc còn tên trong kallsyms nhưng không ai gọi, nên móc "thành công" mà không bao giờ chạy. Hàm selinux_* được
+ * gọi qua con trỏ trong bảng LSM nên không thể bị nhúng. security_* vẫn giữ cho nhân không có tên selinux_* trong kallsyms. */
 struct lockhook {
-  const char* sym;
+  const char* sym;  /* security_* */
+  const char* ssym; /* selinux_* */
   int nargs;
   void* cb;
+  void* scb; /* 0 = dùng cb */
   void* addr;
+  void* saddr;
 };
 static struct lockhook lhooks[] = {
-  { "security_inode_create", 3, ino_create_b, 0 },   { "security_inode_link", 3, ino_link_b, 0 },
-  { "security_inode_unlink", 2, ino_unlink_b, 0 },   { "security_inode_symlink", 3, ino_symlink_b, 0 },
-  { "security_inode_mkdir", 3, ino_mkdir_b, 0 },     { "security_inode_rmdir", 2, ino_rmdir_b, 0 },
-  { "security_inode_mknod", 4, ino_mknod_b, 0 },     { "security_inode_rename", 5, ino_rename_b, 0 },
-  { "security_inode_setattr", 2, ino_setattr_b, 0 },
-  { "security_file_ioctl", 3, file_ioctl_b, 0 },
-  { "security_sb_mount", 5, sb_mount_b, 0 },         { "security_move_mount", 2, move_mount_b, 0 },
+  { "security_inode_create", "selinux_inode_create", 3, ino_create_b },
+  { "security_inode_link", "selinux_inode_link", 3, ino_link_b },
+  { "security_inode_unlink", "selinux_inode_unlink", 2, ino_unlink_b },
+  { "security_inode_symlink", "selinux_inode_symlink", 3, ino_symlink_b },
+  { "security_inode_mkdir", "selinux_inode_mkdir", 3, ino_mkdir_b },
+  { "security_inode_rmdir", "selinux_inode_rmdir", 2, ino_rmdir_b },
+  { "security_inode_mknod", "selinux_inode_mknod", 4, ino_mknod_b },
+  { "security_inode_rename", "selinux_inode_rename", 5, ino_rename_b, sel_rename_b },
+  { "security_inode_setattr", "selinux_inode_setattr", 2, ino_setattr_b, sel_setattr_b },
+  { "security_file_ioctl", "selinux_file_ioctl", 3, file_ioctl_b },
+  { "security_sb_mount", "selinux_mount", 5, sb_mount_b },
+  { "security_move_mount", "selinux_move_mount", 2, move_mount_b },
 };
 #define NLH ((int)(sizeof(lhooks) / sizeof(lhooks[0])))
+/* Địa chỉ thân hàm. Nhân có CFI (4.x-5.15): tên có thể trỏ vào bảng nhảy (mỗi ô chỉ 2-4 lệnh, ô đầu là "b <thân hàm>", có khi
+ * đứng sau "bti c"). Ghi đè lệnh vào bảng đó là hỏng các ô bên cạnh, nên luôn đi theo lệnh nhảy tới thân hàm. */
+/* Nhân hãng 4.x-5.15 dựng bằng LTO có thể gắn đuôi vào tên hàm static ("selinux_mount.llvm.123", "$băm"). Nhân 6.x không gặp và đổi kiểu
+ * hàm gọi lại từ 6.4, nên chỉ dò ở nhân cũ. Bỏ qua ô bảng nhảy ".cfi_jt". */
+struct sfx_find { const char* base; uintptr_t addr; };
+static int sfx_cb(void* data, const char* name, struct module* mod, unsigned long addr) {
+  struct sfx_find* f = data;
+  int i = 0;
+  while (f->base[i] && name[i] == f->base[i]) i++;
+  if (f->base[i] || (name[i] != '.' && name[i] != '$')) return 0;
+  const char* e = name + i;
+  while (*e) e++;
+  if (e - name > 7 && !strcmp(e - 7, ".cfi_jt")) return 0;
+  f->addr = addr;
+  return 1;
+}
+static void* real_fn(const char* sym) {
+  uintptr_t a = (uintptr_t)kallsyms_lookup_name(sym);
+  if (!a && kver < VERSION(6, 1, 0) && kallsyms_on_each_symbol) {
+    struct sfx_find f = { sym, 0 };
+    kallsyms_on_each_symbol(sfx_cb, &f);
+    a = f.addr;
+  }
+  for (int i = 0; a && i < 4; i++) {
+    const uint32_t* c = (const uint32_t*)a;
+    uint32_t w = c[0];
+    uintptr_t at = a;
+    if (w == 0xd503245fu || w == 0xd50324dfu) { w = c[1]; at = a + 4; } /* bti c / bti jc */
+    if ((w & 0xfc000000u) != 0x14000000u) break;
+    a = at + (uintptr_t)(((int64_t)(int32_t)(w << 6)) >> 4); /* imm26 * 4 */
+  }
+  return (void*)a;
+}
+static void* lock_hook_one(void* f, int nargs, void* cb) {
+  if (!f) return 0;
+  hook_err_t e = nargs == 5 ? hook_wrap5(f, cb, 0, 0) : hook_wrap4(f, cb, 0, 0);
+  return e ? 0 : f;
+}
 
+static int hw_block(uint32_t d);
+static int raw_disk_cmd(uint32_t c);
 /* mở xong mới biết file thật (kể cả đường dẫn tương đối, symlink, nút thiết bị khác tên) */
 static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
   void* f = (void*)args->ret;
@@ -893,9 +983,12 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
     if (ino && (I_MODE(ino) & 0170000) == 0060000 && is_prot_rdev(I_RDEV(ino))) {
       k = 2;
       pth = "(nut thiet bi trung phan vung boot)";
-    } else if (zyg_sealed && ino && (I_MODE(ino) & 0170000) == 0060000 && is_prot_disk(I_RDEV(ino)) && cur_is_su_dom()) {
+    } else if (zyg_sealed && ino && (I_MODE(ino) & 0170000) == 0060000 && cur_is_su_dom() && (k = hw_block(I_RDEV(ino)))) {
+      pth = k == 2 ? "(ghi ca o dia phan cung)" : "(ghi phan vung phan cung)";
       k = 2;
-      pth = "(ca o dia chua phan vung boot)";
+    } else if (zyg_sealed && ino && (I_MODE(ino) & 0170000) == 0020000 && ((I_RDEV(ino) >> 20) == 21 || starts(pth, "/bsg/")) && cur_is_su_dom()) {
+      k = 2; /* cổng sg, bsg: gửi lệnh SCSI/UFS thô */
+      pth = "(cong lenh SCSI tho)";
     }
   }
   if (!k) return;
@@ -909,40 +1002,97 @@ static const char* prot_names[] = { "boot",      "boot_a",      "boot_b",      "
                                     "recovery_b", "init_boot_a", "init_boot_b", "vendor_boot_a", "vendor_boot_b",
                                     "abl",       "abl_a",       "abl_b",       "xbl",      "xbl_a",    "xbl_b" };
 
-/* hỏi sysfs xem mỗi phân vùng nằm trên ổ nào: /sys/dev/block/<phân vùng>/../dev -> "8:64" (không dò cấu trúc của nhân) */
+/* hỏi sysfs xem phân vùng d nằm trên ổ nào: /sys/dev/block/<phân vùng>/../dev -> "8:64" (không dò cấu trúc của nhân); 0 = không phải
+ * phân vùng (cả ổ, dm, zram, loop…) */
+static uint32_t parent_disk(uint32_t d) {
+  if (!kernel_read_fn) return 0;
+  char path[64], b[24];
+  loff_t pos = 0;
+  sprintf(path, "/sys/dev/block/%u:%u/../dev", d >> 20, d & 0xfffffu);
+  void* f = filp_open_fn(path, 0, 0);
+  if (!f || IS_ERRP(f)) return 0;
+  ssize_t n = kernel_read_fn(f, b, sizeof(b) - 1, &pos);
+  filp_close_fn(f, 0);
+  if (n < 3 || n >= (ssize_t)sizeof(b)) return 0;
+  uint32_t v[2] = { 0, 0 };
+  int k = 0, dg = 0;
+  for (int j = 0; j < n && b[j] != '\n'; j++) {
+    if (b[j] == ':' && !k && dg) { k = 1; dg = 0; }
+    else if (b[j] >= '0' && b[j] <= '9' && dg < 7) { v[k] = v[k] * 10 + (uint32_t)(b[j] - '0'); dg++; }
+    else return 0;
+  }
+  if (k != 1 || !dg || v[0] > 0xfff || v[1] > 0xfffff) return 0;
+  return (v[0] << 20) | v[1];
+}
 static void prot_disks_setup(void) {
-  if (!kernel_read_fn) return;
   for (int i = 0; i < nprot && ndisk < RGK_NDISK; i++) {
-    char path[64], b[24];
-    loff_t pos = 0;
-    sprintf(path, "/sys/dev/block/%u:%u/../dev", prot_rdev[i] >> 20, prot_rdev[i] & 0xfffffu);
-    void* f = filp_open_fn(path, 0, 0);
-    if (!f || IS_ERRP(f)) continue;
-    ssize_t n = kernel_read_fn(f, b, sizeof(b) - 1, &pos);
-    filp_close_fn(f, 0);
-    if (n < 3 || n >= (ssize_t)sizeof(b)) continue;
-    uint32_t v[2] = { 0, 0 };
-    int k = 0, j = 0, dg = 0;
-    for (; j < n && b[j] != '\n'; j++) {
-      if (b[j] == ':' && !k && dg) { k = 1; dg = 0; }
-      else if (b[j] >= '0' && b[j] <= '9' && dg < 7) { v[k] = v[k] * 10 + (uint32_t)(b[j] - '0'); dg++; }
-      else { k = 9; break; }
-    }
-    if (k != 1 || !dg || v[0] > 0xfff || v[1] > 0xfffff) continue;
-    uint32_t d = (v[0] << 20) | v[1];
+    uint32_t d = parent_disk(prot_rdev[i]);
     if (!d || is_prot_rdev(d) || is_prot_disk(d)) continue;
     prot_disk[ndisk++] = d;
   }
 }
 
-/* device-mapper: tạo ổ ảo trỏ vào phân vùng boot rồi ghi qua ổ ảo thì không có lệnh mở nào để chặn -> không cho nó tìm thấy
- * phân vùng đó (0 = không có thiết bị). Phân vùng boot không bao giờ nằm trong bảng dm hợp lệ của Android sau khi máy lên. */
-static void dm_devt_after(hook_fargs4_t* a, void* u) {
-  uint32_t d = (uint32_t)a->ret;
-  if (!d || !rdev_ok || !zyg_sealed || !lock_active()) return;
-  if (!is_prot_rdev(d) && !(is_prot_disk(d) && cur_is_su_dom())) return;
-  a->ret = 0;
-  record(EV_LOCK_BLK, current_uid(), 1, "(o ao dm tro vao phan vung boot)");
+/* 0.20.0: MỌI phân vùng phần cứng (sóng/IMEI, persist, bootloader, system…), không riêng boot. Module độc xoá "modemst1" hay "persist" là
+ * mất sóng vĩnh viễn, chạy lại ROM cũng không cứu được. Chỉ áp dụng cho tiến trình su/magisk: dịch vụ của hãng vẫn ghi phân vùng của
+ * nó như thường. Phân vùng dữ liệu và "misc" (khởi động vào recovery) được ghi. Ý tưởng danh sách cho phép: dự án Baseband-guard. */
+static uint32_t hw_ok[5];
+static void hw_ok_setup(void) {
+  static const char* const nm[] = { "userdata", "cache", "metadata", "misc", "splash" /* chỉ là ảnh khởi động, rgsplash ghi */ };
+  char path[64];
+  for (int i = 0; i < 5; i++) {
+    sprintf(path, "/dev/block/by-name/%s", nm[i]);
+    void* f = filp_open_fn(path, 0, 0);
+    if (!f || IS_ERRP(f)) continue;
+    if (F_INODE(f)) hw_ok[i] = I_RDEV(F_INODE(f));
+    filp_close_fn(f, 0);
+  }
+}
+/* 1 = phân vùng phần cứng cần giữ, 2 = cả một ổ phần cứng, 0 = không (dm, zram, tệp gắn qua loop…) */
+static int hw_block(uint32_t d) {
+  if (!nprot || !d) return 0;
+  for (int i = 0; i < 5; i++)
+    if (hw_ok[i] == d) return 0;
+  if (is_prot_disk(d)) return 2;
+  uint32_t m = parent_disk(d);
+  if (m) return (m >> 20) != 7 || is_prot_disk(m); /* 7 = loop: ảnh đĩa do người dùng tự gắn */
+  char path[64];
+  sprintf(path, "/sys/dev/block/%u:%u/device/uevent", d >> 20, d & 0xfffffu); /* ổ thật có thiết bị đứng sau */
+  void* f = filp_open_fn(path, 0, 0);
+  if (!f || IS_ERRP(f)) return 0;
+  filp_close_fn(f, 0);
+  return 2;
+}
+/* lệnh thẳng xuống ổ, không cần mở-ghi: SG_IO/SEND_COMMAND (lệnh SCSI thô), MMC_IOC_*, xoá/sửa bảng phân vùng */
+static int raw_disk_cmd(uint32_t c) {
+  return c == 0x2285u || c == 1u || c == 0xc048b300u || c == 0xc008b301u || c == 0x1269u || c == 0x125fu;
+}
+
+/* Nhân tự mở ổ thay cho tiến trình (device-mapper, md, mount…): không đi qua do_filp_open nên lớp trên không thấy. Ví dụ ổ ảo dm
+ * "linear" trỏ vào phân vùng boot rồi ghi qua ổ ảo. Mọi đường đó đều gọi một trong các hàm dưới với (dev_t, mode); mode & 2 = ghi.
+ * Kiểu trả về khác nhau theo đời nhân nhưng đều là con trỏ hoặc mã lỗi. */
+static void* bdev_fn[3];
+static void bdev_open_b(hook_fargs4_t* a, void* u) {
+  uint32_t d = (uint32_t)a->arg0;
+  if (!((uint32_t)a->arg1 & 2) || !rdev_ok || !zyg_sealed || !lock_active()) return;
+  if (!is_prot_rdev(d) && !(cur_is_su_dom() && hw_block(d))) return;
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)-13;
+  record(EV_LOCK_BLK, current_uid(), 1, "(nhan mo ghi phan vung: dm/md/mount)");
+}
+
+/* Nhân 4.x-5.10: mount mở ổ theo đường dẫn mà không qua blkdev_get_by_dev. Kiểm SAU khi mở (con trỏ ổ thật, không lo ai tráo symlink giữa
+ * chừng) rồi trả lại bằng blkdev_put. struct block_device của các đời này luôn bắt đầu bằng bd_dev. */
+static void* bpath_fn;
+static void (*blkdev_put_fn)(void* bdev, uint32_t mode);
+static void bdev_path_after(hook_fargs4_t* a, void* u) {
+  void* b = (void*)a->ret;
+  uint32_t mode = (uint32_t)a->arg1;
+  if (!b || IS_ERRP(b) || !(mode & 2) || !rdev_ok || !zyg_sealed || !lock_active()) return;
+  uint32_t d = *(uint32_t*)b;
+  if (!is_prot_rdev(d) && !(cur_is_su_dom() && hw_block(d))) return;
+  blkdev_put_fn(b, mode);
+  a->ret = (uint64_t)(long)-13;
+  record(EV_LOCK_BLK, current_uid(), 1, "(gan phan vung kieu ghi duoc)");
 }
 
 /* mở (chỉ đọc) các phân vùng boot để nhận diện chúng; gọi lúc nạp, và gọi lại từ tiến trình root
@@ -970,14 +1120,13 @@ static void prot_parts_setup(void) {
       prot_rdev[nprot] = rdev_ok && F_INODE(f) ? I_RDEV(F_INODE(f)) : 0;
       nprot++;
     }
-  if (rdev_ok) prot_disks_setup();
+  if (rdev_ok && nprot) { prot_disks_setup(); hw_ok_setup(); }
   if (old) revert_creds_fn(old);
   if (nprot || tries <= 2) logk("phan vung boot duoc bao ve: %d (loi lan dau %d, uid %u)\n", nprot, prot_err, current_uid());
 }
 
 static int lock_setup(void) {
-  /* từ nhân 6.5 struct file xếp lại trường (f_path không còn ở byte 16): dò theo bố cục cũ là đọc con trỏ rác -> KHÔNG dò, không khoá */
-  if (kver >= RGK_FILE_NEW) {
+  if (!file_layout()) {
     logk("nhan %x: chua ho tro khoa tep (struct file doi bo cuc), cac lop khac van chay\n", kver);
     return -3;
   }
@@ -1002,6 +1151,7 @@ static int lock_setup(void) {
     file_off_ok = okpath && (F_MODE(w) & 3) == 2 && (F_MODE(r) & 3) == 1;
     /* /dev/null là thiết bị ký tự 1:3 -> mã kernel (1<<20)|3 */
     void* ino = F_INODE(w);
+    dino_ok = file_off_ok && ino && D_INODE(F_DENTRY(w)) == ino;
     rdev_ok = file_off_ok && ino && (I_MODE(ino) & 0170000) == 0020000 && I_RDEV(ino) == ((1u << 20) | 3);
   }
   if (w && !IS_ERRP(w)) filp_close_fn(w, 0);
@@ -1011,12 +1161,16 @@ static int lock_setup(void) {
   return file_off_ok ? 0 : -2;
 }
 static void lock_teardown(void) {
-  for (int i = 0; i < NLH; i++)
-    if (lhooks[i].addr) {
-      unhook(lhooks[i].addr);
-      lhooks[i].addr = 0;
-    }
-  if (dm_devt_fn) { unhook(dm_devt_fn); dm_devt_fn = 0; }
+  for (int i = 0; i < NLH; i++) {
+    if (lhooks[i].saddr) unhook(lhooks[i].saddr);
+    if (lhooks[i].addr) unhook(lhooks[i].addr);
+    lhooks[i].saddr = lhooks[i].addr = 0;
+  }
+  lsm_hooks = 0;
+  for (int i = 0; i < 3; i++)
+    if (bdev_fn[i]) { unhook(bdev_fn[i]); bdev_fn[i] = 0; }
+  bdev_hooked = 0;
+  if (bpath_fn) { unhook(bpath_fn); bpath_fn = 0; }
   for (int i = 0; i < nprot; i++)
     if (prot_file[i]) filp_close_fn(prot_file[i], 0);
   nprot = 0;
@@ -1603,13 +1757,17 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   }
   spa_has_lsm = kver >= VERSION(5, 1, 0);
   {
-    void* spa = (void*)kallsyms_lookup_name("security_setprocattr");
+    /* selinux_setprocattr(name, value, size) ở mọi đời nhân; không có tên này mới dùng security_setprocattr (xem lhooks) */
+    void* spa = real_fn("selinux_setprocattr");
+    if (spa) spa_has_lsm = 0;
+    else spa = real_fn("security_setprocattr");
     if (spa && !hook_wrap4(spa, setprocattr_before, 0, 0)) setprocattr_fn = spa;
   }
   if (!hook_syscalln(RGK_NR_process_vm_writev, 6, vm_writev_before, 0, 0)) vmw_hooked = 1;
   if (!hook_syscalln(RGK_NR_process_vm_readv, 6, vm_readv_before, 0, 0)) vmr_hooked = 1;
   {
-    void* pa = (void*)kallsyms_lookup_name("security_ptrace_access_check");
+    void* pa = real_fn("selinux_ptrace_access_check");
+    if (!pa) pa = real_fn("security_ptrace_access_check");
     if (pa && !hook_wrap2(pa, ptac_before, 0, 0)) ptac_fn = pa;
     else logk("khong moc duoc security_ptrace_access_check - bao ve bo nho chi con lop duong dan\n");
   }
@@ -1625,19 +1783,25 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   int ls = lock_setup();
   if (!ls) {
     for (int i = 0; i < NLH; i++) {
-      void* a = (void*)kallsyms_lookup_name(lhooks[i].sym);
-      if (!a) continue;
-      hook_err_t e = lhooks[i].nargs == 5 ? hook_wrap5(a, lhooks[i].cb, 0, 0) : hook_wrap4(a, lhooks[i].cb, 0, 0);
-      if (!e) {
-        lhooks[i].addr = a;
-        lock_hooks++;
-      }
+      struct lockhook* h = &lhooks[i];
+      h->saddr = lock_hook_one(real_fn(h->ssym), h->nargs, h->scb ? h->scb : h->cb);
+      h->addr = lock_hook_one(real_fn(h->sym), h->nargs, h->cb);
+      if (h->saddr) lsm_hooks++;
+      if (h->saddr || h->addr) lock_hooks++;
     }
-    void* dm = (void*)kallsyms_lookup_name("dm_get_dev_t");
-    if (dm && !hook_wrap1(dm, 0, dm_devt_after, 0)) dm_devt_fn = dm;
+    static const char* const bs[] = { "blkdev_get_by_dev", "bdev_open_by_dev", "bdev_file_open_by_dev" };
+    for (int i = 0; i < 3; i++) {
+      void* f = (void*)kallsyms_lookup_name(bs[i]);
+      if (f && !hook_wrap4(f, bdev_open_b, 0, 0)) { bdev_fn[i] = f; bdev_hooked++; }
+    }
+    if (kver < VERSION(5, 11, 0)) {
+      void* f = (void*)kallsyms_lookup_name("blkdev_get_by_path");
+      blkdev_put_fn = (void*)kallsyms_lookup_name("blkdev_put");
+      if (f && blkdev_put_fn && !hook_wrap4(f, 0, bdev_path_after, 0)) { bpath_fn = f; bdev_hooked++; }
+    }
   }
-  logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
-       NLH, init_cred_p ? 1 : 0);
+  logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d lsm=%d dino=%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
+       NLH, lsm_hooks, dino_ok, init_cred_p ? 1 : 0);
   logk("lop bo sung: setprocattr=%d (lsm_arg=%d) vm_writev=%d (kver=%x)\n", setprocattr_fn ? 1 : 0, spa_has_lsm, vmw_hooked, kver);
   logk("da nap %s - che do %s\n", MYKPM_VERSION, enforce ? "CHAN" : "THEO DOI");
   return 0;

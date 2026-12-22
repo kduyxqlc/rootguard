@@ -59,21 +59,8 @@ So kết quả với `SHA256SUMS.txt` của bản phát hành cùng phiên bản
 Root Guard **không chỉ dành cho Red Magic 5G**. Phân vùng được tự tìm (cả máy A/B). Điều kiện là máy **ARM64** chạy
 **APatch**. Riêng logo trạng thái chỉ dành cho Red Magic 5G/5S.
 
-**RootGuardK bám vào cấu trúc trong nhân nên phụ thuộc đời nhân** (xem bằng `uname -r`):
-* **4.19**: đã thử trên máy thật.
-* **4.x khác, 5.x, 6.0 – 6.4**: đối chiếu bằng mã nguồn nhân, **chưa chạy thử**. Có thể lỗi, kể cả treo máy.
-* **6.5 trở lên**: phần khoá tệp (KPM, boot, bộ quét virus) tự tắt vì chưa hỗ trợ; phần còn lại chưa chạy thử.
-
-**Muốn có hỗ trợ cho nhân của bạn?** App › Cài đặt › RootGuardK › **Gửi thông tin máy**, hoặc chạy `rguard device` rồi gửi vào
-[Issue #5](https://github.com/kduyxqlc/rootguard/issues/5). Cần bạn sẵn lòng Load thử và gửi lại log, vì không có máy thì không thử được.
-
-Vì mới chỉ thử trên một máy, hãy **thử nghiệm trước**:
-
-1. **Load** KPM (nạp tạm, khởi động lại là mất). Đừng Install ngay.
-2. Chạy `rguard test kpm`, `rguard test su`, rồi xem `rguard kpm log` có báo lỗi không.
-3. Ổn hết mới **Install**. Máy treo thì xem [Lối thoát](rescue.md).
-4. Báo kết quả, dù tốt hay xấu, ở [Issue #5](https://github.com/kduyxqlc/rootguard/issues/5), kèm tên máy, `uname -r`,
-   phiên bản APatch và KernelPatch.
+**RootGuardK bám vào cấu trúc trong nhân nên phụ thuộc đời nhân** (xem bằng `uname -r`). Bảng máy đã thử, điều cần cân nhắc và cách gửi kết quả:
+[Máy nào chạy được](compat.md). Tóm tắt: **Load** trước, chạy `rguard test kpm`, `rguard test su`, ổn hết mới **Install**.
 
 **Trình root khác có hỗ trợ KPM** (SukiSU-Ultra, ReSukiSU…): chưa ai thử. Các trình này giữ phần nạp KPM nhưng bỏ hệ
 thống su của KernelPatch, mà cổng root của RootGuardK lại dùng hệ thống đó. Vì vậy bản hiện tại nhiều khả năng **bị từ

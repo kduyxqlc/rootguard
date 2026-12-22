@@ -31,9 +31,15 @@ public class ReportTest {
 
     @Test public void kernelLevels() {
         assertEquals(KernelInfo.TESTED, KernelInfo.level("4.19.113-perf+"));
-        for (String k : new String[]{"4.14.186", "4.9", "5.10.198-android12-9-gabc", "5.15.1", "6.1.75-android14", "6.4.0", "", null, "linux"})
+        for (String k : new String[]{"4.9", "5.18.1", "6.4.0", "", null, "linux"})
             assertEquals(String.valueOf(k), KernelInfo.UNTESTED, KernelInfo.level(k));
-        for (String k : new String[]{"6.5.0", "6.6.50-android15", "6.12.23", "7.0"}) assertEquals(k, KernelInfo.NO_LOCK, KernelInfo.level(k));
+        for (String k : new String[]{"6.5.0", "6.11.1", "6.18.2", "7.0"}) assertEquals(k, KernelInfo.NO_LOCK, KernelInfo.level(k));
+        for (String k : new String[]{"4.14.186", "5.4.61", "5.10.198-android12-9-gabc", "5.15.1", "6.1.75-android14", "6.6.50-android15", "6.12.23"}) assertEquals(k, KernelInfo.EMULATED, KernelInfo.level(k));
+        // kết quả thử + đoạn sập: chỉ giữ dòng đúng khuôn, không lọt nội dung lạ ra bài đăng công khai
+        String rs = KernelInfo.results("RootGuardK 0.20.0 · 5.10.198 · 22/12 19:20\n[ĐẠT] 5. Thư mục KPM được khoá\n[TRƯỢT] 14. Mở được phân vùng persist để ghi\n[ĐẠT] <script>\nemail a@b.c\n",
+                "Unable to handle kernel paging request at virtual address 0000\n lock_check+0x10/0x20\nSĐT của tôi 0900\n```\n");
+        assertTrue(rs, rs.contains("[TRƯỢT] 14.") && rs.contains("lock_check+0x10") && !rs.contains("script") && !rs.contains("a@b.c") && !rs.contains("SĐT"));
+        assertEquals("", KernelInfo.results(null, null));
         String b = KernelInfo.body(info(), "5.10.198-user@pc-gabcdef", "Xiaomi");
         assertTrue(b, b.contains("5.10.198\n") && b.contains("Xiaomi") && !b.contains("user@pc") && !b.contains("<script>") && !b.contains("com.bank"));
         assertTrue(Report.url(KernelInfo.title(info(), "5.10.198"), b).length() < Report.MAX_URL);

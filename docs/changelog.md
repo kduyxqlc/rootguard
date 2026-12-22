@@ -6,6 +6,11 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.20.0**: **vá lỗ hổng lớn trên nhân 5.10 và 5.15** (Android 12 – 14): các khoá xoá, đổi tên, cắt tệp, gắn đè, ptrace, tự đổi miền có được móc nhưng
+  không bao giờ chạy, vì trình biên dịch đã nhúng hàm `security_*`; nay móc thêm vào `selinux_*`, dò cả tên có đuôi LTO, đi theo bảng nhảy CFI. **Khoá mọi
+  phân vùng phần cứng** trước tiến trình su (sóng/IMEI, `persist`, bootloader…), chặn lệnh SCSI/MMC thô và gắn phân vùng kiểu ghi được. **Khoá tệp chạy trên
+  nhân 6.6 và 6.12** (bố cục đo từ BTF của nhân). Chặn ổ ảo device-mapper bằng hàm chung của nhân thay cho `dm_get_dev_t`. Đã thử trong máy ảo với nhân
+  thật 4.14, 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12, gồm 14 máy Red Magic, Redmi, Poco ([danh sách](compat.md)).
 * **0.19.0**: khoá thêm **bộ quét virus gốc** (`av/base`, `av/base-cv`: đặt vào được một lần khi còn trống, sau đó chỉ đổi khi mở bảo trì);
   **chặn gắn đè** (`mount --bind`, `move_mount`) lên mọi chỗ đang khoá; khoá thêm phân vùng `abl`, `xbl`, **cả ổ đĩa** chứa phân vùng boot và ổ ảo
   device-mapper trỏ vào đó; khoá tệp cài đặt của app Root Guard và APatch trong `/data/app` trước tiến trình su. Vá: tên tệp dài hơn khoảng 110
@@ -38,6 +43,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.18.0**: thẻ **RootGuardK mới** ở Trang chủ (chỉ tải về, bạn tự Load; nhắc khi đang chạy thử mà chưa lưu); nút **Gửi kết quả** sau bài thử RootGuardK, báo cáo
+  tự điền kết quả và đoạn sập nhân đã lọc, bạn xem trước rồi mới gửi; lời nhắc theo đời nhân có thêm mức "mới đạt trong máy ảo".
 * **0.17.1**: trình duyệt trên **Android 8** không hiện địa chỉ thật của trang (thanh địa chỉ tự chiếm con trỏ), đã sửa; máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
 * **0.17.0**: trình duyệt bị Android đóng đột ngột (thiếu RAM, Google Play Services khởi động lại) thì lần mở sau **tự mở lại các thẻ**;
   chỉ tải thẻ đang xem, tự đóng trình duyệt thì quên, chế độ riêng tư không bao giờ ghi.
@@ -99,6 +106,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.41.0**: **RootGuardK không bao giờ tự cài nữa**, kể cả máy đã thử: nút Cập nhật chỉ tải về Download và chỉ cách Load; có bản mới thì báo một lần. App hoặc terminal
+  đang dùng thì tự hỏi GitHub tối đa 12 giờ một lần. Bạn tự Install bản mới mà khởi động đầu tiên hỏng thì tự cất ngay lần sau. `rguard test canhbao` luôn **gửi thông
+  báo thật** và kiểm nó có hiện không. `rguard test kpm` thêm bài 14 (phân vùng phần cứng), giữ kết quả để gửi giúp. `rguard device` kèm kết quả và lần sập
+  nhân gần nhất.
 * **2.40.0** (cần RootGuardK 0.19 cho phần khoá): **nút Cập nhật không còn tự cài RootGuardK lên máy chưa thử**: chỉ tự cài khi bản đó đang chạy
   trên máy rồi (đã Load thử) hoặc đúng đời máy + đời nhân có trong `update/kpm-tested.txt`; nếu không thì để tệp ở Download và chỉ cách nạp thử.
   Tệp phát hành đổi tên `RootGuardK-x.y.z.kpm` để module cũ cũng không tự cài. Lần khởi động đầu với bản mới hỏng một lần là tự cất. Khởi động hỏng hai lần thì tắt mọi module chưa duyệt mà không soát. Logo trạng thái chỉ ghi trên Red Magic 5G/5S. **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi

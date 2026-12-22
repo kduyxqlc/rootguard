@@ -69,15 +69,9 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "độ sáng, trạng thái cập nhật, danh mục gói có lệnh giấu: không chạy" '[ ! -e "$W/pwn" ]'
   o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
   ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
-  o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6; do lib "kn_level $k"; done)
-  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 1 1 1 1 2 2 2 1 1" ]'
+  o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6 5.4.1 6.6.9; do lib "kn_level $k"; done)
+  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 3 3 3 1 2 3 2 1 1 3 3" ]'
   ck "rguard device: có nhân và nơi gửi" 'rg device | grep -q "issues/5"'
-  # cập nhật KPM: chỉ tự cài khi đang chạy đúng bản đó, hoặc đúng bộ ba bản/nhân/máy đã thử
-  kv=$(uname -r | cut -d. -f1,2)
-  ka() { lib 'U_KPM_V=0.19.0; UPD_DIR=$RG_DATA/update; mkdir -p "$UPD_DIR"; kpm_dump() { echo "begin RootGuardK '"$1"'"; }; getprop() { echo MAY1; }; upd_get() { '"$2"'; }; kpm_auto_ok && echo co || echo khong'; }
-  ck "KPM mới: chưa thử, mất mạng -> không tự cài" '[ "$(ka 0.18.0 "return 1")" = khong ]'
-  ck "KPM mới: danh sách ghi máy khác / bản khác -> không tự cài" '[ "$(ka 0.18.0 "printf \"0.19.0 $kv MAY2\n0.18.0 $kv MAY1\n0.19.0 9.9 MAY1\n\" > \"\$2\"")" = khong ]'
-  ck "KPM mới: đúng máy đã thử, hoặc đang chạy đúng bản đó -> tự cài" '[ "$(ka 0.18.0 "echo 0.19.0 $kv MAY1 > \"\$2\"")" = co ] && [ "$(ka 0.19.0 "return 1")" = co ]'
   # module mượn tên của bài diễn tập, kèm tệp "đã duyệt" tự viết
   mkdir -p "$MODS/rg_test_x"; printf 'id=rg_test_x\n' > "$MODS/rg_test_x/module.prop"; printf '%s\n' "$EVIL" > "$MODS/rg_test_x/service.sh"
   lib 'mod_fp "$MODS/rg_test_x" > "$RG_DATA/approved/rg_test_x"'; rg boot-guard tay
@@ -96,6 +90,32 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "tự bảo vệ: thêm một lần, giữ nguyên PIN và app khác" '[ "$(cat "$sg")" = "$(printf "pin2=1000:aa:bb\nuids=10277,10288\napp=10288\nprotect=10300,10288")" ] && [ "$(ls "${sg%/*}")" = sugate ] && [ "$(stat -c %a "$sg")" = 600 ]'
   printf 'pin2=x\napp=10999\n' > "$sg"; lib self_protect; ck "tự bảo vệ: uid không khớp app đã liên kết thì thôi" '! grep -q protect "$sg"'
   printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: đã tự gỡ thì không thêm lại" '! grep -q protect "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
+
+  # RootGuardK mới: chỉ tải về, không bao giờ tự cài (kể cả đời máy đã có trong danh sách thử)
+  R="$W/rel"; rm -rf "$R" "$W/dl" "$W/data/update"; mkdir -p "$R" "$ADB/ap/kpm/RootGuardK" "$W/dl"
+  head -c 3000 /dev/zero | tr '\0' 'x' > "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"; printf '\nversion=0.19.0\n' >> "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"; k0=$(sha256sum < "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm")
+  printf '\0version=0.19.9\0' > "$R/RootGuardK-0.19.9.kpm"; ( cd "$R" && sha256sum RootGuardK-0.19.9.kpm > SHA256SUMS.txt )
+  printf '{"tag_name": "v9.9.9","assets":[{"browser_download_url": "file://%s/RootGuardK-0.19.9.kpm"},{"browser_download_url": "file://%s/SHA256SUMS.txt"}]}' "$R" "$R" > "$R/latest"
+  echo "0.19.9 $(uname -r | cut -d. -f1,2) " > "$R/tested"
+  up() { RG_UPDATE_TEST=1 RG_UPDATE_API="file://$R/latest" RG_UPDATE_PREFIX="file://$R/" RG_KPM_TESTED="file://$R/tested" RG_DL="$W/dl" RUNK="${2:-0.19.0}" lib 'upd_client() { UPC=curl; }; kpm_dump() { echo "begin RootGuardK $RUNK"; }; APP_PKG=khong.co; '"$1"; }
+  rm -f "$W/note"; o=$(up upd_check); ck "KPM mới: báo có bản mới + gửi một thông báo" 'printf "%s\n" "$o" | grep -q "^UPDATE_AVAILABLE module=- kpm=0.19.9 app=-" && grep -q "0.19.9" "$W/note"'
+  rm -f "$W/note"; up upd_check >/dev/null; ck "KPM mới: mỗi bản chỉ thông báo một lần" '[ ! -e "$W/note" ]'
+  o=$(up 'upd_install all'); ck "KPM mới: tải về Download, tệp tự nạp giữ nguyên" 'printf "%s\n" "$o" | grep -q "kpm=trial" && cmp -s "$R/RootGuardK-0.19.9.kpm" "$W/dl/RootGuard_update/RootGuardK-0.19.9.kpm" && [ "$(sha256sum < "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm")" = "$k0" ]'
+  ck "KPM mới: tải xong vẫn còn nhắc cho app" 'grep -q "kpm=0.19.9" "$W/data/update/status" && grep -qx "kd=1" "$W/data/update/status" && grep -qx "kf=0.19.0" "$W/data/update/status"'
+  o=$(up 'upd_install kpm' 0.19.9); ck "KPM đang chạy thử: chỉ cách tự lưu, không tự ghi" 'printf "%s\n" "$o" | grep -q "kpm=keep" && [ "$(sha256sum < "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm")" = "$k0" ]'
+  mv "$R/latest" "$R/x"; up upd_check >/dev/null; ck "KPM mới: mất mạng không làm mất lời nhắc" 'grep -q "^UPDATE_AVAILABLE.*kpm=0.19.9" "$W/data/update/status"'; mv "$R/x" "$R/latest"
+  echo xx >> "$R/RootGuardK-0.19.9.kpm"; rm -rf "$W/dl"; o=$(up 'upd_install all'); ck "KPM mới: sai mã SHA256 thì bỏ" 'printf "%s\n" "$o" | grep -q "UPDATE_ERROR checksum" && [ ! -e "$W/dl/RootGuard_update" ]'
+  # tự tay Install bản mới: hỏng một lần là cất, bản cũ thì hai lần như trước
+  echo 0 > "$W/data/boot_count"; lib boot_ok; lib boot_safety; ck "KPM không đổi: đếm khởi động như thường" '[ "$(cat "$W/data/boot_count")" = 1 ]'
+  lib boot_ok; echo v2 >> "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"; lib boot_safety; a1=$([ -e "$ADB/ap/kpm/RootGuardK/disable" ] && echo 1 || echo 0); lib boot_safety
+  ck "KPM vừa thay: khởi động hỏng một lần là cất" '[ "$a1" = 0 ] && [ -e "$ADB/ap/kpm/RootGuardK/disable" ]'
+  rm -rf "$ADB/ap" "$W/data/update" "$W/data/kpm_good" "$W/data/kpm_parked_reason"; echo 0 > "$W/data/boot_count"
+
+  # diễn tập cảnh báo luôn gửi thông báo thật và kiểm nó có hiện
+  rm -f "$W/note"; printf '#!/bin/sh\n[ "$1" = notification ] && cat %s/note 2>/dev/null\nexit 0\n' "$W" > "$W/bin/dumpsys"
+  o=$(lib 'APP_PKG=khong.co; : > "$RG_DATA/notify_off"; test_canhbao'); ck "diễn tập cảnh báo: gửi thông báo thật, kể cả khi đang tắt thông báo" 'grep -q "Diễn tập cảnh báo" "$W/note" && printf "%s\n" "$o" | grep -q "BẮT ĐƯỢC\] thông báo"'
+  printf '#!/bin/sh\nexit 0\n' > "$W/bin/dumpsys"
+  o=$(lib 'APP_PKG=khong.co; test_canhbao'); ck "diễn tập cảnh báo: thông báo không hiện thì báo LỌT + cách sửa" 'printf "%s\n" "$o" | grep -q "LỌT\] thông báo" && printf "%s\n" "$o" | grep -q "Không làm phiền"'; rm -f "$W/data/notify_off"
 
   # dựng bộ công cụ không được mở shell khi đường dẫn lạ
   lib "( TB_=1; cmd_term /tmp/la ); echo ma=\$?" > "$W/tb" < /dev/null 2>&1; ck "dựng công cụ: đường lạ thì thôi, không mở shell" 'grep -qx "ma=1" "$W/tb"'

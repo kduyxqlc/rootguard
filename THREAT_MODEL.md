@@ -91,8 +91,8 @@ và người đóng góp biết nên tập trung vào đâu.
    Bộ đếm và vòng sự kiện trong nhân vốn chỉ xoá được bằng `reset` (cần superkey). **Còn lại:** tiến trình root vẫn
    *thêm* được dòng giả (không xoá được dòng thật); nhật ký lần chạy trước chỉ kiểm được khi máy có pstore
    (console-ramoops); sửa trước khi RootGuardK nạp lúc khởi động thì chỉ pstore phát hiện.
-5. **Offset cấu trúc nhân** chỉ được chạy thử trên kernel 4.19 (NX659J). Nhân 5.x đến 6.4 mới đối chiếu bằng mã nguồn; từ nhân 6.5 phần khoá
-   tệp tự tắt (cổng root, chặn giả danh, bảo vệ bộ nhớ vẫn chạy) và `rguard check` báo rõ.
+5. **Offset cấu trúc nhân**: đã thử trên máy thật với 4.19 (NX659J); nhân Google 5.10 – 6.12 và nhân của 13 máy khác mới thử trong máy ảo
+   (`tests/kvm`, chạy lại mỗi lần sửa KPM). Nhân của hãng có thể khác. Đời nhân chưa đo bố cục thì phần khoá tệp tự tắt và `rguard check` báo rõ.
 6. **Kênh mở cổng cho tiến trình root** (`/dev/.rgk_su_<hex>`, dùng cho WebUI, từ RootGuardK 0.9.0): mọi tiến trình
    uid 0 đều thử mở cổng được qua kênh này. Vì đã là root, chúng không cần cổng; rủi ro chính là **cố ý nhập sai
    10 lần để khoá cổng của bạn tới lần khởi động sau** (từ chối dịch vụ). Cổng chỉ chặn Termux / adb shell.
@@ -170,6 +170,13 @@ và người đóng góp biết nên tập trung vào đâu.
     * Khoá cả ổ đĩa và `/data/app` chỉ áp dụng cho miền SELinux của su; kẻ có root đổi sang miền của dịch vụ hãng thì lách được. Lệnh SCSI/UFS
       thô (`SG_IO`) và ghi thô phân vùng `/data` chưa chặn, vì dịch vụ khoá mã của hãng cũng dùng, chặn nhầm là hỏng máy.
     * Kẻ có root giết được bộ chờ cảnh báo tới lần khởi động sau.
+27. **Móc vào hàm không ai gọi** *(vá ở RootGuardK 0.20)*. Nhân GKI 5.10 và 5.15 dựng bằng LTO: trình biên dịch nhúng `security_inode_*` vào nơi gọi, nên
+    bản 0.19 trở về trước báo "đã khoá" mà **không chặn xoá, đổi tên, cắt tệp, gắn đè, ptrace, tự đổi miền** trên các nhân này. Nay móc thêm vào
+    `selinux_*` (gọi qua con trỏ, không nhúng được). Nhân 4.19 của NX659J không bị.
+28. **Phân vùng phần cứng** *(RootGuardK 0.20)*. Tiến trình su/magisk không ghi, không gắn kiểu ghi được mọi phân vùng của ổ thật (sóng/IMEI, `persist`,
+    bootloader, system…) và không gửi được lệnh SCSI/MMC thô khi chưa mở bảo trì. Ngoại lệ: `userdata`, `cache`, `metadata`, `misc`, `splash`. **Còn lại:** dịch
+    vụ của hãng (không phải su) vẫn ghi được phân vùng của nó; tiến trình root tự đổi sang miền của một dịch vụ như vậy thì lách được (trừ các phân vùng
+    boot, vốn khoá với mọi tiến trình); root vẫn xoá được dữ liệu trong `/data`.
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.

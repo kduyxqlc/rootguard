@@ -1,35 +1,29 @@
-**app 0.17.1 · module v2.40.0 · RootGuardK 0.19.0** (thay đổi so với v0.33.0)
+**app 0.18.0 · module v2.41.0 · RootGuardK 0.20.0** (thay đổi so với v0.34.0)
 
-Bản vá bảo mật: rà lại mọi thứ mà một app **đã có root** có thể sửa hoặc lách trong Root Guard.
+Bản mở rộng cho nhiều loại máy. **Hãy cân nhắc trước khi cài lên máy khác Red Magic 5G**, và gửi kết quả giúp dự án.
 
-**Khoá thêm trong nhân (cần RootGuardK 0.19)**
-* **Bộ quét virus**: bộ gốc (YARA, luật, mã băm, chương trình ClamAV) không sửa được nữa ngoài giờ bảo trì. Bản tải mỗi ngày chỉ cộng thêm luật, nên bị sửa cũng không làm bộ gốc bỏ sót. Tự khoá ở lần quét có mạng đầu tiên, không cần mở bảo trì.
-* Không gắn đè được (`mount --bind`) lên các thư mục đang khoá.
-* Phân vùng `abl`, `xbl`; ghi vòng vào boot qua cả ổ đĩa hoặc ổ ảo device-mapper.
-* Tệp cài đặt của app Root Guard và app APatch.
+**Lỗ hổng đã vá (nên cập nhật nếu máy bạn dùng nhân 5.10 hoặc 5.15, tức Android 12 – 14)**
+* RootGuardK 0.19 trở về trước báo "đã khoá" trên các nhân này nhưng gần như **không chặn** xoá, đổi tên, gắn đè, can thiệp bộ nhớ và tự đổi miền. Lý do: trình biên dịch của Google đã nhúng các hàm mà RootGuardK móc vào. Nhân 4.19 (Red Magic 5G) không bị.
 
-**Cập nhật an toàn hơn**
-* Nút Cập nhật **không tự cài RootGuardK** lên máy chưa ai thử nữa, vì bản không hợp nhân có thể treo máy lúc khởi động. App để sẵn tệp trong Download và chỉ cách nạp thử (Load); chạy ổn thì bấm Cập nhật lần nữa để lưu.
-* Máy khởi động hỏng hai lần thì Root Guard tắt mọi module chưa duyệt, ngoài việc tự cất RootGuardK như trước. Trên nhân chưa thử, RootGuardK không còn chặn dịch vụ của hãng nạp module cảm ứng, Wi-Fi. Logo trạng thái chỉ ghi trên Red Magic 5G/5S.
+**Lớp bảo vệ mới (RootGuardK 0.20)**
+* App hay module có root **không ghi được phân vùng phần cứng nào** (sóng/IMEI, `persist`, bootloader, system…) khi bạn chưa mở bảo trì. Trước đây chỉ khoá boot, vbmeta, dtbo, abl, xbl.
+* Chặn thêm lệnh thô gửi thẳng xuống ổ, sửa bảng phân vùng, gắn phân vùng kiểu ghi được.
+* Khoá tệp chạy trên **nhân 6.6 và 6.12** (Android 15, 16), trước đây tự tắt.
 
-**Máy khác Red Magic 5G**
-* Nhân chưa được thử với RootGuardK thì app và lúc cài module đều nhắc, kèm nút **Gửi thông tin máy** để nhờ hỗ trợ (Cài đặt › RootGuardK, hoặc `rguard device`).
+**RootGuardK không bao giờ tự cài nữa**
+* Trang chủ có thẻ báo bản mới: app chỉ tải về, bạn tự **Load** trong APatch, thử đạt rồi mới lưu.
+* Bạn tự lưu bản mới mà lần khởi động đầu bị hỏng thì lần sau nó tự được cất.
 
-**Lỗ hổng đã vá**
-* Con số trong tệp trạng thái có thể giấu lệnh, và Root Guard chạy lệnh đó bằng root; với vài tệp là ngay lúc khởi động. App từng có root có thể lợi dụng để giữ root sau khi bị thu hồi quyền, hoặc làm chốt chặn dừng trước khi cách ly module độc. **Nên cập nhật vì lỗi này.**
-* Đặt tên tệp thật dài thì lách được khoá thư mục KPM và script khởi động.
-* Module đặt tên theo mẫu của bài diễn tập tự nhận là "đã duyệt" được.
-* ClamAV lặng lẽ bỏ kho mẫu thật nếu có tệp kho giả bên cạnh. Nay chỉ nạp kho có chữ ký và đếm số mẫu đã nạp.
-* **Nhân 6.0 trở lên**: RootGuardK đọc nhầm dữ liệu của nhân, có thể làm treo máy. Từ nhân 6.5 phần khoá tệp nay tự tắt và báo rõ (chưa hỗ trợ).
-* Trình duyệt trên Android 8 không hiện địa chỉ thật của trang đang xem.
-* Lệnh tắt `rguard` bị thay thì không bị phát hiện; công cụ của terminal root bị sửa vẫn sống qua khởi động lại.
+**Giúp dự án chạy ổn trên máy của bạn**
+* Bấm **Thử RootGuardK** rồi **Gửi kết quả**: app soạn sẵn đời máy, đời nhân, từng dòng đạt/trượt, và đoạn lỗi nhân nếu máy từng treo. Bạn xem trước rồi mới gửi, không gửi ngầm. Bảng máy đã thử: [Máy nào chạy được](https://github.com/kduyxqlc/rootguard/blob/main/docs/compat.md).
 
-**Chưa chặn được** (ghi rõ trong [THREAT_MODEL](https://github.com/kduyxqlc/rootguard/blob/main/THREAT_MODEL.md), mục 26): app đang có root ngay lúc quét vẫn giết được lượt quét hoặc sửa kết quả hiển thị. Đừng cấp root cho app lạ.
+**Khác:** `rguard test canhbao` luôn gửi một thông báo thật và kiểm nó có hiện. App hoặc terminal đang dùng thì tự hỏi GitHub có bản mới không, tối đa 12 giờ một lần.
 
-**Đã thử:** bài thử tự động với `mksh` và `dash`; app chạy trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17. Riêng bước tải tệp xong chưa thử được trên 8.1 và 17 (máy ảo không tới được máy chủ thử). **RootGuardK 0.19 CHƯA thử trên máy thật:** bấm **Load** để thử trước, chạy `rguard test kpm`, ổn rồi mới **Install**.
+**Đã thử trong máy ảo, với nhân thật của từng máy** (khoảng 70 phép thử mỗi nhân, tất cả đạt): Red Magic 5G, 6, 7, 8 Pro, 9 Pro, 10 Pro; Redmi Note 10, 11, 12, 13, 13 Pro 5G; Redmi 13C; Poco F3, X6 Pro; và nhân gốc của Google 5.10 – 6.12. App chạy trên Android 8.0 – 17 ảo.
 
-**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › chờ app tự mở lại › khởi động lại. Lần này chỉ module và app được cài.
-**RootGuardK 0.19:** sau đó bấm Cập nhật lần nữa và làm theo hướng dẫn nạp thử. Lưu xong, khởi động lại, rồi quét virus một lần khi có mạng để khoá bộ quét.
+**RootGuardK 0.20 CHƯA thử trên máy thật nào.** Máy ảo không có driver, dịch vụ và lớp bảo vệ của hãng. Samsung (RKP/KDP), Huawei (HKIP), MediaTek đời cũ: chưa thử được, dễ không chạy.
+
+**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › chờ app tự mở lại › khởi động lại. Sau đó làm theo thẻ **RootGuardK mới**.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

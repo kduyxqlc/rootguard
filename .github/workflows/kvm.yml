@@ -1,0 +1,50 @@
+# Nạp RootGuardK vào nhân Android thật của Google (5.10 - 6.12) trong máy ảo ARM64 rồi tấn công thử (tests/kvm). Không có APatch/Android bên trên.
+name: Nhân thật trong máy ảo
+on:
+  pull_request:
+    paths: ['kpm/**', 'tests/kvm/**', '.github/workflows/kvm.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kvm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KP_TAG: 0.14.0
+  KP_SHA: 48c21d793958d9f026c85ef815283718fc5cacdd
+  TC: arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
+  TC_SHA256: 62d66e0ad7bd7f2a183d236ee301a5c73c737c886c7944aa4f39415aab528daf
+
+jobs:
+  nhan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ['5.10', '5.15', '6.1', '6.6', '6.12']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài công cụ
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq qemu-system-arm gcc-aarch64-linux-gnu checkpolicy cpio unzip
+      - name: Dựng RootGuardK như bản phát hành
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tc.tar.xz" "https://developer.arm.com/-/media/Files/downloads/gnu/12.2.rel1/binrel/$TC.tar.xz"
+          echo "$TC_SHA256  $RUNNER_TEMP/tc.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/tc.tar.xz" -C "$RUNNER_TEMP"
+          git clone -q --depth 1 --branch "$KP_TAG" https://github.com/bmax121/KernelPatch "$RUNNER_TEMP/KernelPatch"
+          [ "$(git -C "$RUNNER_TEMP/KernelPatch" rev-parse HEAD)" = "$KP_SHA" ] || { echo "::error::KernelPatch $KP_TAG đã bị dời"; exit 1; }
+          make -C kpm/rootguardk KP_DIR="$RUNNER_TEMP/KernelPatch" TARGET_COMPILE="$RUNNER_TEMP/$TC/bin/aarch64-none-elf-"
+      - name: Thử trên nhân ${{ matrix.v }}
+        run: bash tests/kvm/ci.sh ${{ matrix.v }} kpm/rootguardk/RootGuardK.kpm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kvm-${{ matrix.v }}
+          path: /tmp/kvm-${{ matrix.v }}/log-*.txt
+          if-no-files-found: ignore

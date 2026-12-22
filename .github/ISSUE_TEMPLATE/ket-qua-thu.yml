@@ -1,0 +1,32 @@
+name: Kết quả thử trên máy của tôi / Device test result
+description: Giúp Root Guard chạy ổn trên nhiều máy hơn. Tốt hay xấu đều quý. / Help Root Guard run well on more phones.
+title: "[Kết quả thử] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cách nhanh nhất: app › Cài đặt › RootGuardK › **Gửi kết quả** (tự điền sẵn, bạn xem lại rồi mới gửi).
+        **Đừng gửi** PIN, superkey, mã khôi phục, hay `boot.img` đã vá APatch (bên trong có thể chứa superkey).
+  - type: input
+    id: may
+    attributes: {label: Máy và hệ điều hành / Phone and ROM, placeholder: "Redmi K60 · HyperOS 2 · Android 15"}
+    validations: {required: true}
+  - type: input
+    id: nhan
+    attributes: {label: "Nhân (uname -r) / Kernel", placeholder: "5.15.167-android13-8"}
+    validations: {required: true}
+  - type: input
+    id: root
+    attributes: {label: Trình root / Root manager, placeholder: "APatch 11307, KernelPatch 0.14.0"}
+  - type: dropdown
+    id: kq
+    attributes:
+      label: Kết quả Load thử / Load result
+      options: ["Nạp được, máy chạy bình thường / Loads fine", "Nạp được nhưng có lỗi / Loads with problems", "Bị từ chối nạp / Refused to load", "Máy treo hoặc tự khởi động lại / Hang or reboot", "Chưa thử, chỉ gửi thông tin máy / Not tried yet"]
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: "Kết quả `rguard test kpm` hoặc `rguard device`", render: text}
+  - type: input
+    id: boot
+    attributes: {label: "Link firmware chính thức (nếu có) / Official firmware link", description: "Có nhân gốc là dự án chạy thử được trong máy ảo trước khi bạn thử tiếp."}

@@ -1,0 +1,6 @@
+# đời nhân | địa chỉ | sha256 (nhân gốc do Google/Debian phát hành; chỉ tải về lúc thử, không đăng lại)
+5.10|https://dl.google.com/android/gki/gki-certified-boot-android12-5.10-2024-11_r1.zip|cf416912ffd825f5c31d9bbe17ef3804b11492ddc3cf1770e596a8206f411b07
+5.15|https://dl.google.com/android/gki/gki-certified-boot-android13-5.15-2024-11_r1.zip|a5573cc9621c1ce40b813fad7e89f2f4dd35826e6052c115910156e00048a45e
+6.1|https://dl.google.com/android/gki/gki-certified-boot-android14-6.1-2024-11_r1.zip|3369960212c84beda833eaf54e1b92a2eed30c444468e6fd0efb896bfadb021a
+6.6|https://dl.google.com/android/gki/gki-certified-boot-android15-6.6-2024-11_r1.zip|547403e86edc7ce8ca72f5dc7b8deaee93e9d9ca97b2faffc3b0d43dac3dd1a9
+6.12|https://dl.google.com/android/gki/gki-certified-boot-android16-6.12-2025-06_r1.zip|b9506761648420f38add48dd1d45976e01ff21723726ed021b266cfa3bea33f2
