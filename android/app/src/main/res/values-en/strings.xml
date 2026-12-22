@@ -359,6 +359,11 @@
     <string name="kn_untested">Kernel %1$s has not been tested with RootGuardK (only 4.19 has). Try it with Load first, do not Install yet. To get support for this phone, send its details to the author.</string>
     <string name="kn_nolock">Kernel %1$s has no file-lock support yet (KPM, boot, virus scanner). The root gate and impersonation blocking are untested on it too. To get a build for this phone, send its details to the author.</string>
     <string name="kn_emu">Kernel %1$s passed only in an emulator; nobody has tried it on a real phone like yours. Back up first, try it with Load, do not Install yet. Then send the result so the project can make it stable on this phone.</string>
+    <string name="kn_check">Kernel check-up</string>
+    <string name="kn_check_d">Shows what this kernel lacks, which protection layers do not run, and what a kernel builder should enable. Read-only, loads nothing.</string>
+    <string name="kn_miss">%1$d things missing in this kernel</string>
+    <string name="kn_full">Every protection layer is present</string>
+    <string name="kn_help">Send this result to help us tune Root Guard for your phone model. It only contains the model, kernel version, function names and kernel options; you read it before sending.</string>
     <string name="kn_result">Send result</string>
     <string name="kn_send">Send device details</string>
     <string name="kn_fb">Message on Facebook</string>

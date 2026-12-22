@@ -71,6 +71,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `commit_creds` bị nhúng trên GKI 5.10: chặn đổi uid ở `cap_task_fix_setuid`. Nhân không PREEMPT không có `__rcu_read_lock`. `real_cred_offset` của KernelPatch phải kiểm lại (`cred_setup`).
 * Quyền ghi khi bảo trì: trong `rg` hỏi bằng `kl_shut` (nhân trả lời cho CHÍNH tiến trình gọi), không tự đọc `lock MO/KHOA`. Diễn tập phải chạy qua `as_stranger`.
 * `int0` cắt số từ 10 chữ số trở lên thành 0: mốc giờ (epoch) dùng `sec0`.
+* `rguard kernel` (khám nhân): móc mới trong KPM phải có `hit(u)` + `hku(nhóm, bit)`; thêm bit thì sửa cả `cmd_kernel` (phần 4) và bài 4b trong `tests/kvm/init.c`.
 * Termux `TerminalSession.isRunning()` trả true khi PID = 0; `kill(0)` là giết chính app. App chết mà không có vết = bị SIGKILL: xem `App.exits`.
 * Việc lâu gõ trong Terminal của app chạy qua `rguard job` (`job_wants`), app nối vào nhờ tiêu đề cửa sổ `rgjob`. Không chạy hai bản cùng lúc.
 * App Root Guard luôn được bảo vệ bộ nhớ, không cho tắt. Không làm bộ nạp `.ko` tổng quát (đã bàn 23/12/2026); RootGuardK bản `.ko` cho KernelSU để sau.

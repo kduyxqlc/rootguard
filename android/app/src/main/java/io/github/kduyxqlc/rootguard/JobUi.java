@@ -107,6 +107,7 @@ final class JobUi {
         if (c.startsWith("rguard test redteam")) return R.string.job_t_drill;
         if (c.startsWith("rguard test") || c.startsWith("rguard av test") || c.startsWith("rguard log")) return R.string.job_t_test;
         if (c.equals("rguard kpm why")) return R.string.kpm_why;
+        if (c.equals("rguard kernel")) return R.string.kn_check;
         if (c.startsWith("rguard scan")) return R.string.job_t_scan;
         return R.string.job_t_any;
     }
@@ -403,6 +404,17 @@ final class JobUi {
                 if (j.cmd.equals("rguard test kpm")) { r.act = R.string.kn_result; r.actCmd = "#kpm"; }
                 return r;
             }
+        }
+        if (j.cmd.equals("rguard kernel") && j.rc == 0) {
+            for (String l : j.lines) if (l.matches("^\\[(THIẾU|CHÚ Ý|MISSING|WARN)\\] .*")) r.hits.add(new String[]{l.startsWith("[THIẾU]") || l.startsWith("[MISSING]") ? "2" : "1", "", l.substring(l.indexOf(']') + 1).trim()});
+            r.hits.sort((x, y) -> y[0].compareTo(x[0]));
+            int miss = 0;
+            for (String[] h : r.hits) if (h[0].equals("2")) miss++;
+            r.level = r.hits.isEmpty() ? 0 : 1;
+            r.title = miss > 0 ? S(R.string.kn_miss, miss) : S(R.string.kn_full);
+            r.sub = S(R.string.kn_help);
+            r.act = R.string.kn_result; r.actCmd = "#kpm";
+            return r;
         }
         r.level = j.rc == 0 ? 0 : 2;
         r.title = S(j.rc == 0 ? R.string.job_done : R.string.job_failed);

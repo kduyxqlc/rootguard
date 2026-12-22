@@ -43,6 +43,15 @@ public class ReportTest {
         String b = KernelInfo.body(info(), "5.10.198-user@pc-gabcdef", "Xiaomi");
         assertTrue(b, b.contains("5.10.198\n") && b.contains("Xiaomi") && !b.contains("user@pc") && !b.contains("<script>") && !b.contains("com.bank"));
         assertTrue(Report.url(KernelInfo.title(info(), "5.10.198"), b).length() < Report.MAX_URL);
+        // khám nhân: đủ thông tin phần cứng, bỏ tên người dựng ROM, bỏ dòng lạ, luôn vừa một link
+        StringBuilder ck = new StringBuilder("ZTE NX659J · mã NX659J · chip kona\nroot APatch 11307 · KernelPatch 0.14.0\nemail a@b.c\n");
+        for (int n = 0; n < 40; n++) ck.append("[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr ptrace, lớp này đang mất tác dụng trên máy bạn ").append(n).append('\n');
+        ck.append("[ĐẠT] <b>x</b>\n");
+        String hw = KernelInfo.hardware("NX659J", "kona qcom", "RQ3A.eng.nguyenvana.2024", "2021-10-05");
+        assertTrue(hw, hw.contains("chip kona qcom") && !hw.contains("nguyenvana"));
+        String t2 = KernelInfo.title(info(), "4.19.113"), b2 = KernelInfo.fit(t2, KernelInfo.body(info(), "4.19.113-perf+", "nubia", null, null, hw, ck.toString()));
+        assertTrue(b2, b2.contains("APatch 11307 · KernelPatch 0.14.0") && b2.contains("[THIẾU] Móc") && !b2.contains("a@b.c") && !b2.contains("<b>"));
+        assertTrue(Report.url(t2, b2).length() < Report.MAX_URL);
     }
 
     @Test public void parse() {

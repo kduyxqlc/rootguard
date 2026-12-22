@@ -152,6 +152,12 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "job: dòng ghi dở được ghép lại" 'printf "%s\n" "$o" | grep -qx "dong 2" && printf "%s\n" "$o" | tail -n1 | grep -qx "@E 7"'
   ck "job từ terminal: chỉ trong terminal của app, không nhận tên lạ" '! lib "RG_APPTERM=1; job_wants check" </dev/null'
 
+  # khám nhân bằng bảng tên hàm và cấu hình giả
+  printf '0 T %s\n' commit_creds do_filp_open cap_task_fix_setuid dentry_path_raw ktime_get_seconds filp_open filp_close fput selinux_inode_create.llvm.77 selinux_inode_link.cfi_jt > "$W/ks"; printf 'CONFIG_KALLSYMS_ALL=y\nCONFIG_DEVMEM=y\nCONFIG_RKP=y\n' > "$W/kc"
+  export KH_SYM="$W/ks" KH_CFG="$W/kc"; o=$(rg kernel); unset KH_SYM KH_CFG
+  ck "khám nhân: nhận tên có đuôi LTO, bỏ ô bảng nhảy, nêu đúng chỗ thiếu" 'printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_link " && ! printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_create "'
+  ck "khám nhân: báo lớp bảo vệ của hãng, mục nguy hiểm, lưu để gửi" 'printf "%s\n" "$o" | grep -q "Samsung-RKP" && printf "%s\n" "$o" | grep -q "DEVMEM" && grep -q "^== Kết luận: thiếu" "$W/data/kernel.txt" && ! grep -q "ĐẠT" "$W/data/kernel.txt"'
+
   # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
   d1='lock MO maint_left=800 file_off=1
 lock3 lv=1 me=0 anc=0 lin=1 fd=1 uid=1

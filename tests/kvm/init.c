@@ -64,6 +64,7 @@ static int f_ren(void) { return R(rename(P, Q)); }
 static int f_xchg(void) { return R(syscall(SYS_renameat2, AT_FDCWD, P, AT_FDCWD, Q, 2)); }
 static int f_link(void) { return R(link(P, Q)); }
 static int f_sym(void) { return R(symlink(Q, P)); }
+static int f_nod(void) { return R(mknod(P, S_IFCHR | 0600, makedev(1, 3))); }
 static int f_rmdir_(void) { return R(rmdir(P)); }
 static int f_mkdir(void) { return R(mkdir(P, 0755)); }
 static int f_bind(void) { return R(mount(P, Q, 0, MS_BIND, 0)); }
@@ -298,6 +299,13 @@ int main(void) {
   if (khoa) { P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "maint het thì ghi được"); P = "/data/adb/service.d/x.sh"; YES("magisk", f_creat, "maint het: thêm script khởi động"); unlink(P); P = "/data/adb/root_guard/av/base"; Q = "/data/w0/cu"; YES("magisk", f_ren, "maint het: thay được bộ gốc"); rename(Q, P);
     P = "/dev/loop0"; NO("magisk", f_rw, "maint het vẫn không cho ghi cả ổ"); P = "/sys/fs/selinux/enforce"; NO("magisk", f_rw, "maint het vẫn không cho tắt SELinux"); if (pn >= 0) { P = sl; NO("magisk", f_sti, "maint het vẫn không cho gõ phím giả"); } }
   r = kctl("seal", out, sizeof out); if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì thì khoá lại"); }
+  /* 4b. mọi móc phải THẬT SỰ chạy (rguard kernel đọc đúng dòng này): đặt được mà không ai gọi là lớp đó vô dụng */
+  if (khoa) {
+    P = "/data/w0/rd"; YES("magisk", f_mkdir, "mkdir thường"); YES("magisk", f_rmdir_, "rmdir thường"); P = "/data/w0/s"; Q = "/data/w0/s2"; YES("magisk", f_creat, "tạo tệp"); YES("magisk", f_link, "liên kết cứng"); P = "/data/w0/s3"; YES("magisk", f_sym, "symlink"); P = "/data/w0/n"; YES("magisk", f_nod, "mknod");
+    dump("h"); static char kb[1 << 20]; int kn = klogctl(3, kb, sizeof kb - 1); unsigned v[7] = { 0 }; if (kn > 0) { kb[kn] = 0; char* q = strstr(kb, "rgk-dump_h lock4 "); if (q) sscanf(q, "rgk-dump_h lock4 sel=%x/%x sec=%x/%x khac=%x/%x", v, v + 1, v + 2, v + 3, v + 4, v + 5); }
+    printf("moc: sel=%x/%x sec=%x/%x khac=%x/%x\n", v[0], v[1], v[2], v[3], v[4], v[5]);
+    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x2e) == 0x2e, "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
+  }
   /* 5. chịu tải */
   struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); stress(12); clock_gettime(CLOCK_MONOTONIC, &b); ck(b.tv_sec - a.tv_sec < 60, "chịu tải 6 tiến trình, không treo (%ld giây)", (long)(b.tv_sec - a.tv_sec));
   if (khoa) { struct stat s; ck(!stat("/data/adb/root_guard/av/base/yara", &s) && s.st_size == 4, "sau chịu tải bộ gốc còn nguyên"); }

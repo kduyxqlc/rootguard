@@ -149,6 +149,12 @@ static int lsm_hooks;
 /* 0.20.1 "nghi": nhường chỗ cho bản mới mà không cần Dỡ bỏ. Nút Dỡ bỏ của APatch xoá luôn bản đã cài kèm tệp sugate (PIN), nên khởi động lại
  * không còn bản cũ. Bản đang nghỉ đứng yên trong bộ nhớ (mọi móc trả về ngay), đổi tên để KernelPatch cho nạp bản khác cùng tên. */
 static int idle;
+/* 0.21: móc nào THẬT SỰ được gọi (đặt được chưa chắc đã chạy: trình biên dịch có thể nhúng hàm). "rguard kernel" làm vài việc vô hại rồi đọc lại.
+ * hk[0] = selinux_*, hk[1] = security_* theo thứ tự lhooks; hk[2] = các móc khác: 0 commit_creds, 1 cap_task_fix_setuid, 2 do_filp_open,
+ * 3 ptrace_access_check, 4 setprocattr, 5 proc_fd_link, 6 blkdev */
+static uint32_t hk[3], hk_set[3];
+static void hit(void* u) { uintptr_t n = (uintptr_t)u; if (n && n < 97) hk[(n - 1) >> 5] |= 1u << ((n - 1) & 31); }
+static void* hku(int grp, int bit) { hk_set[grp] |= 1u << bit; return (void*)(uintptr_t)(grp * 32 + bit + 1); }
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
 static void* fdl_fn;
@@ -457,13 +463,13 @@ static int cred_check(void* newc, int main) {
   if (main) record(EV_SETUID_SUS, cu, target, dom);
   return 0;
 }
-static void commit_creds_before(hook_fargs1_t* args, void* udata) {
+static void commit_creds_before(hook_fargs1_t* args, void* udata) { hit(udata);
   if (!cred_check((void*)args->arg0, !fixsu_fn)) return;
   abort_creds_fn((void*)args->arg0);
   args->skip_origin = 1;
   args->ret = (uint64_t)(long)-1; /* -EPERM */
 }
-static void fix_setuid_before(hook_fargs4_t* args, void* udata) {
+static void fix_setuid_before(hook_fargs4_t* args, void* udata) { hit(udata);
   if (!cred_check((void*)args->arg0, 1)) return;
   args->skip_origin = 1; /* người gọi tự abort_creds khi nhận mã lỗi */
   args->ret = (uint64_t)(long)-1;
@@ -481,6 +487,7 @@ static void dump_events(const char* tag) {
     int anc, w = cur_lin(&anc);
     printk("rgk-dump%s lock3 lv=%d me=%d anc=%d lin=%d fd=%d uid=%d self=%d\n", tag, lock_on() ? maint_now() : 0, w, anc, rp_off ? 1 : 0, fdl_fn ? 1 : 0, fixsu_fn ? 1 : 0, sg_app_uid ? 1 : 0);
   }
+  printk("rgk-dump%s lock4 sel=%x/%x sec=%x/%x khac=%x/%x kp=%x\n", tag, hk[0], hk_set[0], hk[1], hk_set[1], hk[2], hk_set[2], kpver);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
   printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d nghi=1\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
   {
@@ -534,7 +541,7 @@ static int is_crit_block(const char* p) {
 }
 
 
-static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
+static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
   if (idle) return;
   struct filename_hdr* fn = (struct filename_hdr*)args->arg1;
   struct open_flags_hdr* op = (struct open_flags_hdr*)args->arg2;
@@ -690,7 +697,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
 /* ---------- 7. tự đổi miền SELinux: security_setprocattr ----------
  * kernel < 5.1: (name, value, size); từ 5.1: (lsm, name, value, size) */
 static int spa_has_lsm;
-static void setprocattr_before(hook_fargs4_t* args, void* udata) {
+static void setprocattr_before(hook_fargs4_t* args, void* udata) { hit(udata);
   if (idle) return;
   const char* name = (const char*)(spa_has_lsm ? args->arg1 : args->arg0);
   const char* val = (const char*)(spa_has_lsm ? args->arg2 : args->arg1);
@@ -753,7 +760,7 @@ static void vm_readv_before(hook_fargs6_t* args, void* udata) { vm_rw(args, 0); 
  * đường dẫn / số hiệu lệnh gọi nên lọt: mở "mem" bằng đường tương đối (cd /proc/<pid>), /proc/<pid>/task/<tid>/mem,
  * symlink, tiến trình 32-bit. Lớp này nhìn thẳng tiến trình đích. Chỉ xét mode ATTACH: đọc thông tin thường (ps…) không bị động. */
 #define RGK_PTRACE_MODE_ATTACH 0x02
-static void ptac_before(hook_fargs2_t* args, void* udata) {
+static void ptac_before(hook_fargs2_t* args, void* udata) { hit(udata);
   if (idle) return;
   if (!((uint32_t)args->arg1 & RGK_PTRACE_MODE_ATTACH) || !args->arg0) return;
   uint32_t sid, tu;
@@ -985,19 +992,19 @@ static int av_first_place(void* d, int mk) {
 }
 /* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate, 11 gỡ cờ chỉ-ghi-thêm,
  *     12 gắn đè (mount), 13 lệnh thô xuống ổ đĩa */
-static void ino_create_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 2); }
-static void ino_link_b(hook_fargs4_t* a, void* u) {
+static void ino_create_b(hook_fargs4_t* a, void* u) { hit(u); lock_check(a, (void*)a->arg1, 2); }
+static void ino_link_b(hook_fargs4_t* a, void* u) { hit(u);
   lock_check(a, (void*)a->arg0, 3); /* liên kết cứng TỪ file được khoá rồi ghi qua tên khác */
   if (!a->skip_origin) lock_check(a, (void*)a->arg2, 3);
 }
-static void ino_unlink_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 4); }
-static void ino_symlink_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 5); }
-static void ino_mkdir_b(hook_fargs4_t* a, void* u) {
+static void ino_unlink_b(hook_fargs4_t* a, void* u) { hit(u); lock_check(a, (void*)a->arg1, 4); }
+static void ino_symlink_b(hook_fargs4_t* a, void* u) { hit(u); lock_check(a, (void*)a->arg1, 5); }
+static void ino_mkdir_b(hook_fargs4_t* a, void* u) { hit(u);
   if (lock_on() && av_first_place((void*)a->arg1, 1)) return;
   lock_check(a, (void*)a->arg1, 6);
 }
-static void ino_rmdir_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 7); }
-static void ino_mknod_b(hook_fargs4_t* a, void* u) {
+static void ino_rmdir_b(hook_fargs4_t* a, void* u) { hit(u); lock_check(a, (void*)a->arg1, 7); }
+static void ino_mknod_b(hook_fargs4_t* a, void* u) { hit(u);
   /* tạo nút thiết bị khác tên trỏ tới phân vùng boot */
   if ((((uint32_t)a->arg2) & 0170000) == 0060000 && is_prot_rdev((uint32_t)a->arg3) && !zone_open(Z_BOOT)) {
     a->skip_origin = 1;
@@ -1007,7 +1014,7 @@ static void ino_mknod_b(hook_fargs4_t* a, void* u) {
   }
   lock_check(a, (void*)a->arg1, 8);
 }
-static void ino_rename_b(hook_fargs5_t* a, void* u) {
+static void ino_rename_b(hook_fargs5_t* a, void* u) { hit(u);
   lock_check(a, (void*)a->arg1, 9);
   /* arg4 = cờ: RENAME_EXCHANGE (2) tráo được thư mục đã có nên không miễn; 0 và NOREPLACE (1) thì được */
   if (!a->skip_origin && !(((uint32_t)a->arg4 & ~1u) == 0 && lock_on() && av_first_place((void*)a->arg3, 0)))
@@ -1015,7 +1022,7 @@ static void ino_rename_b(hook_fargs5_t* a, void* u) {
 }
 /* selinux_inode_rename không có tham số cờ (thanh ghi thứ 5 là rác): "lần đặt đầu tiên" nhận ra bằng việc chỗ đích chưa có gì (dentry chưa
  * gắn inode). Tráo (RENAME_EXCHANGE) luôn cần đích đã có nên không lọt. Không chắc vị trí d_inode thì không miễn. */
-static void sel_rename_b(hook_fargs5_t* a, void* u) {
+static void sel_rename_b(hook_fargs5_t* a, void* u) { hit(u);
   lock_check(a, (void*)a->arg1, 9);
   if (!a->skip_origin && !(dino_ok && a->arg3 && !D_INODE(a->arg3) && lock_on() && av_first_place((void*)a->arg3, 0)))
     lock_check(a, (void*)a->arg3, 9);
@@ -1026,8 +1033,8 @@ static void mount_check(void* a, void* path) {
   if (!file_off_ok || !zyg_sealed || !path) return;
   lock_check(a, *(void**)((uintptr_t)path + 8), 12);
 }
-static void sb_mount_b(hook_fargs5_t* a, void* u) { mount_check(a, (void*)a->arg1); }
-static void move_mount_b(hook_fargs4_t* a, void* u) { mount_check(a, (void*)a->arg1); }
+static void sb_mount_b(hook_fargs5_t* a, void* u) { hit(u); mount_check(a, (void*)a->arg1); }
+static void move_mount_b(hook_fargs4_t* a, void* u) { hit(u); mount_check(a, (void*)a->arg1); }
 /* chỉ chặn truncate (ATTR_SIZE): chmod/chown không đưa được mã mới vào file, và apd chmod busybox mỗi lần cài module */
 static void setattr_check(hook_fargs4_t* a, int sh) {
   const uint32_t* iattr = (const uint32_t*)(sh ? a->arg2 : a->arg1);
@@ -1036,14 +1043,14 @@ static void setattr_check(hook_fargs4_t* a, int sh) {
   lock_check(a, d, 10);
 }
 /* tham số idmap đứng đầu có từ nhân 6.0 ở security_*, từ 6.9 ở selinux_*: đọc nhầm bố cục là lấy nhầm con trỏ, có thể treo máy */
-static void ino_setattr_b(hook_fargs4_t* a, void* u) { setattr_check(a, kver >= VERSION(6, 0, 0)); }
-static void sel_setattr_b(hook_fargs4_t* a, void* u) { setattr_check(a, kver >= VERSION(6, 9, 0)); }
+static void ino_setattr_b(hook_fargs4_t* a, void* u) { hit(u); setattr_check(a, kver >= VERSION(6, 0, 0)); }
+static void sel_setattr_b(hook_fargs4_t* a, void* u) { hit(u); setattr_check(a, kver >= VERSION(6, 9, 0)); }
 
 static int hw_block(uint32_t d);
 static int raw_disk_cmd(uint32_t c);
 static uint32_t parent_disk(uint32_t d);
 /* #4: guard.log được đặt cờ chỉ-ghi-thêm (chattr +a) lúc khởi động; sau khi máy lên không ai gỡ cờ được */
-static void file_ioctl_b(hook_fargs4_t* a, void* u) {
+static void file_ioctl_b(hook_fargs4_t* a, void* u) { hit(u);
   uint32_t cmd = (uint32_t)a->arg1;
   if (cmd == 0x5412u) { /* TIOCSTI: gõ phím giả vào terminal của người khác (vd shell root trong app Root Guard). Android không dùng */
     if (!zyg_sealed || zone_open(Z_HARD) || !cur_is_su_dom()) return;
@@ -1135,9 +1142,11 @@ static void* real_fn(const char* sym) {
   }
   return (void*)a;
 }
-static void* lock_hook_one(void* f, int nargs, void* cb) {
+static void* lock_hook_one(void* f, int nargs, void* cb, int grp, int bit) {
   if (!f) return 0;
-  hook_err_t e = nargs == 5 ? hook_wrap5(f, cb, 0, 0) : hook_wrap4(f, cb, 0, 0);
+  void* u = hku(grp, bit);
+  hook_err_t e = nargs == 5 ? hook_wrap5(f, cb, 0, u) : hook_wrap4(f, cb, 0, u);
+  if (e) hk_set[grp] &= ~(1u << bit);
   return e ? 0 : f;
 }
 
@@ -1253,7 +1262,7 @@ static int bdev_zone(uint32_t d) {
   int h = cur_is_su_dom() ? hw_block(d) : 0;
   return h == 2 ? Z_HARD : h ? Z_FULL : 0;
 }
-static void bdev_open_b(hook_fargs4_t* a, void* u) {
+static void bdev_open_b(hook_fargs4_t* a, void* u) { hit(u);
   uint32_t d = (uint32_t)a->arg0;
   if (!((uint32_t)a->arg1 & 2) || !rdev_ok || !zyg_sealed || !lock_on()) return;
   int z = bdev_zone(d);
@@ -1312,7 +1321,7 @@ static void prot_parts_setup(void) {
 /* 0.21: /proc/<pid>/fd/<n> cho root mở lại đường ống của tiến trình khác. Lệnh của APatch tới shell root đi qua đường ống đó: ghi vào là chèn
  * được lệnh. Hàm này được gọi qua con trỏ (mở, readlink) và nhìn đúng pid dù đường dẫn tương đối. Chỉ xét app APatch, app Root Guard và
  * shell root do chúng mở; app khác (vd zygiskd xem app của bạn) không động tới. */
-static void fd_link_b(hook_fargs2_t* a, void* u) {
+static void fd_link_b(hook_fargs2_t* a, void* u) { hit(u);
   if (!lock_on() || !zyg_sealed || !a->arg0 || !dentry_path_raw_fn || !cur_is_su_dom()) return;
   char buf[96];
   char* p = dentry_path_raw_fn((void*)a->arg0, buf, sizeof(buf));
@@ -1965,7 +1974,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     logk("tu choi nap: khong tim thay commit_creds=%px do_filp_open=%px\n", cc, dfo);
     return -2;
   }
-  hook_err_t err = hook_wrap1(cc, commit_creds_before, 0, 0);
+  hook_err_t err = hook_wrap1(cc, commit_creds_before, 0, hku(2, 0));
   if (err) {
     logk("hook commit_creds loi %d\n", err);
     return -3;
@@ -1973,9 +1982,9 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   commit_creds_fn = cc;
   {
     void* fs = real_fn("cap_task_fix_setuid");
-    if (fs && !hook_wrap4(fs, fix_setuid_before, 0, 0)) fixsu_fn = fs;
+    if (fs && !hook_wrap4(fs, fix_setuid_before, 0, hku(2, 1))) fixsu_fn = fs;
   }
-  err = hook_wrap3(dfo, do_filp_open_before, do_filp_open_after, 0);
+  err = hook_wrap3(dfo, do_filp_open_before, do_filp_open_after, hku(2, 2));
   if (err) {
     logk("hook do_filp_open loi %d\n", err);
     unhook_all();
@@ -1994,14 +2003,14 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     void* spa = real_fn("selinux_setprocattr");
     if (spa) spa_has_lsm = 0;
     else spa = real_fn("security_setprocattr");
-    if (spa && !hook_wrap4(spa, setprocattr_before, 0, 0)) setprocattr_fn = spa;
+    if (spa && !hook_wrap4(spa, setprocattr_before, 0, hku(2, 4))) setprocattr_fn = spa;
   }
   if (!hook_syscalln(RGK_NR_process_vm_writev, 6, vm_writev_before, 0, 0)) vmw_hooked = 1;
   if (!hook_syscalln(RGK_NR_process_vm_readv, 6, vm_readv_before, 0, 0)) vmr_hooked = 1;
   {
     void* pa = real_fn("selinux_ptrace_access_check");
     if (!pa) pa = real_fn("security_ptrace_access_check");
-    if (pa && !hook_wrap2(pa, ptac_before, 0, 0)) ptac_fn = pa;
+    if (pa && !hook_wrap2(pa, ptac_before, 0, hku(2, 3))) ptac_fn = pa;
     else logk("khong moc duoc security_ptrace_access_check - bao ve bo nho chi con lop duong dan\n");
   }
   kernel_read_fn = (void*)kallsyms_lookup_name("kernel_read");
@@ -2018,20 +2027,20 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   int ls = lock_setup();
   if (dentry_path_raw_fn) {
     void* fl = real_fn("proc_fd_link");
-    if (fl && !hook_wrap2(fl, fd_link_b, 0, 0)) fdl_fn = fl;
+    if (fl && !hook_wrap2(fl, fd_link_b, 0, hku(2, 5))) fdl_fn = fl;
   }
   if (!ls) {
     for (int i = 0; i < NLH; i++) {
       struct lockhook* h = &lhooks[i];
-      h->saddr = lock_hook_one(real_fn(h->ssym), h->nargs, h->scb ? h->scb : h->cb);
-      h->addr = lock_hook_one(real_fn(h->sym), h->nargs, h->cb);
+      h->saddr = lock_hook_one(real_fn(h->ssym), h->nargs, h->scb ? h->scb : h->cb, 0, i);
+      h->addr = lock_hook_one(real_fn(h->sym), h->nargs, h->cb, 1, i);
       if (h->saddr) lsm_hooks++;
       if (h->saddr || h->addr) lock_hooks++;
     }
     static const char* const bs[] = { "blkdev_get_by_dev", "bdev_open_by_dev", "bdev_file_open_by_dev" };
     for (int i = 0; i < 3; i++) {
       void* f = (void*)kallsyms_lookup_name(bs[i]);
-      if (f && !hook_wrap4(f, bdev_open_b, 0, 0)) { bdev_fn[i] = f; bdev_hooked++; }
+      if (f && !hook_wrap4(f, bdev_open_b, 0, hku(2, 6))) { bdev_fn[i] = f; bdev_hooked++; }
     }
     if (kver < VERSION(5, 11, 0)) {
       void* f = (void*)kallsyms_lookup_name("blkdev_get_by_path");

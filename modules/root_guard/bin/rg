@@ -393,8 +393,7 @@ crash_tail() {
 }
 cmd_device() { # thông tin máy để nhờ hỗ trợ: không có số máy, tài khoản, danh sách app
   say "== Thông tin máy (chép gửi khi nhờ hỗ trợ) ==" "== Device details (copy when asking for support) =="
-  echo "$(getprop ro.product.manufacturer) $(getprop ro.product.model) · Android $(getprop ro.build.version.release) (SDK $(getprop ro.build.version.sdk))"
-  echo "kernel $(uname -r | cut -d- -f1) · root: $([ -d /data/adb/ap ] && echo "APatch $(cat /data/adb/ap/version 2>/dev/null)"; [ -d /data/adb/ksu ] && echo KernelSU; [ -d /data/adb/magisk ] && echo Magisk)"
+  kn_id; echo "kernel $(uname -r | cut -d- -f1) · SDK $(getprop ro.build.version.sdk)"
   echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1 | grep . || echo -) · module $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · $(kpm_dump | grep -E '^lock2? ' | tr '\n' ' ')"
   case "$(kn_level)" in
     0) say "Nhân này đã được thử với RootGuardK trên máy thật." "This kernel has been tested with RootGuardK on a real phone.";;
@@ -403,8 +402,100 @@ cmd_device() { # thông tin máy để nhờ hỗ trợ: không có số máy, t
     *) say "Nhân này chưa được hỗ trợ khoá tệp." "File locks are not supported on this kernel yet.";;
   esac
   [ -s "$RG_DATA/kpm_result.txt" ] && { say "-- Kết quả thử RootGuardK gần nhất --" "-- Latest RootGuardK test --"; cat "$RG_DATA/kpm_result.txt"; }
+  [ -s "$RG_DATA/kernel.txt" ] && { say "-- Khám nhân gần nhất --" "-- Latest kernel check-up --"; cat "$RG_DATA/kernel.txt"; }
   c_=$(crash_tail) && { say "-- Lần sập gần nhất của nhân --" "-- Latest kernel crash --"; echo "$c_"; }
   say "Muốn có hỗ trợ cho máy này: gửi phần trên tới $KN_URL (hoặc app > Cài đặt > RootGuardK > Gửi thông tin máy)." "To get support for this device: send the lines above to $KN_URL (or app > Settings > RootGuardK > Send device details)."
+}
+# ---- Khám nhân (v2.42): nhân của máy này có đủ thứ RootGuardK cần không, thiếu thì mất lớp nào, sửa ở đâu. Chỉ đọc bảng tên hàm và cấu hình nhân nên chạy
+# được cả khi CHƯA nạp RootGuardK; đang nạp thì thử thêm từng thao tác vô hại rồi hỏi nhân móc nào thật sự chạy. Không có số máy, tên app.
+kh_syms() { # tên hàm trong nhân, bỏ đuôi do LTO/CFI thêm vào
+  awk -v WN="$1" '$2 ~ /^[tTwW]$/ && NF==3 {n=$3; if (n ~ /\.cfi_jt$/) next; sub(/[.$].*/, "", n); if (n in W) f[n]=1} BEGIN{m=split(WN, a, " "); for (i=1;i<=m;i++) W[a[i]]=1} END{for (n in f) print n}' "${KH_SYM:-/proc/kallsyms}" 2>/dev/null; }
+kh_cfg() { [ -n "$KH_CFG" ] && { cat "$KH_CFG"; return; }; zcat /proc/config.gz 2>/dev/null || bb zcat /proc/config.gz 2>/dev/null; }
+kh_ok() { KO=$((KO+1)); say "[ĐẠT] $1" "[PASS] $2"; }
+kh_bad() { KB=$((KB+1)); say "[THIẾU] $1" "[MISSING] $2"; }
+kh_note() { KN=$((KN+1)); say "[CHÚ Ý] $1" "[WARN] $2"; }
+kh_probe() { # vài việc vô hại, mỗi việc đi qua một móc của nhân (thư mục tạm, xoá ngay)
+  t_="$RG_DATA/.kh.$$"; rm -rf "$t_"; mkdir "$t_" || return 1
+  : > "$t_/a"; ln "$t_/a" "$t_/b"; ln -s a "$t_/c"; mknod "$t_/d" c 1 3; mkdir "$t_/e"; mv "$t_/b" "$t_/f"; echo x > "$t_/f"; : > "$t_/f"
+  bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; su 2000 -c true </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
+  rmdir "$t_/e"; rm -rf "$t_"; } >/dev/null 2>&1
+kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
+kn_id() { # đủ để tìm đúng boot.img gốc và dựng cho đúng máy; không có số máy, IMEI, tài khoản. Tên người dựng ROM (eng.<tên>…) bị bỏ
+  g_() { getprop "$1" 2>/dev/null | sed 's/eng\.[A-Za-z0-9_-]*/eng/g' | tr -cd 'A-Za-z0-9 ._()+-' | cut -c1-70; }
+  echo "$(g_ ro.product.manufacturer) $(g_ ro.product.model) · $(M "mã" "code") $(g_ ro.product.device) · chip $(g_ ro.board.platform) $(g_ ro.soc.model)"
+  echo "ROM $(g_ ro.build.display.id) · $(M "vá" "patch") $(g_ ro.build.version.security_patch) · Android $(g_ ro.build.version.release)$([ -n "$(g_ ro.boot.slot_suffix)" ] && echo " · A/B")"
+  a_=$(cat "$ADB/ap/version" 2>/dev/null | tr -cd '0-9.'); kp_=$(kpm_dump | sed -n 's/^lock4 .* kp=\([0-9a-f]*\).*/\1/p'); case "$kp_" in ?*) kp_="$((0x$kp_ >> 16)).$(( (0x$kp_ >> 8) & 255 )).$((0x$kp_ & 255))";; esac
+  echo "root $([ -n "$a_" ] && echo "APatch $a_")$([ -d "$ADB/ksu" ] && echo " KernelSU")$([ -d "$ADB/magisk" ] && echo " Magisk")${kp_:+ · KernelPatch $kp_}"
+}
+cmd_kernel() {
+  KO=0; KB=0; KN=0; kr_=$(uname -r); kv_=$(echo "$kr_" | cut -d- -f1); kl_=$(kn_level "$kv_")
+  [ -n "$KH_SYM" ] || [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  case "$kr_" in *android1[2-9]-*) gki_=GKI;; *) gki_=$(M "nhân riêng của hãng (không phải GKI)" "vendor kernel (not GKI)");; esac
+  say "== Khám nhân cho RootGuardK ==" "== Kernel check-up for RootGuardK =="
+  kn_id; echo "$(M nhân kernel) $kv_ · $gki_"
+  need_="commit_creds do_filp_open cap_task_fix_setuid selinux_ptrace_access_check security_ptrace_access_check selinux_setprocattr security_setprocattr proc_fd_link __arm64_sys_getppid sys_getppid __rcu_read_lock dentry_path_raw ktime_get_seconds filp_open filp_close fput kernel_read find_task_by_vpid __task_pid_nr_ns abort_creds security_secid_to_secctx security_release_secctx security_task_getsecid security_task_getsecid_subj security_task_getsecid_obj blkdev_get_by_dev bdev_open_by_dev bdev_file_open_by_dev init_module"
+  for o_ in inode_create inode_link inode_unlink inode_symlink inode_mkdir inode_rmdir inode_mknod inode_rename inode_setattr file_ioctl move_mount; do need_="$need_ selinux_$o_ security_$o_"; done
+  need_="$need_ selinux_mount security_sb_mount"
+  ks_=" $(kh_syms "$need_" | tr '\n' ' ') "; has_() { for n_; do case "$ks_" in *" $n_ "*) return 0;; esac; done; return 1; }
+  say "-- 1. Nền: có nạp được RootGuardK không --" "-- 1. Basics: can RootGuardK load --"
+  if [ "$ks_" = "  " ]; then
+    kh_bad "Không đọc được bảng tên hàm (/proc/kallsyms). Người dựng nhân: bật CONFIG_KALLSYMS=y, CONFIG_KALLSYMS_ALL=y. APatch cũng cần hai mục này." "Cannot read the symbol table (/proc/kallsyms). Kernel builders: enable CONFIG_KALLSYMS=y, CONFIG_KALLSYMS_ALL=y. APatch needs both as well."
+  else
+    if has_ commit_creds && has_ do_filp_open; then kh_ok "Hai hàm bắt buộc (commit_creds, do_filp_open)" "Both required functions (commit_creds, do_filp_open)"; else kh_bad "Thiếu commit_creds hoặc do_filp_open: RootGuardK sẽ từ chối nạp" "commit_creds or do_filp_open is missing: RootGuardK will refuse to load"; fi
+    m_=; for n_ in dentry_path_raw ktime_get_seconds filp_open filp_close fput; do has_ $n_ || m_="$m_ $n_"; done
+    if [ "$kl_" = 2 ]; then kh_bad "Nhân $kv_: chưa đo bố cục nên phần khoá tệp tự tắt. Gửi kết quả này, hoặc đo bằng tests/kvm/btf.py" "Kernel $kv_: layout not measured, so file locks switch themselves off. Send this result, or measure it with tests/kvm/btf.py"
+    elif [ -n "$m_" ]; then kh_bad "Khoá tệp không chạy, thiếu hàm:$m_" "File locks will not work, missing functions:$m_"; else kh_ok "Đủ hàm để khoá tệp và phân vùng" "All functions for file and partition locks"; fi
+    say "-- 2. Từng lớp bảo vệ --" "-- 2. Each protection layer --"
+    if has_ cap_task_fix_setuid; then kh_ok "Chống giả danh APatch và app Root Guard" "Blocks impersonating APatch and the Root Guard app"; else kh_note "Chống giả danh chỉ còn một chốt (thiếu cap_task_fix_setuid): nhân dựng bằng LTO có thể lọt" "Anti-impersonation has only one hook (cap_task_fix_setuid missing): may leak on LTO-built kernels"; fi
+    if has_ find_task_by_vpid && has_ security_secid_to_secctx && has_ security_task_getsecid security_task_getsecid_subj security_task_getsecid_obj && has_ selinux_ptrace_access_check security_ptrace_access_check; then kh_ok "Bảo vệ bộ nhớ app" "App memory protection"; else kh_bad "Bảo vệ bộ nhớ app: thiếu hàm của SELinux. Người dựng nhân: CONFIG_SECURITY_SELINUX=y, CONFIG_KALLSYMS_ALL=y" "App memory protection: SELinux functions missing. Kernel builders: CONFIG_SECURITY_SELINUX=y, CONFIG_KALLSYMS_ALL=y"; fi
+    if has_ __arm64_sys_getppid sys_getppid && has_ __task_pid_nr_ns; then kh_ok "Bảo trì nhận đúng người (dòng dõi tiến trình)" "Maintenance accepts only the right processes (process lineage)"; else kh_bad "Không dò được dòng dõi tiến trình: lúc mở maint, root lạ cũng ghi được phần đang mở" "Process lineage unavailable: while maint is open, unrelated root can write the opened parts too"; fi
+    has_ proc_fd_link && kh_ok "Che đường ống lệnh của shell root" "Hides the root shell's command pipes" || kh_note "Không che được đường ống lệnh của shell root (thiếu proc_fd_link)" "Cannot hide the root shell's command pipes (proc_fd_link missing)"
+    if has_ blkdev_get_by_dev bdev_open_by_dev bdev_file_open_by_dev; then kh_ok "Chặn ổ ảo và gắn phân vùng" "Blocks virtual disks and partition mounts"; else kh_note "Không chặn được ổ ảo device-mapper trỏ vào phân vùng boot" "Cannot block device-mapper disks pointing at the boot partition"; fi
+    m_=; w_=; for o_ in inode_create inode_link inode_unlink inode_symlink inode_mkdir inode_rmdir inode_mknod inode_rename inode_setattr file_ioctl sb_mount move_mount; do
+      [ "$o_" = move_mount ] && case "$kv_" in 4.*|5.0*|5.1.*) continue;; esac
+      l_=selinux_$o_; [ "$o_" = sb_mount ] && l_=selinux_mount; has_ "$l_" && continue; if has_ "security_$o_"; then w_="$w_ $o_"; else m_="$m_ $o_"; fi; done
+    if [ -n "$m_" ]; then kh_bad "Không móc được:$m_" "Cannot hook:$m_"; elif [ -n "$w_" ]; then kh_note "Chỉ có bản security_* (có thể bị trình biên dịch nhúng, móc mà không chạy):$w_. Người dựng nhân: CONFIG_KALLSYMS_ALL=y, tắt LTO" "Only the security_* variant (the compiler may inline it, hooked but never runs):$w_. Kernel builders: CONFIG_KALLSYMS_ALL=y, turn LTO off"; else kh_ok "Đủ chỗ móc cho tạo, sửa, xoá, đổi tên, gắn đè" "All hook points for create, change, delete, rename, mount-over"; fi
+  fi
+  say "-- 3. Cấu hình nhân --" "-- 3. Kernel configuration --"
+  c_=$(kh_cfg | grep -E '^CONFIG_[A-Z0-9_]+=' ); on_() { printf '%s\n' "$c_" | grep -qE "^CONFIG_($1)=y"; }
+  if [ -z "$c_" ]; then kh_note "Nhân không kèm cấu hình (/proc/config.gz). Người dựng nhân: CONFIG_IKCONFIG=y, CONFIG_IKCONFIG_PROC=y để khám được đủ" "The kernel does not ship its configuration (/proc/config.gz). Kernel builders: CONFIG_IKCONFIG=y, CONFIG_IKCONFIG_PROC=y for a full check-up"
+  else
+    on_ 'KALLSYMS_ALL' && kh_ok "KALLSYMS_ALL bật" "KALLSYMS_ALL is on" || kh_note "KALLSYMS_ALL tắt: vài lớp có thể không móc được. Nên bật" "KALLSYMS_ALL is off: some layers may not hook. Turn it on"
+    on_ 'LTO_CLANG|LTO_CLANG_THIN|LTO_CLANG_FULL' && say "[THÔNG TIN] Nhân dựng bằng LTO: hàm nhỏ có thể bị nhúng, RootGuardK móc chỗ khác để bù (phần 4 kiểm lại)" "[INFO] LTO-built kernel: small functions may be inlined, RootGuardK hooks elsewhere to compensate (part 4 verifies)"
+    v_=; on_ 'RKP|UH|KDP|RKP_KDP' && v_="$v_ Samsung-RKP/KDP"; on_ 'SECURITY_DEFEX' && v_="$v_ DEFEX"; on_ 'PROCA' && v_="$v_ PROCA"; on_ 'HKIP.*|HUAWEI_HKIP.*' && v_="$v_ Huawei-HKIP"; on_ 'MTK_MKP.*' && v_="$v_ MediaTek-MKP"; on_ 'MSM_KERNEL_PROTECT' && v_="$v_ MSM_KERNEL_PROTECT"
+    [ -n "$v_" ] && kh_note "Hãng có lớp chống sửa nhân:$v_. RootGuardK có thể không chạy hoặc làm máy khởi động lại: chỉ Load thử, đừng Install" "The vendor has kernel tamper protection:$v_. RootGuardK may not run or may reboot the phone: Load only, do not Install"
+    on_ 'GCC_PLUGIN_RANDSTRUCT.*|RANDSTRUCT_(FULL|PERFORMANCE)' && kh_bad "RANDSTRUCT xáo bố cục bộ nhớ: khoá tệp sẽ tự tắt. Nên tắt mục này" "RANDSTRUCT shuffles memory layout: file locks switch themselves off. Turn it off"
+    if on_ 'PSTORE_CONSOLE' && on_ 'PSTORE_RAM'; then kh_ok "Giữ được nhật ký khi máy sập (pstore)" "Keeps the log when the phone crashes (pstore)"; else kh_note "Máy sập là mất dấu vết. Người dựng nhân: CONFIG_PSTORE_RAM=y, CONFIG_PSTORE_CONSOLE=y" "A crash leaves no trace. Kernel builders: CONFIG_PSTORE_RAM=y, CONFIG_PSTORE_CONSOLE=y"; fi
+    v_=; for n_ in KASAN PROVE_LOCKING DEBUG_LOCK_ALLOC SLUB_DEBUG_ON DEBUG_PAGEALLOC DEBUG_OBJECTS KMEMLEAK UBSAN; do on_ "$n_" && v_="$v_ $n_"; done
+    [ -n "$v_" ] && kh_note "Đang bật mục dò lỗi làm máy chậm, tốn RAM:$v_. Bản dùng hằng ngày nên tắt" "Debug options that slow the phone down and use RAM are on:$v_. Turn them off for daily use"
+    v_=; for n_ in DEVMEM DEVKMEM KEXEC KEXEC_FILE; do on_ "$n_" && v_="$v_ $n_"; done
+    [ -n "$v_" ] && kh_note "Mục cho root đi vòng qua RootGuardK (ghi thẳng bộ nhớ, nạp nhân khác):$v_. Nên tắt" "Options that let root go around RootGuardK (raw memory writes, booting another kernel):$v_. Turn them off"
+    v_=; for n_ in STRICT_KERNEL_RWX RANDOMIZE_BASE HARDENED_USERCOPY; do on_ "$n_" || v_="$v_ $n_"; done
+    [ -n "$v_" ] && kh_note "Lớp tự vệ của nhân đang tắt:$v_. Nên bật" "Kernel self-protection is off:$v_. Turn it on"
+  fi
+  say "-- 4. Móc có chạy thật không --" "-- 4. Do the hooks really run --"
+  d_=$(kpm_dump)
+  if [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
+  elif ! printf '%s\n' "$d_" | grep -q '^lock4 '; then say "[BỎ QUA] Cần RootGuardK 0.21 trở lên" "[SKIP] Needs RootGuardK 0.21 or newer"
+  else kh_probe; l4_=$(kpm_dump | sed -n 's/^lock4 //p'); f4_() { printf '%s\n' "$l4_" | sed -n "s/.*$1=\([0-9a-f]*\)\/\([0-9a-f]*\).*/\\$2/p"; }
+    sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0
+    for o_ in create link unlink symlink mkdir rmdir mknod rename setattr ioctl mount move_mount; do
+      if kh_bit "$sr_" $i_ || kh_bit "$er_" $i_; then n4_=$((n4_+1)); elif [ "$o_" = move_mount ]; then :; elif kh_bit "$ss_" $i_ || kh_bit "$es_" $i_; then bad_="$bad_ $o_"; else no_="$no_ $o_"; fi; i_=$((i_+1)); done
+    if kh_bit "$xs_" 1; then kh_bit "$xr_" 1 || bad_="$bad_ setuid"; else kh_bit "$xr_" 0 || bad_="$bad_ setuid"; fi; kh_bit "$xr_" 2 || bad_="$bad_ open"; kh_bit "$xr_" 3 || { kh_bit "$xs_" 3 && bad_="$bad_ ptrace" || no_="$no_ ptrace"; }; kh_bit "$xr_" 5 || { kh_bit "$xs_" 5 && bad_="$bad_ proc_fd" || no_="$no_ proc_fd"; }
+    [ -n "$bad_" ] && kh_bad "Móc đã đặt nhưng KHÔNG chạy:$bad_. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả" "Hooked but NEVER runs:$bad_. This layer does nothing on your phone, please send the result"
+    [ -n "$no_" ] && kh_bad "Không đặt được móc:$no_" "Could not hook:$no_"
+    [ -z "$bad_$no_" ] && kh_ok "Mọi móc đều chạy thật ($n4_ thao tác tệp, mở tệp, đổi uid, chạm bộ nhớ)" "Every hook really runs ($n4_ file operations, open, uid change, memory access)"
+    printf '%s\n' "$d_" | grep -q '^lock3 .* lin=1' && kh_ok "Nhận ra được nguồn gốc tiến trình lúc bảo trì" "Process origin is recognised during maintenance" || kh_bad "Chưa nhận ra nguồn gốc tiến trình lúc bảo trì" "Process origin is not recognised during maintenance"
+    printf '%s\n' "$d_" | grep -q '^lock KHONG' && kh_bad "Khoá tệp đang tắt trên nhân này" "File locks are off on this kernel"
+    printf '%s\n' "$d_" | grep -q '^lock .* boot_parts=0' && kh_bad "Không tìm thấy phân vùng boot để khoá" "Could not find the boot partitions to lock"
+  fi
+  if [ $KB -gt 0 ]; then say "== Kết luận: thiếu $KB chỗ, $KN điểm cần để ý, $KO đạt ==" "== Verdict: $KB missing, $KN to look at, $KO fine =="
+  else say "== Kết luận: đủ mọi lớp, $KN điểm cần để ý, $KO đạt ==" "== Verdict: every layer present, $KN to look at, $KO fine =="; fi
+}
+kernel_save() {
+  cmd_kernel | tee "$RG_DATA/.kh"; rc_=0; grep -qE '^== (Kết luận|Verdict)' "$RG_DATA/.kh" && { sed -n '2,5p' "$RG_DATA/.kh"; grep -E '^\[(THIẾU|CHÚ Ý|MISSING|WARN)\] |^== (Kết luận|Verdict)' "$RG_DATA/.kh" | cut -c1-300; } > "$RG_DATA/kernel.txt" || rc_=1
+  rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1; app_sync
+  say "Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn: app > Gửi thông tin máy, hoặc rguard device rồi chép gửi. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân." "Send this result to help us tune Root Guard for your phone model: app > Send device details, or copy the output of rguard device. It only contains the model, kernel version, function names and kernel options."
 }
 kpm_test_save() { # chạy bài thử, giữ kết quả rút gọn để người dùng gửi giúp (không có đường dẫn riêng tư: chỉ dòng kết quả)
   as_stranger test_kpm | tee "$RG_DATA/.kpmt"; 
@@ -2415,6 +2506,7 @@ app_sync_() {
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/kpm_result.txt" ] && cat "$RG_DATA/kpm_result.txt" > "$at_/kpmtest.txt"
   [ -s "$RG_DATA/kpm_crash.txt" ] && cat "$RG_DATA/kpm_crash.txt" > "$at_/kpmcrash.txt"
+  [ -s "$RG_DATA/kernel.txt" ] && cat "$RG_DATA/kernel.txt" > "$at_/kernel.txt"
   [ -s "$RG_DATA/update/status" ] && { grep -v '^kf=' "$RG_DATA/update/status"; f_=$(kpm_file); echo "kf=$([ -n "$f_" ] && kpm_fver "$f_")"; } > "$at_/update.txt"
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
@@ -4059,6 +4151,7 @@ usage() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
+  rguard kernel           Khám nhân: thiếu gì, móc nào không chạy, người dựng nhân cần bật gì (chưa nạp RootGuardK cũng chạy được)
   rguard device           Thông tin máy để nhờ hỗ trợ (nhân chưa được thử)
   rguard kpm              Trạng thái: tự nạp / đang bị cất / nạp tay
   rguard kpm log          Bộ đếm và các sự kiện gần nhất (chặn gì, ai làm)
@@ -4187,6 +4280,7 @@ usage_en() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
+  rguard kernel           Kernel check-up: what is missing, which hooks never run, what kernel builders should enable (works without RootGuardK)
   rguard device           Device details for asking support (untested kernels)
   rguard kpm              Status: auto-load / parked / manual load
   rguard kpm log          Counters and recent events (what was blocked, by whom)
@@ -4341,7 +4435,7 @@ job_follow() { # in ra: @S (đã chạy), đầu ra của việc, @E <mã thoát
 }
 # gõ trong terminal của app: các lệnh lâu chạy thành "việc" để trang app hiện cùng tiến độ, kết quả. Lệnh có hỏi phím thì không.
 job_wants() { [ -n "$RG_APPTERM" ] && [ -z "$JOB_" ] && [ -t 0 ] && [ -t 1 ] && [ "$(id -u)" = 0 ] || return 1
-  case "$1 $2" in check\ *|selftest\ *|scan\ ?*|"rules update"|"av scan"|"av update") ;; "test "*) case "$2" in redteam|chucnang|kpm|protect|su|canhbao|fw) ;; *) return 1;; esac;; *) return 1;; esac
+  case "$1 $2" in check\ *|selftest\ *|kernel\ *|nhan\ *|scan\ ?*|"rules update"|"av scan"|"av update") ;; "test "*) case "$2" in redteam|chucnang|kpm|protect|su|canhbao|fw) ;; *) return 1;; esac;; *) return 1;; esac
   for x_; do case "$x_" in *[!A-Za-z0-9._/~:@=,+-]*) return 1;; esac; done   # tên lạ (dấu cách…): chạy như thường
   ! job_on; }
 job_start() {
@@ -4414,6 +4508,7 @@ case "$1" in
   passive) shift; cmd_passive "$@";;
   fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;
+  kernel|nhan) kernel_save;;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;
   help|-h|--help) shift; usage "$1";;

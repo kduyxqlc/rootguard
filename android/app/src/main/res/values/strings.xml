@@ -360,6 +360,11 @@
     <string name="kn_untested">Nhân %1$s chưa ai thử với RootGuardK (mới thử trên 4.19). Nạp thử bằng Load trước, đừng Install ngay. Muốn được hỗ trợ cho máy này thì gửi thông tin máy cho tác giả.</string>
     <string name="kn_nolock">Nhân %1$s chưa được hỗ trợ khoá tệp (KPM, boot, bộ quét virus). Cổng root và chặn giả danh cũng chưa được thử trên nhân này. Muốn có bản cho máy này thì gửi thông tin máy cho tác giả.</string>
     <string name="kn_emu">Nhân %1$s mới đạt trong máy ảo, chưa ai thử trên máy thật như máy bạn. Nên sao lưu trước, nạp thử bằng Load, đừng Install ngay. Thử xong bấm gửi kết quả để dự án làm bản chạy ổn cho máy này.</string>
+    <string name="kn_check">Khám nhân</string>
+    <string name="kn_check_d">Xem nhân của máy có thiếu gì không, lớp bảo vệ nào không chạy, người dựng nhân cần bật gì. Chỉ đọc, không nạp gì.</string>
+    <string name="kn_miss">Nhân thiếu %1$d chỗ</string>
+    <string name="kn_full">Nhân đủ mọi lớp bảo vệ</string>
+    <string name="kn_help">Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân; bạn đọc lại rồi mới gửi.</string>
     <string name="kn_result">Gửi kết quả</string>
     <string name="kn_send">Gửi thông tin máy</string>
     <string name="kn_fb">Nhắn Facebook</string>

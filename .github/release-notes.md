@@ -7,6 +7,10 @@
 * Dùng **Termux**, app flash kernel, hoặc module có script khởi động: gõ `maint het` (mở hết, 5 phút).
 * Bộ nhớ app Root Guard luôn được bảo vệ, không tắt được.
 
+**Mới: Khám nhân** (Cài đặt › RootGuardK, hoặc `rguard kernel`)
+* Cho biết nhân của máy thiếu gì, lớp bảo vệ nào không chạy, người tự dựng nhân cần bật mục nào. Chỉ đọc, **chưa nạp RootGuardK cũng dùng được**.
+* Bấm **Gửi kết quả** để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn (không có số máy, IMEI, tên app).
+
 **Vá lỗ hổng cũ**
 * Nhân 5.10 (nhiều máy Android 12, 13): lớp chống giả danh APatch và mốc tự khoá sau khi máy lên không chạy.
 * Nhân không PREEMPT: lớp bảo vệ bộ nhớ app im lặng tắt.
@@ -22,7 +26,7 @@
 2. RootGuardK › Điều khiển: `nghi` › **+** › **Tải** tệp `.kpm` (chạy ngay) › app › **Thử RootGuardK**. Bản cũ hơn 0.20.1 thì gõ `maint` › **Cài đặt** › khởi động lại.
 3. Ổn thì `maint` › **+** › **Cài đặt** để lần khởi động sau tự nạp. ⚠️ Đừng bấm **Dỡ bỏ**: nút đó xoá cả PIN cổng root.
 
-**Đã thử:** RootGuardK 0.21.0 trong máy ảo với nhân thật của Red Magic 5G và nhân gốc 4.19 – 6.12, khoảng 135 phép thử mỗi nhân, tất cả đạt. **Chưa thử trên máy thật** (bản 0.20.1 đã đạt trên Red Magic 5G). App chạy trên Android 8.0 – 17 ảo.
+**Đã thử:** RootGuardK 0.21.0 trong máy ảo với nhân thật của Red Magic 5G và nhân gốc 4.19 – 6.12, khoảng 145 phép thử mỗi nhân, tất cả đạt. **Chưa thử trên máy thật** (bản 0.20.1 đã đạt trên Red Magic 5G). App chạy trên Android 8.0 – 17 ảo.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

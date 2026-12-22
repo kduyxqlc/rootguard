@@ -19,7 +19,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 | 4.9, 6.5, 6.7 – 6.11, 6.18… | – | – | chưa; từ 6.5 phần khoá tệp tự tắt |
 
 ¹ Chạy lại trên GitHub mỗi lần sửa RootGuardK. ² `boot.img` gốc của một bản ROM, chạy trong QEMU ở đây; bản ROM khác của cùng máy có thể khác.
-Mỗi nhân khoảng 135 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
+Mỗi nhân khoảng 145 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
 nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
 
 **Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S (MediaTek đời cũ), Galaxy A05s, A14: nhân đòi phần cứng thật nên không khởi động. Chưa biết RootGuardK có chạy không.
@@ -34,6 +34,9 @@ nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải 
 
 ## Giúp thế nào (khoảng 3 phút)
 
+**Chưa dám nạp gì?** Bấm **Khám nhân** (app › Cài đặt › RootGuardK) rồi **Gửi kết quả**: chỉ đọc, không nạp gì, mà đủ để chúng tôi biết máy bạn thiếu gì và
+dựng thử trong máy ảo trước. Bản gửi có đời máy, chip, bản ROM, đời nhân; không có số máy, IMEI hay tên app.
+
 1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi làm theo các bước trên thẻ (thẻ tự chọn cách hợp với bản bạn đang chạy). **Đừng bấm Dỡ bỏ** trong APatch: nút đó xoá cả bản
    đã cài lẫn PIN cổng root.
 2. Bấm **Thử RootGuardK**. Bài thử không ghi gì vào phân vùng.
@@ -47,6 +50,7 @@ có thể chứa superkey của bạn.
 
 ## Dành cho người rành
 
-* `rguard device`: thông tin máy, kết quả thử gần nhất, đoạn sập nhân.
+* `rguard kernel`: khám nhân (thiếu gì, móc nào không chạy). Tự dựng nhân: [cần bật mục nào](build.md#bạn-tự-dựng-nhân-non-gki-bật-những-mục-này).
+* `rguard device`: thông tin máy, kết quả thử và lần khám gần nhất, đoạn sập nhân.
 * `python3 -I tests/kvm/kcheck.py boot.img kptools`: soi trước một nhân (hàm nào bị nhúng, thiếu tên, lớp bảo vệ của hãng).
 * `bash tests/kvm/ci.sh 6.1 RootGuardK.kpm`: chạy bộ thử trong máy ảo. `tests/kvm/btf.py` đo bố cục cấu trúc của nhân mới.

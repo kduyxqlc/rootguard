@@ -68,6 +68,22 @@ chối nạp** (không gây hại gì). Bạn giúp được bằng cách Load t
 `su -c 'dmesg | grep -i -E "rgk|kpm|symbol"'` vào Issue #5. Có log là biết chính xác cần sửa gì để làm bản riêng: giữ
 bảo vệ bộ nhớ và khoá boot, viết lại cổng root theo kiểu KernelSU.
 
+### Bạn tự dựng nhân (non-GKI)? Bật những mục này
+
+Chạy `rguard kernel` (app › Cài đặt › RootGuardK › **Khám nhân**) trên máy đang dùng nhân đó: nó chỉ đọc bảng tên hàm và cấu hình nhân, nói rõ thiếu gì,
+mất lớp bảo vệ nào. **Chưa nạp RootGuardK cũng chạy được.** Đang nạp thì nó thử thêm xem móc nào đặt được mà không bao giờ chạy.
+
+| Mục | Để làm gì |
+|---|---|
+| `CONFIG_KALLSYMS=y`, `CONFIG_KALLSYMS_ALL=y` | bắt buộc: APatch và RootGuardK tìm hàm qua đây |
+| `CONFIG_SECURITY_SELINUX=y` | khoá tệp, bảo vệ bộ nhớ app |
+| `CONFIG_IKCONFIG=y`, `CONFIG_IKCONFIG_PROC=y` | để khám được đủ |
+| `CONFIG_PSTORE_RAM=y`, `CONFIG_PSTORE_CONSOLE=y` | máy sập còn giữ được nhật ký |
+| tắt `CONFIG_LTO_CLANG` nếu được | LTO nhúng hàm vào nơi gọi, móc đặt được mà không chạy |
+| tắt `CONFIG_DEVMEM`, `CONFIG_KEXEC` | hai đường cho root đi vòng qua mọi lớp khoá |
+| tắt `CONFIG_GCC_PLUGIN_RANDSTRUCT` | xáo bố cục bộ nhớ, khoá tệp sẽ tự tắt |
+| tắt `KASAN`, `PROVE_LOCKING`, `SLUB_DEBUG_ON` | mục dò lỗi, làm máy chậm |
+
 **Không có KPM** (Magisk, KernelSU gốc): module Root Guard vẫn cài được. Phần quét, cách ly module và cảnh báo sớm vẫn
 chạy, nhưng không có lớp chặn trong nhân (chưa thử nhiều trên các trình này, rất mong bạn báo lại).
 

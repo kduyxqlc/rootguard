@@ -44,15 +44,50 @@ final class KernelInfo {
         return (o.length() > 0 ? "\n**Kết quả thử:**\n```\n" + o + "```\n" : "") + (c.length() > 0 ? "\n**Lần sập gần nhất của nhân:**\n```\n" + c + "```\n" : "");
     }
 
+    private static String hw(String v) {
+        String s = v == null ? "" : v.replaceAll("eng\\.[A-Za-z0-9_-]*", "eng").replaceAll("[^A-Za-z0-9 ._()+-]", "").trim();
+        return s.length() > 60 ? s.substring(0, 60) : s;
+    }
+
+    /** mã máy, chip, bản ROM: đủ để tìm đúng boot.img gốc. Không có số máy; tên người dựng ROM (eng.<tên>) bị bỏ */
+    static String hardware(String device, String chip, String rom, String patch) {
+        return "**Mã máy:** " + hw(device) + " · chip " + hw(chip) + "\n**Bản ROM:** " + hw(rom) + " · vá " + hw(patch) + "\n";
+    }
+
+    /** kết quả "rguard kernel": chỉ dòng đúng khuôn */
+    static String checkup(String t) {
+        StringBuilder o = new StringBuilder();
+        int n = 0;
+        for (String l : (t == null ? "" : t).split("\n"))
+            if (n < 16 && l.length() <= 300 && l.matches("(\\[(THIẾU|CHÚ Ý|MISSING|WARN)\\] |== (Kết luận|Verdict): )[^`<>@]*")) { o.append(l.length() > 170 ? l.substring(0, 170) + "…" : l).append('\n'); n++; }
+        return o.length() == 0 ? "" : "\n**Khám nhân:**\n```\n" + o + "```\n";
+    }
+
+    /** "root APatch 11307 · KernelPatch 0.14.0" do rguard ghi */
+    static String root(String t) {
+        for (String l : (t == null ? "" : t).split("\n")) if (l.matches("root [A-Za-z0-9 .·]{3,60}")) return l.substring(5).trim();
+        return "";
+    }
+
+    /** vừa một đường link GitHub: quá dài thì bỏ dòng đạt trước, rồi mới cắt */
+    static String fit(String title, String b) {
+        if (Report.url(title, b).length() < Report.MAX_URL) return b;
+        b = b.replaceAll("(?m)^\\[(ĐẠT|PASS)\\] .*\n", "");
+        while (b.length() > 0 && Report.url(title, b + "\n…").length() >= Report.MAX_URL) b = b.substring(0, b.length() * 9 / 10);
+        return b;
+    }
+
     static String body(Report.Info i, String kernel, String brand) { return body(i, kernel, brand, null, null); }
 
-    static String body(Report.Info i, String kernel, String brand, String test, String crash) {
-        String rs = results(test, crash);
+    static String body(Report.Info i, String kernel, String brand, String test, String crash) { return body(i, kernel, brand, test, crash, "", null); }
+
+    static String body(Report.Info i, String kernel, String brand, String test, String crash, String hw, String check) {
+        String rs = results(test, crash), rt = root(check);
         return "**Máy:** " + Report.safeModel(brand) + " " + Report.safeModel(i.model) + " · Android " + Report.safeVer(i.android) + " (SDK " + i.sdk + ")\n"
-                + "**Nhân:** " + shortVer(kernel) + "\n"
+                + "**Nhân:** " + shortVer(kernel) + (kernel != null && kernel.matches(".*android1[2-9]-.*") ? " (GKI)" : "") + "\n" + hw
                 + "**Phiên bản:** module " + Report.safeVer(i.module) + " · KPM " + Report.safeVer(i.kpm) + " · app " + Report.safeVer(i.app) + "\n\n"
-                + "**Trình root và phiên bản:** (vd APatch 11307, KernelPatch 0.14.0)\n"
-                + "**Hệ điều hành của hãng:** (vd HyperOS 2, One UI 7)\n"
+                + "**Trình root và phiên bản:** " + (rt.isEmpty() ? "(vd APatch 11307, KernelPatch 0.14.0)" : rt) + "\n"
+                + "**Hệ điều hành của hãng:** (vd HyperOS 2, One UI 7)\n" + checkup(check)
                 + (rs.isEmpty() ? "**Đã Load thử RootGuardK chưa, kết quả:** (chạy `rguard test kpm` rồi dán vào đây; máy treo thì ghi rõ)\n" : rs + "\n**Có gì bất thường không:** (treo, nóng, app hãng lỗi…)\n");
     }
 }

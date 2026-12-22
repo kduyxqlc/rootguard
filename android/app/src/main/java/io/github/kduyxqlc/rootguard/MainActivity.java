@@ -1135,13 +1135,20 @@ public class MainActivity extends Activity implements TermClient.Host {
     AlertDialog kernelDialog() {
         Report.Info i = reportInfo();
         String k = System.getProperty("os.version");
-        return postDialog(S(R.string.kn_send), KernelInfo.title(i, k), KernelInfo.body(i, k, Build.MANUFACTURER, RgFiles.read(this, "kpmtest.txt"), RgFiles.read(this, "kpmcrash.txt")), true);
+        String t = KernelInfo.title(i, k), hw = KernelInfo.hardware(Build.DEVICE, Build.VERSION.SDK_INT >= 31 ? Build.BOARD + " " + Build.SOC_MODEL : Build.BOARD + " " + Build.HARDWARE, Build.DISPLAY, Build.VERSION.SECURITY_PATCH);
+        return postDialog(S(R.string.kn_send), t, KernelInfo.fit(t, KernelInfo.body(i, k, Build.MANUFACTURER, RgFiles.read(this, "kpmtest.txt"), RgFiles.read(this, "kpmcrash.txt"), hw, RgFiles.read(this, "kernel.txt"))), true);
     }
 
     /** lời nhắc nhân chưa thử + nút gửi thông tin máy; nhân đã thử thì không hiện gì */
     private void addKernelNote(LinearLayout c) {
         String k = System.getProperty("os.version");
         int lv = KernelInfo.level(k);
+        if (moduleAtLeast(2, 42)) {
+            Button x = Ui.secondary(this, S(R.string.kn_check));
+            x.setOnClickListener(v -> runInTerm("rguard kernel"));
+            c.addView(x, fullLp(8));
+            c.addView(note(S(R.string.kn_check_d), Ui.DIM, 4));
+        }
         if (lv == KernelInfo.TESTED) return;
         c.addView(note(getString(lv == KernelInfo.NO_LOCK ? R.string.kn_nolock : lv == KernelInfo.EMULATED ? R.string.kn_emu : R.string.kn_untested, KernelInfo.shortVer(k)), Ui.WARN, 8));
         Button b = Ui.secondary(this, S(R.string.kn_send));
