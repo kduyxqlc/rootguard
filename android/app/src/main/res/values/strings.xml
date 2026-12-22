@@ -339,4 +339,11 @@
     <string name="pp_ascii">PIN chỉ dùng chữ không dấu, số và ký hiệu.</string>
     <string name="web_dl_cookie">Trang phải đăng nhập mới tải được (gửi kèm cookie)</string>
     <string name="web_old">WebView đã cũ (bản %1$d): cập nhật \"Android System WebView\" trong Play để an toàn và hiện đúng trang.</string>
+    <string name="btn_send_log">Gửi tệp log</string>
+    <string name="send_log_msg">Chọn Messenger, Zalo, email… rồi gửi RIÊNG cho tác giả, đừng đăng công khai: log không chứa PIN hay khoá, nhưng có tên app và đường dẫn trên máy bạn.\n\nChưa kết nối với tác giả? Bấm Mở Facebook trước.</string>
+    <string name="send_log_go">Chọn nơi gửi</string>
+    <string name="send_log_fb">Mở Facebook</string>
+    <string name="send_log_fail">Không soạn được tệp log (bộ nhớ đầy?)</string>
+    <string name="set_fb">Liên hệ tác giả qua Facebook</string>
+    <string name="set_fb_note">Chưa dùng GitHub? Hỏi hoặc gửi log qua Facebook. Tác giả không bao giờ hỏi PIN, superkey hay mã 6 số của bạn.</string>
 </resources>

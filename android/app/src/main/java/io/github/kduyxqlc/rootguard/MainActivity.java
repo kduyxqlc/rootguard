@@ -2,6 +2,7 @@ package io.github.kduyxqlc.rootguard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -225,8 +226,11 @@ public class MainActivity extends Activity implements TermClient.Host {
             nav.addView(it, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             navItems[i] = it;
         }
+        jobUi = newJobUi();
+        root.addView(jobUi.strip, root.getChildCount() - 1);
         root.addView(nav);
         setContentView(root);
+        JobRunner.attach(jobListener);
         Object last = getLastNonConfigurationInstance();
         if (last instanceof Keep && ((Keep) last).session != null && ((Keep) last).session.isRunning()) {
             Keep k = (Keep) last;
@@ -300,6 +304,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        JobRunner.detach(jobListener);
+        if (jobSheet != null) jobSheet.dismiss();
         ui.removeCallbacksAndMessages(null);
         if (bioCancel != null) bioCancel.cancel();
         if (totpUi != null) totpUi.cancel();
@@ -331,6 +337,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (idx == 3) fillLog();
         if (idx == PAGE_FILES) files.onShow();
         if (idx == PAGE_SETTINGS) fillSettings();
+        if (idx == 0 && JobRunner.job != null) fillHome();
+        paintStrip();
     }
 
     private void refreshAll() {
@@ -415,6 +423,15 @@ public class MainActivity extends Activity implements TermClient.Host {
         homeCol.addView(head);
         ver.setPadding(p, 0, p, 0);
         homeCol.addView(ver);
+        if (!jobHere(homeCol, "upd") && needReboot()) {
+            LinearLayout rc = Ui.card(this);
+            rc.addView(Ui.title(this, S(R.string.job_in_ok), 16));
+            rc.addView(note(S(R.string.job_in_ok_d), Ui.DIM, 4));
+            Button rb = Ui.primary(this, S(R.string.job_reboot));
+            rb.setOnClickListener(v -> runInTerm("rguard update reboot"));
+            rc.addView(rb, fullLp(10));
+            homeCol.addView(rc, Ui.cardLp(this));
+        }
 
         if (st == null && g.isEmpty()) {
             // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
@@ -659,6 +676,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     // ---------- báo lỗi / chẩn đoán (cuối Trang chủ, ít nổi bật) ----------
     private void addDiagCard() {
+        if (jobHere(cardInto(), "diag")) return;
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S(R.string.diag_title), 16));
         TextView t = Ui.text(this, 13, Ui.DIM);
@@ -680,18 +698,23 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout r1 = new LinearLayout(this);
         Button all = Ui.secondary(this, S(R.string.btn_test_all));
         all.setOnClickListener(v -> runInTerm("rguard selftest"));
-        Button copy = Ui.secondary(this, S(R.string.btn_copy_log));
-        copy.setOnClickListener(v -> copyLog());
+        Button send = Ui.secondary(this, S(R.string.btn_send_log));
+        send.setOnClickListener(v -> sendLogDialog());
         r1.addView(all, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
         LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
         l2.setMargins(Ui.px(this, 8), 0, 0, 0);
-        r1.addView(copy, l2);
+        r1.addView(send, l2);
         c.addView(r1);
+        LinearLayout r2 = new LinearLayout(this);
+        Button copy = Ui.secondary(this, S(R.string.btn_copy_log));
+        copy.setOnClickListener(v -> copyLog());
+        r2.addView(copy, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
         Button gh = Ui.secondary(this, S(R.string.btn_github));
         gh.setOnClickListener(v -> issueDialog());
-        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
-        l3.setMargins(0, Ui.px(this, 8), 0, 0);
-        c.addView(gh, l3);
+        LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
+        l3.setMargins(Ui.px(this, 8), 0, 0, 0);
+        r2.addView(gh, l3);
+        c.addView(r2, fullLp(8));
         // kiểm phía app (gộp từ Cài đặt; cập nhật: nút góc trên Trang chủ, gói: lối tắt Trang chủ)
         Button ac = Ui.secondary(this, S(appChecking ? R.string.btn_app_checking : R.string.btn_app_check));
         ac.setEnabled(!appChecking);
@@ -703,7 +726,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void checkUpdate() {
         updAvail = false;
         updAsked = true;
-        updWatch = true;
+        // module cũ: kết quả chỉ nằm trong terminal nên phải dò; module mới gửi update.txt
+        updWatch = !jobReady(RgFiles.kv(this, "gate.txt").get("rg"));
         updWatchUntil = System.currentTimeMillis() + 180000;
         runInTerm("rguard update");
     }
@@ -864,6 +888,46 @@ public class MainActivity extends Activity implements TermClient.Host {
                 + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n";
     }
 
+    /** kênh liên hệ của tác giả, cho người chưa dùng GitHub */
+    static final String AUTHOR_FB = "https://www.facebook.com/share/1ARMXWuDwJ/";
+
+    /** Gửi log cho tác giả bằng tệp: nhắc gửi riêng (log có tên app trên máy), rồi mở bảng chia sẻ của Android. */
+    AlertDialog sendLogDialog() {
+        if (RgFiles.read(this, "selftest.txt") == null) {
+            android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
+            return null;
+        }
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.btn_send_log)).setMessage(S(R.string.send_log_msg))
+                .setPositiveButton(S(R.string.send_log_go), (x, y) -> shareLog())
+                .setNeutralButton(S(R.string.send_log_fb), (x, y) -> openUrl(AUTHOR_FB))
+                .setNegativeButton(S(R.string.btn_cancel), null).create();
+        d.show();
+        return d;
+    }
+
+    private void shareLog() {
+        String t0 = RgFiles.read(this, "selftest.txt");
+        runAppCheck(() -> {
+            String t = fullLog(t0), n = reportInfo().logName;
+            if (n == null || !n.matches(ShareProvider.LOG_NAME)) n = "RootGuard_test_0.txt";
+            java.io.File dir = ShareProvider.logDir(this), f = new java.io.File(dir, n);
+            dir.mkdirs();
+            java.io.File[] old = dir.listFiles();
+            if (old != null) for (java.io.File o : old) o.delete();
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                out.write((t == null ? "" : t).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                android.widget.Toast.makeText(this, S(R.string.send_log_fail), android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            android.net.Uri u = ShareProvider.logUri(this, n);
+            Intent it = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, u)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            it.setClipData(android.content.ClipData.newRawUri(n, u));
+            startActivity(Intent.createChooser(it, S(R.string.btn_send_log)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        });
+    }
+
     private void copyLog() {
         String t0 = RgFiles.read(this, "selftest.txt");
         // chạy lại phần kiểm app cho số liệu mới nhất, rồi sao chép
@@ -996,7 +1060,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                         .setMessage(getString(R.string.a11y_msg, names.toString()))
                         .setPositiveButton(R.string.a11y_continue, (x, y) -> { a11yOk = true; pinDialog(mode); a11yOk = false; })
                         .setNeutralButton(R.string.a11y_trust, (x, y) -> { sp.edit().putString("a11y_ok", key).apply(); pinDialog(mode); })
-                        .setNegativeButton(android.R.string.cancel, null).show();
+                        .setNegativeButton(android.R.string.cancel, (x, y) -> afterGate = null).show();
                 return;
             }
         }
@@ -1028,7 +1092,9 @@ public class MainActivity extends Activity implements TermClient.Host {
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
+                            final String next = afterGate;
                             closePad(); newSession(); refreshAll();
+                            if (next != null) runInTerm(next);
                             if (keep != null) {
                                 bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
                                     bioCancel = null;
@@ -1079,6 +1145,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     }
 
     private void closePad() {
+        afterGate = null;
         if (bioCancel != null) { bioCancel.cancel(); bioCancel = null; }
         if (pad == null) return;
         pad.wipe();
@@ -1413,6 +1480,10 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button site = Ui.secondary(this, S(R.string.set_open_site));
         site.setOnClickListener(v -> openUrl("https://github.com/kduyxqlc/rootguard"));
         ab.addView(site, fullLp(12));
+        ab.addView(note(S(R.string.set_fb_note), Ui.DIM, 12));
+        Button fb = Ui.secondary(this, S(R.string.set_fb));
+        fb.setOnClickListener(v -> openUrl(AUTHOR_FB));
+        ab.addView(fb, fullLp(8));
         settingsCol.addView(ab, Ui.cardLp(this));
     }
 
@@ -1516,7 +1587,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         for (String[] k : quick) {
             Button b = Ui.chip(this, k[0]);
             b.setTypeface(Ui.MONO);
-            b.setOnClickListener(v -> runInTerm(k[1]));
+            b.setOnClickListener(v -> typeAndRun(k[1]));
             // 44dp: vùng chạm tối thiểu
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
@@ -1869,7 +1940,148 @@ public class MainActivity extends Activity implements TermClient.Host {
     private static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
     /** Gõ lệnh vào terminal (như người dùng tự gõ) rồi chuyển sang tab Terminal. */
+    /** module có rguard job (v2.38+): việc không cần gõ phím chạy ngay tại trang */
+    static boolean jobReady(String rg) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("v?(\\d{1,4})\\.(\\d{1,4}).*").matcher(rg == null ? "" : rg);
+        if (!m.matches()) return false;
+        int x = Integer.parseInt(m.group(1));
+        return x > 2 || x == 2 && Integer.parseInt(m.group(2)) >= 38;
+    }
+
+    /** nhiều việc nối nhau "a ; b" (đều chạy được tại trang): chạy lần lượt */
+    private final java.util.ArrayDeque<String> nextJobs = new java.util.ArrayDeque<>();
+
     private void runInTerm(String cmd) {
+        if (cmd.contains(" ; ")) {
+            List<String> l = new ArrayList<>();
+            boolean all = jobReady(RgFiles.kv(this, "gate.txt").get("rg")) && !JobRunner.busy();
+            for (String c : cmd.split(" ; ")) if (!c.equals("true")) { l.add(c); all &= Job.fits(c); }
+            if (all && !l.isEmpty()) { nextJobs.clear(); nextJobs.addAll(l.subList(1, l.size())); startJob(l.get(0)); return; }
+        }
+        if (!Fs.hasControl(cmd) && Job.fits(cmd) && jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) startJob(cmd); else typeAndRun(cmd);
+    }
+
+    // =================== VIỆC CHẠY TẠI TRANG ===================
+    private JobUi jobUi;
+    private LinearLayout jobCard;          // thẻ việc đang nằm trên một trang
+    private Job shownJob;
+    private AlertDialog jobSheet;
+    private String afterGate;              // việc chạy tiếp sau khi mở cổng bằng PIN
+    private final JobRunner.Ui jobListener = this::jobChanged;
+    private final Runnable hideStrip = () -> { Job j = JobRunner.job; if (j != null && !j.running() && "misc".equals(j.slot)) JobRunner.clear(); };
+
+    private void startJob(String cmd) {
+        if (JobRunner.busy()) {
+            Job j = JobRunner.job;
+            secure(new AlertDialog.Builder(this).setTitle(S(R.string.job_busy)).setMessage(S(JobUi.title(j.cmd)) + "\n\n" + S(R.string.job_busy_d))
+                    .setPositiveButton(S(R.string.job_busy_see), (x, y) -> goJob()).setNegativeButton(S(R.string.btn_cancel), null).create()).show();
+            return;
+        }
+        ui.removeCallbacks(hideStrip);
+        JobRunner.start(cmd);
+    }
+
+    static int jobPage(String slot) {
+        switch (slot) {
+            case "dev": case "av": case "mod": return 2;
+            case "upd": return 0;
+            case "diag": return PAGE_SETTINGS;
+            default: return -1;
+        }
+    }
+
+    /** thẻ của khu vực này: đang có việc thì thay bằng thẻ tiến độ / kết quả */
+    private boolean jobHere(LinearLayout col, String slot) {
+        Job j = JobRunner.job;
+        if (j == null || jobUi == null || !slot.equals(j.slot)) return false;
+        jobCard = jobUi.card(j);
+        col.addView(jobCard, Ui.cardLp(this));
+        return true;
+    }
+
+    private void jobChanged(boolean ended) {
+        if (destroyed || jobUi == null) return;
+        Job j = JobRunner.job;
+        if (ended && j != null) {
+            String nx = j.state == Job.State.OK ? nextJobs.poll() : null;
+            if (nx != null) { JobRunner.start(nx); return; }
+            nextJobs.clear();
+            String ud = j.find("UPDATE_DONE");
+            if (j.cmd.startsWith("rguard update install") && ud != null && ud.contains("=ok")) markReboot();
+            refreshAll();
+            if (jobSheet != null && jobSheet.isShowing()) showSheet();
+            if ("misc".equals(j.slot) && j.state == Job.State.OK && jobSheet == null) { ui.removeCallbacks(hideStrip); ui.postDelayed(hideStrip, 6000); }
+        } else if (j != null && j.running() && j == shownJob) {
+            // app sắp bị cài đè: ghi nhớ cần khởi động lại ngay khi thấy kết quả, không đợi kết thúc
+            String ud = j.find("UPDATE_DONE");
+            if (ud != null && ud.contains("=ok")) markReboot();
+            jobUi.update(j);
+        } else { shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
+        paintStrip();
+    }
+
+    private void paintStrip() {
+        if (jobUi == null) return;
+        Job j = JobRunner.job;
+        boolean on = j != null && jobPage(j.slot) != current;
+        jobUi.strip.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) jobUi.paintStrip(j);
+    }
+
+    /** từ thanh nhỏ: về trang có thẻ, việc không có thẻ riêng thì mở hộp */
+    private void goJob() {
+        Job j = JobRunner.job;
+        if (j == null) return;
+        int p = jobPage(j.slot);
+        if (p >= 0) { show(p); if (p == PAGE_SETTINGS && jobCard != null) jobCard.post(() -> jobCard.requestRectangleOnScreen(new android.graphics.Rect(0, 0, jobCard.getWidth(), jobCard.getHeight()))); }
+        else showSheet();
+    }
+
+    private void showSheet() {
+        Job j = JobRunner.job;
+        if (j == null) return;
+        ui.removeCallbacks(hideStrip);
+        if (jobSheet != null) jobSheet.dismiss();
+        j.detail = true;
+        ScrollView sv = new ScrollView(this);
+        jobCard = jobUi.card(j);
+        sv.addView(jobCard);
+        jobSheet = secure(new AlertDialog.Builder(this).setView(sv).create());
+        jobSheet.setOnDismissListener(d -> { if (d == jobSheet) jobSheet = null; });
+        jobSheet.show();
+    }
+
+    private void markReboot() {
+        getSharedPreferences("rg_ui", MODE_PRIVATE).edit().putInt("reboot_after",
+                android.provider.Settings.Global.getInt(getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0)).commit();
+    }
+
+    /** module / RootGuardK mới đã cài mà máy chưa khởi động lại */
+    private boolean needReboot() {
+        int n = getSharedPreferences("rg_ui", MODE_PRIVATE).getInt("reboot_after", -1);
+        return n >= 0 && n == android.provider.Settings.Global.getInt(getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, 0);
+    }
+
+    private JobUi newJobUi() {
+        return new JobUi(this, new JobUi.Host() {
+            @Override public void run(String cmd) { runInTerm(cmd); }
+            @Override public void openGateThen(String cmd) {
+                Map<String, String> g = RgFiles.kv(MainActivity.this, "gate.txt");
+                String m = g.get("mode");
+                JobRunner.clear();
+                if (jobSheet != null) jobSheet.dismiss();
+                afterGate = cmd;
+                pinDialog(m == null || m.isEmpty() ? "pin" : m);
+            }
+            @Override public void openTerminal() { if (jobSheet != null) jobSheet.dismiss(); show(1); }
+            @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
+            @Override public void sendLog() { sendLogDialog(); }
+            @Override public void manageApp(String pkg) { new AppManager(MainActivity.this, MainActivity.this::refreshAll).open(pkg); }
+            @Override public void secureShow(AlertDialog d) { secure(d).show(); }
+        }, this::goJob);
+    }
+
+    private void typeAndRun(String cmd) {
         // tên tệp có ký tự điều khiển (Ctrl+C, Enter giấu trong tên) sẽ thành phím bấm trong terminal root: không gõ
         if (Fs.hasControl(cmd)) {
             android.widget.Toast.makeText(this, S(R.string.term_bad_name), android.widget.Toast.LENGTH_LONG).show();
@@ -1974,7 +2186,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(row2(base, drill, 8));
-        moduleCol.addView(qc, Ui.cardLp(this));
+        if (!jobHere(moduleCol, "dev")) moduleCol.addView(qc, Ui.cardLp(this));
 
         // 2. virus: trạng thái bộ quét, chọn gì để quét
         LinearLayout vc = Ui.card(this);
@@ -2001,7 +2213,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             avg.setOnClickListener(v -> runInTerm("rguard av update"));
             vc.addView(avg, fullLp(10));
         }
-        moduleCol.addView(vc, Ui.cardLp(this));
+        if (!jobHere(moduleCol, "av")) moduleCol.addView(vc, Ui.cardLp(this));
 
         // 3. module và script lạ: soát trước khi cài + luật soát
         LinearLayout mdc = Ui.card(this);
@@ -2012,7 +2224,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));
         mdc.addView(row2(file, rules, 10));
-        moduleCol.addView(mdc, Ui.cardLp(this));
+        if (!jobHere(moduleCol, "mod")) moduleCol.addView(mdc, Ui.cardLp(this));
 
         moduleCol.addView(Ui.section(this, S(R.string.mod_title)));
         String p = RgFiles.read(this, "pending.txt");
@@ -2110,7 +2322,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (clam) {
             avCmd(labels, acts, R.string.av_cv_update, "rguard av clamav update");
             avCmd(labels, acts, R.string.av_cv_remove, "rguard av clamav remove");
-        } else avCmd(labels, acts, R.string.av_cv_install, "rguard av clamav install");
+        } else avItem(labels, acts, R.string.av_cv_install, () -> secure(new AlertDialog.Builder(this).setTitle(S(R.string.av_cv_install)).setMessage(S(R.string.job_clam_q))
+                .setPositiveButton(S(R.string.job_clam_go), (x, y) -> runInTerm("rguard av clamav install")).setNegativeButton(S(R.string.btn_cancel), null).create()).show());
         avCmd(labels, acts, R.string.av_test, "rguard av test");
         return listDialog(S(R.string.av_title), labels, acts);
     }

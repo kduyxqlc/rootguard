@@ -338,4 +338,11 @@
     <string name="pp_ascii">The PIN can use plain letters, digits and symbols only.</string>
     <string name="web_dl_cookie">This site needs a login to download (send cookies)</string>
     <string name="web_old">WebView is old (version %1$d): update \"Android System WebView\" in Play for security and correct pages.</string>
+    <string name="btn_send_log">Send log file</string>
+    <string name="send_log_msg">Pick Messenger, email… and send it PRIVATELY to the author, do not post it publicly: the log has no PIN or keys, but it does contain app names and paths from your device.\n\nNot connected with the author yet? Tap Open Facebook first.</string>
+    <string name="send_log_go">Choose app</string>
+    <string name="send_log_fb">Open Facebook</string>
+    <string name="send_log_fail">Could not write the log file (storage full?)</string>
+    <string name="set_fb">Contact the author on Facebook</string>
+    <string name="set_fb_note">Not on GitHub? Ask or send your log on Facebook. The author never asks for your PIN, superkey or 6-digit code.</string>
 </resources>

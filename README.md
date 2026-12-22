@@ -116,7 +116,8 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
    không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
 
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
-6. Gặp lỗi: Cài đặt › Báo lỗi › **Test toàn bộ** › **Báo lỗi trên GitHub** (log không chứa PIN/khoá).
+6. Gặp lỗi: Cài đặt › Báo lỗi › **Test toàn bộ**, rồi **Báo lỗi trên GitHub**, hoặc **Gửi tệp log** cho tác giả qua
+   💬 [Facebook](https://www.facebook.com/share/1ARMXWuDwJ/) nếu chưa dùng GitHub. Log không chứa PIN/khoá nhưng có tên app trên máy: hãy gửi riêng.
 
 ## Cập nhật
 

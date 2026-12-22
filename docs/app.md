@@ -54,6 +54,17 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
     cổng, đổi PIN/tắt cổng, tạm cất RootGuardK, logo khởi động, độ sáng lúc tắt/mở máy, diễn tập từng phần.
 * **Nhật ký** (nút con bọ): nhật ký Root Guard và sự kiện RootGuardK, nút **Kiểm nhật ký**.
 
+## Việc chạy ngay tại trang
+
+Từ app 0.15 + module v2.38: quét virus, kiểm tra máy, cập nhật, Test toàn bộ, đổi cài đặt… chạy ngay trong thẻ vừa bấm: tiến độ,
+đang làm gì, thời gian còn lại ước tính, 3 dòng log. Việc nào không đo được thì chỉ ghi "Đang làm…".
+
+* **Xem chi tiết**: lệnh thật, log đầy đủ, sao chép, mở Terminal. **Dừng**: dừng việc (trừ lúc cập nhật, ghi mốc, đổi cổng root).
+* Sang trang khác: thanh nhỏ phía trên thanh dưới, bấm **Xem** để quay lại. App bị đóng thì việc vẫn chạy tới cùng.
+* Xong: kết quả bằng chữ dễ hiểu kèm nút xử lý. Cổng root đóng: **Mở bằng PIN và chạy tiếp**. Mỗi lúc chỉ chạy một việc.
+* Vẫn ở **Terminal**: việc phải gõ (đặt PIN, cài module, chạy script, `rguard test sugate`) và lệnh bạn tự gõ. Module cũ hơn v2.38: mọi
+  việc chạy trong Terminal như trước.
+
 ## Mở cổng bằng PIN trong app
 
 App gửi PIN tới RootGuardK như WebUI; nhân chỉ nhận từ đúng uid của app đã `link` (dòng `app=` trong cấu hình cổng)
@@ -134,6 +145,8 @@ Trong **Cài đặt**, có trong mọi bản:
 * **Kiểm app**: tự kiểm phía app (Keystore, vân tay, PIN vân tay/khoá mã 6 số có lưu không - không bao giờ nội dung,
   quyền bộ nhớ, tab Tệp ở chế độ root, chặn chụp màn, thông báo, phiên bản app/module/KPM, bộ công cụ terminal, cập
   nhật). Tự chạy khi Test toàn bộ xong; dòng trượt hiện ngay trên thẻ. Thành phần `### app` trong log và báo lỗi.
+* **Gửi tệp log**: soạn log thành tệp rồi mở bảng chia sẻ (Messenger, Zalo, email…). Gửi riêng cho tác giả, đừng đăng công khai.
+  Chưa dùng GitHub: Cài đặt › Giới thiệu › **Liên hệ tác giả qua Facebook**.
 * **Sao chép log**: chép log (kèm phần `### app`, thời gian khởi động và lần văng gần nhất của app) vào bộ nhớ tạm.
 * **Báo lỗi trên GitHub**: hiện trước **đúng nội dung sẽ đăng công khai**, rồi mở trình duyệt tới trang tạo issue
   (cần tài khoản GitHub; app không tự gửi gì). Nội dung chỉ gồm tên máy, phiên bản Android/

@@ -78,6 +78,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `rm -rf` trên biến đường dẫn: viết `"${AV_D:?}/…"`. `/sdcard` thật là `/storage/emulated/0`: so đường dẫn bằng `readlink -f`.
 * Bố cục app: Trang chủ = thông tin + cổng root; Kiểm tra = mọi việc quét; Cài đặt = chức năng (Nâng cao ở gần cuối). Không đặt
   nút trùng ở hai nơi (`UiShotTest.noDuplicateButtons` canh).
+* Việc chạy tại trang: `Job` (đọc dòng, thuần Java) → `JobRunner` (su -c `rguard job …`) → `JobUi` (thẻ + thanh nhỏ). Lệnh mới không cần gõ
+  phím: thêm vào `Job.FITS`, `JobUi.title`; trong `rg` báo bước bằng `prog <xong> <tổng> 'vi' 'en'` (chỉ in khi chạy từ app).
 * Vân tay module v2 = `2:<băm>` (có nội dung mã); bản duyệt v1 khớp thì tự chuyển lúc khởi động.
 * Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
 * PIN chỉ ASCII in được (app gửi khác byte với terminal nếu có dấu).
