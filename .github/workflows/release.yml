@@ -1,4 +1,4 @@
-# Dựng RootGuardK + module. Gắn tag v* (vd v0.7.3) -> tự tạo Release kèm file.
+# Dựng RootGuardK + module + app. Chạy trên tag v* (auto-release.yml tự tạo tag, hoặc gắn tay) -> tự tạo Release kèm file.
 name: Build & Release
 on:
   push:
@@ -49,6 +49,8 @@ jobs:
           A=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" android/app/build.gradle)
           M=$(sed -n 's/^version=//p' modules/root_guard/module.prop)
           K=$(sed -n 's/^MYKPM_VERSION := //p' kpm/rootguardk/Makefile)
+          grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' .github/version || { echo "::error file=.github/version::Số phiên bản sai dạng"; exit 1; }
+          case "$GITHUB_REF" in refs/tags/v*) [ "$(cat .github/version)" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME khác .github/version"; exit 1; };; esac
           for v in "app $A" "module $M" "RootGuardK $K"; do
             grep -qF "$v" .github/release-notes.md || { echo "::error file=.github/release-notes.md::Ghi chú chưa nhắc '$v'"; exit 1; }
           done

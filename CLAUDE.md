@@ -38,10 +38,12 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 ## Quy trình (chi tiết trong skill `rootguard-ship`)
 * Mọi thay đổi: nhánh mới → `sh -n` → commit → push → PR bằng `gh api repos/kduyxqlc/rootguard/pulls` (GraphQL bị
   chặn) → chờ CI → merge squash bằng `gh api -X PUT .../pulls/N/merge`. Người dùng đã cho phép merge không cần hỏi lại.
-* Đổi module: tăng `version`/`versionCode` trong `module.prop`, thêm dòng `docs/changelog.md`.
-* Phát hành: người dùng đã cho phép tự phát hành (22/12/2026), mỗi bản phải có ghi chú rõ trong `.github/release-notes.md`
-  (CI kiểm: nhắc đúng phiên bản app, module, KPM). Phiên bị chặn tạo release/tag (403) thì nói rõ và hướng dẫn làm trên web,
-  không tìm cách lách. Xong thì kiểm asset + SHA256SUMS + attestation và cập nhật `update/root_guard.json`.
+* **Tăng số phiên bản trước khi gộp**, đổi phần nào tăng phần đó: module `version` + `versionCode` (`module.prop`), app `versionName` +
+  `versionCode` (`android/app/build.gradle`), KPM `MYKPM_VERSION` (`kpm/rootguardk/Makefile`). Mỗi bản một dòng `docs/changelog.md`.
+* **Phát hành tự động** (người dùng chọn 22/12/2026: lên thẳng Latest): viết `.github/release-notes.md` (thay đổi so với bản trước, nói rõ
+  phần nào chưa thử trên máy thật), sửa số trong `.github/version`, gộp PR khi CI xanh. `auto-release.yml` tạo tag, gọi `release.yml` dựng và
+  tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
+* Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng
 * Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID

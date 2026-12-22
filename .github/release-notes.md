@@ -17,7 +17,7 @@
 * PIN có dấu tiếng Việt (không bao giờ mở được cổng) bị từ chối ngay lúc đặt; PIN 64 ký tự dùng được.
 * Rời mức giám sát Nghiêm ngặt thì tắt hết phần của mức đó. Lệnh gõ sai báo lỗi rõ.
 
-**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › khởi động lại. Nên **Load** thử RootGuardK mới trong APatch trước khi **Install**.
+**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › khởi động lại. **RootGuardK 0.18.0 chưa được thử trên máy thật**: hãy **Load** thử trong APatch trước, ổn rồi mới **Install**. Chưa muốn thử thì cập nhật riêng app và module: `rguard update install app`, `rguard update install module`.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt). Chi tiết từng bản: [Lịch sử vá](https://github.com/kduyxqlc/rootguard/blob/main/docs/changelog.md).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.
