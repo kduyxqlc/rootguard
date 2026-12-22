@@ -68,6 +68,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 
 ## Bẫy đã gặp
 * **Hướng dẫn cài/cập nhật luôn theo thứ tự** (người dùng chốt 23/12/2026): app + module → khởi động lại (module chỉ có hiệu lực sau đó) → KPM Load (chạy ngay) → thử → Install.
+* `tests/emu/run_root.py` (workflow chạy kèm; chỉ phần này: `goc=1`): app + module + `su` giả trên máy ảo, thử Terminal, việc chạy tại trang. Chức năng mới trong app phải có dòng `need(…)`.
+* Shell đọc từng dòng `logcat`/`dmesg` là tốn CPU liên tục: để `logcat -e`, awk lọc trước (`cm_loop`, `only_rgk`).
 * `commit_creds` bị nhúng trên GKI 5.10: chặn đổi uid ở `cap_task_fix_setuid`. Nhân không PREEMPT không có `__rcu_read_lock`. `real_cred_offset` của KernelPatch phải kiểm lại (`cred_setup`).
 * Quyền ghi khi bảo trì: trong `rg` hỏi bằng `kl_shut` (nhân trả lời cho CHÍNH tiến trình gọi), không tự đọc `lock MO/KHOA`. Diễn tập phải chạy qua `as_stranger`.
 * `int0` cắt số từ 10 chữ số trở lên thành 0: mốc giờ (epoch) dùng `sec0`.

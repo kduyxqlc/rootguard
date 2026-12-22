@@ -180,6 +180,11 @@ và người đóng góp biết nên tập trung vào đâu.
     bootloader, system…) và không gửi được lệnh SCSI/MMC thô khi chưa mở bảo trì. Ngoại lệ: `userdata`, `cache`, `metadata`, `misc`, `splash`. **Còn lại:** dịch
     vụ của hãng (không phải su) vẫn ghi được phân vùng của nó; tiến trình root tự đổi sang miền của một dịch vụ như vậy thì lách được (trừ các phân vùng
     boot, vốn khoá với mọi tiến trình); root vẫn xoá được dữ liệu trong `/data`.
+29. **Đường vòng quanh chỗ khoá** *(vá ở RootGuardK 0.22)*. Bản 0.21 trở về trước khoá đúng tệp nhưng để hở lối bên cạnh: thư mục cha, lớp phủ overlay, thẻ tệp, io_uring, miền SELinux mượn
+    của dịch vụ hãng, lệnh su của KernelPatch, `packages.list`, chương trình do nhân chạy hộ, tệp trong `persist`/`efs` đang gắn. Mỗi lối có một bài tấn công trong `tests/kvm`. **Còn lại:**
+    * Kẻ có root chiếm được một **dịch vụ hãng chạy uid 0** (ptrace vào nó) thì hành động dưới tên dịch vụ đó; phân vùng boot và chỗ khoá của Root Guard vẫn khoá.
+    * Kẻ sửa được chính sách SELinux lúc chạy thì tạo được lối chuyển miền mới mà RootGuardK chưa biết.
+    * Tiến trình mượn miền rồi bỏ uid 0 nhưng giữ lại đặc quyền (capability) chưa bị tính là su.
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.

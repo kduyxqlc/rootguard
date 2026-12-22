@@ -9,7 +9,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 | Nhân | Máy ảo, nhân gốc Google¹ | Máy ảo, nhân thật của máy² | Máy thật |
 |---|---|---|---|
 | 4.14 | – | Redmi Note 10, realme 8 Pro | chưa có |
-| 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, Poco F3 | **Red Magic 5G** (RootGuardK 0.20.1) |
+| 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, Poco F3 | **Red Magic 5G** (RootGuardK 0.21.0) |
 | 5.4 | – | Red Magic 6 | chưa có |
 | 5.10 | đạt | Red Magic 7, Redmi Note 13 Pro 5G / Poco X6 | chưa có |
 | 5.15 | đạt | Red Magic 8 Pro, Redmi Note 12 4G, Redmi Note 13 4G, ROG Phone 7 | chưa có |
@@ -19,7 +19,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 | 4.9, 6.5, 6.7 – 6.11, 6.18… | – | – | chưa; từ 6.5 phần khoá tệp tự tắt |
 
 ¹ Chạy lại trên GitHub mỗi lần sửa RootGuardK. ² `boot.img` gốc của một bản ROM, chạy trong QEMU ở đây; bản ROM khác của cùng máy có thể khác.
-Mỗi nhân khoảng 145 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
+Mỗi nhân khoảng 190 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
 nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
 
 **Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S (MediaTek đời cũ), Galaxy A05s, A14, A16, A34, A54, A55, vivo V2027: nhân đòi phần cứng thật nên không khởi động. Chưa biết RootGuardK có chạy không.
