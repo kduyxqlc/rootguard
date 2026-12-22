@@ -20,6 +20,7 @@ Bản vá bảo mật: rà lại mọi thứ mà một app **đã có root** có
 * Module đặt tên theo mẫu của bài diễn tập tự nhận là "đã duyệt" được.
 * ClamAV lặng lẽ bỏ kho mẫu thật nếu có tệp kho giả bên cạnh. Nay chỉ nạp kho có chữ ký và đếm số mẫu đã nạp.
 * **Nhân 6.0 trở lên**: RootGuardK đọc nhầm dữ liệu của nhân, có thể làm treo máy. Từ nhân 6.5 phần khoá tệp nay tự tắt và báo rõ (chưa hỗ trợ).
+* Trình duyệt trên Android 8 không hiện địa chỉ thật của trang đang xem.
 * Lệnh tắt `rguard` bị thay thì không bị phát hiện; công cụ của terminal root bị sửa vẫn sống qua khởi động lại.
 
 **Chưa chặn được** (ghi rõ trong [THREAT_MODEL](https://github.com/kduyxqlc/rootguard/blob/main/THREAT_MODEL.md), mục 26): app đang có root ngay lúc quét vẫn giết được lượt quét hoặc sửa kết quả hiển thị. Đừng cấp root cho app lạ.

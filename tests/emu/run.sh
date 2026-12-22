@@ -21,9 +21,7 @@ printf 'subjectAltName=DNS:rg-test.example,DNS:static.hotjar.com,DNS:cdn.taboola
 openssl x509 -req -in "$w/s.csr" -CA "$w/ca.pem" -CAkey "$w/ca.key" -CAcreateserial -days 30 -extfile "$w/ext" -out "$w/s.pem" 2>/dev/null
 cp "$w/ca.pem" "$w/$(openssl x509 -subject_hash_old -noout -in "$w/ca.pem").0"
 : > "$out/web.log"
-# nghe thẳng cổng 443 (máy ảo thấy là 10.0.2.2:443): chuyển cổng bằng iptables trong máy ảo không ăn với đường Wi-Fi của Android 17
-sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
-python3 "$here/server.py" 443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
+python3 "$here/server.py" 8443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
 
 emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -change-locale vi-VN > "$out/emulator.log" 2>&1 & emu=$!
 trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT

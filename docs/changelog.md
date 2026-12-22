@@ -15,7 +15,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.18.0**: bảo vệ bộ nhớ app móc thêm `security_ptrace_access_check` (điểm chung của ptrace, `/proc/<pid>/mem`,
   `process_vm_*`) nên chặn cả đường vòng `/proc/<pid>/task/<tid>/mem`, đường tương đối và tiến trình 32-bit. Xoá tệp cấu
   hình cổng thì trạng thái trong nhân được đặt lại hết. Chưa nạp được móc này thì các lớp cũ vẫn chạy.
-* **0.17.1**: vá rò PIN: lệnh Control gõ nhầm (vd `su1234` thiếu dấu cách) không còn bị in lại vào dmesg/pstore; xoá bản
+* **0.17.1**: trình duyệt trên **Android 8** không hiện địa chỉ thật của trang (thanh địa chỉ tự chiếm con trỏ), đã sửa; vá rò PIN: lệnh Control gõ nhầm (vd `su1234` thiếu dấu cách) không còn bị in lại vào dmesg/pstore; xoá bản
   sao lệnh khỏi bộ nhớ sau khi xử lý.
 * **0.17.0**: in dòng neo nhật ký ở mức KERN_ERR để pstore (console-ramoops) giữ được cả phiên; trước đây máy có
   `printk 4 4 1 4` chỉ giữ neo đầu phiên nên chỉ đối chiếu được 1 dòng.
@@ -38,7 +38,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.17.1**: máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
+* **0.17.1**: trình duyệt trên **Android 8** không hiện địa chỉ thật của trang (thanh địa chỉ tự chiếm con trỏ), đã sửa; máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
 * **0.17.0**: trình duyệt bị Android đóng đột ngột (thiếu RAM, Google Play Services khởi động lại) thì lần mở sau **tự mở lại các thẻ**;
   chỉ tải thẻ đang xem, tự đóng trình duyệt thì quên, chế độ riêng tư không bao giờ ghi.
 * **0.16.1**: thẻ quét virus ghi dung lượng ClamAV và nơi cất; Android 8-9 tải được tệp trong trình duyệt (nay hỏi quyền Bộ nhớ khi cần); trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
