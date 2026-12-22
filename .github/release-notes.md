@@ -25,7 +25,7 @@ Bản vá bảo mật: rà lại mọi thứ mà một app **đã có root** có
 
 **Chưa chặn được** (ghi rõ trong [THREAT_MODEL](https://github.com/kduyxqlc/rootguard/blob/main/THREAT_MODEL.md), mục 26): app đang có root ngay lúc quét vẫn giết được lượt quét hoặc sửa kết quả hiển thị. Đừng cấp root cho app lạ.
 
-**Đã thử:** bài thử tự động với `mksh` và `dash`; app chạy trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17. **RootGuardK 0.19 CHƯA thử trên máy thật:** bấm **Load** để thử trước, chạy `rguard test kpm`, ổn rồi mới **Install**.
+**Đã thử:** bài thử tự động với `mksh` và `dash`; app chạy trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17. Riêng bước tải tệp xong chưa thử được trên 8.1 và 17 (máy ảo không tới được máy chủ thử). **RootGuardK 0.19 CHƯA thử trên máy thật:** bấm **Load** để thử trước, chạy `rguard test kpm`, ổn rồi mới **Install**.
 
 **Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › chờ app tự mở lại › khởi động lại. Lần này chỉ module và app được cài.
 **RootGuardK 0.19:** sau đó bấm Cập nhật lần nữa và làm theo hướng dẫn nạp thử. Lưu xong, khởi động lại, rồi quét virus một lần khi có mạng để khoá bộ quét.

@@ -216,8 +216,15 @@ shot("hoi-tai-tep")
 ok = tap(r"^(Tải|Download)$")
 if SDK <= 28:
     ck("Android 8-9: hỏi quyền Bộ nhớ rồi tải tiếp", tap(r"(?i)^(cho phép|allow)$", 15))
-ck("tải xong, tệp nằm đúng chỗ", ok and find(r"(Xong|Done) ·", 90) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
-ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
+done = ok and find(r"(Xong|Done) ·", 90) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard")
+# hai ảnh máy ảo mà trình tải CỦA HỆ THỐNG không tới được máy chủ thử (không phải lỗi app): 8.1 không tin CA thử, 17 chặn địa chỉ nội bộ
+hong = re.search(r"DownloadManager: .*(Trust anchor for certification path not found|failed to connect to rg-test\.example/10\.0\.2\.2)", adb("logcat", "-d"))
+if not done and hong and (SDK == 27 or SDK >= 37):
+    print("  [BỎ QUA] tải xong + quét tệp tải về: trình tải của máy ảo không tới được máy chủ thử -", hong.group(1))
+    ck("tải chưa xong thì ghi Đang tải, không báo xong", find(r"(Đang tải|Downloading)", 5))
+else:
+    ck("tải xong, tệp nằm đúng chỗ", done)
+    ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
 shot("bang-tai-ve")
 tap(r"^(Đóng|Close)$")
 
