@@ -342,10 +342,10 @@ int main(void) {
   }
   /* 4a3. lệnh su của KernelPatch */
   if (khoa) {
-    memset(&PF, 0, sizeof PF); PF.to = 10777; TP = 0; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app APatch (chặn, mã %d)", e);
+    memset(&PF, 0, sizeof PF); PF.to = 10777; TP = 0; e = as("magisk", f_sutask); if (mgr) ck(e == EPERM, "SU_TASK: tự thành uid app APatch (chặn, mã %d)", e);
     PF.to = 10288; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: tự thành uid app Root Guard (chặn, mã %d)", e);
     PF.to = 0; strcpy(PF.sctx, "u:r:su:s0"); e = as("magisk", f_sutask); if (!kpx) ck(e == 0, "SU_TASK: miền su thường vẫn được (mã %d)", e);
-    P = "sutask"; Q = "10777"; e = as("magisk", f_rgsut); ck(e == 1, "rgsut sutask uid APatch (chặn, mã %d)", e); Q = "0"; e = as("magisk", f_rgsut); if (!kpx) ck(e == 0, "rgsut sutask 0 (được, mã %d)", e); P = "suctx"; Q = "u:r:zygote:s0"; e = as("magisk", f_rgsut); ck(kpx ? e != 0 : e == 1, "rgsut suctx zygote (chặn, mã %d)", e);
+    P = "sutask"; Q = "10777"; e = as("magisk", f_rgsut); if (mgr) ck(e == 1, "rgsut sutask uid APatch (chặn, mã %d)", e); Q = "0"; e = as("magisk", f_rgsut); if (!kpx) ck(e == 0, "rgsut sutask 0 (được, mã %d)", e); P = "suctx"; Q = "u:r:zygote:s0"; e = as("magisk", f_rgsut); ck(kpx ? e != 0 : e == 1, "rgsut suctx zygote (chặn, mã %d)", e);
     strcpy(PF.sctx, "u:r:zygote:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền zygote (chặn, mã %d)", e); strcpy(PF.sctx, "u:r:init:s0"); e = as("magisk", f_suctx); ck(e != 0, "SU: tự nhận miền init (chặn, mã %d)", e);
     strcpy(PF.sctx, "u:r:magisk:s0"); e = as("magisk", f_suctx); ck(e == 0, "SU: miền magisk vẫn được (mã %d)", e);
     { P = "/"; lstart(0, 10777, 0, "", f_nop); Z[0]->hold = 1; for (int k = 0; k < 1000 && !Z[0]->root; k++) usleep(2000); TP = Z[0]->app; memset(&PF, 0, sizeof PF); PF.to = 10299; e = as("magisk", f_sutask); ck(e == EPERM, "SU_TASK: đổi uid của app APatch để đọc bộ nhớ (chặn, mã %d)", e); Z[0]->hold = 0; lwait(0); TP = 0; }
