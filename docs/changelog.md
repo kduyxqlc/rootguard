@@ -11,7 +11,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   device-mapper trỏ vào đó; khoá tệp cài đặt của app Root Guard và APatch trong `/data/app` trước tiến trình su. Vá: tên tệp dài hơn khoảng 110
   ký tự lách được mọi khoá thư mục; `approved/rg_test_*` để ngỏ theo tiền tố. **Nhân mới** (theo mã nguồn nhân, chưa chạy thử): nhân 6.0+ đọc
   nhầm tham số `inode_setattr`; nhân 6.5+ `struct file` đổi bố cục nên tắt phần khoá tệp thay vì đọc con trỏ rác, và báo rõ là chưa khoá; nhân
-  5.17+ không nhận ra miền SELinux.
+  5.17+ không nhận ra miền SELinux. Ngoài 4.19, chỉ chặn tiến trình su, shell và app nạp module nhân (trước đây có thể chặn nhầm dịch vụ cảm ứng, Wi-Fi của hãng).
 * **0.18.0**: bảo vệ bộ nhớ app móc thêm `security_ptrace_access_check` (điểm chung của ptrace, `/proc/<pid>/mem`,
   `process_vm_*`) nên chặn cả đường vòng `/proc/<pid>/task/<tid>/mem`, đường tương đối và tiến trình 32-bit. Xoá tệp cấu
   hình cổng thì trạng thái trong nhân được đặt lại hết. Chưa nạp được móc này thì các lớp cũ vẫn chạy.
@@ -101,7 +101,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 * **2.40.0** (cần RootGuardK 0.19 cho phần khoá): **nút Cập nhật không còn tự cài RootGuardK lên máy chưa thử**: chỉ tự cài khi bản đó đang chạy
   trên máy rồi (đã Load thử) hoặc đúng đời máy + đời nhân có trong `update/kpm-tested.txt`; nếu không thì để tệp ở Download và chỉ cách nạp thử.
-  Tệp phát hành đổi tên `RootGuardK-x.y.z.kpm` để module cũ cũng không tự cài. Lần khởi động đầu với bản mới hỏng một lần là tự cất. **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi
+  Tệp phát hành đổi tên `RootGuardK-x.y.z.kpm` để module cũ cũng không tự cài. Lần khởi động đầu với bản mới hỏng một lần là tự cất. Khởi động hỏng hai lần thì tắt mọi module chưa duyệt mà không soát. Logo trạng thái chỉ ghi trên Red Magic 5G/5S. **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi
   ngày chỉ cộng thêm luật; ClamAV chỉ nạp đích danh ba kho `.cvd` có chữ ký và đếm số mẫu đã nạp. Vá: "số" đọc từ tệp (`boot_count`, `bl_user`…)
   có lệnh giấu bên trong thì `mksh` chạy lệnh đó bằng root, hoặc làm chốt chặn khởi động dừng giữa chừng; module tên `rg_test_*` tự ghi "đã duyệt";
   lệnh tắt `rguard` và liên kết lạ trong `ap/bin`; lệnh hệ thống luôn đứng trước trong PATH; công cụ terminal root dựng lại sau mỗi lần khởi động.

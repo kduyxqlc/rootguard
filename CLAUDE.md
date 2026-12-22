@@ -93,3 +93,5 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Số đọc từ tệp phải qua `int0`** (hoặc `case` lọc chữ số) trước khi vào `$((…))` hay `[ -gt ]`: mksh chạy lệnh giấu trong `x[$(lệnh)]`, ash/dash thì
   chết cả script. `case` không khớp nhánh nào vẫn an toàn; `sed`/`grep -oE` chỉ lấy chữ số cũng được.
 * Bộ quét virus: `av/base`, `av/base-cv` do KPM khoá (đổi tên vào MỘT lần khi còn trống), `av/*` là bản mới chỉ cộng thêm. `av_kst` = 0/1/2.
+* **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
+  Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

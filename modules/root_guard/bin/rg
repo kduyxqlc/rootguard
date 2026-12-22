@@ -318,6 +318,12 @@ cmd_boot_guard() {
     case "$ap_" in ''|2:*) ;; *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
     if [ "$first" = 1 ]; then echo "$fp" > "$RG_DATA/approved/$id"; continue; fi
     known=0; [ -f "$RG_DATA/approved/$id" ] && known=1
+    # máy vừa khởi động hỏng 2 lần liền: có thể chính module này (hoặc việc soát nó) làm treo -> tắt luôn mọi module chưa duyệt, không soát
+    if [ "$1" = hook ] && [ "$(int0 "$(cat "$RG_DATA/boot_count" 2>/dev/null)")" -ge 3 ]; then
+      echo "$(date '+%m-%d %H:%M') $(M "tắt tạm: máy khởi động hỏng nhiều lần, module này chưa được duyệt" "disabled: the phone failed to boot several times and this module is not approved")" > "$RG_DATA/pending/$id"
+      if [ ! -f "$d/disable" ]; then touch "$d/disable"; touch "$RG_DATA/pending/$id.disabled_by_rg"; fi
+      log "CÁCH LY $id (khởi động hỏng nhiều lần, chưa duyệt - không soát)"; continue
+    fi
     scan_dir "$d" > "$RG_DATA/.rep"; rep=$(cat "$RG_DATA/.rep"); rm -f "$RG_DATA/.rep"; max=$SCAN_MAX
     strict=0; [ -f "$RG_DATA/strict" ] && [ "$known" = 1 ] && strict=1
     if [ "$max" -le 1 ] && [ "$strict" = 0 ]; then
@@ -829,7 +835,11 @@ splash_lines() {
   fi
   say "A|[ .. ]|W|Đang nạp nhân Linux" "A|[ .. ]|W|Loading the Linux kernel"
 }
+# chỉ dòng máy đã thử: máy khác cũng có phân vùng tên splash nhưng bố cục có thể khác, ghi nhầm là hỏng logo khởi động
+splash_model() { case "${RG_MODEL:-$(getprop ro.product.model)}" in NX659*) return 0;; esac
+  say "Logo trạng thái chỉ dành cho Red Magic 5G/5S - không ghi." "The status logo is only for Red Magic 5G/5S - not writing."; return 1; }
 splash_update() {
+  splash_model || return 1
   [ -e "$SPLASH_DEV" ] || { say "Không có phân vùng splash" "No splash partition"; return 1; }
   RS="$MODDIR_RG/bin/rgsplash"; SPT="$RG_DATA/splash"; BASE="$MODDIR_RG/bin/splash_base.bmp"
   [ -f "$BASE" ] || BASE="$SPT/base.bmp"
@@ -1102,6 +1112,7 @@ uids=${tu:+$tu,}2000"
 # Tạo ảnh nền từ ảnh splash GỐC của chính máy này (không cần PC, không phát tán logo hãng).
 # Chỉ đọc phân vùng; việc ghi vẫn qua splash_update (kiểm tra DDPH, header, so mã, tự trả ảnh cũ).
 splash_make_base() {
+  splash_model || return 1
   say "[BETA] Tính năng mới, mới thử trên bản sao phân vùng - bản gốc luôn được lưu để trả lại." "[BETA] New feature, only tested on a partition copy - the original is always kept for restoring."
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (sudo)." "Needs root (sudo)."; return 1; }
   [ -e "$SPLASH_DEV" ] || { say "Máy không có phân vùng splash - tính năng này chỉ dành cho Red Magic 5G/5S." "This device has no splash partition - this feature is only for Red Magic 5G/5S."; return 1; }

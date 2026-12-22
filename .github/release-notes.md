@@ -10,6 +10,7 @@ Bản vá bảo mật: rà lại mọi thứ mà một app **đã có root** có
 
 **Cập nhật an toàn hơn**
 * Nút Cập nhật **không tự cài RootGuardK** lên máy chưa ai thử nữa, vì bản không hợp nhân có thể treo máy lúc khởi động. App để sẵn tệp trong Download và chỉ cách nạp thử (Load); chạy ổn thì bấm Cập nhật lần nữa để lưu.
+* Máy khởi động hỏng hai lần thì Root Guard tắt mọi module chưa duyệt, ngoài việc tự cất RootGuardK như trước. Trên nhân chưa thử, RootGuardK không còn chặn dịch vụ của hãng nạp module cảm ứng, Wi-Fi. Logo trạng thái chỉ ghi trên Red Magic 5G/5S.
 
 **Máy khác Red Magic 5G**
 * Nhân chưa được thử với RootGuardK thì app và lúc cài module đều nhắc, kèm nút **Gửi thông tin máy** để nhờ hỗ trợ (Cài đặt › RootGuardK, hoặc `rguard device`).

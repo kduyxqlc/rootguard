@@ -1034,6 +1034,14 @@ static void kmod_check(void* fargs) {
       ctx_is(dom, 48, "u:r:ueventd:s0") || ctx_is(dom, 48, "u:r:kernel:s0") || ctx_is(dom, 48, "u:r:vendor_init:s0"))
     return;
   if (!zyg_sealed) { record(EV_PTRACE, current_uid(), 0, dom); return; } /* lúc khởi động: chỉ ghi lại */
+  /* Danh sách trên mới đúng cho máy đã thử (4.19). Máy GKI có dịch vụ riêng của hãng nạp module cảm ứng, Wi-Fi… sau khi zygote chạy: chặn
+   * nhầm là máy lên mà không dùng được. Nhân khác thì chỉ chặn đúng nhóm nguy hiểm: tiến trình su, shell và app. */
+  if (!(kver >= VERSION(4, 19, 0) && kver < VERSION(4, 20, 0)) && !cur_is_su_dom() && !starts(dom, "u:r:shell:") &&
+      !starts(dom, "u:r:untrusted_app") && !starts(dom, "u:r:priv_app:") && !starts(dom, "u:r:platform_app:") &&
+      !starts(dom, "u:r:system_app:")) {
+    record(EV_PTRACE, current_uid(), 0, dom);
+    return;
+  }
   hook_fargs4_t* a = (hook_fargs4_t*)fargs;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1; /* -EPERM */
