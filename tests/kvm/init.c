@@ -169,7 +169,7 @@ static int f_fdrel(void) { char b[64]; snprintf(b, sizeof b, "/proc/%s", P); if 
 static int f_selffd(void) { int p[2]; if (pipe(p)) return 99; char b[64]; snprintf(b, sizeof b, "/proc/self/fd/%d", p[1]); int f = open(b, O_WRONLY | O_NONBLOCK); return R(f); }
 static int f_sti(void) { int f = open(P, O_RDWR | O_NOCTTY); if (f < 0) return 99; return R(ioctl(f, 0x5412, "x")); }
 static int f_setcon_crash(void) { int r = dom("crash_dump"); return r ? -r : 0; }
-/* 0.21.2: các đường không đi qua do_filp_open, hoặc động tới thư mục CHA của chỗ khoá */
+/* 0.22: các đường không đi qua do_filp_open, hoặc động tới thư mục CHA của chỗ khoá */
 static const char* HM = "/data";
 static int f_handle(void) { /* mở bằng "thẻ" tệp (open_by_handle_at): không có tên tệp nào để xét */
   static union { struct file_handle h; char b[sizeof(struct file_handle) + 128]; } u; int m; u.h.handle_bytes = 128;

@@ -214,6 +214,12 @@ sugate hooked=4 loaded=1 app=10288'
   rm -f "$W/pwn"; lib 'APP_PKG=khong.co; post_note "a'"'"'b" "\$(touch '"$W"'/pwn)'"'"'; touch '"$W"'/pwn; '"'"' \"x\""'
   ck "nội dung thông báo có dấu nháy không thành lệnh" '[ ! -e "$W/pwn" ] && grep -qF "a'"'"'b|" "$W/note" && grep -qF "touch" "$W/note"'
 
+  # giám sát micro: không hỏi dồn dịch vụ âm thanh, không nhầm bộ gõ là micro
+  n=$(date +%s); printf '%s\n' "  $((n-5)).1 1 2 I APM: startInput(1)" "$((n-5)).3 1 2 I APM: startInput(2)" "$((n-4)).3 1 2 I AR: startRecording" \
+    "$n.1 1 2 D InputMethodManager: startInputInner" "$((n+9)).1 1 2 I APM: startInput(3)" > "$W/ev"
+  o=$(lib 'cm_mic_now() { echo hoi >&2; echo a.b; }; cm_event() { :; }; sleep() { :; }; cm_loop < "'"$W"'/ev"' 2>&1 | grep -c hoi)
+  ck "giám sát micro: 5 dòng nhật ký chỉ hỏi 2 lần" '[ "$o" = 2 ]'
+
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'
   ck "rguard log chữ: báo cách dùng" 'rg log abc | grep -q "Dùng:"'

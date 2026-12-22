@@ -1841,7 +1841,7 @@ su_watch() {
     echo $! >> "$SU_ST/pids"
   fi
   if [ -n "$(kpm_dump)" ]; then
-    ( dmesg -w 2>/dev/null | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
+    ( dmesg -w 2>/dev/null | only_rgk | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
     echo $! >> "$SU_ST/pids"
   fi
   wait; rm -f "$SU_ST/pid"
@@ -1904,18 +1904,30 @@ cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
   dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | grep -oE '(uid|u/pid):?[ ]*[0-9]{4,6}' | grep -oE '[0-9]{4,6}' | sort -u |
     while read -r u_; do [ "$u_" -ge 10000 ] 2>/dev/null || continue; p_=$(cm_uid2pkg "$u_"); [ -n "$p_" ] && echo "$p_"; done | sort -u
 }
+CM_RE='CameraService::connect|startInput|startRecording'
+# Mỗi lần hỏi "dumpsys audio" trả lời cho MỌI dòng ghi trước đó: dòng cũ còn xếp hàng thì bỏ, không hỏi dồn dịch vụ âm thanh.
+# startInput của bộ gõ (đổi cửa sổ, bật bàn phím) trùng tên nhưng không phải micro.
+cm_loop() {
+  cl_=0
+  while IFS= read -r l_; do
+    case "$l_" in
+      *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
+      *InputMethod*|*InputConnection*|*InputBinding*|*WindowGainedFocus*) ;;
+      *startInput*|*startRecording*)
+        le_=${l_#"${l_%%[! ]*}"}; le_=${le_%%.*}; case "$le_" in ''|*[!0-9]*|???????????*) le_=;; esac
+        [ -n "$le_" ] && [ "$le_" -lt "$cl_" ] && continue
+        sleep 1; cl_=$(date +%s); for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
+    esac
+  done
+}
 cm_watch() {
   [ "$(cm_mode)" = off ] && return 0
   mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
   # lúc khởi động logd có thể chưa sẵn sàng: logcat thoát ngay -> chờ rồi chạy lại (không hỏi vòng khi đang chạy)
   n_=0; while [ "$(getprop sys.boot_completed)" != 1 ] && [ $n_ -lt 120 ]; do sleep 2; n_=$((n_+1)); done
   while [ "$(cm_mode)" != off ] && [ -f "$CM_D/pid" ] && [ "$(cat "$CM_D/pid")" = $$ ]; do
-  logcat -T 1 -v brief -b main,system 2>/dev/null | while IFS= read -r l_; do
-    case "$l_" in
-      *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
-      *startInput*|*startRecording*) sleep 1; for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
-    esac
-  done
+  # -e: để logcat (C) tự lọc. Shell đọc từng dòng nhật ký thì tốn CPU liên tục, nhất là lúc mở app nặng.
+  logcat -T 1 -v epoch -b main,system -e "$CM_RE" 2>/dev/null | cm_loop
   sleep 10
   done
   rm -f "$CM_D/pid"
@@ -2322,6 +2334,8 @@ av_test() { # thử thật cả hai bộ quét bằng mẫu vô hại, đi đún
   [ $bad_ = 0 ] && say "Bộ quét hoạt động đúng (mẫu thử vô hại, đã xoá)." "The scanner works (harmless samples, deleted)."
   return $bad_
 }
+# chỉ cho dòng của RootGuardK đi tiếp: nhân của vài máy in hàng trăm dòng mỗi giây, để shell đọc hết thì tốn CPU
+only_rgk() { if [ -x /system/bin/awk ]; then /system/bin/awk '/rgk: /{print; fflush()}'; else cat; fi; }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
@@ -2984,6 +2998,26 @@ dropbox_sum() { # $1 mốc giờ "YYYY-MM-DD HH:MM:SS" (bỏ trống = mọi m�
     /Kernel panic|Unable to handle kernel|Internal error: Oops/ && h ~ /LAST_KMSG/ { f=1; if (x == "") x=substr($0, 1, 120) }
     END { flush() }' | tail -n 40
 }
+# App bị đơ (ANR): luồng chính đang kẹt ở đâu, lúc đó máy bận vì ai. Lấy 3 lần gần nhất.
+anr_detail() {
+  for tg_ in data_app_anr system_app_anr; do timeout 15 dumpsys dropbox --print "$tg_" 2>/dev/null; done | awk '
+    function out(s) { b=b "\n   " substr(s, 1, 170) }
+    function fin() { if (h != "") R[++n]=h b; h=""; b=""; c=0; m=0; nl=0 }
+    /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ [A-Za-z_]+ \(/ { fin(); h=substr($0, 1, 19); next }
+    h == "" { next }
+    /^Process: / { h=h " " $2; next }
+    /^(Subject|Load|Package): / { out($0); next }
+    /^CPU usage from / { c=(++nl <= 2) ? 7 : 0; if (c) out($0); next }
+    c > 0 { if ($0 ~ /%/) { out($0); c-- } else c=0; next }
+    /^"main" prio=/ && !m { m=1; k=0; out($0); next }
+    m == 1 { if ($0 ~ /^$/ || k >= 12) { m=2; next } if ($0 ~ /^  (at|native:|- |\| (state|group|sched))/) { if ($0 !~ /\| (group|sched)/) { out($0); k++ } } }
+    END { fin(); for (i=(n > 3 ? n-2 : 1); i <= n; i++) print R[i] }'
+}
+# Root Guard tự ăn bao nhiêu CPU từ lúc mở máy (mọi vòng chờ của nó, cả tiến trình con)
+rg_cpu() {
+  ps -A -o PID,PPID,TIME,ARGS 2>/dev/null | awk 'NR == 1 { next } { p[$1]=$2; t[$1]=$3; s=$0; sub(/^ *[0-9]+ +[0-9]+ +[^ ]+ +/, "", s); a[$1]=s; if (s ~ /root_guard\/bin\/rg (privacy run|suwatch|av watch|watch)/) w[$1]=1 }
+    END { for (i in p) { j=i; g=0; while (j in p && ++g < 6) { if (j in w) { print "  " t[i] "  " substr(a[i], 1, 90); break } j=p[j] } } }' | sort -r | head -n 12
+}
 st_perf() {
   P_="$RG_DATA/.perf.$$"; : > "$P_"
   pv_() { echo "$1=$2" >> "$P_"; }
@@ -3015,6 +3049,9 @@ st_perf() {
   pv_ anr48h "$(printf '%s\n' "$db_" | grep -c '_anr')"
   pv_ flagged "$(printf '%s\n' "$db_" | grep -c '<== !!')"
   pv_ rg_crash "$(printf '%s\n' "$db_" | grep -c 'kduyxqlc\.rootguard')"
+
+  ad_=$(anr_detail); [ -n "$ad_" ] && { say "-- app bị đơ: kẹt ở đâu, máy bận vì ai" "-- frozen apps: where they were stuck, what used the CPU"; printf '%s\n' "$ad_"; }
+  rc_=$(rg_cpu); [ -n "$rc_" ] && { say "-- CPU mà phần chạy nền của Root Guard đã dùng từ lúc mở máy" "-- CPU used by Root Guard's background parts since boot"; printf '%s\n' "$rc_"; }
 
   echo; say "-- logcat -b crash (cuối)" "-- logcat -b crash (tail)"
   lc_=$(timeout 10 logcat -b crash -d -t 200 2>/dev/null | grep -E 'FATAL EXCEPTION|Process: |Exception|Error|signal [0-9]|Abort message|>>> ' | cut -c1-160 \
@@ -3261,8 +3298,8 @@ test_kpm() {
   if [ -n "$hp" ]; then sh -c "exec 3<>/dev/block/by-name/$hp" 2>/dev/null && r=0 || r=1
     res $r "$(M "14. Mở được phân vùng $hp để ghi" "14. Could open partition $hp for writing")" "$(M "14. Phân vùng phần cứng ($hp…) được khoá" "14. Hardware partitions ($hp…) are locked")"
   else say "[?] 14. Không thấy phân vùng persist/modem để thử" "[?] 14. No persist/modem partition to test"; fi
-  # 15-19 (RootGuardK 0.21.1): đường vòng. Gắn đè làm trong không gian mount riêng, lệnh su chỉ đụng tiến trình thử, tệp chỉ mở rồi đóng
-  echo "$b" | grep -q '^lock5 ' || { say "[?] 15-19. Cần RootGuardK 0.21.1 trở lên" "[?] 15-19. Needs RootGuardK 0.21.1 or newer"; return 0; }
+  # 15-19 (RootGuardK 0.22): đường vòng. Gắn đè làm trong không gian mount riêng, lệnh su chỉ đụng tiến trình thử, tệp chỉ mở rồi đóng
+  echo "$b" | grep -q '^lock5 ' || { say "[?] 15-19. Cần RootGuardK 0.22 trở lên" "[?] 15-19. Needs RootGuardK 0.22 or newer"; return 0; }
   unshare -m sh -c 'mount -t tmpfs rgthu /data/adb/ap' 2>/dev/null && r=0 || r=1
   res $r "$(M "15. Gắn đè được cả thư mục ap/ của APatch" "15. Could mount over the whole APatch ap/ folder")" "$(M "15. Thư mục cha (ap/, modules/…) không gắn đè, đổi tên được" "15. Parent folders (ap/, modules/…) cannot be mounted over or renamed")"
   H="$RG_MOD/bin/rgsut"

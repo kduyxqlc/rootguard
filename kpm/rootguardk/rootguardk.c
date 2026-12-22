@@ -425,7 +425,7 @@ static void cred_setup(void) {
  * con trỏ của bảng LSM ở mọi đường setuid/setreuid/setresuid/setfsuid nên không nhúng được. Giữ cả hai: su của KernelPatch gọi thẳng
  * commit_creds. */
 static void* fixsu_fn;
-/* 0.21.1: trên Red Magic 5G (4.19) cap_task_fix_setuid móc được mà không chạy lần nào, dù cùng nhân đó trong máy ảo thì chạy. Móc thêm
+/* 0.22: trên Red Magic 5G (4.19) cap_task_fix_setuid móc được mà không chạy lần nào, dù cùng nhân đó trong máy ảo thì chạy. Móc thêm
  * security_task_fix_setuid (nhân gọi thẳng). Một trong ba chốt chạy là đủ chặn; chỉ chốt ngoài cùng ghi sự kiện để khỏi trùng. */
 static void* secsu_fn;
 static char load_ev[24] = "-";
@@ -603,7 +603,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
         record(EV_APDATA, cu, wr ? 1 : 0, p);
       return;
     }
-    /* 0.21.2: KernelPatch tìm uid app APatch bằng cách TỰ đọc packages.list ngay trong tiến trình vừa gọi "kp event" / "reload-cfg". Root lạ
+    /* 0.22: KernelPatch tìm uid app APatch bằng cách TỰ đọc packages.list ngay trong tiến trình vừa gọi "kp event" / "reload-cfg". Root lạ
      * dựng /data giả (không gian mount riêng, chroot) rồi gọi là khai được uid của mình thành APatch. Hệ thống đổi packages.list thì
      * KernelPatch đọc lại trong system_server, nên bỏ lần đọc hộ tiến trình su không mất gì. */
     if (!fn->uptr && enforce && zyg_sealed && (!strcmp(p, "/data/system/packages.list") || !strcmp(p, "/data/system/packages.list.tmp")) &&
@@ -804,7 +804,7 @@ static void setprocattr_after(hook_fargs4_t* args, void* udata) {
   bor_add(v);
 }
 
-/* ---------- 7b. lệnh su của KernelPatch (0.21.2) ----------
+/* ---------- 7b. lệnh su của KernelPatch (0.22) ----------
  * Supercall SU, SU_TASK và "kp -Z <miền> -u <uid>" cho MỌI tiến trình root (không cần superkey) tự chọn uid và miền SELinux. SU_TASK còn ghi thẳng
  * vào cred của tiến trình đích, không qua commit_creds. Không chặn thì root lạ thành "app APatch" rồi ra lệnh tắt RootGuardK. Chỉ app APatch
  * thật được miễn. Các hàm dưới đây của nhân được KernelPatch gọi trên đường đó. */
@@ -1010,7 +1010,7 @@ static int cur_is_su_dom(void) {
   /* io_uring của nhân 5.10 đời đầu: luồng của nhân (tên do nhân đặt) mở tệp hộ bằng miền "kernel", mất dấu người nhờ. Dịch vụ thật chỉ nhờ
    * đọc/ghi trên tệp đã mở, không nhờ mở phân vùng. Chương trình tự đặt tên này thì chỉ bị chặn thêm. */
   if (ctx_is(dom, 48, "u:r:kernel:s0") && starts(cur_comm(), "io_wqe")) return 1;
-  /* 0.21.2: tiến trình su tự đổi sang miền khác (runcon u:r:<dịch vụ>:s0 …) để lách các chốt "chỉ chặn su". Miền của app và adb shell không bao
+  /* 0.22: tiến trình su tự đổi sang miền khác (runcon u:r:<dịch vụ>:s0 …) để lách các chốt "chỉ chặn su". Miền của app và adb shell không bao
    * giờ có uid 0 theo lẽ thường; miền khác thì nhớ lại miền nào đã bị su mượn. Chỉ xét uid 0 để dịch vụ thật chạy uid khác không bị vạ lây. */
   if (current_uid()) return 0;
   if (starts(dom, "u:r:untrusted_app") || starts(dom, "u:r:shell:") || starts(dom, "u:r:platform_app:") || starts(dom, "u:r:priv_app:") ||
@@ -1122,7 +1122,7 @@ static int data_path_protected(const char* p, uint32_t op) {
     if (!strcmp(p, "/adb/root_guard/av") || starts(p, "/adb/root_guard/av/base/") || starts(p, "/adb/root_guard/av/base-cv/") ||
         !strcmp(p, "/adb/root_guard/av/base") || !strcmp(p, "/adb/root_guard/av/base-cv"))
       return 1;
-    /* 0.21.2: đổi tên / tráo / gắn đè cả thư mục CHA thì mọi so sánh đường dẫn ở dưới thành vô nghĩa (dời đi, sửa, dời lại) */
+    /* 0.22: đổi tên / tráo / gắn đè cả thư mục CHA thì mọi so sánh đường dẫn ở dưới thành vô nghĩa (dời đi, sửa, dời lại) */
     if (op == 9 || op == 12) {
       static const char* const up[] = { "/adb", "/adb/ap", "/adb/ap/bin", "/adb/modules", "/adb/modules_update", "/adb/post-fs-data.d",
                                         "/adb/service.d", "/adb/post-mount.d", "/adb/boot-completed.d" };
@@ -1416,7 +1416,7 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
   fput_fn((void*)args->ret);
   args->ret = (uint64_t)(long)-13;
 }
-/* 0.21.2: do_filp_open chỉ thấy lệnh mở theo tên. Mở bằng thẻ tệp (open_by_handle_at) và lần mở tệp thật bên dưới overlay không đi qua đó;
+/* 0.22: do_filp_open chỉ thấy lệnh mở theo tên. Mở bằng thẻ tệp (open_by_handle_at) và lần mở tệp thật bên dưới overlay không đi qua đó;
  * chốt này thì mọi lần mở đều qua, và từ chối ngay trước khi mở. */
 static void file_open_b(hook_fargs2_t* a, void* u) { hit(u);
   if (!open_denied((void*)a->arg0)) return;
@@ -1864,7 +1864,7 @@ static void su_add_before(hook_fargs3_t* a, void* u) {
   if (sg_in_apply) return;
   uint32_t uid = (uint32_t)a->arg0;
   int i = sg_idx(uid);
-  if (enforce && !IS_MGR(current_uid())) { /* 0.21.2: cấp su kèm miền / uid cấm (package_config bị sửa, "kp sumgr grant") */
+  if (enforce && !IS_MGR(current_uid())) { /* 0.22: cấp su kèm miền / uid cấm (package_config bị sửa, "kp sumgr grant") */
     const char* sx = (const char*)a->arg2;
     int l = 0;
     while (sx && l < 47 && sx[l]) l++;
@@ -1886,7 +1886,7 @@ static void su_add_before(hook_fargs3_t* a, void* u) {
   record(EV_SU_GATED, uid, uid, "giu uid ngoai danh sach su (cong dong)");
 }
 /* Control: "su <PIN> [phút]" */
-/* 0.21.2: gửi hàng nghìn mã CÙNG LÚC thì mã nào cũng được tính xong trước khi bộ đếm sai kịp tăng. Mỗi lúc chỉ xét một mã. */
+/* 0.22: gửi hàng nghìn mã CÙNG LÚC thì mã nào cũng được tính xong trước khi bộ đếm sai kịp tăng. Mỗi lúc chỉ xét một mã. */
 static int sg_try_busy;
 static int sg_unlock1(const char* a, char* msg, int cap);
 static int sg_unlock(const char* a, char* msg, int cap) {
