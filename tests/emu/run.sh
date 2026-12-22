@@ -35,6 +35,7 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 # Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
 # (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
 again pm disable-user --user 0 com.google.android.gms
+again settings put global heads_up_notifications_enabled 0   # hệ thống nhắc bật lại Play Services, che nút của app
 adb shell svc power stayon true || true
 # vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử
 timeout 120 sh -c 'until adb shell input keyevent 82 >/dev/null 2>&1; do sleep 3; done' || true
