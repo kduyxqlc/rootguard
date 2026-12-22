@@ -1534,7 +1534,19 @@ static void bdev_open_b(hook_fargs4_t* a, void* u) { hit(u);
 
 /* Nhân 4.x-5.10: mount mở ổ theo đường dẫn mà không qua blkdev_get_by_dev. Kiểm SAU khi mở (con trỏ ổ thật, không lo ai tráo symlink giữa
  * chừng) rồi trả lại bằng blkdev_put. struct block_device của các đời này luôn bắt đầu bằng bd_dev. */
-static void* bpath_fn;
+static void *bpath_fn, *bget_fn;
+static void (*bdput_fn)(void* bdev);
+/* blkdev_get(bdev, mode, holder): thất bại thì chính nó trả tham chiếu tới bdev, nên chặn cũng phải trả */
+static void bdev_get_b(hook_fargs4_t* a, void* u) { hit(u);
+  void* b = (void*)a->arg0;
+  if (!b || !((uint32_t)a->arg1 & 2) || !rdev_ok || !zyg_sealed || !lock_on()) return;
+  int z = bdev_zone(*(uint32_t*)b);
+  if (!z || zone_open(z)) return;
+  bdput_fn(b);
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)-13;
+  lock_rec(1, "(nhan mo ghi phan vung: dm/swap/mount)");
+}
 static void (*blkdev_put_fn)(void* bdev, uint32_t mode);
 static void bdev_path_after(hook_fargs4_t* a, void* u) {
   void* b = (void*)a->ret;
@@ -1648,6 +1660,7 @@ static void lock_teardown(void) {
     if (bdev_fn[i]) { hook_unwrap(bdev_fn[i], bdev_open_b, 0); bdev_fn[i] = 0; }
   bdev_hooked = 0;
   if (bpath_fn) { hook_unwrap(bpath_fn, 0, bdev_path_after); bpath_fn = 0; }
+  if (bget_fn) { hook_unwrap(bget_fn, bdev_get_b, 0); bget_fn = 0; }
   for (int i = 0; i < nprot; i++)
     if (prot_file[i]) filp_close_fn(prot_file[i], 0);
   nprot = 0;
@@ -2373,6 +2386,10 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
       void* f = (void*)kallsyms_lookup_name("blkdev_get_by_path");
       blkdev_put_fn = (void*)kallsyms_lookup_name("blkdev_put");
       if (f && blkdev_put_fn && !hook_wrap4(f, 0, bdev_path_after, 0)) { bpath_fn = f; bdev_hooked++; }
+      /* nhân dựng bằng LTO (vd Unisoc 5.4) nhúng blkdev_get_by_dev vào device-mapper, swapon, ext4: hàm chung bên dưới thì không nhúng được */
+      f = (void*)kallsyms_lookup_name("blkdev_get");
+      bdput_fn = (void*)kallsyms_lookup_name("bdput");
+      if (f && bdput_fn && !hook_wrap4(f, bdev_get_b, 0, hku(2, 6))) { bget_fn = f; bdev_hooked++; }
     }
   }
   logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d lsm=%d dino=%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
