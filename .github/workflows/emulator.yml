@@ -37,7 +37,8 @@ jobs:
         run: |
           # bash, busybox bản x86_64 có sẵn của Ubuntu đóng vai bộ công cụ của app, để thử được shell root trong Terminal
           sudo apt-get install -y -q bash-static busybox-static > /dev/null
-          d=android/app/src/debug/jniLibs/x86_64; mkdir -p "$d"; cp /usr/bin/bash-static "$d/libbash.so"; cp "$(command -v busybox)" "$d/libbusybox.so"
+          d=android/app/src/debug/jniLibs/x86_64; mkdir -p "$d"; cp /usr/bin/bash-static "$d/libbashthat.so"; cp "$(command -v busybox)" "$d/libbusybox.so"
+          "$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang | head -n 1)" -static -O1 -o "$d/libbash.so" tests/emu/bash.c
           (cd android && ./gradlew -q --no-daemon assembleDebug)
           (cd modules/root_guard && zip -qr "$RUNNER_TEMP/module.zip" .)
       - name: Bật KVM
