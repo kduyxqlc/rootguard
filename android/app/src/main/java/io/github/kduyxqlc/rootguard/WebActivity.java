@@ -154,7 +154,7 @@ public class WebActivity extends Activity {
                 if (!allowAnyProcessForTest) WebView.setDataDirectorySuffix(WebBridge.PRIV_DIR);
                 privReady = true;
             }
-        }
+        } else if (!allowAnyProcessForTest && Build.VERSION.SDK_INT >= 28 && !WebBridge.privateOn(this)) WebBridge.wipeLater(getApplicationContext());
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
         loadPrefs();

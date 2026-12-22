@@ -48,6 +48,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.18.1**: **tự hỏi GitHub có bản mới khi bạn mở app** (tối đa mỗi giờ, không cần root, không chạy nền; tắt trong Nâng cao) và hiện thẻ ở Trang chủ. Trước đây chỉ biết khi bấm nút hoặc
   khi cổng root mở. Sửa hướng dẫn nạp RootGuardK: không bảo gỡ bản cũ nữa. Nút **Vì sao APatch báo lỗi?**
   Thông báo nhỏ dưới màn hình không còn xếp hàng khi bấm liên tục: cái mới thay cái cũ, trùng nội dung thì không hiện lại.
+  Trình duyệt: đóng chế độ riêng tư thì dữ liệu **chắc chắn bị xoá ngay** (trước đây có lúc sót lại tới lần mở app sau).
 * **0.18.0**: thẻ **RootGuardK mới** ở Trang chủ (chỉ tải về, bạn tự Load; nhắc khi đang chạy thử mà chưa lưu); nút **Gửi kết quả** sau bài thử RootGuardK, báo cáo
   tự điền kết quả và đoạn sập nhân đã lọc, bạn xem trước rồi mới gửi; lời nhắc theo đời nhân có thêm mức "mới đạt trong máy ảo".
 * **0.17.1**: trình duyệt trên **Android 8** không hiện địa chỉ thật của trang (thanh địa chỉ tự chiếm con trỏ), đã sửa; máy có nhân chưa thử hiện lời nhắc và nút **Gửi thông tin máy** (xem trước, gửi qua GitHub hoặc Facebook); thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.

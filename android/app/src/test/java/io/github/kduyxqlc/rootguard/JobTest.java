@@ -68,6 +68,21 @@ public class JobTest {
     private static int lv(String cmd, String... ls) { Job j = new Job(cmd, 0); for (String l : ls) j.feed(l); return j.scanLevel(); }
 
     /** kết quả quét tệp tải về: không đọc được thì KHÔNG coi là sạch */
+    /** đang xoá mà trình duyệt vẫn ghi tệp mới vào: vẫn phải sạch, không đụng thư mục của cửa sổ thường */
+    @Test
+    public void privateDirWipedWhileWriting() throws Exception {
+        final java.io.File root = java.nio.file.Files.createTempDirectory("rgpriv").toFile(), d = new java.io.File(root, "app_webview_priv"), keep = new java.io.File(root, "app_webview");
+        assertTrue(new java.io.File(d, "Default/Cache").mkdirs() && keep.mkdirs() && new java.io.File(keep, "a").createNewFile());
+        for (int i = 0; i < 400; i++) assertTrue(new java.io.File(d, "Default/Cache/f" + i).createNewFile());
+        final boolean[] stop = {false};
+        Thread w = new Thread(() -> { for (int i = 0; !stop[0]; i++) try { new java.io.File(d, "Default/Cache/n" + i).createNewFile(); } catch (java.io.IOException ignored) { } });
+        w.start();
+        boolean ok = WebBridge.wipeDirs(root);
+        stop[0] = true;
+        w.join();
+        assertTrue(ok && !d.exists() && root.list().length == 1 && new java.io.File(keep, "a").exists());
+    }
+
     @Test public void scanLevel() {
         String z = "/storage/emulated/0/Download/RootGuard/a b'c.zip";
         for (String c : ScanService.commands(z, true)) assertTrue(c, Job.fits(c));
