@@ -27,7 +27,8 @@ trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
 timeout 300 adb wait-for-device
 timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
 adb root > /dev/null; sleep 3; adb wait-for-device
-adb shell settings put global hide_error_dialogs 1
+# bật quyền root xong, dịch vụ hệ thống có thể chưa nhận lệnh ngay (Android 9 hay gặp)
+timeout 120 sh -c 'until adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1; do sleep 3; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 adb shell svc power stayon true || true
 # vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử

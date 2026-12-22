@@ -4,12 +4,14 @@
 import glob, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
+import uiautomator2 as u2
+
 PKG = "io.github.kduyxqlc.rootguard"
 OUT = sys.argv[1]
 SHOTS = os.path.join(OUT, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 TEST = "https://rg-test.example/"
-res, n_shot = [], 0
+res, n_shot, dev = [], 0, None
 
 
 def adb(*a, t=60):
@@ -38,19 +40,26 @@ def shot(name):
 
 
 def nodes():
+    """đọc cây giao diện. uiautomator2 giữ một kết nối suốt bài: lệnh "uiautomator dump" nối rồi ngắt liên tục làm WebView
+    mới (Android 15) thôi báo nội dung trang."""
+    global dev
     for _ in range(4):
-        sh("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
-        x = sh("cat /data/local/tmp/ui.xml")
         try:
+            if dev is None:
+                dev = u2.connect()
+            x = dev.dump_hierarchy()
+            with open(OUT + "/ui.xml", "w") as f:
+                f.write(x)
             r = []
-            open(OUT + "/ui.xml", "w").write(x)
-            for e in ET.fromstring(x[x.index("<?xml"):].split("\n", 1)[-1] if x.startswith("<?xml") and "\n" in x else x).iter("node"):
-                b = [int(v) for v in re.findall(r"\d+", e.get("bounds", ""))]
+            for e in ET.fromstring(x.encode()).iter("node"):
+                b = [int(v) for v in re.findall(r"-?\d+", e.get("bounds", ""))]
                 if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:   # vị trí rỗng = chưa bày xong, không bấm được
                     r.append((e.get("text", ""), e.get("content-desc", ""), b, e.get("checked") == "true", e.get("class", "")))
             return r
-        except (ET.ParseError, ValueError):
-            time.sleep(1)
+        except Exception as ex:   # máy ảo chậm: nối lại
+            print("   đọc màn hình lỗi:", type(ex).__name__, str(ex)[:160], flush=True)
+            dev = None
+            time.sleep(2)
     return []
 
 

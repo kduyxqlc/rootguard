@@ -33,7 +33,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Thử trên máy ảo
-        run: bash tests/emu/run.sh android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.api }} emu-out
+        run: |
+          echo 'uiautomator2==3.15.2 --hash=sha256:56f8d705b818cd4ca5e7605a25f14b2d5c5485e1148f962b47fa293a1bf58b7b' > "$RUNNER_TEMP/u2.txt"
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q --no-deps --require-hashes -r "$RUNNER_TEMP/u2.txt"
+          "$RUNNER_TEMP/v/bin/pip" install -q requests lxml adbutils retry2 Pillow click
+          export PATH="$RUNNER_TEMP/v/bin:$PATH"
+          bash tests/emu/run.sh android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.api }} emu-out
       - name: Tóm tắt
         if: always()
         run: cat emu-out/ket-qua.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

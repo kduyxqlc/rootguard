@@ -525,7 +525,7 @@ public class UiShotTest {
         for (String l : new String[]{"vi", "en"}) {
             lang(l);
             put("gate.txt", gate("closed", "pin"));
-            put("av.txt", "av-v1\t120\t900\t2026-12-20\tclamav\ton");
+            put("av.txt", "av-v1\t120\t900\t2026-12-20\tclamav\ton\t307200");
             put("rules.txt", "rules-v2\t37\t4\n");
             put("alerts.txt", "level=balanced\n");
             put("kpm.txt", "mode CHAN x\nlock KHOA maint_left=0\nprotect n=1 apps=10234\n");
