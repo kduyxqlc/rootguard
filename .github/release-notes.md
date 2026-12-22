@@ -1,21 +1,16 @@
-**app 0.15.0 · module v2.38.0 · RootGuardK 0.18.0** (thay đổi so với v0.30.1)
+**app 0.15.1 · module v2.38.1 · RootGuardK 0.18.0** (thay đổi so với v0.31.0)
 
 **Mới**
-* **Chạy ngay tại trang, không nhảy sang Terminal**: quét virus, kiểm tra máy, cập nhật, Test toàn bộ… hiện tiến độ %, đang làm gì, còn bao lâu và log ngắn ngay trong thẻ vừa bấm.
-* Người rành: **Xem chi tiết** có lệnh thật và log đầy đủ, sao chép được. Terminal vẫn như cũ.
-* Sang trang khác vẫn còn thanh tiến độ nhỏ. Xong thì có nút xử lý: gỡ app, cách ly, khởi động lại, gửi log.
-* Cổng root đang đóng: mở bằng PIN xong là việc tự chạy tiếp.
-* Cài đặt › Báo lỗi › **Gửi tệp log**: gửi kết quả Test toàn bộ qua Messenger, Zalo, email… không cần tìm tệp. Nên gửi riêng, đừng đăng công khai.
-* Cài đặt › Giới thiệu › **Liên hệ tác giả qua Facebook**, cho người chưa dùng GitHub.
+* App Root Guard **tự được bảo vệ bộ nhớ** (nơi bạn gõ PIN), không cần bấm gì: có hiệu lực sau khi khởi động lại, hoặc ngay khi mở `maint`. Không cần đặt cổng root; cần RootGuardK.
 
 **Sửa lỗi**
-* Test toàn bộ đo đúng chi phí móc nhân (trước đây luôn ra 0.0 µs).
+* Đã gõ `maint` nhưng app vẫn báo cần bảo trì, không bật được bảo vệ bộ nhớ app.
+* Gửi tệp log: app nhắc khi log là của bản cũ, tên tệp đúng giờ chạy.
+* Chữ ký app Root Guard không còn bị báo nhầm là "MỚI so với mốc".
 
-**RootGuardK không đổi (0.18.0)**: đã chạy ổn trên Red Magic 5G (Android 11), qua 8/8 bài diễn tập nhân. Riêng bài thử bảo vệ bộ nhớ app chưa chạy trên máy thật. Máy khác: hãy **Load** thử trong APatch trước khi **Install**.
-
-Phần chạy tại trang cần cả **app 0.15.0 và module v2.38.0**; hãy cập nhật cả hai.
+**Đã thử trên Red Magic 5G:** RootGuardK 0.18.0 qua 8/8 bài diễn tập nhân; các việc chạy tại trang của v0.31.0 chạy tốt. Phần tự bảo vệ bộ nhớ mới chỉ qua bài thử tự động. Máy khác: **Load** thử RootGuardK trước khi **Install**.
 
 **Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › khởi động lại.
-**Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt). Lên từ bản cũ hơn: xem thêm [thay đổi của v0.30.1](https://github.com/kduyxqlc/rootguard/releases/tag/v0.30.1).
+**Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt). Lên từ bản cũ hơn: xem thêm [v0.31.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.31.0).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

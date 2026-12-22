@@ -67,6 +67,9 @@ WebUI › nhập **PIN** › *Tiếp* › sang app xác thực xem mã › mở 
 App › Cài đặt › Cổng root và RootGuardK › **Bảo vệ bộ nhớ app** › chọn app xác thực, ví… (cần bảo trì, tối đa 16 app). Hoặc
 lệnh: `rguard protect add <tên gói>`, `rguard protect del <tên gói>`, xem danh sách bằng `rguard protect`.
 
+**App Root Guard tự được bảo vệ** *(module v2.38.1)*: thêm vào danh sách lúc khởi động hoặc khi bạn mở `maint`, kể cả khi chưa đặt cổng root.
+Không muốn: `rguard protect del io.github.kduyxqlc.rootguard` (nhớ lựa chọn này).
+
 **Vì sao cần:** khi app đang mở, những thứ quý nhất (mã OTP vừa tạo, mật khẩu bạn vừa nhập, khoá giải mã kho mã OTP)
 nằm **dạng rõ** trong bộ nhớ. Một app hay module có root bình thường có thể đọc thẳng vùng nhớ đó mà không cần phá mã hoá.
 

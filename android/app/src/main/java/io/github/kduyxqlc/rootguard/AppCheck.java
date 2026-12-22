@@ -104,6 +104,13 @@ final class AppCheck {
             else o.fail("Tệp (root): không liệt kê được /data/adb (mã " + r.code + ")", "Files (root): could not list /data/adb (code " + r.code + ")");
         }
 
+        // app tự được RootGuardK bảo vệ bộ nhớ (PIN gõ trong app)
+        if (kpm != null && !kpm.isEmpty()) {
+            String pt = RgFiles.read(a, "protect.txt");
+            if (pt != null && ("\n" + pt).contains("\n" + android.os.Process.myUid() + "\t")) o.pass("Bảo vệ bộ nhớ của chính app: bật", "Memory protection of this app: on");
+            else o.skip("Bảo vệ bộ nhớ của chính app: chưa bật (tự bật sau khi khởi động lại, module v2.38.1+)", "Memory protection of this app: not on yet (turns on by itself after a reboot, module v2.38.1+)");
+        }
+
         // chặn chụp màn
         if (ui.secure) o.pass("Chặn chụp/quay màn hình (FLAG_SECURE): bật", "Screenshot/recording block (FLAG_SECURE): on");
         else o.fail("Chặn chụp/quay màn hình (FLAG_SECURE): KHÔNG bật", "Screenshot/recording block (FLAG_SECURE): NOT on");

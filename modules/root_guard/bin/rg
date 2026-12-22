@@ -295,6 +295,7 @@ cmd_boot_guard() {
   lg_boot
   log "chốt chặn khởi động chạy (uptime $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s, nguồn: ${1:-tay})"
   [ "$1" = hook ] && boot_safety
+  self_protect
   first=0; [ -z "$(ls "$RG_DATA/approved" 2>/dev/null)" ] && first=1
   for d in "$MODS_UPD"/*/ "$MODS"/*/; do
     [ -d "$d" ] || continue
@@ -476,7 +477,8 @@ snap_adbkeys() { [ -f /data/misc/adb/adb_keys ] || return 0; while read -r k c; 
 snap_ca() { for d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts /data/misc/user/0/cacerts-added; do [ -d "$d" ] && ls "$d" 2>/dev/null | sed "s#^#$d/#"; done | sort -u; }
 snap_zygisk() { for d in "$MODS"/*/; do d=${d%/}; [ -f "$d/disable" ] && continue; ls "$d"/zygisk/*.so >/dev/null 2>&1 && echo "${d##*/}"; done | sort; }
 sig_pkgs() { for u in $(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' ' '); do awk -v u="$u" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; done; }
-snap_sig() { for p in $(sig_pkgs | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
+# app Root Guard không nằm trong mốc này: chữ ký của nó được so thẳng với bản chính thức (app_sig_now)
+snap_sig() { for p in $(sig_pkgs | grep -vxF "$APP_PKG" | sort -u); do s=$(dumpsys package "$p" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n1); [ -n "$s" ] && echo "$p $s"; done; }
 # v2.14: LSPosed (module + phạm vi), bàn phím, app quản trị thiết bị, VPN luôn bật / DNS riêng
 # CSDL LSPosed là tệp nhị phân: tên bị dính ký tự rác phía trước hoặc dính tên cài đặt phía sau
 # (vd jorg.x.ycondowngrade). Giữ tên không phải là "tên khác + đuôi dính liền" và không phải "1 ký tự rác + tên khác".
@@ -2058,6 +2060,7 @@ app_sync_() {
   cd "$af_" 2>/dev/null || return 0
   [ "$(pwd -P)" = "$(cd "$ad_" && pwd -P)/files" ] && [ "$(stat -c %u .)" = "$au_" ] || return 0
   ak_=$(kpm_dump)
+  case "$ak_" in *"lock MO "*) self_protect;; esac
   st_="$RG_DATA/app_out.$$"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
   at_="$st_/x"
   for f_ in "$RG_DATA/check_app.txt" "$RG_DATA/last_check.txt"; do [ -s "$f_" ] && { cat "$f_" > "$at_/status.txt"; break; }; done
@@ -2865,6 +2868,23 @@ test_sugate() {
 pr_ids() { sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -x '[0-9][0-9]*'; }
 pr_pkg() { awk -v u="$1" '$2==u{print $1; exit}' /data/system/packages.list 2>/dev/null; }
 # uid trong protect= mà không còn gói nào (app đã gỡ; uid có thể được cấp lại cho app cài sau)
+# app Root Guard tự được bảo vệ bộ nhớ (PIN gõ trong app), không cần bấm gì: lúc khởi động (trước khi RootGuardK khoá) hoặc khi đang mở
+# bảo trì. Độc lập với cổng root: chưa đặt PIN vẫn bảo vệ; không có RootGuardK thì thôi. Tự gỡ bằng tay (protect del) thì không thêm lại.
+self_protect() {
+  [ -d "${SGF%/*}" ] && [ ! -e "$RG_DATA/noself" ] || return 0
+  me_=$(awk -v p="$APP_PKG" '$1==p{print $2; exit}' "${RG_PKGL:-/data/system/packages.list}" 2>/dev/null); [ "${me_:-0}" -ge 10000 ] 2>/dev/null || return 0
+  la_=$(sed -n 's/^app=//p' "$SGF" 2>/dev/null); [ -z "$la_" ] || [ "$la_" = "$me_" ] || return 0
+  pr_ids | grep -qx "$me_" && return 0
+  [ "$(pr_ids | grep -c .)" -lt 16 ] || return 0
+  # tệp này giữ cả PIN của cổng: đọc không ra thì không đụng; ghi ra tệp mới, đối chiếu rồi mới thay
+  b0_=; if [ -s "$SGF" ]; then b0_=$(grep -v '^protect=' "$SGF"); [ $? -le 1 ] || return 0; [ -n "$b0_" ] || [ -n "$(pr_ids)" ] || return 0; fi
+  n_="$SGF.rg$$"; pl_=$( { pr_ids; echo "$me_"; } | tr '\n' ',' | sed 's/,$//')
+  ( { [ -z "$b0_" ] || printf '%s\n' "$b0_"; echo "protect=$pl_"; } > "$n_" ) 2>/dev/null || return 0
+  if [ "$(grep -v '^protect=' "$n_")" = "$b0_" ] && grep -qx "protect=$pl_" "$n_" && chmod 600 "$n_" && mv -f "$n_" "$SGF"; then
+    cat /dev/.rgk_sgreload >/dev/null 2>&1; log "tự bật bảo vệ bộ nhớ cho app Root Guard (uid $me_)"
+  else rm -f "$n_"; fi
+  return 0
+}
 pr_orphans() { for u_ in $(pr_ids); do [ -n "$(pr_pkg "$u_")" ] || echo "$u_"; done; }
 # Bạn tự thêm/bớt app bảo vệ (đang maint): chỉ cập nhật dòng chữ ký của ĐÚNG app đó trong mốc, để check không báo
 # NGUY HIỂM vì thay đổi của chính bạn. Không ghi lại cả mốc (chữ ký app khác bị đổi vẫn phải bị bắt).
@@ -2894,7 +2914,9 @@ cmd_protect() {
       body=$(grep -v '^protect=' "$SGF" 2>/dev/null)
       # lưu ý: nhóm lệnh phải kết thúc bằng mã 0 (xoá app cuối cùng thì list rỗng -> "[ -n ] && echo" trả 1, báo KHOA nhầm)
       if ( { if [ -n "$body" ]; then echo "$body"; fi; if [ -n "$list" ]; then echo "protect=$list"; fi; } > "$SGF" ) 2>/dev/null; then
-        chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; sig_refresh "$1" "$(pr_pkg "$uid")"; echo OK
+        chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null; sig_refresh "$1" "$(pr_pkg "$uid")"
+        [ "$(pr_pkg "$uid")" != "$APP_PKG" ] || { [ "$1" = del ] && : > "$RG_DATA/noself" || rm -f "$RG_DATA/noself"; }   # tự gỡ app Root Guard: nhớ lựa chọn
+        echo OK
       else echo KHOA; return 1; fi;;
     ids) sed -n 's/^protect=//p' "$SGF" 2>/dev/null;;
     *)

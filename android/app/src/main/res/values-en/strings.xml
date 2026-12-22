@@ -345,4 +345,8 @@
     <string name="send_log_fail">Could not write the log file (storage full?)</string>
     <string name="set_fb">Contact the author on Facebook</string>
     <string name="set_fb_note">Not on GitHub? Ask or send your log on Facebook. The author never asks for your PIN, superkey or 6-digit code.</string>
+    <string name="apm_self">The Root Guard app becomes protected by itself after a reboot, or as soon as you open maintenance (maint).</string>
+    <string name="log_old">This log is from an older version</string>
+    <string name="log_old_d">It was recorded at %2$s with module %1$s. The phone now runs %3$s. Run all tests again before sending.</string>
+    <string name="log_old_send">Send anyway</string>
 </resources>

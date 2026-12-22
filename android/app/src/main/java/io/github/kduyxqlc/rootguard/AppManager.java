@@ -385,7 +385,7 @@ final class AppManager {
         LinearLayout rg = Ui.card(a);
         rg.addView(Ui.title(a, S(R.string.am_rg_title), 16));
         boolean mt = root && maintOpen && !self && i.installed;
-        String h2 = self ? "" : !root ? S(R.string.am_need_root) : !state.rg ? S(R.string.am_no_module) : !maintOpen ? S(R.string.am_need_maint) : "";
+        String h2 = !root ? S(R.string.am_need_root) : !state.rg ? S(R.string.am_no_module) : !maintOpen ? S(R.string.am_need_maint) : "";
         if (!h2.isEmpty()) {
             TextView h = Ui.text(a, 13, Ui.WARN);
             h.setText(h2);
@@ -397,7 +397,7 @@ final class AppManager {
         wt.setPadding(0, px(4), 0, px(6));
         rg.addView(wt);
         List<Button> rb = new ArrayList<>();
-        rb.add(btn(S(i.prot ? R.string.am_prot_off : R.string.am_prot_on), mt, false, () -> protect(i, !i.prot, d, body)));
+        rb.add(btn(S(i.prot ? R.string.am_prot_off : R.string.am_prot_on), root && maintOpen && i.installed, false, () -> protect(i, !i.prot, d, body)));
         rb.add(btn(S(i.watched ? R.string.am_watch_off : R.string.am_watch_on), mt && state.rg, false,
                 () -> doAction(i, d, body, i.watched ? "watch-del" : "watch-add", false)));
         if (i.watched) rb.add(btn(S(R.string.am_watch_accept), mt && state.rg, false, () -> doAction(i, d, body, "watch-accept", false)));
