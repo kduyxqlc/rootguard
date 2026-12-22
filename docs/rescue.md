@@ -16,7 +16,8 @@
 > rồi bấm nguồn) để khởi động lại, sau đó làm lại từ bước 1.
 
 * Chế độ an toàn của **Android** (chữ "Safe mode" ở góc màn hình) là thứ khác: nó chỉ tắt app, không tắt module.
-* Root Guard cũng **tự cất KPM** sau 2 lần khởi động hỏng liên tiếp, hoặc khi APatch đổi phiên bản.
+* Root Guard cũng **tự cất KPM** và tắt mọi module chưa duyệt sau 2 lần khởi động hỏng liên tiếp (lần đầu với RootGuardK vừa cập nhật:
+  chỉ 1 lần), hoặc cất KPM khi APatch đổi phiên bản.
 * Phòng trước: luôn **Load** (nạp thử) KPM trước khi Install. KPM nạp bằng Load sẽ mất khi khởi động lại.
 
 ## Có máy tính (PC)

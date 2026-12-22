@@ -1,7 +1,7 @@
 # RootGuardK - KPM cho APatch / KernelPatch
 # Cần: mã nguồn KernelPatch (KP_DIR) và Arm GNU Toolchain aarch64-none-elf 12.2.rel1 trong PATH.
 #   make KP_DIR=/đường/dẫn/KernelPatch
-MYKPM_VERSION := 0.18.0
+MYKPM_VERSION := 0.19.0
 ifndef KP_DIR
 $(error Hãy đặt KP_DIR=<thư mục mã nguồn KernelPatch>)
 endif

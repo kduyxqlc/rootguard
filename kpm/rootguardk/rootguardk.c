@@ -133,6 +133,8 @@ static void sg_load(void);
 static void prot_parts_setup(void);
 static inline uint32_t cred_id(void* cred, int16_t off);
 static int maint_left(void);
+static int ndisk;
+static void* dm_devt_fn;
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
 static void* ptac_fn;
@@ -359,9 +361,9 @@ static void dump_events(const char* tag) {
          enforce ? "CHAN" : "THEO_DOI", (task_getsecid_fn && secid_to_secctx_fn && abort_creds_fn) ? 1 : 0,
          (find_task_fn && rcu_lock_fn) ? 1 : 0, setprocattr_fn ? 1 : 0, vmw_hooked, vmr_hooked);
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
-         lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
+         !lock_hooks ? "KHONG" : lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, dm_devt_fn ? 1 : 0);
   {
     char pl[128];
     int pos = 0;
@@ -652,6 +654,7 @@ static void ptac_before(hook_fargs2_t* args, void* udata) {
  * Mở cửa sổ bảo trì 15 phút qua ctl0 "maint" (cần superkey / app APatch) trước khi cập nhật APatch hay cài KPM. */
 /* ktime_sec_fn khai báo ở đầu */
 static int64_t maint_until;
+static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
 static char* (*dentry_path_raw_fn)(void* dentry, char* buf, int len);
 static void (*fput_fn)(void* f);
 static void* (*filp_open_fn)(const char* name, int flags, int mode);
@@ -659,7 +662,8 @@ static int (*filp_close_fn)(void* f, void* id);
 static void* (*override_creds_fn)(void* c);
 static void (*revert_creds_fn)(void* c);
 static void* init_cred_p;
-#define RGK_NPROT 16
+#define RGK_FILE_NEW VERSION(6, 5, 0)
+#define RGK_NPROT 24
 static void* prot_file[RGK_NPROT];
 static void* prot_dent[RGK_NPROT];
 #define F_DENTRY(f) (*(void**)((uintptr_t)(f) + 24))
@@ -669,6 +673,34 @@ static void* prot_dent[RGK_NPROT];
 #define I_RDEV(i) (*(uint32_t*)((uintptr_t)(i) + 76))
 
 static uint32_t prot_rdev[RGK_NPROT];
+/* ổ đĩa CHỨA các phân vùng trên (vd sde): ghi thẳng vào cả ổ thì tới được phân vùng boot mà không mở nó */
+#define RGK_NDISK 4
+static uint32_t prot_disk[RGK_NDISK];
+static int is_prot_disk(uint32_t d) {
+  if (!d) return 0;
+  for (int i = 0; i < ndisk; i++)
+    if (prot_disk[i] == d) return 1;
+  return 0;
+}
+/* Tiến trình lấy root qua su (APatch/KernelSU/Magisk). Chỉ chặn đúng nhóm này ở vài chỗ: dịch vụ của hãng (bootctl, update_engine)
+ * cũng ghi cả ổ để đánh dấu "khởi động tốt" trên máy A/B, chặn nhầm là hỏng máy. */
+static int cur_is_su_dom(void) {
+  char dom[48];
+  if (cur_is_zygote_domain(dom, sizeof(dom)) < 0) return 0;
+  return starts(dom, "u:r:magisk:") || starts(dom, "u:r:su:") || starts(dom, "u:r:ksu:");
+}
+/* tệp cài đặt của app Root Guard và app APatch trong /data/app: sửa lib/dex ở đó là app thật chạy mã của kẻ khác (bắt PIN, chạy
+ * bằng root khi mở terminal). Cài/cập nhật bình thường do installd/system_server làm nên không vướng. */
+static int app_path_protected(const char* p, uint32_t op) {
+  if (!starts(p, "/app/")) return 0;
+  const char* q = p + 5;
+  if (q[0] == '~' && q[1] == '~') { /* Android 11+: /app/~~<ngẫu nhiên>/<gói>-<ngẫu nhiên>/ */
+    while (*q && *q != '/') q++;
+    if (!*q) return op == 9 || op == 12; /* tráo cả thư mục ngoài */
+    q++;
+  }
+  return starts(q, "io.github.kduyxqlc.rootguard-") || starts(q, "me.bmax.apatch-");
+}
 static int is_prot_rdev(uint32_t d) {
   if (!rdev_ok || !d) return 0;
   for (int i = 0; i < nprot; i++)
@@ -709,11 +741,16 @@ static int data_path_protected(const char* p) {
     /* 0.12.0: mốc so sánh và danh sách đã duyệt của Root Guard. Không khoá thì tiến trình root có thể tự "tẩy trắng"
      * thay đổi của nó (ghi mốc nhầm không cần người dùng). Ghi mốc/duyệt sau khi máy lên cần "maint".
      * Mẫu thử của bài diễn tập (rg_test_*) được miễn. */
-    if (starts(p, "/adb/root_guard/approved/rg_test_")) return 0;
+    if (!strcmp(p, "/adb/root_guard/approved/rg_test_intruder")) return 0; /* 0.19.0: đúng một tên, không miễn theo tiền tố */
     if (!strcmp(p, "/adb/root_guard")) return 1; /* #4: không đổi tên/xoá cả thư mục để thay nhật ký giả */
     if (starts(p, "/adb/root_guard/baseline/") || !strcmp(p, "/adb/root_guard/baseline") ||
         starts(p, "/adb/root_guard/approved/") || !strcmp(p, "/adb/root_guard/approved") ||
         !strcmp(p, "/adb/root_guard/su_allowed") || !strcmp(p, "/adb/root_guard/strict"))
+      return 1;
+    /* 0.19.0: bộ quét virus gốc (base: YARA + luật + mã băm; base-cv: chương trình ClamAV). Bản mới tải về nằm ngoài hai
+     * thư mục này và chỉ CỘNG thêm luật, nên kẻ có root sửa bản mới cũng không làm bộ quét gốc bỏ sót. */
+    if (!strcmp(p, "/adb/root_guard/av") || starts(p, "/adb/root_guard/av/base/") || starts(p, "/adb/root_guard/av/base-cv/") ||
+        !strcmp(p, "/adb/root_guard/av/base") || !strcmp(p, "/adb/root_guard/av/base-cv"))
       return 1;
     if (starts(p, "/adb/post-fs-data.d/") || starts(p, "/adb/service.d/") || starts(p, "/adb/post-mount.d/") ||
         starts(p, "/adb/boot-completed.d/"))
@@ -724,7 +761,7 @@ static int data_path_protected(const char* p) {
   return 0;
 }
 /* 1 = file/thư mục được khoá trong /data, 2 = phân vùng boot; *out = đường dẫn để ghi log */
-static int dentry_protected(void* d, char* buf, int len, const char** out) {
+static int dentry_protected(void* d, char* buf, int len, const char** out, uint32_t op) {
   *out = "";
   if (!d) return 0;
   for (int i = 0; i < nprot; i++)
@@ -738,20 +775,34 @@ static int dentry_protected(void* d, char* buf, int len, const char** out) {
   *out = r;
   /* công tắc SELinux (selinuxfs: đường dẫn trong fs là "/enforce") - không ai được tắt sau khi máy lên */
   if (zyg_sealed && !strcmp(r, "/enforce")) return 3;
+  if (zyg_sealed && app_path_protected(r, op) && cur_is_su_dom()) return 4;
   return data_path_protected(r);
 }
+/* tên tệp dài tối đa 255: bộ đệm 128 làm dentry_path_raw báo lỗi và thư mục khoá bị lách bằng một cái tên thật dài */
+#define RGK_PBUF 600
 static void lock_check(void* fargs, void* d, uint32_t op) {
   if (!lock_active()) return;
-  char buf[128];
+  char buf[RGK_PBUF];
   const char* pth;
-  int k = dentry_protected(d, buf, sizeof(buf), &pth);
+  int k = dentry_protected(d, buf, sizeof(buf), &pth, op);
   if (!k) return;
   hook_fargs4_t* a = (hook_fargs4_t*)fargs;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-13; /* -EACCES */
   record(EV_LOCK_BLK, current_uid(), op, pth);
 }
-/* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate, 11 gỡ cờ chỉ-ghi-thêm */
+/* Lần cài đầu không cần mở bảo trì: cho TẠO thư mục av (mkdir chỉ chạy khi chưa có) và cho đổi tên MỘT thư mục vào chỗ
+ * av/base, av/base-cv khi chỗ đó còn trống (rename lên thư mục có nội dung thì nhân tự trả ENOTEMPTY). Đã có thì không thay được. */
+static int av_first_place(void* d, int mk) {
+  char buf[RGK_PBUF];
+  if (!d || !dentry_path_raw_fn) return 0;
+  char* r = dentry_path_raw_fn(d, buf, sizeof(buf));
+  if (!r || IS_ERRP(r)) return 0;
+  if (mk) return !strcmp(r, "/adb/root_guard/av");
+  return !strcmp(r, "/adb/root_guard/av/base") || !strcmp(r, "/adb/root_guard/av/base-cv");
+}
+/* op: 1 mở-ghi, 2 tạo, 3 liên kết, 4 xoá, 5 symlink, 6 mkdir, 7 rmdir, 8 mknod, 9 đổi tên, 10 truncate, 11 gỡ cờ chỉ-ghi-thêm,
+ *     12 gắn đè (mount) */
 static void ino_create_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 2); }
 static void ino_link_b(hook_fargs4_t* a, void* u) {
   lock_check(a, (void*)a->arg0, 3); /* liên kết cứng TỪ file được khoá rồi ghi qua tên khác */
@@ -759,7 +810,10 @@ static void ino_link_b(hook_fargs4_t* a, void* u) {
 }
 static void ino_unlink_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 4); }
 static void ino_symlink_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 5); }
-static void ino_mkdir_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 6); }
+static void ino_mkdir_b(hook_fargs4_t* a, void* u) {
+  if (lock_active() && av_first_place((void*)a->arg1, 1)) return;
+  lock_check(a, (void*)a->arg1, 6);
+}
 static void ino_rmdir_b(hook_fargs4_t* a, void* u) { lock_check(a, (void*)a->arg1, 7); }
 static void ino_mknod_b(hook_fargs4_t* a, void* u) {
   /* tạo nút thiết bị khác tên trỏ tới phân vùng boot */
@@ -773,13 +827,26 @@ static void ino_mknod_b(hook_fargs4_t* a, void* u) {
 }
 static void ino_rename_b(hook_fargs5_t* a, void* u) {
   lock_check(a, (void*)a->arg1, 9);
-  if (!a->skip_origin) lock_check(a, (void*)a->arg3, 9);
+  /* arg4 = cờ: RENAME_EXCHANGE (2) tráo được thư mục đã có nên không miễn; 0 và NOREPLACE (1) thì được */
+  if (!a->skip_origin && !(((uint32_t)a->arg4 & ~1u) == 0 && lock_active() && av_first_place((void*)a->arg3, 0)))
+    lock_check(a, (void*)a->arg3, 9);
 }
+/* gắn đè (mount --bind, tmpfs…) lên chỗ đang khoá: tệp thật còn nguyên nhưng ai đọc cũng thấy tệp giả.
+ * struct path { mnt; dentry } - cùng bố cục đã kiểm qua F_DENTRY (file_off_ok). */
+static void mount_check(void* a, void* path) {
+  if (!file_off_ok || !zyg_sealed || !path) return;
+  lock_check(a, *(void**)((uintptr_t)path + 8), 12);
+}
+static void sb_mount_b(hook_fargs5_t* a, void* u) { mount_check(a, (void*)a->arg1); }
+static void move_mount_b(hook_fargs4_t* a, void* u) { mount_check(a, (void*)a->arg1); }
 /* chỉ chặn truncate (ATTR_SIZE): chmod/chown không đưa được mã mới vào file, và apd chmod busybox mỗi lần cài module */
 static void ino_setattr_b(hook_fargs4_t* a, void* u) {
-  const uint32_t* iattr = (const uint32_t*)a->arg1;
+  /* nhân 6.0+ thêm một tham số (idmap) đứng đầu: đọc theo bố cục cũ là lấy nhầm con trỏ, có thể treo máy */
+  int sh = kver >= VERSION(6, 0, 0);
+  const uint32_t* iattr = (const uint32_t*)(sh ? a->arg2 : a->arg1);
+  void* d = (void*)(sh ? a->arg1 : a->arg0);
   if (!iattr || !(iattr[0] & (1u << 3))) return; /* ia_valid & ATTR_SIZE */
-  lock_check(a, (void*)a->arg0, 10);
+  lock_check(a, d, 10);
 }
 
 /* #4: guard.log được đặt cờ chỉ-ghi-thêm (chattr +a) lúc khởi động; sau khi máy lên không ai gỡ cờ được */
@@ -808,6 +875,7 @@ static struct lockhook lhooks[] = {
   { "security_inode_mknod", 4, ino_mknod_b, 0 },     { "security_inode_rename", 5, ino_rename_b, 0 },
   { "security_inode_setattr", 2, ino_setattr_b, 0 },
   { "security_file_ioctl", 3, file_ioctl_b, 0 },
+  { "security_sb_mount", 5, sb_mount_b, 0 },         { "security_move_mount", 2, move_mount_b, 0 },
 };
 #define NLH ((int)(sizeof(lhooks) / sizeof(lhooks[0])))
 
@@ -817,14 +885,17 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
   if (!file_off_ok || !f || IS_ERRP(f)) return;
   if (!(F_MODE(f) & 2)) return; /* FMODE_WRITE */
   if (!lock_active()) return;
-  char buf[128];
+  char buf[RGK_PBUF];
   const char* pth;
-  int k = dentry_protected(F_DENTRY(f), buf, sizeof(buf), &pth);
+  int k = dentry_protected(F_DENTRY(f), buf, sizeof(buf), &pth, 1);
   if (!k && rdev_ok) {
     void* ino = F_INODE(f);
     if (ino && (I_MODE(ino) & 0170000) == 0060000 && is_prot_rdev(I_RDEV(ino))) {
       k = 2;
       pth = "(nut thiet bi trung phan vung boot)";
+    } else if (zyg_sealed && ino && (I_MODE(ino) & 0170000) == 0060000 && is_prot_disk(I_RDEV(ino)) && cur_is_su_dom()) {
+      k = 2;
+      pth = "(ca o dia chua phan vung boot)";
     }
   }
   if (!k) return;
@@ -835,7 +906,44 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
 
 static const char* prot_names[] = { "boot",      "boot_a",      "boot_b",      "vbmeta",   "vbmeta_a", "vbmeta_b",
                                     "dtbo",      "dtbo_a",      "dtbo_b",      "recovery", "recovery_a",
-                                    "recovery_b", "init_boot_a", "init_boot_b", "vendor_boot_a", "vendor_boot_b" };
+                                    "recovery_b", "init_boot_a", "init_boot_b", "vendor_boot_a", "vendor_boot_b",
+                                    "abl",       "abl_a",       "abl_b",       "xbl",      "xbl_a",    "xbl_b" };
+
+/* hỏi sysfs xem mỗi phân vùng nằm trên ổ nào: /sys/dev/block/<phân vùng>/../dev -> "8:64" (không dò cấu trúc của nhân) */
+static void prot_disks_setup(void) {
+  if (!kernel_read_fn) return;
+  for (int i = 0; i < nprot && ndisk < RGK_NDISK; i++) {
+    char path[64], b[24];
+    loff_t pos = 0;
+    sprintf(path, "/sys/dev/block/%u:%u/../dev", prot_rdev[i] >> 20, prot_rdev[i] & 0xfffffu);
+    void* f = filp_open_fn(path, 0, 0);
+    if (!f || IS_ERRP(f)) continue;
+    ssize_t n = kernel_read_fn(f, b, sizeof(b) - 1, &pos);
+    filp_close_fn(f, 0);
+    if (n < 3 || n >= (ssize_t)sizeof(b)) continue;
+    uint32_t v[2] = { 0, 0 };
+    int k = 0, j = 0, dg = 0;
+    for (; j < n && b[j] != '\n'; j++) {
+      if (b[j] == ':' && !k && dg) { k = 1; dg = 0; }
+      else if (b[j] >= '0' && b[j] <= '9' && dg < 7) { v[k] = v[k] * 10 + (uint32_t)(b[j] - '0'); dg++; }
+      else { k = 9; break; }
+    }
+    if (k != 1 || !dg || v[0] > 0xfff || v[1] > 0xfffff) continue;
+    uint32_t d = (v[0] << 20) | v[1];
+    if (!d || is_prot_rdev(d) || is_prot_disk(d)) continue;
+    prot_disk[ndisk++] = d;
+  }
+}
+
+/* device-mapper: tạo ổ ảo trỏ vào phân vùng boot rồi ghi qua ổ ảo thì không có lệnh mở nào để chặn -> không cho nó tìm thấy
+ * phân vùng đó (0 = không có thiết bị). Phân vùng boot không bao giờ nằm trong bảng dm hợp lệ của Android sau khi máy lên. */
+static void dm_devt_after(hook_fargs4_t* a, void* u) {
+  uint32_t d = (uint32_t)a->ret;
+  if (!d || !rdev_ok || !zyg_sealed || !lock_active()) return;
+  if (!is_prot_rdev(d) && !(is_prot_disk(d) && cur_is_su_dom())) return;
+  a->ret = 0;
+  record(EV_LOCK_BLK, current_uid(), 1, "(o ao dm tro vao phan vung boot)");
+}
 
 /* mở (chỉ đọc) các phân vùng boot để nhận diện chúng; gọi lúc nạp, và gọi lại từ tiến trình root
  * (rguard) nếu lúc nạp không thấy - KPM có thể được nạp từ app APatch, nơi không nhìn thấy /dev/block */
@@ -862,11 +970,17 @@ static void prot_parts_setup(void) {
       prot_rdev[nprot] = rdev_ok && F_INODE(f) ? I_RDEV(F_INODE(f)) : 0;
       nprot++;
     }
+  if (rdev_ok) prot_disks_setup();
   if (old) revert_creds_fn(old);
   if (nprot || tries <= 2) logk("phan vung boot duoc bao ve: %d (loi lan dau %d, uid %u)\n", nprot, prot_err, current_uid());
 }
 
 static int lock_setup(void) {
+  /* từ nhân 6.5 struct file xếp lại trường (f_path không còn ở byte 16): dò theo bố cục cũ là đọc con trỏ rác -> KHÔNG dò, không khoá */
+  if (kver >= RGK_FILE_NEW) {
+    logk("nhan %x: chua ho tro khoa tep (struct file doi bo cuc), cac lop khac van chay\n", kver);
+    return -3;
+  }
   ktime_sec_fn = (void*)kallsyms_lookup_name("ktime_get_seconds");
   dentry_path_raw_fn = (void*)kallsyms_lookup_name("dentry_path_raw");
   fput_fn = (void*)kallsyms_lookup_name("fput");
@@ -902,9 +1016,11 @@ static void lock_teardown(void) {
       unhook(lhooks[i].addr);
       lhooks[i].addr = 0;
     }
+  if (dm_devt_fn) { unhook(dm_devt_fn); dm_devt_fn = 0; }
   for (int i = 0; i < nprot; i++)
     if (prot_file[i]) filp_close_fn(prot_file[i], 0);
   nprot = 0;
+  ndisk = 0;
 }
 
 /* ---------- 10. nạp kernel module: chỉ tiến trình hệ thống (init, modprobe, ueventd) ---------- */
@@ -918,6 +1034,14 @@ static void kmod_check(void* fargs) {
       ctx_is(dom, 48, "u:r:ueventd:s0") || ctx_is(dom, 48, "u:r:kernel:s0") || ctx_is(dom, 48, "u:r:vendor_init:s0"))
     return;
   if (!zyg_sealed) { record(EV_PTRACE, current_uid(), 0, dom); return; } /* lúc khởi động: chỉ ghi lại */
+  /* Danh sách trên mới đúng cho máy đã thử (4.19). Máy GKI có dịch vụ riêng của hãng nạp module cảm ứng, Wi-Fi… sau khi zygote chạy: chặn
+   * nhầm là máy lên mà không dùng được. Nhân khác thì chỉ chặn đúng nhóm nguy hiểm: tiến trình su, shell và app. */
+  if (!(kver >= VERSION(4, 19, 0) && kver < VERSION(4, 20, 0)) && !cur_is_su_dom() && !starts(dom, "u:r:shell:") &&
+      !starts(dom, "u:r:untrusted_app") && !starts(dom, "u:r:priv_app:") && !starts(dom, "u:r:platform_app:") &&
+      !starts(dom, "u:r:system_app:")) {
+    record(EV_PTRACE, current_uid(), 0, dom);
+    return;
+  }
   hook_fargs4_t* a = (hook_fargs4_t*)fargs;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1; /* -EPERM */
@@ -934,7 +1058,6 @@ extern int is_su_allow_uid(uid_t uid);
 extern int su_allow_uid_profile(int is_user, uid_t uid, void* profile);
 #define SG_MAX 8
 static uint32_t sg_uid[SG_MAX];
-static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
 
 extern int su_add_allow_uid(uid_t uid, uid_t to_uid, const char* scontext);
 extern int su_remove_allow_uid(uid_t uid);
@@ -1438,6 +1561,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   task_pid_nr_ns_fn = (void*)kallsyms_lookup_name("__task_pid_nr_ns");
   task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid");
   if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_subj");
+  if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_obj"); /* nhân 5.17+ */
   secid_to_secctx_fn = (void*)kallsyms_lookup_name("security_secid_to_secctx");
   release_secctx_fn = (void*)kallsyms_lookup_name("security_release_secctx");
   abort_creds_fn = (void*)kallsyms_lookup_name("abort_creds");
@@ -1509,6 +1633,8 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
         lock_hooks++;
       }
     }
+    void* dm = (void*)kallsyms_lookup_name("dm_get_dev_t");
+    if (dm && !hook_wrap1(dm, 0, dm_devt_after, 0)) dm_devt_fn = dm;
   }
   logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
        NLH, init_cred_p ? 1 : 0);

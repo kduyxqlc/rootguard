@@ -29,6 +29,16 @@ public class ReportTest {
         return i;
     }
 
+    @Test public void kernelLevels() {
+        assertEquals(KernelInfo.TESTED, KernelInfo.level("4.19.113-perf+"));
+        for (String k : new String[]{"4.14.186", "4.9", "5.10.198-android12-9-gabc", "5.15.1", "6.1.75-android14", "6.4.0", "", null, "linux"})
+            assertEquals(String.valueOf(k), KernelInfo.UNTESTED, KernelInfo.level(k));
+        for (String k : new String[]{"6.5.0", "6.6.50-android15", "6.12.23", "7.0"}) assertEquals(k, KernelInfo.NO_LOCK, KernelInfo.level(k));
+        String b = KernelInfo.body(info(), "5.10.198-user@pc-gabcdef", "Xiaomi");
+        assertTrue(b, b.contains("5.10.198\n") && b.contains("Xiaomi") && !b.contains("user@pc") && !b.contains("<script>") && !b.contains("com.bank"));
+        assertTrue(Report.url(KernelInfo.title(info(), "5.10.198"), b).length() < Report.MAX_URL);
+    }
+
     @Test public void parse() {
         Report.Parsed p = Report.parse(LOG);
         assertEquals(2, p.sums.size());

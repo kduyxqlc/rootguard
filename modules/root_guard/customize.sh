@@ -40,6 +40,7 @@ elif [ -n "$KSU" ]; then warn "$(M "KernelSU: chạy được phần module, nh�
 else warn "$(M "Không phải APatch: lớp bảo vệ trong nhân sẽ không có" "Not APatch: the in-kernel protection layer will be missing")"; fi
 case "$ARCH" in arm64) ok "$(M "Kiến trúc arm64" "Architecture arm64")";; *) warn "$(M "Kiến trúc $ARCH: công cụ đi kèm chỉ dựng cho arm64" "Architecture $ARCH: bundled tools are built for arm64 only")";; esac
 ok "$(M "Nhân $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)" "Kernel $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)")"
+case "$(uname -r)" in 4.19.*) ;; *) [ -z "$APATCH" ] || warn "$(M "RootGuardK chưa được thử trên nhân này: Load thử trước, đừng Install ngay. Nhờ hỗ trợ: rguard device" "RootGuardK is untested on this kernel: Load it first, do not Install yet. Ask for support: rguard device")";; esac
 bar 20
 
 # ---------- 2. Quyền tệp ----------
@@ -128,6 +129,7 @@ bar 85
 
 # thông báo: chỉ báo lại từ đầu khi nâng cấp từ bản trước v2.13 (bản cũ gửi mà ROM bỏ mất)
 ovc=$(sed -n 's/^versionCode=//p' /data/adb/modules/root_guard/module.prop 2>/dev/null)
+case "$ovc" in *[!0-9]*) ovc=;; esac   # "số" lạ: mksh sẽ chạy lệnh giấu bên trong
 [ -n "$ovc" ] && [ "$ovc" -lt 27 ] 2>/dev/null && rm -f /data/adb/root_guard/notified 2>/dev/null
 
 # ---------- 6. Mốc ban đầu ----------

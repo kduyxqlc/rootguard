@@ -176,6 +176,7 @@ print("WebView:", re.findall(r"versionName=(\S+)", sh("dumpsys package com.googl
 clear_log()
 web(TEST)
 ck("trang https hiện nội dung", find(r"RG TRANG THU", 40))
+ck("thanh địa chỉ hiện đúng tên miền của trang", find(r"^rg-test\.example$", 10))
 ck("JavaScript chạy", page(r"JS DANG CHAY", "js-chay", 0))
 time.sleep(3)
 ck("phần của chính trang vẫn tải", "rg-test.example /anh.png" in log())
@@ -214,9 +215,16 @@ ck("bấm liên kết tải thì hỏi trước", tap(r"TAI MODULE THU") and fin
 shot("hoi-tai-tep")
 ok = tap(r"^(Tải|Download)$")
 if SDK <= 28:
-    ck("Android 9: hỏi quyền Bộ nhớ rồi tải tiếp", tap(r"(?i)^(cho phép|allow)$", 15))
-ck("tải xong, tệp nằm đúng chỗ", ok and find(r"(Xong|Done) ·", 90) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
-ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
+    ck("Android 8-9: hỏi quyền Bộ nhớ rồi tải tiếp", tap(r"(?i)^(cho phép|allow)$", 15))
+done = ok and find(r"(Xong|Done) ·", 90) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard")
+# hai ảnh máy ảo mà trình tải CỦA HỆ THỐNG không tới được máy chủ thử (không phải lỗi app): 8.1 không tin CA thử, 17 chặn địa chỉ nội bộ
+hong = re.search(r"DownloadManager: .*(Trust anchor for certification path not found|failed to connect to rg-test\.example/10\.0\.2\.2)", adb("logcat", "-d"))
+if not done and hong and (SDK == 27 or SDK >= 37):
+    print("  [BỎ QUA] tải xong + quét tệp tải về: trình tải của máy ảo không tới được máy chủ thử -", hong.group(1))
+    ck("tải chưa xong thì ghi Đang tải, không báo xong", find(r"(Đang tải|Downloading)", 5))
+else:
+    ck("tải xong, tệp nằm đúng chỗ", done)
+    ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
 shot("bang-tai-ve")
 tap(r"^(Đóng|Close)$")
 
@@ -247,28 +255,32 @@ n_the = len(re.findall("https:", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_t
 ck("đủ các thẻ của lần trước", n_the >= 2)
 
 # ---- chế độ riêng tư: dữ liệu tách riêng và bị xoá thật
-DIR = f"/data/data/{PKG}/app_webview_priv"
-ck("bật chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch") and find(r"(bị xoá khi đóng|erased when it closes)", 40))
-shot("rieng-tu")
-ck("trang chào ghi đúng tên, không phải about:blank", find(r"^(Trang chào|Start page)$", 5) and not find(r"about:blank", 0))
-moc = len(log())
-web(TEST, "PrivateWebActivity")
-ck("cookie của cửa sổ thường không lọt sang", page(r"LAN VAO 1\.", "lan-1", moc, 30))
-moc = len(log())
-tap(r"^(Tải lại|Reload)$")
-ck("riêng tư không ghi lại thẻ", len(re.findall("https:", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml"))) == n_the)
-ck("trong cửa sổ riêng tư cookie vẫn dùng được", page(r"LAN VAO 2\.", "lan-2", moc))
-ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
-ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
-time.sleep(4)
-ck("thư mục dữ liệu riêng tư đã bị xoá", sh(f"ls -d {DIR} 2>/dev/null") == "" and sh(f"ls /data/data/{PKG}/cache | grep -i priv") == "" and sh(f"ls /data/data/{PKG}/shared_prefs | grep priv") == "")
-ck("tiến trình riêng tư đã tắt", sh(f"pidof {PKG}:webp") == "")
-ck("về cửa sổ thường", find(r"RG TRANG THU|Google", 20))
-shot("ve-cua-so-thuong")
-tap(r"^Menu$"), tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch")
-moc = len(log())
-web(TEST, "PrivateWebActivity")
-ck("mở riêng tư lần hai: không nhớ gì từ lần trước", page(r"LAN VAO 1\.", "lan-1", moc, 30))
+if SDK < 28:
+    ck("Android 8: nút Chế độ riêng tư bị khoá và nói lý do", tap(r"^Menu$") and find(r"(Cần Android 9|Android 9)", 10))
+    back()
+else:
+    DIR = f"/data/data/{PKG}/app_webview_priv"
+    ck("bật chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch") and find(r"(bị xoá khi đóng|erased when it closes)", 40))
+    shot("rieng-tu")
+    ck("trang chào ghi đúng tên, không phải about:blank", find(r"^(Trang chào|Start page)$", 5) and not find(r"about:blank", 0))
+    moc = len(log())
+    web(TEST, "PrivateWebActivity")
+    ck("cookie của cửa sổ thường không lọt sang", page(r"LAN VAO 1\.", "lan-1", moc, 30))
+    moc = len(log())
+    tap(r"^(Tải lại|Reload)$")
+    ck("riêng tư không ghi lại thẻ", len(re.findall("https:", sh(f"cat /data/data/{PKG}/shared_prefs/rg_web_tabs.xml"))) == n_the)
+    ck("trong cửa sổ riêng tư cookie vẫn dùng được", page(r"LAN VAO 2\.", "lan-2", moc))
+    ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
+    ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
+    time.sleep(4)
+    ck("thư mục dữ liệu riêng tư đã bị xoá", sh(f"ls -d {DIR} 2>/dev/null") == "" and sh(f"ls /data/data/{PKG}/cache | grep -i priv") == "" and sh(f"ls /data/data/{PKG}/shared_prefs | grep priv") == "")
+    ck("tiến trình riêng tư đã tắt", sh(f"pidof {PKG}:webp") == "")
+    ck("về cửa sổ thường", find(r"RG TRANG THU|Google", 20))
+    shot("ve-cua-so-thuong")
+    tap(r"^Menu$"), tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch")
+    moc = len(log())
+    web(TEST, "PrivateWebActivity")
+    ck("mở riêng tư lần hai: không nhớ gì từ lần trước", page(r"LAN VAO 1\.", "lan-1", moc, 30))
 
 # ---- không văng
 c = crashes()

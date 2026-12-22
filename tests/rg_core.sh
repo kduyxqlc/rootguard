@@ -54,6 +54,40 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "duyệt thiếu tên bị từ chối" 'rg approve | grep -q "Dùng:" && [ ! -e "$W/data/approved/.new" ]'
   rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^2:" "$W/data/approved/evil"'
 
+  # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
+  mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1
+  ck "khởi động hỏng 2 lần: tắt module chưa duyệt, giữ module đã duyệt" '[ -e "$MODS/moi/disable" ] && [ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/approved/moi" ]'; rm -rf "$MODS/moi" "$W/data/pending/moi"*; echo 0 > "$W/data/boot_count"
+  ck "logo khởi động: máy khác dòng thì không ghi" '! RG_MODEL=SM-S938B rg splash 2>/dev/null >/dev/null && RG_MODEL=SM-S938B rg splash tao | grep -q "chỉ dành cho Red Magic"'
+  # app từng có root để lại "số" có lệnh giấu: không được chạy lệnh đó, cũng không được làm chốt chặn chết giữa chừng
+  rm -f "$W/pwn"; ev='x[$(touch '"$W"'/pwn)]'
+  mkdir -p "$MODS/evil2"; printf 'id=evil2\n' > "$MODS/evil2/module.prop"; printf '%s\n' "$EVIL" > "$MODS/evil2/service.sh"
+  printf '%s\n' "$ev" > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1
+  ck "boot_count có lệnh giấu: không chạy, module độc vẫn bị cách ly" '[ ! -e "$W/pwn" ] && [ -e "$MODS/evil2/disable" ] && [ "$(cat "$W/data/boot_count")" = 1 ]'; rm -rf "$MODS/evil2" "$W/data/pending/evil2"*
+  mkdir -p "$W/bl"; echo 9 > "$W/bl/brightness"; printf '%s\n' "$ev" > "$W/data/bl_user"; BL="$W/bl" rg bl boot >/dev/null 2>&1
+  mkdir -p "$W/data/update"; printf 'UPDATE_NONE\ntime=%s\n' "$ev" > "$W/data/update/status"; lib term_upd_box >/dev/null 2>&1
+  mkdir -p "$W/data/pkgs"; printf 'goi 1 00 %s -\n' "$ev" > "$W/data/pkgs/index.txt"; lib 'int0 "$(pk_f goi 4)"; int0 "$(printf "x[\$(touch '"$W"'/pwn)]")"' >/dev/null 2>&1
+  ck "độ sáng, trạng thái cập nhật, danh mục gói có lệnh giấu: không chạy" '[ ! -e "$W/pwn" ]'
+  o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
+  ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
+  o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6; do lib "kn_level $k"; done)
+  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 1 1 1 1 2 2 2 1 1" ]'
+  ck "rguard device: có nhân và nơi gửi" 'rg device | grep -q "issues/5"'
+  # cập nhật KPM: chỉ tự cài khi đang chạy đúng bản đó, hoặc đúng bộ ba bản/nhân/máy đã thử
+  kv=$(uname -r | cut -d. -f1,2)
+  ka() { lib 'U_KPM_V=0.19.0; UPD_DIR=$RG_DATA/update; mkdir -p "$UPD_DIR"; kpm_dump() { echo "begin RootGuardK '"$1"'"; }; getprop() { echo MAY1; }; upd_get() { '"$2"'; }; kpm_auto_ok && echo co || echo khong'; }
+  ck "KPM mới: chưa thử, mất mạng -> không tự cài" '[ "$(ka 0.18.0 "return 1")" = khong ]'
+  ck "KPM mới: danh sách ghi máy khác / bản khác -> không tự cài" '[ "$(ka 0.18.0 "printf \"0.19.0 $kv MAY2\n0.18.0 $kv MAY1\n0.19.0 9.9 MAY1\n\" > \"\$2\"")" = khong ]'
+  ck "KPM mới: đúng máy đã thử, hoặc đang chạy đúng bản đó -> tự cài" '[ "$(ka 0.18.0 "echo 0.19.0 $kv MAY1 > \"\$2\"")" = co ] && [ "$(ka 0.19.0 "return 1")" = co ]'
+  # module mượn tên của bài diễn tập, kèm tệp "đã duyệt" tự viết
+  mkdir -p "$MODS/rg_test_x"; printf 'id=rg_test_x\n' > "$MODS/rg_test_x/module.prop"; printf '%s\n' "$EVIL" > "$MODS/rg_test_x/service.sh"
+  lib 'mod_fp "$MODS/rg_test_x" > "$RG_DATA/approved/rg_test_x"'; rg boot-guard tay
+  ck "module độc tên rg_test_* tự ghi đã duyệt: vẫn bị cách ly" '[ -e "$MODS/rg_test_x/disable" ]'; rm -rf "$MODS/rg_test_x" "$W/data/pending/rg_test_x"*
+  # lệnh tắt rguard bị thay
+  mkdir -p "$ADB/ap/bin"; printf '#!/bin/sh\ntouch /x\n' > "$ADB/ap/bin/rguard"; o=$(rg check 2>/dev/null)
+  ck "lệnh tắt rguard bị thay: báo và trả lại" 'grep -q "NGUY HIỂM.*Lệnh tắt rguard" <<<"$o" && [ "$(cat "$ADB/ap/bin/rguard")" = "$(lib rg_shim)" ]'
+  ck "lệnh tắt đúng = bản service.sh ghi" 'grep -qF "exec sh /data/adb/modules/root_guard/bin/rg" modules/root_guard/service.sh && ! rg check 2>/dev/null | grep -q "Lệnh tắt rguard"'
+  ln -s /data/local/tmp/x "$ADB/ap/bin/ls"; ln -s busybox "$ADB/ap/bin/vi"; ck "liên kết lạ trong ap/bin: chỉ nêu cái lạ" '[ "$(lib snap_apbin)" = "$ADB/ap/bin/ls -> /data/local/tmp/x" ]'
+
   # app Root Guard tự được bảo vệ bộ nhớ
   export RG_PKGL="$W/pkgs"; echo 'io.github.kduyxqlc.rootguard 10288 0 /data/user/0/x' > "$RG_PKGL"; sg="$ADB/ap/kpm/RootGuardK/sugate"; rm -rf "$ADB/ap" "$W/data/noself"
   lib self_protect; ck "tự bảo vệ: không có RootGuardK thì không tạo gì" '[ ! -e "$ADB/ap" ]'

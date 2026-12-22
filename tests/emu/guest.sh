@@ -16,6 +16,10 @@ else
   mount -o bind $d $src
   for p in $(pidof zygote64) $(pidof zygote) 1; do nsenter --mount=/proc/$p/ns/mnt -- /system/bin/mount -o bind $d $src; done
 fi
+# Android 17 chặn app chạm địa chỉ mạng nội bộ nếu thiếu quyền; máy chủ thử ở 10.0.2.2 nên trình tải của hệ thống bị chặn (tải từ Internet thì không)
+if [ "$(getprop ro.build.version.sdk)" -ge 37 ]; then
+  for q in $(pm list packages --uid "$(stat -c %u /data/data/com.android.providers.downloads)" | sed 's/^package://; s/ .*//'); do am compat disable RESTRICT_LOCAL_NETWORK "$q"; done
+fi
 # tiến trình tải của hệ thống đã chạy từ trước nên chưa thấy CA thử: cho nó khởi động lại
 am force-stop com.android.providers.downloads; pkill -f android.process.media
 grep -c . /system/etc/hosts

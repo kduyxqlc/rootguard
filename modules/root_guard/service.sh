@@ -32,7 +32,7 @@ sh "$MODDIR/bin/rg" bt-mark svc_done
 # báo ngay khi app bật camera/micro: chờ dòng log (không hỏi vòng); chế độ off -> không chạy
 [ "$(cat "$R/cammic_mode" 2>/dev/null)" = off ] || nohup sh "$MODDIR/bin/rg" privacy run >/dev/null 2>&1 &
 # tự quét app mới cài (chỉ khi đã tải bộ quét; chờ sự kiện)
-[ -x "$R/av/yara" ] && [ ! -f "$R/av/watch_off" ] && nohup sh "$MODDIR/bin/rg" av watch run >/dev/null 2>&1 &
+{ [ -x "$R/av/yara" ] || [ -d "$R/av/base" ]; } && [ ! -f "$R/av/watch_off" ] && nohup sh "$MODDIR/bin/rg" av watch run >/dev/null 2>&1 &
 # kiểm tra lại khi mở màn hình (nếu người dùng bật: rguard watch on)
 [ -f "$R/watch_on" ] && nohup sh "$MODDIR/bin/rg" watch run >/dev/null 2>&1 &
 # giữ lựa chọn tắt nhắc cập nhật (bản cập nhật mới mang lại dòng updateJson)

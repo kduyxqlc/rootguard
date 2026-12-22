@@ -362,6 +362,11 @@ public class WebActivity extends Activity {
     private View build() {
         LinearLayout root = Ui.col(this);
         root.setBackgroundColor(Ui.BG);
+        // Android 8: ô nhập đầu tiên tự chiếm con trỏ khi mở, và clearFocus() lại trả con trỏ về đó -> thanh địa chỉ coi như đang gõ,
+        // không hiện địa chỉ thật của trang. Để khung ngoài giữ con trỏ khi không ai gõ.
+        root.setFocusableInTouchMode(true);
+        root.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        if (Build.VERSION.SDK_INT >= 26) root.setDefaultFocusHighlightEnabled(false);
         // không cho dịch vụ tự điền đọc / điền vào trang (trang lạ có thể giả ô nhập PIN, mật khẩu)
         if (Build.VERSION.SDK_INT >= 26) root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
 

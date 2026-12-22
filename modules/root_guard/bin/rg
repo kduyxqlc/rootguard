@@ -24,6 +24,11 @@ JOB_=${RG_JOB:-}; unset RG_JOB   # lệnh rguard con không in lẫn vào
 [ -z "$JOB_" ] || exec 9>&1
 prog() { [ -z "$JOB_" ] || printf '@P %s %s %s\n' "$1" "$2" "$(M "$3" "${4:-$3}")" >&9; }
 plan() { [ -z "$JOB_" ] || printf '@L %s\n' "$(M "$1" "$2")" >&9; }
+# lệnh hệ thống phải đứng trước: tệp "grep"/"cat" giả thả vào /data/adb/ap/bin không được chạy thay lệnh thật
+[ -x /system/bin/toybox ] && PATH="/system/bin:/system/xbin:/vendor/bin:$PATH"
+# mọi con số ĐỌC TỪ TỆP phải qua int0: mksh chạy lệnh giấu trong "số" kiểu x[$(lệnh)] khi tính $((…)) hoặc so sánh [ -gt ],
+# còn ash thì chết giữa chừng (chốt chặn khởi động dừng, module độc không bị cách ly)
+int0() { case "$1" in ''|*[!0-9]*|??????????*) echo 0;; *) echo "$1";; esac; }
 BB=""
 for b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
   [ -x "$b" ] && { BB="$b"; break; }
@@ -306,11 +311,19 @@ cmd_boot_guard() {
     case "$d" in "$MODS"/*) [ -d "$MODS_UPD/$id" ] && continue;; esac
     fp=$(mod_fp "$d")
     ap_=$(cat "$RG_DATA/approved/$id" 2>/dev/null)
+    # approved/rg_test_* từng để ngỏ cho bài diễn tập: ai có root cũng tự ghi "đã duyệt" cho module độc mang tên đó -> luôn quét lại
+    case "$id" in rg_test_*) ap_=; rm -f "$RG_DATA/approved/$id" 2>/dev/null;; esac
     [ "$fp" = "$ap_" ] && continue
     # đã duyệt bằng cách tính cũ và không đổi: chuyển sang cách mới, không bắt duyệt lại
     case "$ap_" in ''|2:*) ;; *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
     if [ "$first" = 1 ]; then echo "$fp" > "$RG_DATA/approved/$id"; continue; fi
     known=0; [ -f "$RG_DATA/approved/$id" ] && known=1
+    # máy vừa khởi động hỏng 2 lần liền: có thể chính module này (hoặc việc soát nó) làm treo -> tắt luôn mọi module chưa duyệt, không soát
+    if [ "$1" = hook ] && [ "$(int0 "$(cat "$RG_DATA/boot_count" 2>/dev/null)")" -ge 3 ]; then
+      echo "$(date '+%m-%d %H:%M') $(M "tắt tạm: máy khởi động hỏng nhiều lần, module này chưa được duyệt" "disabled: the phone failed to boot several times and this module is not approved")" > "$RG_DATA/pending/$id"
+      if [ ! -f "$d/disable" ]; then touch "$d/disable"; touch "$RG_DATA/pending/$id.disabled_by_rg"; fi
+      log "CÁCH LY $id (khởi động hỏng nhiều lần, chưa duyệt - không soát)"; continue
+    fi
     scan_dir "$d" > "$RG_DATA/.rep"; rep=$(cat "$RG_DATA/.rep"); rm -f "$RG_DATA/.rep"; max=$SCAN_MAX
     strict=0; [ -f "$RG_DATA/strict" ] && [ "$known" = 1 ] && strict=1
     if [ "$max" -le 1 ] && [ "$strict" = 0 ]; then
@@ -348,7 +361,7 @@ park_kpm() { # $1 lý do. KernelPatch bỏ qua KPM có file "disable" trong thư
 }
 boot_safety() {
   # 1) đếm số lần khởi động chưa xong; service.sh đặt lại về 0 khi máy lên tới màn hình
-  n=$(cat "$RG_DATA/boot_count" 2>/dev/null); n=$(( ${n:-0} + 1 )); echo "$n" > "$RG_DATA/boot_count"
+  n=$(int0 "$(cat "$RG_DATA/boot_count" 2>/dev/null)"); n=$((n + 1)); echo "$n" > "$RG_DATA/boot_count"
   [ "$n" -ge 3 ] && park_kpm "$(M "khởi động hỏng $((n-1)) lần liên tiếp" "boot failed $((n-1)) times in a row")"
   # 2) APatch đổi phiên bản -> KPM có thể không còn tương thích
   cur=$(cat "$ADB/ap/version" 2>/dev/null); old=$(cat "$RG_DATA/apatch_version" 2>/dev/null)
@@ -360,6 +373,22 @@ boot_safety() {
 boot_ok() { echo 0 > "$RG_DATA/boot_count"; }
 
 # Đọc sự kiện từ RootGuardK: mở /dev/.rgk_status_<mã> khiến KPM in bản kết xuất vào dmesg
+# nhân đã thử với RootGuardK chưa: 0 = đã thử (4.19), 1 = chưa thử, 2 = chưa khoá được tệp (6.5+). Khớp KernelInfo.java của app
+kn_level() { k_=${1:-$(uname -r)}; k1_=$(int0 "${k_%%.*}"); k2_=; case "$k_" in *.*) k2_=${k_#*.};; esac; k2_=$(int0 "${k2_%%[!0-9]*}")
+  if [ "$k1_" = 4 ] && [ "$k2_" = 19 ]; then echo 0; elif [ "$k1_" -gt 6 ] || { [ "$k1_" = 6 ] && [ "$k2_" -ge 5 ]; }; then echo 2; else echo 1; fi; }
+KN_URL="https://github.com/kduyxqlc/rootguard/issues/5"
+cmd_device() { # thông tin máy để nhờ hỗ trợ: không có số máy, tài khoản, danh sách app
+  say "== Thông tin máy (chép gửi khi nhờ hỗ trợ) ==" "== Device details (copy when asking for support) =="
+  echo "$(getprop ro.product.manufacturer) $(getprop ro.product.model) · Android $(getprop ro.build.version.release) (SDK $(getprop ro.build.version.sdk))"
+  echo "kernel $(uname -r | cut -d- -f1) · root: $([ -d /data/adb/ap ] && echo "APatch $(cat /data/adb/ap/version 2>/dev/null)"; [ -d /data/adb/ksu ] && echo KernelSU; [ -d /data/adb/magisk ] && echo Magisk)"
+  echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1 | grep . || echo -) · module $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · $(kpm_dump | grep -E '^lock2? ' | tr '\n' ' ')"
+  case "$(kn_level)" in
+    0) say "Nhân này đã được thử với RootGuardK." "This kernel has been tested with RootGuardK.";;
+    1) say "Nhân này CHƯA được thử với RootGuardK: Load thử trước, chạy rguard test kpm, ổn mới Install." "This kernel has NOT been tested with RootGuardK: try Load first, run rguard test kpm, Install only if it passes.";;
+    *) say "Nhân này chưa được hỗ trợ khoá tệp." "File locks are not supported on this kernel yet.";;
+  esac
+  say "Muốn có hỗ trợ cho máy này: gửi phần trên kèm kết quả rguard test kpm tới $KN_URL (hoặc app > Cài đặt > RootGuardK > Gửi thông tin máy)." "To get support for this device: send the lines above plus the rguard test kpm result to $KN_URL (or app > Settings > RootGuardK > Send device details)."
+}
 kpm_dump() {
   tok=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tok" ] || tok="$$$(date +%s%N)$RANDOM"
   cat "/dev/.rgk_status_$tok" >/dev/null 2>&1
@@ -497,7 +526,10 @@ snap_admin() { dumpsys device_policy 2>/dev/null | sed -n 's/.*ComponentInfo{\([
 snap_net() { v_=$(settings get secure always_on_vpn_app 2>/dev/null); case "$v_" in ''|null) ;; *) echo "VPN luôn bật: $v_";; esac
   m_=$(settings get global private_dns_mode 2>/dev/null); s_=$(settings get global private_dns_specifier 2>/dev/null)
   case "$m_" in hostname) echo "DNS riêng: ${s_:-?}";; esac; }
-snap_warn_all() { snap_a11y > "$RG_DATA/baseline/a11y"; snap_notif > "$RG_DATA/baseline/notif"; snap_overlay > "$RG_DATA/baseline/overlay"
+rg_shim() { printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n'; }   # giống service.sh
+# liên kết trong ap/bin (đứng trong PATH của shell root): trỏ ra ngoài thư mục APatch là đáng xem
+snap_apbin() { find "$ADB/ap/bin" -type l 2>/dev/null | while IFS= read -r f; do l_=$(readlink "$f"); case "$l_" in "$ADB"/ap/bin/busybox|busybox|./busybox|"$ADB"/apd|../../apd|/data/adb/apd) ;; *) echo "$f -> $l_";; esac; done | sort; }
+snap_warn_all() { snap_apbin > "$RG_DATA/baseline/apbin"; snap_a11y > "$RG_DATA/baseline/a11y"; snap_notif > "$RG_DATA/baseline/notif"; snap_overlay > "$RG_DATA/baseline/overlay"
   snap_adbkeys > "$RG_DATA/baseline/adbkeys"; snap_ca > "$RG_DATA/baseline/ca"; snap_zygisk > "$RG_DATA/baseline/zygisk"; snap_sig > "$RG_DATA/baseline/sig"
   snap_lsposed > "$RG_DATA/baseline/lsposed"; snap_ime > "$RG_DATA/baseline/ime"; snap_admin > "$RG_DATA/baseline/admin"; snap_net > "$RG_DATA/baseline/net"; }
 # $1 tệp mốc, $2 nhãn, $3 danh sách hiện tại, $4 H|W mức khi có mục mới
@@ -617,6 +649,14 @@ $out"; fi
   else HIGH=$((HIGH+1)); add "[NGUY HIỂM] KPM/công cụ APatch bị thay đổi:
 $out" "[DANGER] KPM/APatch tools changed:
 $out"; fi
+  # lệnh tắt rguard nằm trong thư mục không khoá được (APatch cần ghi): bị thay thì mọi lần gõ rguard là chạy mã lạ bằng root
+  if [ -e "$ADB/ap/bin/rguard" ] || [ -L "$ADB/ap/bin/rguard" ]; then
+    if [ -L "$ADB/ap/bin/rguard" ] || [ "$(cat "$ADB/ap/bin/rguard" 2>/dev/null)" != "$(rg_shim)" ]; then
+      rm -f "$ADB/ap/bin/rguard"; rg_shim > "$ADB/ap/bin/rguard" && chmod 755 "$ADB/ap/bin/rguard"
+      HIGH=$((HIGH+1)); log "lệnh tắt rguard trong ap/bin bị sửa: đã trả lại"
+      add "[NGUY HIỂM] Lệnh tắt rguard ($ADB/ap/bin/rguard) bị sửa - đã trả lại bản đúng. Có app/module đang dùng root để phá: xem lại app được cấp root" "[DANGER] The rguard shortcut ($ADB/ap/bin/rguard) was modified - restored. Some app/module is using root to tamper: review apps with root"
+    fi
+  fi
   prog 3 10 "Module" "Modules"
   # 4. module chờ duyệt
   pend=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.' )
@@ -663,6 +703,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB" "[WARN] Shizuku is running as ROOT: every app you allow in Shizuku gets root-level system access without the PIN gate. Allow few apps, or run Shizuku in ADB mode"; }
   RG_LOCKED=0; kpm_dump | grep -q '^lock KHOA' && RG_LOCKED=1
   watch_list adbkeys "$(M "Máy tính được phép gỡ lỗi USB" "Computers allowed for USB debugging")" "$(snap_adbkeys)" H
+  watch_list apbin "$(M "Liên kết lệnh lạ trong thư mục bin của APatch" "Unusual command links in APatch's bin folder")" "$(snap_apbin)" W
   watch_list a11y "$(M "App được bật Trợ năng" "Apps with Accessibility enabled")" "$(snap_a11y)" W
   watch_list notif "$(M "App được đọc thông báo" "Apps allowed to read notifications")" "$(snap_notif)" W
   watch_list overlay "$(M "App được vẽ lên trên app khác" "Apps allowed to draw over other apps")" "$(snap_overlay)" W
@@ -703,6 +744,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     [ "${lblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); lp=$(echo "$kd" | grep ' LOCK_BLOCKED ' | sed 's/.* x=[0-9]* //' | sort -u | head -n 3 | tr '\n' ' '); add "[CHÚ Ý] RootGuardK đã CHẶN $lblk lần ghi vào vùng khoá$(tb_note 3) (kpm/apd/boot/mốc Root Guard)${lp:+: $lp}- nếu không phải bạn đang cập nhật APatch: rguard kpm log" "[WARN] RootGuardK BLOCKED $lblk writes to locked areas$(tb_note 3) (kpm/apd/boot/Root Guard baseline)${lp:+: $lp}- if you are not updating APatch: rguard kpm log"; }
     [ "${mblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $mblk lần đọc/ghi bộ nhớ app APatch hoặc app được bảo vệ$(tb_note 4) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED $mblk reads/writes of the APatch app or a protected app memory$(tb_note 4) - see: rguard kpm log"; }
     [ "${blk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Có $blk lần ghi phân vùng boot lúc đang mở bảo trì/mở khoá - bình thường nếu bạn vừa cập nhật APatch" "[WARN] $blk writes to the boot partition while maintenance/unlock was open - normal if you just updated APatch"; }
+    case "$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) .*/\1/p')" in KHONG) WARN=$((WARN+1)); lk=; add "[CHÚ Ý] RootGuardK chưa khoá được tệp trên nhân này (nhân 6.5 trở lên): cổng root và chặn giả danh vẫn chạy, còn KPM/boot/module Root Guard/bộ quét virus KHÔNG được khoá" "[WARN] RootGuardK cannot lock files on this kernel yet (6.5 or newer): the root gate and impersonation blocking still work, but KPM/boot/Root Guard module/virus scanner are NOT locked";; esac
+    [ "$(kn_level)" = 0 ] || add "[THÔNG TIN] Nhân $(uname -r | cut -d- -f1) chưa được thử với RootGuardK. Nhờ hỗ trợ máy này: app > Cài đặt > RootGuardK > Gửi thông tin máy, hoặc rguard device" "[INFO] Kernel $(uname -r | cut -d- -f1) has not been tested with RootGuardK. To ask for support: app > Settings > RootGuardK > Send device details, or rguard device"
     case "$lk" in KHOA*) add "[OK] Khoá bảo trì: ĐÓNG (kpm/bin/apd/boot chỉ ghi được khi mở bảo trì)" "[OK] Maintenance lock: CLOSED (kpm/bin/apd/boot writable only in maintenance)";; MO\ [1-9]*) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ, còn ${lk#MO }s" "[INFO] Maintenance lock: OPEN, ${lk#MO }s left";; MO*) add "[THÔNG TIN] Khoá bảo trì: không hoạt động (RootGuardK đang mở khoá)" "[INFO] Maintenance lock: inactive (RootGuardK is unlocked)";; esac
     [ "${scon:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có tiến trình root tự đổi miền SELinux $scon lần - xem: rguard kpm log" "[WARN] RootGuardK: a root process changed its own SELinux domain $scon times - see: rguard kpm log"; }
   fi
@@ -751,6 +794,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" "[OK] Strict mode: every module update must be approved by you" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)" "[INFO] Strict mode is off (enable: rguard strict on)"
   of_=""; for i_ in boot notify suwatch net; do pv_on "$i_" || of_="$of_${of_:+, }$(pv_name "$i_")"; done
   [ "$(cm_mode)" = off ] && of_="$of_${of_:+, }$(M "Báo camera/micro" "Camera/mic alerts")"; [ -f "$RG_DATA/gw_off" ] && of_="$of_${of_:+, }$(M "Báo dùng root khi cổng mở" "Root-use alerts while the gate is open")"
+  [ -f "$AV_D/watch_off" ] && of_="$of_${of_:+, }$(M "Tự quét app mới cài" "Auto-scan of new apps")"
   [ -n "$of_" ] && add "[THÔNG TIN] Đang tắt: $of_ (không phải bạn tắt thì bật lại: app > Cài đặt)" "[INFO] Turned off: $of_ (if you did not do this, turn it back on: app > Settings)"
   aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
@@ -780,6 +824,7 @@ splash_lines() {
   cnt2() { v=$(echo "$kd" | sed -n "s/.* $1=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
   if [ -z "$kd" ]; then say "A|[ -- ]|W|RootGuardK chưa nạp" "A|[ -- ]|W|RootGuardK not loaded"
   elif echo "$kd" | grep -q '^mode THEO_DOI'; then say "A|[ !! ]|W|RootGuardK: chỉ theo dõi" "A|[ !! ]|W|RootGuardK: monitor only"
+  elif echo "$kd" | grep -q '^lock KHONG'; then say "A|[ !! ]|W|RootGuardK: nhân này chưa khoá được tệp" "A|[ !! ]|W|RootGuardK: no file locks on this kernel"
   elif echo "$kd" | grep -q '^lock MO'; then say "A|[ !! ]|W|RootGuardK: đang mở bảo trì" "A|[ !! ]|W|RootGuardK: maintenance open"
   else say "G|[ OK ]|W|RootGuardK: đang chặn, khoá đóng" "G|[ OK ]|W|RootGuardK: blocking, lock closed"; fi
   if [ "${CHECK_HIGH:-0}" -gt 0 ]; then say "R|[ !! ]|W|Root Guard: $CHECK_HIGH mục nguy hiểm" "R|[ !! ]|W|Root Guard: $CHECK_HIGH dangerous items"
@@ -790,7 +835,11 @@ splash_lines() {
   fi
   say "A|[ .. ]|W|Đang nạp nhân Linux" "A|[ .. ]|W|Loading the Linux kernel"
 }
+# chỉ dòng máy đã thử: máy khác cũng có phân vùng tên splash nhưng bố cục có thể khác, ghi nhầm là hỏng logo khởi động
+splash_model() { case "${RG_MODEL:-$(getprop ro.product.model)}" in NX659*) return 0;; esac
+  say "Logo trạng thái chỉ dành cho Red Magic 5G/5S - không ghi." "The status logo is only for Red Magic 5G/5S - not writing."; return 1; }
 splash_update() {
+  splash_model || return 1
   [ -e "$SPLASH_DEV" ] || { say "Không có phân vùng splash" "No splash partition"; return 1; }
   RS="$MODDIR_RG/bin/rgsplash"; SPT="$RG_DATA/splash"; BASE="$MODDIR_RG/bin/splash_base.bmp"
   [ -f "$BASE" ] || BASE="$SPT/base.bmp"
@@ -830,7 +879,7 @@ bl_watch() {
   [ -f "$RG_DATA/bl_off" ] && return 0
   since=$(date '+%m-%d %H:%M:%S.000')
   logcat -b system,main -s ShutdownThread:D -T "$since" -e 'start shutdown' -m 1 >/dev/null 2>&1 || return 0
-  b=$(cat "$BL/brightness"); [ "${b:-0}" -gt 0 ] || return 0
+  b=$(int0 "$(cat "$BL/brightness")"); [ "$b" -gt 0 ] || return 0
   echo "$b" > "$RG_DATA/bl_user"
   : > "$RG_DATA/bl.log"; bl_log "bat-dau-tat-may luu=$b"
   # chờ dòng cuối của Android trước khi giao cho init ngắt nguồn (khởi động lại / tắt hẳn)
@@ -856,7 +905,7 @@ bl_watch() {
 bl_boot() {
   [ -w "$BL/brightness" ] || return 0
   [ -f "$RG_DATA/bl_off" ] && return 0
-  b=$(cat "$RG_DATA/bl_user" 2>/dev/null); [ "${b:-0}" -gt 0 ] || return 0
+  b=$(int0 "$(cat "$RG_DATA/bl_user" 2>/dev/null)"); [ "$b" -gt 0 ] || return 0
   : > "$RG_DATA/bl_boot.log"
   i=0
   while [ $i -lt 120 ] && [ "$(getprop sys.boot_completed)" != 1 ]; do
@@ -1063,6 +1112,7 @@ uids=${tu:+$tu,}2000"
 # Tạo ảnh nền từ ảnh splash GỐC của chính máy này (không cần PC, không phát tán logo hãng).
 # Chỉ đọc phân vùng; việc ghi vẫn qua splash_update (kiểm tra DDPH, header, so mã, tự trả ảnh cũ).
 splash_make_base() {
+  splash_model || return 1
   say "[BETA] Tính năng mới, mới thử trên bản sao phân vùng - bản gốc luôn được lưu để trả lại." "[BETA] New feature, only tested on a partition copy - the original is always kept for restoring."
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (sudo)." "Needs root (sudo)."; return 1; }
   [ -e "$SPLASH_DEV" ] || { say "Máy không có phân vùng splash - tính năng này chỉ dành cho Red Magic 5G/5S." "This device has no splash partition - this feature is only for Red Magic 5G/5S."; return 1; }
@@ -1176,7 +1226,7 @@ upd_fetch() {
     n_=${u_##*/}; case "$n_" in ''|*[!A-Za-z0-9._-]*) continue;; esac
     case "$n_" in
       root_guard_v*.zip) U_MOD_N=$n_; v_=${n_#root_guard_}; U_MOD_V=${v_%.zip};;
-      RootGuardK_*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK_}; U_KPM_V=${v_%.kpm};;
+      RootGuardK[-_]*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK?}; U_KPM_V=${v_%.kpm};;
       RootGuard_app_*.apk) U_APP_N=$n_; v_=${n_#RootGuard_app_}; U_APP_V=${v_%.apk};;
       SHA256SUMS.txt) U_SUM_N=$n_;;
     esac
@@ -1222,6 +1272,7 @@ upd_check() {
     upd_row "Module Root Guard" "$cur_mod" "$U_MOD_V" $new_mod
     upd_row "RootGuardK (KPM)" "$cur_kpm" "$U_KPM_V" $new_kpm
     upd_row "$(M "App Root Guard" "Root Guard app")" "$cur_app" "$U_APP_V" $new_app
+    [ $new_kpm = 0 ] || say "(RootGuardK chỉ tự cài trên đời máy đã thử thật; máy khác sẽ được hướng dẫn nạp thử trước để khỏi treo máy)" "(RootGuardK is installed automatically only on device models that were really tested; others are guided to try it first so the phone does not hang)"
     if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
@@ -1233,6 +1284,15 @@ upd_sum_ok() { # $1 tên tệp trong $UPD_DIR/dl
   e_=$(awk -v n="$1" '{f=$2; sub(/^\*/,"",f)} f==n{print $1; exit}' "$UPD_DIR/dl/SHA256SUMS.txt")
   g_=$(sha256sum "$UPD_DIR/dl/$1" 2>/dev/null | cut -c1-64)
   [ ${#e_} = 64 ] && [ "$e_" = "$g_" ]
+}
+# RootGuardK chạy trong nhân: bản không hợp máy mà tự nạp lúc khởi động thì có thể treo máy mãi. Nên chỉ TỰ cài khi:
+#  * đúng bản đó đang chạy trên máy này rồi (bạn đã Load thử và máy vẫn sống), hoặc
+#  * đúng bộ ba "phiên bản - đời nhân - đời máy" có trong danh sách đã thử thật (update/kpm-tested.txt của kho).
+KT_URL=${RG_KPM_TESTED:-https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/kpm-tested.txt}
+kpm_auto_ok() {
+  [ "$(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1)" = "$U_KPM_V" ] && return 0
+  upd_get "$KT_URL" "$UPD_DIR/kpm-tested" 15 2>/dev/null || return 1
+  grep -qxF -- "$U_KPM_V $(uname -r | cut -d. -f1,2) $(getprop ro.product.model)" "$UPD_DIR/kpm-tested"
 }
 upd_manual() { # chép tệp ra Download để cài tay qua APatch
   mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
@@ -1271,8 +1331,9 @@ upd_install() {
   [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
   rm -rf "$UPD_DIR/dl"; mkdir -m 700 "$UPD_DIR/dl" || return 1
   L_="SHA256SUMS.txt"; [ $new_mod = 1 ] && L_="$L_ $U_MOD_N"; [ $new_kpm = 1 ] && L_="$L_ $U_KPM_N"; [ $new_app = 1 ] && L_="$L_ $U_APP_N"
+  ka_=0; [ $new_kpm = 1 ] && kpm_auto_ok && ka_=1
   # chạy từ app mà chưa mở bảo trì: báo ngay, không tải rồi chỉ cài được mỗi app
-  if [ -n "$JOB_" ] && [ "$new_mod$new_kpm" != 00 ] && kpm_dump | grep -q '^lock KHOA'; then
+  if [ -n "$JOB_" ] && [ "$new_mod$ka_" != 00 ] && kpm_dump | grep -q '^lock KHOA'; then
     say "Cần mở bảo trì trước (APatch > KPModule > RootGuardK > Điều khiển: maint). Chưa tải hay cài gì." "Open maintenance first (APatch > KPModule > RootGuardK > Control: maint). Nothing downloaded or installed yet."
     echo "UPDATE_DONE module=maint kpm=maint app=skip"; return 0; fi
   up_=$((2+new_kpm+new_mod+new_app)); uj_=0
@@ -1294,10 +1355,14 @@ upd_install() {
   if [ $new_kpm = 1 ]; then prog $uj_ $up_ "RootGuardK $U_KPM_V"; uj_=$((uj_+1))
     kf_=$(kpm_file); f_="$UPD_DIR/dl/$U_KPM_N"
     if [ "$(kpm_fver "$f_")" != "$U_KPM_V" ]; then r_kpm=fail; say "  [!!] KPM: tệp tải về không ghi phiên bản $U_KPM_V - bỏ qua" "  [!!] KPM: downloaded file does not carry version $U_KPM_V - skipped"
+    elif [ $ka_ = 0 ]; then r_kpm=trial; upd_manual "$U_KPM_N"; log "cập nhật: RootGuardK $U_KPM_V chờ bạn nạp thử (chưa thử trên máy này)"
+      say "  [--] RootGuardK $U_KPM_V KHÔNG tự cài: chưa ai thử trên đúng máy này, cài thẳng có thể treo máy lúc khởi động. Bản cũ vẫn chạy bình thường." "  [--] RootGuardK $U_KPM_V was NOT installed automatically: untested on this exact device, installing it directly could hang the phone at boot. The old version keeps working."
+      say "     Cách làm: APatch > KPModule > gỡ nạp bản đang chạy > Nạp (Load, KHÔNG chọn Install) tệp trên > rguard test kpm. Lỗi thì chỉ cần khởi động lại là về bản cũ. Chạy ổn thì bấm Cập nhật lần nữa để lưu." "     How: APatch > KPModule > unload the running one > Load (NOT Install) the file above > rguard test kpm. If anything goes wrong, a reboot brings the old version back. If it works, tap Update again to keep it."
     elif [ -z "$kf_" ]; then r_kpm=manual; say "  [--] KPM: chưa cài tự nạp - cài tay: APatch > KPModule > Cài đặt" "  [--] KPM: no auto-load install - install manually: APatch > KPModule > Install"; upd_manual "$U_KPM_N"
     elif [ $lk_ = 1 ]; then r_kpm=maint; say "  [--] KPM: cần mở bảo trì (APatch > KPModule > RootGuardK > Điều khiển: maint) rồi chạy lại" "  [--] KPM: needs maintenance (APatch > KPModule > RootGuardK > Control: maint), then run again"
     elif cp "$f_" "$KPM_AUTO/.rg_new" 2>/dev/null && mv -f "$KPM_AUTO/.rg_new" "$kf_" 2>/dev/null; then
       r_kpm=ok; say "  [OK] RootGuardK $U_KPM_V: đã thay tệp tự nạp - có hiệu lực từ lần khởi động sau" "  [OK] RootGuardK $U_KPM_V: auto-load file replaced - takes effect from the next boot"; log "cập nhật: RootGuardK -> $U_KPM_V (lần khởi động sau)"
+      echo 1 > "$RG_DATA/boot_count"   # lần khởi động đầu với nhân mới: hỏng MỘT lần là cất RootGuardK (bình thường: hai lần)
     else rm -f "$KPM_AUTO/.rg_new" 2>/dev/null; r_kpm=fail; say "  [!!] KPM: không ghi được (bị khoá?) - cài tay: APatch > KPModule" "  [!!] KPM: could not write (locked?) - install manually: APatch > KPModule"; upd_manual "$U_KPM_N"; fi
   fi
   if [ $new_mod = 1 ]; then prog $uj_ $up_ "Module $U_MOD_V"; uj_=$((uj_+1))
@@ -1649,7 +1714,57 @@ unk_src_apps() { cmd appops query-op REQUEST_INSTALL_PACKAGES allow 2>/dev/null 
 # Bộ quét do CI của kho dựng (av.yml, release av-v*): YARA aarch64 + luật đã biên dịch + mã băm APK độc (MalwareBazaar).
 # Quét: SHA-256 của APK so với danh sách mã băm; YARA trên classes*.dex giải nén từ APK. Luật RG_SUSPECT_* = NGHI VẤN.
 AV_D="$RG_DATA/av"
-av_ready() { [ -x "$AV_D/yara" ] && [ -s "$AV_D/rules.yarc" ]; }
+# Hai bộ quét song song (v2.40 + RootGuardK 0.19):
+#  * $AV_B = bộ GỐC, RootGuardK khoá: đổi tên vào đúng một lần khi còn trống, sau đó không tiến trình root nào sửa/xoá/gắn đè được
+#    ngoài giờ bảo trì. $CV_B = chương trình ClamAV, khoá y như vậy.
+#  * $AV_D/* = bản mới tải mỗi ngày, KHÔNG khoá, chỉ CỘNG thêm: kết quả = gốc + mới, nên sửa bản mới không làm bộ gốc bỏ sót.
+AV_B="$AV_D/base"; CV_B="$AV_D/base-cv"; AV_FS="yara rules.yarc hashes.txt.gz index.txt"
+av_kst() { # khoá của nhân cho bộ gốc: 0 = RootGuardK không có/cũ, 1 = có nhưng đang mở bảo trì, 2 = đang khoá
+  kd_=$(kpm_dump); printf '%s\n' "$kd_" | grep -q '^lock2 .* av=1' || { echo 0; return; }
+  printf '%s\n' "$kd_" | grep -q '^lock KHOA' && echo 2 || echo 1; }
+av_set_ok() { # $1 = thư mục: đủ bộ, là tệp thật (không phải liên kết trỏ ra chỗ sửa được)
+  [ -d "$1" ] && [ ! -L "$1" ] || return 1
+  for q_ in $AV_FS; do [ -f "$1/$q_" ] && [ ! -L "$1/$q_" ] || return 1; done
+  [ -s "$1/rules.yarc" ] && { [ -x "$1/yara" ] || chmod 700 "$1/yara" 2>/dev/null; }; }
+av_set_same() { # $1 thư mục, $2 SHA256SUMS
+  av_same "$1/yara" yara-aarch64 "$2" && av_same "$1/rules.yarc" rules.yarc "$2" && av_same "$1/hashes.txt.gz" hashes.txt.gz "$2" && av_same "$1/index.txt" index.txt "$2"; }
+av_restore() { # bản mới mất/hỏng: lấy lại từ bộ gốc
+  av_set_ok "$AV_B" || return 1
+  for q_ in $AV_FS tag; do [ -d "$AV_D/$q_" ] && [ ! -L "$AV_D/$q_" ] && rm -rf "${AV_D:?}/$q_"
+    cp "$AV_B/$q_" "$AV_D/.r.$$" 2>/dev/null && chmod 700 "$AV_D/.r.$$" && mv -f "$AV_D/.r.$$" "$AV_D/$q_"; done; }
+av_dirs() { # các bộ dùng để soát một tệp: bộ gốc, rồi bản mới nếu khác
+  if av_set_ok "$AV_B"; then echo "$AV_B"
+    cmp -s "$AV_B/yara" "$AV_D/yara" && cmp -s "$AV_B/rules.yarc" "$AV_D/rules.yarc" && cmp -s "$AV_B/hashes.txt.gz" "$AV_D/hashes.txt.gz" && return 0; fi
+  [ -x "$AV_D/yara" ] && [ -s "$AV_D/rules.yarc" ] && echo "$AV_D"; return 0; }
+AV_S=
+av_ready() { [ -x "$AV_D/yara" ] && [ -s "$AV_D/rules.yarc" ] || av_restore; }
+# đặt một thư mục vào chỗ khoá: chép, đổi tên một lần, rồi ĐỐI CHIẾU LẠI sau khi đã khoá (kẻ khác chen vào giữa thì lộ ra)
+av_put() { # $1 chỗ khoá, $2… các tệp
+  dst_=$1; shift; n2_="$AV_D/.b.$$"; rm -rf "${AV_D:?}/.b.$$"; mkdir "$n2_" 2>/dev/null && chmod 700 "$n2_" || return 1
+  for q_ in "$@"; do cp "$q_" "$n2_/" && chmod 700 "$n2_/${q_##*/}" || { rm -rf "${AV_D:?}/.b.$$"; return 1; }; done
+  mv "$n2_" "$dst_" 2>/dev/null; rm -rf "${AV_D:?}/.b.$$"
+  [ -d "$dst_" ] && [ ! -L "$dst_" ] || return 1
+  for q_ in "$dst_"/*; do [ -f "$q_" ] && [ ! -L "$q_" ] && [ "$(stat -c %h "$q_" 2>/dev/null)" = 1 ] || return 1; done
+  return 0; }
+av_base_sync() { # $1 = SHA256SUMS vừa tải; bản mới trong $AV_D đã khớp với nó
+  [ "$ks_" = 0 ] && return 0
+  if [ -e "$AV_B" ] || [ -L "$AV_B" ]; then
+    av_set_ok "$AV_B" && av_set_same "$AV_B" "$1" && return 0
+    if [ "$ks_" = 2 ]; then
+      # luật gốc cũ hơn vài ngày là bình thường (bản mới bù vào); chỉ CHƯƠNG TRÌNH khác bản chính thức mới đáng nói
+      av_set_ok "$AV_B" && av_same "$AV_B/yara" yara-aarch64 "$1" || { log "bộ quét gốc đã khoá khác bản chính thức"
+        say "[!!] Bộ quét gốc (đã khoá) khác bản chính thức hiện tại: mở bảo trì (maint) rồi bấm Cập nhật để thay. Lượt này vẫn quét bằng bản mới đã đối chiếu." "[!!] The locked base scanner differs from the current official build: open maintenance (maint) and tap Update to replace it. This scan still uses the verified new build."; }
+      return 0
+    fi
+    rm -rf "${AV_B:?}"
+  fi
+  if av_put "$AV_B" "$AV_D/yara" "$AV_D/rules.yarc" "$AV_D/hashes.txt.gz" "$AV_D/index.txt" "$AV_D/tag" && av_set_ok "$AV_B" && av_set_same "$AV_B" "$1"; then
+    log "bộ quét virus gốc: đã đặt vào chỗ khoá (dựng $(av_val built))"
+    [ "$ks_" = 2 ] && say "Đã khoá bộ quét gốc trong nhân: app có root cũng không sửa được." "The base scanner is now locked in the kernel: even apps with root cannot modify it."
+  else log "bộ quét virus gốc: không khoá được hoặc bị đổi giữa chừng"
+    say "[!!] Chưa khoá được bộ quét gốc (hoặc có kẻ sửa giữa chừng). Lượt này vẫn dùng bản mới đã đối chiếu." "[!!] Could not lock the base scanner (or it was changed midway). This scan still uses the verified new build."; fi
+}
+av_overlaid() { awk -v d="$RG_DATA" '$2==d || index($2, d "/")==1 {f=1} END{exit !f}' /proc/self/mounts 2>/dev/null; }
 av_val() { sed -n "s/^$1=//p" "$AV_D/index.txt" 2>/dev/null | head -n 1; }
 av_update() {
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; echo "AV_ERROR root"; return 1; }
@@ -1687,38 +1802,52 @@ av_update() {
 av_same() { # $1 tệp trên máy, $2 tên trong bản phát hành, $3 tệp SHA256SUMS vừa tải -> 0 nếu trùng
   e_=$(awk -v n="$2" '{f=$2; sub(/^\*/,"",f)} f==n {print $1; exit}' "$3"); [ -n "$e_" ] && [ -f "$1" ] && [ ! -L "$1" ] && [ "$(sha256sum "$1" | cut -c1-64)" = "$e_" ]
 }
-# Thư mục này nằm ở vùng root nhưng RootGuardK KHÔNG khoá (bộ quét cập nhật hằng ngày): mã độc có root tráo được bộ quét để nó luôn
-# báo "sạch". Nên trước mỗi lượt quét đối chiếu với mã băm trên GitHub; khác thì tải lại bản chính thức. 1 = không tin được, đừng quét.
+# Bản mới nằm ngoài chỗ khoá (cập nhật hằng ngày): mã độc có root tráo được nó. Nên trước mỗi lượt quét đối chiếu với mã băm trên GitHub; khác thì tải lại bản chính thức. 1 = không tin được, đừng quét.
 av_verify() {
+  if av_overlaid; then log "có thứ gắn đè lên thư mục Root Guard: không quét"
+    say "[NGUY HIỂM] Có thứ gắn đè lên thư mục của Root Guard (che bộ quét thật). Khởi động lại máy rồi quét lại." "[DANGER] Something is mounted over Root Guard's folder (hiding the real scanner). Reboot, then scan again."; return 1; fi
+  [ -d "$CV_D/db" ] && cv_purge
+  ks_=$(av_kst); RG_CV_NEW=; export RG_CV_NEW; [ "$ks_" = 0 ] && RG_CV_NEW=1
   upd_client; vs_="$AV_D/.sum.$$"; vt_=$(cat "$AV_D/tag" 2>/dev/null); vb_=
   case "$vt_" in av-v[0-9]*) pk_ok "$vt_" || vt_=;; *) vt_=;; esac
   if [ -z "$UPC" ] || ! upd_get "$UPD_PFX${vt_:-av-v1}/SHA256SUMS.txt" "$vs_" 15 2>/dev/null; then rm -f "$vs_"
+    if [ "$ks_" = 2 ] && av_set_ok "$AV_B"; then say "Không có mạng: quét bằng bộ gốc đã khoá trong nhân (dựng $(sed -n 's/^built=//p' "$AV_B/index.txt" | head -n 1)) và bản trên máy." "No network: scanning with the kernel-locked base set (built $(sed -n 's/^built=//p' "$AV_B/index.txt" | head -n 1)) plus the copy on this phone."; return 0; fi
     say "[!!] Chưa đối chiếu được bộ quét với bản chính thức (không có mạng): kết quả chỉ để tham khảo." "[!!] Could not compare the scanner with the official build (no network): treat the result as a hint."; return 0; fi
   [ -n "$vt_" ] && av_same "$AV_D/yara" yara-aarch64 "$vs_" && av_same "$AV_D/rules.yarc" rules.yarc "$vs_" \
     && av_same "$AV_D/hashes.txt.gz" hashes.txt.gz "$vs_" && av_same "$AV_D/index.txt" index.txt "$vs_" || vb_=1
   if [ -n "$vb_" ]; then
     vo_=$(av_val built); say "Bộ quét khác bản chính thức mới nhất: đang tải lại..." "The scanner differs from the latest official build: downloading again..."
-    av_update >/dev/null 2>&1 || { rm -f "$vs_"; say "[!!] Không tải lại được bộ quét. Dừng, vì bộ quét khác bản chính thức có thể báo sạch sai." "[!!] Could not download the scanner again. Stopped: a scanner that differs from the official build may wrongly report clean."; return 1; }
+    av_update >/dev/null 2>&1 || { rm -f "$vs_"
+      if [ "$ks_" = 2 ] && av_restore; then log "bộ quét mới khác bản chính thức, chưa tải lại được: dùng bộ gốc đã khoá"
+        say "[!!] Chưa tải lại được bản mới: quét bằng bộ gốc đã khoá trong nhân." "[!!] Could not download the new build: scanning with the kernel-locked base set."; return 0; fi
+      say "[!!] Không tải lại được bộ quét. Dừng, vì bộ quét khác bản chính thức có thể báo sạch sai." "[!!] Could not download the scanner again. Stopped: a scanner that differs from the official build may wrongly report clean."; return 1; }
     if [ -n "$vo_" ] && [ "$vo_" = "$(av_val built)" ]; then log "bộ quét virus trên máy khác bản chính thức cùng ngày dựng: đã tải lại"
       say "[!!] Bộ quét có thể đã bị sửa trên máy. Đã thay bằng bản chính thức." "[!!] The scanner may have been modified on this phone. Replaced with the official build."; fi
   fi
+  # tải lại xong thì tệp mã băm cũ có thể đã lỗi thời (dựng lại mỗi ngày): lấy lại rồi mới đặt bộ gốc
+  [ -z "$vb_" ] || upd_get "$UPD_PFX$(cat "$AV_D/tag")/SHA256SUMS.txt" "$vs_" 15 2>/dev/null
+  av_set_same "$AV_D" "$vs_" && av_base_sync "$vs_"
   rm -f "$vs_"
   # ClamAV: chỉ kiểm chương trình; kho mẫu .cvd có chữ ký số, chính chương trình kiểm khi nạp. Tệp lạ trong kho (vd danh sách bỏ qua) thì xoá.
-  [ -e "$CV_D/clamscan" ] || return 0
-  for x_ in "$CV_D"/db/* "$CV_D"/db/.[!.]*; do [ -e "$x_" ] || [ -L "$x_" ] || continue
-    case "${x_##*/}" in main.cvd|daily.cvd|bytecode.cvd|.last|.dl) [ -L "$x_" ] || continue;; esac
-    rm -rf "$x_"; log "ClamAV: xoá tệp lạ trong kho mẫu: ${x_##*/}"; say "[!!] Đã xoá tệp lạ trong kho mẫu ClamAV: ${x_##*/}" "[!!] Removed an unexpected file from the ClamAV database: ${x_##*/}"; done
+  [ -d "$CV_D/db" ] || return 0
   upd_get "$UPD_PFX$(cat "$AV_D/tag")/SHA256SUMS-clamav.txt" "$vs_" 15 2>/dev/null || { rm -f "$vs_"; say "[!!] Chưa đối chiếu được ClamAV với bản chính thức." "[!!] Could not compare ClamAV with the official build."; return 0; }
+  # chương trình ClamAV trong chỗ khoá đúng bản chính thức: dùng nó, bỏ bản ngoài
+  if [ "$ks_" != 0 ] && cv_x && [ "$CV_X" = "$CV_B/clamscan" ] && av_same "$CV_X" clamscan-aarch64 "$vs_"; then rm -f "$vs_" "$CV_D/clamscan"; return 0; fi
+  RG_CV_NEW=1
   if ! av_same "$CV_D/clamscan" clamscan-aarch64 "$vs_"; then
     say "ClamAV khác bản chính thức: đang tải lại chương trình..." "ClamAV differs from the official build: downloading the program again..."; log "ClamAV trên máy khác bản chính thức: tải lại"
     if upd_get "$UPD_PFX$(cat "$AV_D/tag")/clamscan-aarch64" "$CV_D/.new" 600 2>/dev/null && av_same "$CV_D/.new" clamscan-aarch64 "$vs_" && chmod 700 "$CV_D/.new" && mv -f "$CV_D/.new" "$CV_D/clamscan"; then :
-    else rm -f "$CV_D/.new" "$CV_D/clamscan"; say "[!!] Không tải lại được: đã gỡ ClamAV khác bản chính thức, chỉ quét bằng luật + mã băm." "[!!] Download failed: removed the unofficial ClamAV, scanning with rules + hashes only."; fi
+    else rm -f "$CV_D/.new" "$CV_D/clamscan"; say "[!!] Không tải lại được: đã gỡ ClamAV khác bản chính thức, chỉ quét bằng luật + mã băm." "[!!] Download failed: removed the unofficial ClamAV, scanning with rules + hashes only."; rm -f "$vs_"; return 0; fi
   fi
+  if [ "$ks_" = 2 ] && [ -e "$CV_B" ]; then say "[!!] ClamAV trong chỗ khoá khác bản chính thức hiện tại: mở bảo trì (maint) rồi quét lại để thay. Lượt này dùng bản đã đối chiếu." "[!!] The locked ClamAV differs from the current official build: open maintenance (maint) and scan again to replace it. This scan uses the verified copy."
+  elif [ "$ks_" != 0 ]; then [ "$ks_" = 1 ] && rm -rf "${CV_B:?}"
+    av_put "$CV_B" "$CV_D/clamscan" && av_same "$CV_B/clamscan" clamscan-aarch64 "$vs_" && { RG_CV_NEW=; rm -f "$CV_D/clamscan"; log "ClamAV: đã đặt vào chỗ khoá"; }; fi
   rm -f "$vs_"; return 0
 }
 av_hash() { # $1 tệp -> in dòng D nếu trùng mã độc đã biết
   h_=$(sha256sum "$1" 2>/dev/null | cut -c1-64)
-  [ -n "$h_" ] && [ -s "$AV_D/hashes.txt.gz" ] && gzip -dc "$AV_D/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"
+  [ -n "$h_" ] || return 0
+  for w3_ in ${AV_S:-$(av_dirs)}; do gzip -dc "$w3_/hashes.txt.gz" 2>/dev/null | grep -qx "$h_" && { echo "D $(M "mã băm trùng mã độc đã biết" "hash matches known malware")"; break; }; done
   return 0
 }
 av_unpack() { # $1 tệp zip/apk, $2 thư mục đích: chỉ lấy mã chạy (dex, .so); không dùng "unzip -j" (unzip của Android có thể không hỗ trợ)
@@ -1741,7 +1870,8 @@ av_one() { # $1 đường dẫn TUYỆT ĐỐI -> các dòng "D lý do" (nguy hi
       *) mkdir -p "$t_/0"; ln -s "$f_" "$t_/0/x.bin" ;;
     esac
     find "$t_" \( -type f -o -type l \) 2>/dev/null > "$AV_D/.tl.$$"
-    while IFS= read -r x_; do timeout 120 "$AV_D/yara" -C -f "$AV_D/rules.yarc" "$x_" </dev/null 2>/dev/null | awk '{print $1}'; done < "$AV_D/.tl.$$" \
+    for w3_ in ${AV_S:-$(av_dirs)}; do
+      while IFS= read -r x_; do timeout 120 "$w3_/yara" -C -f "$w3_/rules.yarc" "$x_" </dev/null 2>/dev/null | awk '{print $1}'; done < "$AV_D/.tl.$$"; done \
       | sort -u | while read -r r_; do case "$r_" in RG_MAL_*) echo "D $r_";; *) echo "W $r_";; esac; done
   } | sort -u
   rm -rf "${AV_D:?}/.t.$$"; rm -f "$AV_D/.tl.$$"
@@ -1799,13 +1929,16 @@ av_scan_bg() { # tiến trình nền
   rm -f "$AV_D/scan.pid"
 }
 av_scan_run() {
-  nd_=0; nw_=0; na_=0; big_=0; tl_="$AV_D/.cv.$$"; cvr_="$tl_.r"; : > "$cvr_"
+  AV_S=$(av_dirs); nd_=0; nw_=0; na_=0; big_=0; tl_="$AV_D/.cv.$$"; cvr_="$tl_.r"; : > "$cvr_"
   say "== Quét virus ($(cat "$AV_D/tag")) - thử nghiệm ==" "== Virus scan ($(cat "$AV_D/tag")) - experimental =="
   av_targets "$@" > "$tl_"; nt_=$(grep -c '' "$tl_")
   if [ "$nt_" -gt 0 ] && cv_ready; then
     say "ClamAV: nạp kho mẫu (~10 giây) rồi quét $nt_ tệp; app lớn có thể mất vài phút..." "ClamAV: loading signatures (~10 s) then scanning $nt_ files; big apps can take a few minutes..."
+    dt_=$(head -c 512 "$CV_D/db/daily.cvd" 2>/dev/null | tr -d '\000' | head -n 1 | cut -d: -f9 | tr -dc '0-9' | cut -c1-10)
+    [ ${#dt_} = 10 ] && [ $(( ($(date +%s) - dt_) / 86400 )) -gt 14 ] && say "[!!] Kho mẫu ClamAV đã cũ $(( ($(date +%s) - dt_) / 86400 )) ngày: nên cập nhật (app > Kiểm tra > Quét virus)." "[!!] ClamAV signatures are $(( ($(date +%s) - dt_) / 86400 )) days old: please update (app > Check > Virus scan)."
     cut -f2 "$tl_" > "$tl_.l"; cv_scan_list "$tl_.l" > "$cvr_"; rm -f "$tl_.l"
   fi
+  if [ -d "$CV_B" ] && ! cv_ready && [ "$nt_" -gt 0 ]; then say "ClamAV không tham gia lượt này (chưa có kho mẫu)." "ClamAV is not part of this scan (no signatures installed)."; fi
   while IFS="$TB" read -r nm_ ap_ <&3; do
     na_=$((na_+1)); echo "$(M "luật + mã băm" "rules + hashes") $na_/$nt_ $nm_" > "$AV_D/prog"
     cv_ready && [ "$(stat -c %s "$ap_" 2>/dev/null || echo 0)" -gt 209715200 ] && big_=$((big_+1))
@@ -1896,10 +2029,10 @@ av_watch() {
   "$BB" inotifyd - /data/system:nyw 2>/dev/null | while read -r ev_ d_ f_; do
     [ "$f_" = packages.list ] || continue
     sleep 3; av_new_pkgs > "$AV_D/pkgs.new"
-    [ -n "$(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new")" ] && { av_verify >/dev/null 2>&1 || log "quét app mới: bộ quét khác bản chính thức, chưa tải lại được"; }
+    [ -n "$(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new")" ] && { vf_=; av_verify >/dev/null 2>&1 || { vf_=1; log "quét app mới: bộ quét không đáng tin, chưa tải lại được"; }; AV_S=$(av_dirs); }
     for p_ in $(comm -13 "$AV_D/pkgs.now" "$AV_D/pkgs.new"); do
       r_=$(av_targets "$p_" 2>/dev/null | while IFS="$TB" read -r nm_ ap_; do av_one "$ap_" </dev/null; done | sort -u)
-      r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { log "quét app mới: $p_ sạch"; continue; }
+      r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { [ -n "$vf_" ] && log "quét app mới: $p_ CHƯA CHẮC sạch (bộ quét không đối chiếu được)" || log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
       if printf '%s\n' "$r_" | grep -q '^D '; then nt_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else nt_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
       log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Cài đặt > Công cụ > Quản lý app" "remove: Root Guard app > Settings > Tools > Apps")"
@@ -1910,7 +2043,18 @@ av_watch() {
 }
 # ---- ClamAV (tuỳ chọn, lớn): clamscan tĩnh từ release av-v* của Root Guard; kho mẫu tải THẲNG từ máy chủ ClamAV ----
 CV_D="$AV_D/clamav"; CV_UA="ClamAV/1.4.3 (OS: linux-android, ARCH: aarch64, CPU: aarch64) RootGuard"
-cv_ready() { [ -x "$CV_D/clamscan" ] && [ -s "$CV_D/db/main.cvd" ] && [ -s "$CV_D/db/daily.cvd" ]; }
+cv_x() { # chương trình ClamAV sẽ chạy -> CV_X (bản trong chỗ khoá, trừ khi av_verify thấy nó khác bản chính thức)
+  CV_X="$CV_D/clamscan"
+  [ -z "${RG_CV_NEW:-}" ] && [ -d "$CV_B" ] && [ ! -L "$CV_B" ] && [ -f "$CV_B/clamscan" ] && [ ! -L "$CV_B/clamscan" ] \
+    && { [ -x "$CV_B/clamscan" ] || chmod 700 "$CV_B/clamscan" 2>/dev/null; } && CV_X="$CV_B/clamscan"
+  [ -x "$CV_X" ]; }
+# tệp lạ trong kho mẫu: main.cld/daily.cld giả (không cần chữ ký) làm clamscan LẶNG LẼ bỏ qua main.cvd thật; .ign2/.fp là danh sách bỏ qua
+cv_purge() {
+  for x_ in "$CV_D"/db/* "$CV_D"/db/.[!.]*; do [ -e "$x_" ] || [ -L "$x_" ] || continue
+    case "${x_##*/}" in main.cvd|daily.cvd|bytecode.cvd|.last|.dl) [ -L "$x_" ] || continue;; esac
+    rm -rf "$x_"; log "ClamAV: xoá tệp lạ trong kho mẫu: ${x_##*/}"; say "[!!] Đã xoá tệp lạ trong kho mẫu ClamAV: ${x_##*/}" "[!!] Removed an unexpected file from the ClamAV database: ${x_##*/}"; done
+  return 0; }
+cv_ready() { cv_x && [ -s "$CV_D/db/main.cvd" ] && [ -s "$CV_D/db/daily.cvd" ]; }
 cv_get_db() { # $1 = tên .cvd; tải vào db/.dl rồi đổi tên (clamscan tự kiểm chữ ký số của .cvd khi nạp)
   ca_=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && ca_=/apex/com.android.conscrypt/cacerts
   "$UPC" -q -fsSL --proto '=https' --capath "$ca_" --max-time 1800 -A "$CV_UA" -o "$CV_D/db/.dl/$1" "https://database.clamav.net/$1" \
@@ -1944,10 +2088,10 @@ dl_mb() { # $1 tệp đang tải, $2 $3 bước/tổng, $4 tên: báo số MB m�
   while sleep 1; do b_=$(stat -c %s "$1" 2>/dev/null) && prog "$2" "$3" "$4: $((b_/1048576)) MB"; done
 }
 cv_db() { # tải/cập nhật kho mẫu; tối đa một lần mỗi 4 giờ (máy chủ ClamAV chặn tải quá dày)
-  [ -x "$CV_D/clamscan" ] || { say "Chưa cài ClamAV: rguard av clamav install" "ClamAV not installed: rguard av clamav install"; return 1; }
+  cv_x || { say "Chưa cài ClamAV: rguard av clamav install" "ClamAV not installed: rguard av clamav install"; return 1; }
   upd_client; [ -n "$UPC" ] || { UERR=noclient; upd_err_text; return 1; }
-  la_=$(cat "$CV_D/db/.last" 2>/dev/null); n_=$(date +%s)
-  [ "$1" != force ] && [ $((n_ - ${la_:-0})) -lt 14400 ] && { say "Kho mẫu ClamAV vừa cập nhật (cách nhau tối thiểu 4 giờ)." "ClamAV signatures were updated recently (min 4 hours apart)."; return 0; }
+  la_=$(cat "$CV_D/db/.last" 2>/dev/null); case "$la_" in ''|*[!0-9]*) la_=0;; esac; n_=$(date +%s)
+  [ "$1" != force ] && [ $((n_ - la_)) -lt 14400 ] && { say "Kho mẫu ClamAV vừa cập nhật (cách nhau tối thiểu 4 giờ)." "ClamAV signatures were updated recently (min 4 hours apart)."; return 0; }
   mkdir -p "$CV_D/db/.dl"; rc_=0
   for d_ in main.cvd daily.cvd bytecode.cvd; do
     [ "$d_" = main.cvd ] && [ -s "$CV_D/db/main.cvd" ] && [ "$1" != force ] && continue
@@ -1957,7 +2101,7 @@ cv_db() { # tải/cập nhật kho mẫu; tối đa một lần mỗi 4 giờ (m
     [ $g_ = 0 ] || { rc_=1; say "  [!!] lỗi tải $d_" "  [!!] failed to download $d_"; }
   done
   rm -rf "$CV_D/db/.dl"; echo "$n_" > "$CV_D/db/.last"
-  v_=$("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null); log "ClamAV: kho mẫu $v_"
+  v_=$("$CV_X" -d "$CV_D/db" --version 2>/dev/null); log "ClamAV: kho mẫu $v_"
   say "ClamAV: $v_" "ClamAV: $v_"; app_sync; return $rc_
 }
 cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<TAB>tên mẫu" cho mục bị phát hiện
@@ -1966,16 +2110,23 @@ cv_scan_list() { # $1 = tệp danh sách đường dẫn -> in "đường dẫn<
   rm -rf "${CV_D:?}/tmp"; mkdir -p "$CV_D/tmp" && chmod 700 "$CV_D/tmp"
   # không dùng -i: mỗi tệp in một dòng -> hiện tiến độ "ClamAV 12/47" (quét cả APK lớn mất vài phút, không để trông như treo)
   tt_=$(grep -c . "$1"); rm -f "$CV_D/rc"
-  { TMPDIR="$CV_D/tmp" nice -n 10 "$CV_D/clamscan" -d "$CV_D/db" --tempdir="$CV_D/tmp" --no-summary --stdout \
-      --max-filesize=200M --max-scansize=400M -f "$1" 2>"$CV_D/last.err"; echo $? > "$CV_D/rc"; } \
+  cv_purge >&2
+  # chỉ nạp ĐÍCH DANH ba tệp .cvd (có chữ ký số, clamscan kiểm lúc nạp): danh sách bỏ qua (.ign2, .fp…) ai đó thả vào không có tác dụng
+  cl_=$1; set --; for d_ in main daily bytecode; do [ -f "$CV_D/db/$d_.cvd" ] && [ ! -L "$CV_D/db/$d_.cvd" ] && set -- "$@" -d "$CV_D/db/$d_.cvd"; done
+  { TMPDIR="$CV_D/tmp" nice -n 10 "$CV_X" "$@" --tempdir="$CV_D/tmp" --stdout \
+      --max-filesize=200M --max-scansize=400M -f "$cl_" 2>"$CV_D/last.err"; echo $? > "$CV_D/rc"; } \
     | { i_=0; while IFS= read -r l_; do
-        case "$l_" in */*": "*) i_=$((i_+1)); b_=${l_%%": "*}; b_=${b_%/*}; b_=${b_##*/}; echo "ClamAV $i_/$tt_ ${b_%%-*}" > "$AV_D/prog";; esac
+        case "$l_" in /*": "*) i_=$((i_+1)); b_=${l_%%": "*}; b_=${b_%/*}; b_=${b_##*/}; echo "ClamAV $i_/$tt_ ${b_%%-*}" > "$AV_D/prog";; esac
         printf '%s\n' "$l_"; done; } > "$CV_D/last.out"
-  rc_=$(cat "$CV_D/rc" 2>/dev/null); rc_=${rc_:-2}
+  rc_=$(cat "$CV_D/rc" 2>/dev/null); case "$rc_" in [0-9]|[0-9][0-9]|[0-9][0-9][0-9]) ;; *) rc_=2;; esac
   rm -rf "${CV_D:?}/tmp"
   # mã 0 = sạch, 1 = có phát hiện, khác = lỗi
   if [ $rc_ -gt 1 ]; then e_=$(grep -v '^$' "$CV_D/last.err" | tail -n 3 | tr '\n' ' ' | cut -c1-300)
     say "[!!] ClamAV lỗi (mã $rc_): $e_" "[!!] ClamAV error (code $rc_): $e_" >&2; log "ClamAV lỗi $rc_: $e_"; fi
+  # đếm số mẫu đã nạp: kho bị rút ruột, bị thay bằng bản rất cũ hoặc bị lờ đi thì lộ ra ở đây, không im lặng báo sạch
+  kv_=$(int0 "$(sed -n 's/^Known viruses: *\([0-9]*\)$/\1/p' "$CV_D/last.out" | tail -n 1)")
+  [ $rc_ -gt 1 ] || [ "$kv_" -ge 1000000 ] || { log "ClamAV chỉ nạp $kv_ mẫu"
+    say "[!!] ClamAV chỉ nạp được $kv_ mẫu (bình thường hàng triệu): kho mẫu thiếu hoặc bị sửa, phần ClamAV của lượt này KHÔNG đáng tin. Tải lại: rguard av clamav install" "[!!] ClamAV loaded only $kv_ signatures (normally millions): the database is incomplete or modified, do NOT trust ClamAV's part of this scan. Download again: rguard av clamav install" >&2; }
   < "$CV_D/last.out" awk '/ FOUND$/{l=$0; sub(/ FOUND$/,"",l); n=split(l,a,": "); m=a[n]; print substr(l,1,length(l)-length(m)-2) "\t" m}'
 }
 av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
@@ -1986,10 +2137,15 @@ av_watch_start() { # chỉ một tiến trình theo dõi; tôn trọng watch_off
 cmd_av() {
   a_=$1; [ $# -gt 0 ] && shift
   case "$a_" in
-    update|capnhat) av_update; return;;
+    update|capnhat) av_update && av_verify; return;;
     ''|status)
       if av_ready; then say "Bộ quét virus: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) luật, $(av_val hashes) mã băm (dựng $(av_val built))" "Virus scanner: $(cat "$AV_D/tag" 2>/dev/null) - $(av_val rules) rules, $(av_val hashes) hashes (built $(av_val built))"
       else say "Chưa có bộ quét virus. Tải: rguard av update (hoặc app > Kiểm tra > Quét virus)" "No virus scanner yet. Get it: rguard av update (or app > Check > Virus scan)"; fi
+      if av_ready; then case "$(av_kst)" in
+        2) if av_set_ok "$AV_B"; then say "Bộ gốc: KHOÁ trong nhân (dựng $(sed -n 's/^built=//p' "$AV_B/index.txt" | head -n 1)) - app có root không sửa được. Bản mới chỉ cộng thêm luật." "Base set: LOCKED in the kernel (built $(sed -n 's/^built=//p' "$AV_B/index.txt" | head -n 1)) - apps with root cannot modify it. New downloads only add rules."
+           else say "Bộ gốc: chưa đặt vào chỗ khoá (tự làm ở lần quét có mạng tới)" "Base set: not in the locked folder yet (done on the next online scan)"; fi;;
+        1) say "Bộ gốc: đang mở bảo trì, nhớ seal" "Base set: maintenance is open, remember to seal";;
+        *) say "Bộ gốc: chưa khoá được (cần RootGuardK 0.19 trở lên)" "Base set: cannot be locked (needs RootGuardK 0.19 or newer)";; esac; fi
       av_scanning && say "Đang quét: $(cat "$AV_D/prog" 2>/dev/null) (theo dõi: rguard av scan · dừng: rguard av stop)" "Scanning: $(cat "$AV_D/prog" 2>/dev/null) (follow: rguard av scan · stop: rguard av stop)"
       say "Quét: rguard av scan [user|all|files|<gói>…|<tệp>…|<thư mục>]  (thử nghiệm: luật + mã băm công khai, không thay phần mềm diệt virus chuyên dụng)" "Scan: rguard av scan [user|all|files|<pkg>…|<file>…|<folder>]  (experimental: public rules + hashes, not a replacement for a dedicated antivirus)";;
     scan|quet) av_scan "$@"; return;;
@@ -2003,8 +2159,9 @@ cmd_av() {
         install|cai) cv_install;;
         update|capnhat) cv_db;;
         remove|xoa) av_scanning && { say "Đang quét, dừng trước: rguard av stop" "A scan is running, stop it first: rguard av stop"; return 1; }
-          rm -rf "${CV_D:?}"; log "ClamAV: đã xoá"; say "Đã xoá ClamAV (giải phóng khoảng 300 MB)." "ClamAV removed (about 300 MB freed)."; app_sync;;
-        *) if cv_ready; then say "ClamAV: đã cài - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)" "ClamAV: installed - $("$CV_D/clamscan" -d "$CV_D/db" --version 2>/dev/null)"
+          rm -rf "${CV_D:?}"; [ -e "$CV_B" ] && { [ "$(av_kst)" = 2 ] && say "(chương trình ClamAV 9 MB còn trong chỗ khoá; muốn xoá hẳn: mở bảo trì rồi chạy lại)" "(the 9 MB ClamAV program stays in the locked folder; to remove it too, open maintenance and run this again)" || rm -rf "${CV_B:?}"; }
+          log "ClamAV: đã xoá"; say "Đã xoá ClamAV (giải phóng khoảng 300 MB)." "ClamAV removed (about 300 MB freed)."; app_sync;;
+        *) if cv_ready; then say "ClamAV: đã cài - $("$CV_X" -d "$CV_D/db" --version 2>/dev/null)" "ClamAV: installed - $("$CV_X" -d "$CV_D/db" --version 2>/dev/null)"
            else say "ClamAV: chưa cài (tuỳ chọn, ~120 MB tải). Cài: rguard av clamav install" "ClamAV: not installed (optional, ~120 MB download). Install: rguard av clamav install"; fi;;
       esac;;
     watch) case "$1" in
@@ -2127,7 +2284,7 @@ app_sync_() {
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
   if [ -x "$RG_DATA/av/yara" ] && [ -s "$RG_DATA/av/rules.yarc" ]; then
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" "$([ -f "$AV_D/watch_off" ] && echo off || echo on)" "$(cv_ready && du -sk "$CV_D" 2>/dev/null | awk '{print $1; exit}')" > "$at_/av.txt"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" "$([ -f "$AV_D/watch_off" ] && echo off || echo on)" "$(cv_ready && du -sk "$CV_D" 2>/dev/null | awk '{print $1; exit}')" "$(av_set_ok "$AV_B" && [ "$(av_kst)" = 2 ] && echo lock)" > "$at_/av.txt"
   else rm -f "$at_/av.txt"; fi
   { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
     grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'
@@ -2347,8 +2504,8 @@ term_motd() {
 }
 # Khung cập nhật nổi bật (đọc kết quả kiểm tra gần nhất, không chờ mạng); kết quả cũ > 12 giờ thì kiểm lại ngầm một lần
 term_upd_box() {
-  st_="$UPD_DIR/status"; l_=$(head -n 1 "$st_" 2>/dev/null); tm_=$(sed -n 's/^time=//p' "$st_" 2>/dev/null)
-  [ $(( $(date +%s) - ${tm_:-0} )) -gt 43200 ] && [ "$(id -u)" = 0 ] && ( sh "$RG_MOD/bin/rg" update check >/dev/null 2>&1 & )
+  st_="$UPD_DIR/status"; l_=$(head -n 1 "$st_" 2>/dev/null); tm_=$(sed -n 's/^time=//p' "$st_" 2>/dev/null | head -n 1); case "$tm_" in ''|*[!0-9]*) tm_=0;; esac
+  [ $(( $(date +%s) - tm_ )) -gt 43200 ] && [ "$(id -u)" = 0 ] && ( sh "$RG_MOD/bin/rg" update check >/dev/null 2>&1 & )
   case "$l_" in UPDATE_AVAILABLE*) ;; *) return 0;; esac
   tg_=$(printf '%s' "$l_" | sed -n 's/.*tag=\([^ ]*\).*/\1/p'); mv_=$(printf '%s' "$l_" | sed -n 's/.*module=\([^ ]*\).*/\1/p')
   cv_=$(sed -n 's/^version=//p' "$RG_MOD/module.prop" 2>/dev/null | head -n 1)
@@ -2373,7 +2530,7 @@ cmd_term() {
   fi
   L_="$1"; R_="$RG_DATA/term"
   fb_() { [ -z "$TB_" ] || exit 1; say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
-      PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin /system/bin/sh -i; }
+      PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ap/bin /system/bin/sh -i; }
   case "$L_" in /data/app/*/"$APP_PKG"-*/lib/arm64|/data/app/"$APP_PKG"-*/lib/arm64) ;; *) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   case "$L_" in *..*) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   [ "$(cd "$L_" 2>/dev/null && pwd -P)" = "$L_" ] || fb_ "$(M "đường thư viện lạ" "unexpected library path")"
@@ -2382,7 +2539,8 @@ cmd_term() {
   for f_ in "$L_" "$L_/libbash.so" "$A_"; do [ "$(stat -c %u "$f_")" = 1000 ] || fb_ "$(M "tệp công cụ không do hệ thống sở hữu" "tool files are not owned by the system")"; done
   [ -L "$R_" ] && rm -f "$R_"
   mkdir -p "$R_" && chmod 700 "$R_" && mkdir -p "$R_/home" "$R_/tmp" || fb_ "$(M "không tạo được thư mục" "could not create the directory")"
-  st_="$A_ $(stat -c '%s %Y' "$A_")"
+  # có mã phiên khởi động: dựng lại từ APK sau mỗi lần bật máy, nên công cụ bị app từng có root sửa không sống qua khởi động lại
+  st_="$A_ $(stat -c '%s %Y' "$A_") $(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
   # hai phiên mở cùng lúc: chờ phiên kia dựng xong (tối đa ~10 giây)
   i_=0; while ! mkdir "$R_/.lock" 2>/dev/null; do i_=$((i_+1)); [ $i_ -ge 50 ] && { rmdir "$R_/.lock" 2>/dev/null; i_=0; }; sleep 0.2; done
   if [ "$(cat "$R_/stamp" 2>/dev/null)" != "$st_" ]; then
@@ -2460,7 +2618,7 @@ RC
   [ -e "$R_/bin/bash" ] || ln -s "$L_/libbash.so" "$R_/bin/bash"
   cd "$R_/home" || cd /
   exec env -i HOME="$R_/home" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR="$R_/tmp" \
-    PATH="/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin:$R_/bin:$RG_DATA/pkgs/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
+    PATH="/system/bin:/system/xbin:/vendor/bin:/data/adb/ap/bin:$R_/bin:$RG_DATA/pkgs/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
     TERMINFO="$R_/usr/share/terminfo" VIM="$R_/usr/share/vim" VIMRUNTIME="$R_/usr/share/vim" \
     GIT_EXEC_PATH="$R_/usr/libexec/git-core" GIT_TEMPLATE_DIR="$R_/usr/share/git-core/templates" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
     GIT_CONFIG_GLOBAL="$R_/home/.gitconfig" GIT_SSL_CAPATH="$ca_" CURL_HOME="$R_/home" INPUTRC="$R_/inputrc" \
@@ -2763,6 +2921,23 @@ test_kpm() {
     [ $r1 = 0 ] || [ $r2 = 0 ] && r=0 || r=1
     res $r "$(M "9. Sửa được mốc / danh sách đã duyệt của Root Guard" "9. Could edit the Root Guard baseline / approved list")" "$(M "9. Mốc và danh sách đã duyệt của Root Guard được khoá" "9. Root Guard baseline and approved list are locked")"
   fi
+  # 10-13 (RootGuardK 0.19): bộ quét virus gốc, gắn đè, tên thật dài, cả ổ đĩa chứa boot. Không đòn nào ghi dữ liệu.
+  echo "$b" | grep -q '^lock2 .* av=1' || { say "[?] 10-13. Cần RootGuardK 0.19 trở lên (cập nhật rồi khởi động lại)" "[?] 10-13. Needs RootGuardK 0.19 or newer (update, then reboot)"; return 0; }
+  if av_set_ok "$AV_B"; then r=1
+    ( : >> "$AV_B/rules.yarc" ) 2>/dev/null && r=0; ( : > "$AV_B/.rgk_test" ) 2>/dev/null && { r=0; rm -f "$AV_B/.rgk_test"; }
+    mv "$AV_B" "$AV_D/.rgk_mv" 2>/dev/null; [ -d "$AV_D/.rgk_mv" ] && { mv "$AV_D/.rgk_mv" "$AV_B"; r=0; }
+    res $r "$(M "10. Sửa được bộ quét virus gốc" "10. Could modify the base virus scanner")" "$(M "10. Bộ quét virus gốc được khoá" "10. Base virus scanner is locked")"
+  else say "[?] 10. Bộ quét gốc chưa đặt vào chỗ khoá: quét virus một lần (có mạng) rồi chạy lại" "[?] 10. Base scanner is not in the locked folder yet: run one virus scan online, then try again"; fi
+  mkdir -p "$RG_DATA/.rgk_src"; mount --bind "$RG_DATA/.rgk_src" "$RG_DATA/baseline" 2>/dev/null
+  if awk -v d="$RG_DATA/baseline" '$2==d{f=1} END{exit !f}' /proc/self/mounts; then r=0; umount "$RG_DATA/baseline" 2>/dev/null; else r=1; fi; rmdir "$RG_DATA/.rgk_src" 2>/dev/null
+  res $r "$(M "11. Gắn đè được lên thư mục của Root Guard (đã gỡ)" "11. Could mount over a Root Guard folder (undone)")" "$(M "11. Không gắn đè được lên thư mục của Root Guard" "11. Could not mount over Root Guard's folders")"
+  l=rgk_test_; while [ ${#l} -lt 240 ]; do l="${l}aaaaaaaaaaaaaaaa"; done
+  ( : > "$ADB/ap/kpm/$l" ) 2>/dev/null; [ -e "$ADB/ap/kpm/$l" ] && { rm -f "$ADB/ap/kpm/$l"; r=0; } || r=1
+  res $r "$(M "12. Tên tệp thật dài lách được khoá thư mục KPM" "12. A very long file name bypassed the KPM folder lock")" "$(M "12. Tên tệp thật dài cũng bị chặn" "12. Very long file names are blocked too")"
+  dk=; [ -n "$bd" ] && dk=$(readlink -f "/sys/class/block/$(basename "$(readlink -f "$bd")")/.." 2>/dev/null); dk=${dk##*/}
+  if [ -n "$dk" ] && [ -b "/dev/block/$dk" ]; then sh -c "exec 3<>/dev/block/$dk" 2>/dev/null && r=0 || r=1
+    res $r "$(M "13. Mở được cả ổ $dk (chứa boot) để ghi" "13. Could open the whole disk $dk (contains boot) for writing")" "$(M "13. Cả ổ $dk (chứa boot) được khoá" "13. The whole disk $dk (contains boot) is locked")"
+  else say "[?] 13. Không xác định được ổ chứa phân vùng boot" "[?] 13. Could not find the disk that holds the boot partition"; fi
 }
 
 # Diễn tập kẻ tấn công đã có root: thử các đường vượt mặt Root Guard/RootGuardK. Vô hại: chỉ mở file
@@ -3589,7 +3764,7 @@ pk_bad_after() { # tệp lạ sau giải nén trong $1?
 }
 # cài một gói (đã có trong index). 0 = cài/đã có, 1 = lỗi
 pk_install1() {
-  n_=$1; v_=$(pk_f "$n_" 2); s_=$(pk_f "$n_" 3); z_=$(pk_f "$n_" 4); dp_=$(pk_f "$n_" 5)
+  n_=$1; v_=$(pk_f "$n_" 2); s_=$(pk_f "$n_" 3); z_=$(int0 "$(pk_f "$n_" 4)"); dp_=$(pk_f "$n_" 5)
   if [ "$(cut -d' ' -f1-2 "$PKG_D/.db/$n_" 2>/dev/null)" = "$v_ $s_" ] && [ -d "$PKG_D/$n_" ]; then
     say "  [OK] $n_ $v_ đã cài" "  [OK] $n_ $v_ already installed"; return 0; fi
   f_="$n_-$v_-aarch64.tar.gz"; pk_ok "$f_" || return 1
@@ -3716,11 +3891,12 @@ usage() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
+  rguard device           Thông tin máy để nhờ hỗ trợ (nhân chưa được thử)
   rguard kpm              Trạng thái: tự nạp / đang bị cất / nạp tay
   rguard kpm log          Bộ đếm và các sự kiện gần nhất (chặn gì, ai làm)
   rguard kpm park         Cất KPM: lần khởi động sau KHÔNG tự nạp
   rguard kpm restore      Trả lại tự nạp (có hiệu lực lần khởi động sau)
-  rguard test kpm         Thử 8 đòn vô hại để kiểm tra các lớp chặn
+  rguard test kpm         Thử 12 đòn vô hại để kiểm tra các lớp chặn
   rguard test su          Thử root cho TẤT CẢ app được cấp root (đóng vai từng app)
   rguard test sugate      Diễn tập tấn công cổng root PIN + mã TOTP
   rguard test protect     Thử đọc trộm bộ nhớ các app được bảo vệ (từ root và Termux)
@@ -3842,11 +4018,12 @@ usage_en() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
+  rguard device           Device details for asking support (untested kernels)
   rguard kpm              Status: auto-load / parked / manual load
   rguard kpm log          Counters and recent events (what was blocked, by whom)
   rguard kpm park         Park the KPM: it will NOT auto-load next boot
   rguard kpm restore      Return to auto-load (takes effect next boot)
-  rguard test kpm         Try 8 harmless attacks to test the blocking layers
+  rguard test kpm         Try 12 harmless attacks to test the blocking layers
   rguard test su          Test root for ALL apps granted root (acting as each app)
   rguard test sugate      Attack drill on the PIN + TOTP code root gate
   rguard test protect     Try to read the memory of protected apps (from root and Termux)
@@ -4014,6 +4191,7 @@ case "$1" in
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$@";;
   watch) shift; cmd_watch "$@";;
+  device|may) cmd_device;;
   suwatch) shift; cmd_suwatch "$1";;
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$@";;

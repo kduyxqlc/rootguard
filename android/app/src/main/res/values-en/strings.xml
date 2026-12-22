@@ -349,5 +349,14 @@
     <string name="log_old">This log is from an older version</string>
     <string name="log_old_d">It was recorded at %2$s with module %1$s. The phone now runs %3$s. Run all tests again before sending.</string>
     <string name="log_old_send">Send anyway</string>
+    <string name="kn_untested">Kernel %1$s has not been tested with RootGuardK (only 4.19 has). Try it with Load first, do not Install yet. To get support for this phone, send its details to the author.</string>
+    <string name="kn_nolock">Kernel %1$s has no file-lock support yet (KPM, boot, virus scanner). The root gate and impersonation blocking are untested on it too. To get a build for this phone, send its details to the author.</string>
+    <string name="kn_send">Send device details</string>
+    <string name="kn_fb">Message on Facebook</string>
+    <string name="kn_copied">Copied, paste it into your message</string>
+    <string name="kpm_lock_none">not supported on this kernel</string>
+    <string name="job_in_trial">Try the new RootGuardK first</string>
+    <string name="job_in_trial_d">Not installed automatically: it is untested on this exact phone, and installing it directly could hang the phone at boot. The old version keeps working.\n1. APatch › KPModule › unload the running one\n2. Load (not Install) the file in Download/RootGuard_update\n3. Settings › Advanced › Single drills › RootGuardK\nIf something goes wrong, a reboot brings the old version back. If it works, tap Update again to keep it.</string>
+    <string name="av_locked">Base scanner locked in the kernel: even apps with root cannot modify it</string>
     <string name="av_cv_size">ClamAV: %1$s, kept in the root area, so Android does not count it as app storage</string>
 </resources>

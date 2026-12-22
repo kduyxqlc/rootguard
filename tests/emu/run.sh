@@ -5,11 +5,12 @@ set -eu
 apk=$(readlink -f "$1"); api=$2; mkdir -p "$3"; out=$(readlink -f "$3"); here=$(dirname "$(readlink -f "$0")")
 SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1); AM=${SM%sdkmanager}avdmanager
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-img="system-images;android-$api;google_apis;x86_64"
+kind=google_apis; [ "$api" != 27 ] || kind=default   # Android 8.1: Google chỉ có bản google_apis 32-bit
+img="system-images;android-$api;$kind;x86_64"
 { yes || true; } | "$SM" --install platform-tools emulator "$img" > "$out/sdk.log" 2>&1 || { tail -n 20 "$out/sdk.log"; exit 1; }
 export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/avd"; mkdir -p "$ANDROID_AVD_HOME"
 # Android 11: uiautomator cắt phần dưới màn hình trên mẫu có khoét lỗ (thanh nút thành vị trí rỗng) -> dùng mẫu không khoét
-dev=pixel_5; [ "$api" -gt 30 ] || dev=pixel_2
+dev=pixel_5; [ "${api%%.*}" -gt 30 ] || dev=pixel_2
 echo no | "$AM" create avd -f -n rg -k "$img" -d "$dev" >> "$out/sdk.log" 2>&1
 
 # CA riêng chỉ sống trong lượt thử này; đưa vào kho hệ thống của máy ảo (app không tin CA người dùng)
@@ -35,6 +36,9 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 # Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
 # (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
 gms_off() {
+  # ảnh AOSP (Android 8.1) không có Play Services: không có gì để tắt
+  adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx package:android || return 1
+  adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx package:com.google.android.gms || return 0
   adb shell 'pm disable-user --user 0 com.google.android.gms; am force-stop com.google.android.gms' >/dev/null 2>&1
   adb shell pm list packages -d 2>/dev/null | grep -q '^package:com.google.android.gms' && [ -z "$(adb shell 'pidof com.google.android.gms com.google.android.gms.persistent' | tr -d '\r\n')" ]
 }

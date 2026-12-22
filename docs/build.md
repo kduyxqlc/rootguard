@@ -17,7 +17,7 @@ hành. Có hai cách.
 2. Trong bản fork của bạn: tab **Actions** › bấm *I understand… enable them* nếu GitHub hỏi.
 3. Chọn **Build & Release** › **Run workflow** › nhánh `main` › **Run workflow**.
 4. Chờ khoảng 3–5 phút cho tới khi hiện dấu ✅ › bấm vào lượt chạy › mục **Artifacts** › tải `rootguard-build`.
-5. Giải nén: bên trong có `RootGuardK_*.kpm`, `root_guard_*.zip` và `SHA256SUMS.txt`.
+5. Giải nén: bên trong có `RootGuardK-*.kpm`, `root_guard_*.zip` và `SHA256SUMS.txt`.
 
 Máy chủ của GitHub dựng mọi thứ từ mã trong fork của bạn. Bạn sửa mã trong fork thì bản dựng cũng theo đó.
 
@@ -56,9 +56,16 @@ So kết quả với `SHA256SUMS.txt` của bản phát hành cùng phiên bản
 
 ## Dùng trên máy khác
 
-Root Guard **không chỉ dành cho Red Magic 5G**. Mã không gắn với máy nào: phân vùng được tự tìm (cả máy A/B), nhân 5.x có
-nhánh riêng, thiếu hàm nào thì phần đó tự tắt thay vì làm treo máy. Điều kiện là máy **ARM64** chạy **APatch**. Riêng
-logo trạng thái chỉ dành cho Red Magic 5G/5S.
+Root Guard **không chỉ dành cho Red Magic 5G**. Phân vùng được tự tìm (cả máy A/B). Điều kiện là máy **ARM64** chạy
+**APatch**. Riêng logo trạng thái chỉ dành cho Red Magic 5G/5S.
+
+**RootGuardK bám vào cấu trúc trong nhân nên phụ thuộc đời nhân** (xem bằng `uname -r`):
+* **4.19**: đã thử trên máy thật.
+* **4.x khác, 5.x, 6.0 – 6.4**: đối chiếu bằng mã nguồn nhân, **chưa chạy thử**. Có thể lỗi, kể cả treo máy.
+* **6.5 trở lên**: phần khoá tệp (KPM, boot, bộ quét virus) tự tắt vì chưa hỗ trợ; phần còn lại chưa chạy thử.
+
+**Muốn có hỗ trợ cho nhân của bạn?** App › Cài đặt › RootGuardK › **Gửi thông tin máy**, hoặc chạy `rguard device` rồi gửi vào
+[Issue #5](https://github.com/kduyxqlc/rootguard/issues/5). Cần bạn sẵn lòng Load thử và gửi lại log, vì không có máy thì không thử được.
 
 Vì mới chỉ thử trên một máy, hãy **thử nghiệm trước**:
 

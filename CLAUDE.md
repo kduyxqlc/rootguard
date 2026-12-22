@@ -32,7 +32,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
 * `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
-* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 9, 10, 11, 14, 15, 16 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình,
+* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình,
   `server.py` là trang https thử ghi lại mọi yêu cầu (trọng tài của phần chặn quảng cáo). Ảnh + kết quả ở artifact `emu-<api>`. Không có
   APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
   `api=["34-1","34-2",…]` để lặp, xem `am_kill` trong `logcat.txt` trước khi đổ cho app. `codeql.yml` soi Java, Python, workflow (tab Security).
@@ -49,6 +49,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
 * Lượt dựng trên tag hỏng: chạy lại một lần; vẫn hỏng thì sửa rồi tăng số `.github/version` (không dời tag). Tag luôn dựng công cụ
   từ đầu, không dùng cache; nguồn tải có dự phòng ở cột 5 của `tools/android/versions.txt`.
+* **RootGuardK không được tự cài lên máy chưa thử** (treo máy): asset tên `RootGuardK-x.y.z.kpm` (gạch ngang, module trước 2.40 không nhận ra).
+  Người dùng báo `rguard test kpm` đạt trên máy thật thì thêm dòng "<bản KPM> <nhân x.y> <model>" vào `update/kpm-tested.txt`.
 * Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng
@@ -88,3 +90,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
 * Bài thử giao diện phải kiểm NỘI DUNG trang vừa mở, không chỉ "thấy nút": nút có vị trí rỗng vẫn được tìm thấy và cú chạm rơi vào (0,0).
 * PIN chỉ ASCII in được (app gửi khác byte với terminal nếu có dấu).
+* **Số đọc từ tệp phải qua `int0`** (hoặc `case` lọc chữ số) trước khi vào `$((…))` hay `[ -gt ]`: mksh chạy lệnh giấu trong `x[$(lệnh)]`, ash/dash thì
+  chết cả script. `case` không khớp nhánh nào vẫn an toàn; `sed`/`grep -oE` chỉ lấy chữ số cũng được.
+* Bộ quét virus: `av/base`, `av/base-cv` do KPM khoá (đổi tên vào MỘT lần khi còn trống), `av/*` là bản mới chỉ cộng thêm. `av_kst` = 0/1/2.
+* **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
+  Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.
