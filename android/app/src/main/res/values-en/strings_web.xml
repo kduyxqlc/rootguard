@@ -138,4 +138,5 @@
     <string name="web_site_cleared">Cookies and data of this site cleared.</string>
     <string name="web_find_t">Find</string>
     <string name="web_start">Start page</string>
+    <string name="web_dl_perm">Android 9 and older need the Storage permission to save downloads. Allow it, then tap Download again.</string>
 </resources>

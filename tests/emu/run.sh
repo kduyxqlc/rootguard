@@ -26,9 +26,20 @@ emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshade
 trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
 timeout 300 adb wait-for-device
 timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
-adb root > /dev/null; sleep 3; adb wait-for-device
-adb shell settings put global hide_error_dialogs 1
-for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+timeout 60 sh -c 'until adb root >/dev/null 2>&1; do sleep 3; done'; sleep 3; adb wait-for-device
+adb logcat -G 16M || true
+# bật quyền root xong, dịch vụ hệ thống có thể chưa nhận lệnh ngay: thử lại tới khi được
+again() { for _ in $(seq 1 40); do adb shell "$@" >/dev/null 2>&1 && return 0; sleep 3; done; echo "máy ảo không nhận lệnh: $*"; return 1; }
+again settings put global hide_error_dialogs 1
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do again settings put global $s 0; done
+# Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
+# (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
+gms_off() {
+  adb shell 'pm disable-user --user 0 com.google.android.gms; am force-stop com.google.android.gms' >/dev/null 2>&1
+  adb shell pm list packages -d 2>/dev/null | grep -q '^package:com.google.android.gms' && [ -z "$(adb shell 'pidof com.google.android.gms com.google.android.gms.persistent' | tr -d '\r\n')" ]
+}
+n=0; until gms_off && sleep 5 && gms_off; do n=$((n+1)); [ $n -lt 20 ] || { echo "không tắt được Google Play Services"; exit 1; }; sleep 4; done
+again settings put global heads_up_notifications_enabled 0   # hệ thống nhắc bật lại Play Services, che nút của app
 adb shell svc power stayon true || true
 # vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử
 timeout 120 sh -c 'until adb shell input keyevent 82 >/dev/null 2>&1; do sleep 3; done' || true
@@ -38,4 +49,11 @@ adb push "$w"/*.0 /data/local/tmp/ > /dev/null
 adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
 adb shell sh /data/local/tmp/guest.sh
 adb install -r "$apk"
+gms_off || { sleep 10; gms_off; } || { echo "Google Play Services tự bật lại"; exit 1; }
+python3 "$here/run.py" "$out" && exit 0
+# trình đồ hoạ của máy ảo tự văng (không có trên máy thật): chạy lại đúng một lần. Văng kiểu khác vẫn là trượt.
+grep -q 'QemuPipeStream' "$out/crash-buffer.txt" || exit 1
+echo "== máy ảo văng ở QemuPipeStream: chạy lại một lần =="
+mv "$out/shots" "$out/shots-lan1"; mv "$out/crash-buffer.txt" "$out/crash-lan1.txt"; : > "$out/web.log"
+adb shell "pm clear io.github.kduyxqlc.rootguard; rm -rf /sdcard/Download/RootGuard" > /dev/null
 python3 "$here/run.py" "$out"

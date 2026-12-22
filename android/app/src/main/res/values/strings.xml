@@ -350,4 +350,5 @@
     <string name="log_old">Log này của bản cũ</string>
     <string name="log_old_d">Log chạy lúc %2$s, khi module còn là %1$s. Máy đang dùng %3$s. Nên chạy lại Test toàn bộ rồi hãy gửi.</string>
     <string name="log_old_send">Vẫn gửi</string>
+    <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>
 </resources>

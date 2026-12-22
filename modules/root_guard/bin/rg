@@ -2093,7 +2093,7 @@ app_sync_() {
   [ -s "$RG_DATA/pkgs/app.txt" ] && cat "$RG_DATA/pkgs/app.txt" > "$at_/pkgs.txt"
   rl_status > "$at_/rules.txt"
   if [ -x "$RG_DATA/av/yara" ] && [ -s "$RG_DATA/av/rules.yarc" ]; then
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" "$([ -f "$AV_D/watch_off" ] && echo off || echo on)" > "$at_/av.txt"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(cat "$RG_DATA/av/tag" 2>/dev/null)" "$(sed -n 's/^rules=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^hashes=//p' "$RG_DATA/av/index.txt")" "$(sed -n 's/^built=//p' "$RG_DATA/av/index.txt")" "$(cv_ready && echo clamav)" "$([ -f "$AV_D/watch_off" ] && echo off || echo on)" "$(cv_ready && du -sk "$CV_D" 2>/dev/null | awk '{print $1; exit}')" > "$at_/av.txt"
   else rm -f "$at_/av.txt"; fi
   { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
     grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'

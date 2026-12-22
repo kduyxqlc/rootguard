@@ -349,4 +349,5 @@
     <string name="log_old">This log is from an older version</string>
     <string name="log_old_d">It was recorded at %2$s with module %1$s. The phone now runs %3$s. Run all tests again before sending.</string>
     <string name="log_old_send">Send anyway</string>
+    <string name="av_cv_size">ClamAV: %1$s, kept in the root area, so Android does not count it as app storage</string>
 </resources>

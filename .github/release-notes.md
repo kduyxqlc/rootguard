@@ -9,6 +9,8 @@
 * Menu, danh sách thẻ, bảng tải về, trang chào thiết kế lại; thêm tìm trong trang, cỡ chữ, bản máy tính.
 
 **Sửa lỗi**
+* Android 8 và 9: tải tệp trong trình duyệt bị lỗi vì thiếu quyền Bộ nhớ, nay app hỏi quyền khi cần.
+* Thẻ quét virus ghi rõ ClamAV chiếm bao nhiêu và nằm ở đâu.
 * Test toàn bộ không còn báo thiếu bộ công cụ oan sau khi cập nhật app.
 * Trang chào không còn hiện `about:blank` trên thanh địa chỉ.
 * Nút Khởi động lại sau cập nhật có thể cắt ngang lúc app đang cài: nay chờ app cài xong.
