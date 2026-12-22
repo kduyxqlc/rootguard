@@ -32,6 +32,15 @@ jobs:
           path: tools/android/out
           key: rgtools-${{ hashFiles('tools/android/versions.txt', 'tools/android/build.sh', '.github/workflows/tools.yml') }}-ndk26.3
 
+      # chỉ lưu tệp MÃ NGUỒN đã tải (build.sh kiểm sha256 mỗi lần dùng), để máy chủ nguồn sập không làm hỏng lượt phát hành;
+      # bản phát hành vẫn biên dịch lại từ đầu
+      - name: Cache mã nguồn đã tải
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: tools/android/dl
+          key: rgsrc-${{ hashFiles('tools/android/versions.txt') }}
+
       - name: Cài NDK + công cụ dựng
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -43,8 +52,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           cd tools/android && ./build.sh
-          # thư mục làm việc lớn, không cần giữ
-          rm -rf work dl
+          rm -rf work   # lớn, không cần giữ (dl để lại cho cache mã nguồn)
 
       - name: Kiểm ELF (aarch64, linker64, chỉ libc/libm/libdl)
         run: |
