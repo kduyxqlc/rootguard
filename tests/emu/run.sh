@@ -21,7 +21,9 @@ printf 'subjectAltName=DNS:rg-test.example,DNS:static.hotjar.com,DNS:cdn.taboola
 openssl x509 -req -in "$w/s.csr" -CA "$w/ca.pem" -CAkey "$w/ca.key" -CAcreateserial -days 30 -extfile "$w/ext" -out "$w/s.pem" 2>/dev/null
 cp "$w/ca.pem" "$w/$(openssl x509 -subject_hash_old -noout -in "$w/ca.pem").0"
 : > "$out/web.log"
-python3 "$here/server.py" 8443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
+# nghe thẳng cổng 443 (máy ảo thấy là 10.0.2.2:443): chuyển cổng bằng iptables trong máy ảo không ăn với đường Wi-Fi của Android 17
+sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+python3 "$here/server.py" 443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
 
 emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -change-locale vi-VN > "$out/emulator.log" 2>&1 & emu=$!
 trap 'kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
@@ -36,6 +38,9 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 # Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
 # (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
 gms_off() {
+  # ảnh AOSP (Android 8.1) không có Play Services: không có gì để tắt
+  adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx package:android || return 1
+  adb shell pm list packages 2>/dev/null | tr -d '\r' | grep -qx package:com.google.android.gms || return 0
   adb shell 'pm disable-user --user 0 com.google.android.gms; am force-stop com.google.android.gms' >/dev/null 2>&1
   adb shell pm list packages -d 2>/dev/null | grep -q '^package:com.google.android.gms' && [ -z "$(adb shell 'pidof com.google.android.gms com.google.android.gms.persistent' | tr -d '\r\n')" ]
 }

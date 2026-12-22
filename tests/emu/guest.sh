@@ -2,8 +2,6 @@
 t=/data/local/tmp
 printf '127.0.0.1 localhost\n10.0.2.2 rg-test.example static.hotjar.com cdn.taboola.com githud.com\n' > $t/hosts
 chmod 644 $t/hosts; chcon u:object_r:system_file:s0 $t/hosts; mount -o bind $t/hosts /system/etc/hosts
-# máy chủ thử nghe cổng 8443 ở máy chủ của máy ảo
-iptables -t nat -A OUTPUT -d 10.0.2.2 -p tcp --dport 443 -j DNAT --to-destination 10.0.2.2:8443
 d=$t/cacerts; mkdir -p $d
 src=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && src=/apex/com.android.conscrypt/cacerts
 # giữ đúng nhãn SELinux của kho gốc: tên nhãn khác nhau giữa các bản Android, gán nhãn lạ thì app không đọc được kho
