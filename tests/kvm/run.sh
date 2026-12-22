@@ -7,5 +7,5 @@ aarch64-linux-gnu-gcc -static -O1 -Wall -Wno-unused-result -o "$w/r/init" "$here
 [ -z "$ko" ] || cp "$ko"/*.ko "$w/r/"
 ( cd "$w/r" && find . | cpio -o -H newc --quiet | gzip -1 ) > "$w/i.gz"
 if [ "${KP:-1}" = 1 ]; then "$kpt" -p -i "$img" -k "$kpi" -s khoathu123 -o "$w/Image" > "$w/kp.log" 2>&1 || { tail -n 20 "$w/kp.log"; exit 1; }; else cp "$img" "$w/Image"; fi
-timeout "${T:-400}" qemu-system-aarch64 -M "virt,gic-version=3${MACH:-}" -cpu "${CPU:-cortex-a76}" -smp 4 -m 1536 -nographic -nic none ${QX:-} -no-reboot -kernel "$w/Image" -initrd "$w/i.gz" \
+timeout "${T:-400}" qemu-system-aarch64 -M "virt,gic-version=3${MACH:-}" -cpu "${CPU:-cortex-a76}" -smp 4 -m "${MEM:-1536}" -nographic -nic none ${QX:-} -no-reboot -kernel "$w/Image" -initrd "$w/i.gz" \
   -append "console=ttyAMA0 security=selinux selinux=1 enforcing=0 rdinit=/init loglevel=${LL:-4} panic=1 loop.max_part=7 ${EXTRA:-}" < /dev/null || echo "== QEMU mã $? =="

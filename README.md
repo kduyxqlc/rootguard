@@ -39,7 +39,7 @@ Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
 > 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
-> thử. Nhân Android 12 – 16 (5.10, 5.15, 6.1, 6.6, 6.12) mới đạt trong **máy ảo**, chưa ai thử trên máy thật: hãy cân nhắc, sao lưu,
+> thử. Red Magic 5G – 10 Pro, nhiều máy Redmi, Poco đã đạt trong **máy ảo** nhưng chưa ai thử trên máy thật: hãy cân nhắc, sao lưu,
 > **Load thử trước** rồi bấm **Gửi kết quả** trong app. Tốt hay xấu đều giúp dự án chạy ổn trên máy của bạn →
 > [Máy nào chạy được, giúp thế nào](docs/compat.md).
 >

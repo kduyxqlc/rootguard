@@ -27,11 +27,41 @@ def kernel_of(d):
     ps = 4096 if ver >= 3 else struct.unpack_from("<I", d, 36)[0]
     return d[ps:ps + ks]
 
+def lz4_block(b):
+    o = bytearray(); i = 0; n = len(b)
+    while i < n:
+        t = b[i]; i += 1; l = t >> 4
+        if l == 15:
+            while True:
+                x = b[i]; i += 1; l += x
+                if x != 255: break
+        o += b[i:i + l]; i += l
+        if i >= n: break
+        d = b[i] | b[i + 1] << 8; i += 2; m = (t & 15) + 4
+        if t & 15 == 15:
+            while True:
+                x = b[i]; i += 1; m += x
+                if x != 255: break
+        s = len(o) - d
+        if d >= m: o += o[s:s + m]
+        else: o += (o[s:] * (m // d + 1))[:m]
+    return bytes(o)
+
+def lz4_legacy(k):  # kiểu "lz4 -l" mà các hãng dùng cho Image
+    o = []; i = 4
+    while i + 4 <= len(k):
+        n, = struct.unpack_from("<I", k, i); i += 4
+        if n == 0x184c2102: continue
+        if n == 0 or i + n > len(k): break
+        o.append(lz4_block(k[i:i + n])); i += n
+    return b"".join(o)
+
 def main():
     d = open(sys.argv[1], "rb").read(); kpt = os.path.abspath(sys.argv[2])
     k = kernel_of(d)
     if k[:2] == b"\x1f\x8b": k = zlib.decompressobj(31).decompress(k)
-    if k[:4] in (b"\x02\x21\x4c\x18", b"\x04\x22\x4d\x18"): sys.exit("Nhân nén LZ4: giải nén trước (lz4 -d) rồi đưa tệp Image vào.")
+    if k[:4] == b"\x02\x21\x4c\x18": k = lz4_legacy(k)
+    if k[:4] == b"\x04\x22\x4d\x18": sys.exit("Nhân nén LZ4 kiểu khung: giải nén trước (lz4 -d) rồi đưa tệp Image vào.")
     if k[56:60] != b"ARMd": sys.exit("Không phải nhân ARM64 (hoặc nén kiểu lạ).")
     if any(w in k for w in (b"KP1158", b"kpimg")): sys.exit("DỪNG: boot này đã vá KernelPatch/APatch, có thể chứa superkey. Xoá tệp, xin lại bản gốc.")
     m = re.search(rb"Linux version (\d+)\.(\d+)\.(\d+)", k); v = tuple(map(int, m.groups())) if m else (0, 0, 0)

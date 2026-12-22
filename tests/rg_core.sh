@@ -70,7 +70,7 @@ for SH in ${SHELLS:-mksh dash}; do
   o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
   ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
   o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6 5.4.1 6.6.9; do lib "kn_level $k"; done)
-  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 1 3 3 1 2 3 2 1 1 1 3" ]'
+  ck "mức hỗ trợ theo đời nhân" '[ "$(echo $o)" = "0 3 3 3 1 2 3 2 1 1 3 3" ]'
   ck "rguard device: có nhân và nơi gửi" 'rg device | grep -q "issues/5"'
   # module mượn tên của bài diễn tập, kèm tệp "đã duyệt" tự viết
   mkdir -p "$MODS/rg_test_x"; printf 'id=rg_test_x\n' > "$MODS/rg_test_x/module.prop"; printf '%s\n' "$EVIL" > "$MODS/rg_test_x/service.sh"

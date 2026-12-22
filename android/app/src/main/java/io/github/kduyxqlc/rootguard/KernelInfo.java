@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Nhân của máy đã được thử với RootGuardK chưa (thuần Java, kiểm bằng JVM). Mức phải khớp kn_level trong bin/rg:
- * TESTED: đã thử trên máy thật (4.19). EMULATED: mới đạt trong máy ảo với nhân gốc của Google. NO_LOCK: đời nhân chưa đo bố cục, tự tắt khoá tệp.
+ * TESTED: đã thử trên máy thật (4.19). EMULATED: mới đạt trong máy ảo (nhân Google hoặc nhân của vài máy). NO_LOCK: đời nhân chưa đo bố cục, tự tắt khoá tệp.
  */
 final class KernelInfo {
     private KernelInfo() {}
@@ -23,7 +23,7 @@ final class KernelInfo {
         if (p.length < 2) return UNTESTED;
         int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]);
         if (a == 4 && b == 19) return TESTED;
-        if (a == 5 && (b == 10 || b == 15) || a == 6 && (b == 1 || b == 6 || b == 12)) return EMULATED;
+        if (a == 4 && b == 14 || a == 5 && (b == 4 || b == 10 || b == 15) || a == 6 && (b == 1 || b == 6 || b == 12)) return EMULATED;
         return a > 6 || a == 6 && b >= 5 ? NO_LOCK : UNTESTED;
     }
 

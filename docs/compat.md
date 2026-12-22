@@ -6,19 +6,23 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 
 ## Đã thử tới đâu
 
-| Nhân | Android thường gặp | Máy ảo¹ | Máy thật |
+| Nhân | Máy ảo, nhân gốc Google¹ | Máy ảo, nhân thật của máy² | Máy thật |
 |---|---|---|---|
-| 4.19 | 10 – 12 | đạt | Red Magic 5G (NX659J), RootGuardK 0.19.0 |
-| 5.10 | 12 – 13 | đạt | chưa có |
-| 5.15 | 13 – 14 | đạt, kể cả nhân của Redmi Note 12 (tapas, MIUI 14) | chưa có |
-| 6.1 | 14 | đạt | chưa có |
-| 6.6 | 15 | đạt | chưa có |
-| 6.12 | 16 | đạt | chưa có |
-| 4.9, 4.14, 5.4 | 8 – 12 | chưa | chưa có |
-| khác (6.5, 6.18…) | | chưa | phần khoá tệp tự tắt |
+| 4.14 | – | Redmi Note 10 | chưa có |
+| 4.19 | đạt (Debian) | Red Magic 5G, Redmi Note 11, Poco F3 | **Red Magic 5G** (RootGuardK 0.19) |
+| 5.4 | – | Red Magic 6 | chưa có |
+| 5.10 | đạt | Red Magic 7, Redmi Note 13 Pro 5G / Poco X6 | chưa có |
+| 5.15 | đạt | Red Magic 8 Pro, Redmi Note 12 4G, Redmi Note 13 4G | chưa có |
+| 6.1 | đạt | Red Magic 9 Pro, Poco X6 Pro | chưa có |
+| 6.6 | đạt | Red Magic 10 Pro, Redmi 13C | chưa có |
+| 6.12 | đạt | – | chưa có |
+| 4.9, 6.5, 6.7 – 6.11, 6.18… | – | – | chưa; từ 6.5 phần khoá tệp tự tắt |
 
-¹ Nhân gốc của Google (4.19: của Debian và của chính NX659J) chạy trong QEMU, khoảng 70 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có
-phần hãng sửa thêm, dịch vụ của hãng hay Android bên trên, nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
+¹ Chạy lại trên GitHub mỗi lần sửa RootGuardK. ² `boot.img` gốc của một bản ROM, chạy trong QEMU ở đây; bản ROM khác của cùng máy có thể khác.
+Mỗi nhân khoảng 70 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
+nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
+
+**Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S (MediaTek đời cũ), Galaxy A05s, A14: nhân đòi phần cứng thật nên không khởi động. Chưa biết RootGuardK có chạy không.
 
 ## Trước khi thử, hãy cân nhắc
 

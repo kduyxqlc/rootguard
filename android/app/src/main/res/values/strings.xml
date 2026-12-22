@@ -352,7 +352,7 @@
     <string name="log_old_send">Vẫn gửi</string>
     <string name="kn_untested">Nhân %1$s chưa ai thử với RootGuardK (mới thử trên 4.19). Nạp thử bằng Load trước, đừng Install ngay. Muốn được hỗ trợ cho máy này thì gửi thông tin máy cho tác giả.</string>
     <string name="kn_nolock">Nhân %1$s chưa được hỗ trợ khoá tệp (KPM, boot, bộ quét virus). Cổng root và chặn giả danh cũng chưa được thử trên nhân này. Muốn có bản cho máy này thì gửi thông tin máy cho tác giả.</string>
-    <string name="kn_emu">Nhân %1$s mới đạt trong máy ảo (nhân gốc của Google), chưa ai thử trên máy thật như máy bạn. Nên sao lưu trước, nạp thử bằng Load, đừng Install ngay. Thử xong bấm gửi kết quả để dự án làm bản chạy ổn cho máy này.</string>
+    <string name="kn_emu">Nhân %1$s mới đạt trong máy ảo, chưa ai thử trên máy thật như máy bạn. Nên sao lưu trước, nạp thử bằng Load, đừng Install ngay. Thử xong bấm gửi kết quả để dự án làm bản chạy ổn cho máy này.</string>
     <string name="kn_result">Gửi kết quả</string>
     <string name="kn_send">Gửi thông tin máy</string>
     <string name="kn_fb">Nhắn Facebook</string>

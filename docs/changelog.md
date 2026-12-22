@@ -10,7 +10,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
   không bao giờ chạy, vì trình biên dịch đã nhúng hàm `security_*`; nay móc thêm vào `selinux_*`, dò cả tên có đuôi LTO, đi theo bảng nhảy CFI. **Khoá mọi
   phân vùng phần cứng** trước tiến trình su (sóng/IMEI, `persist`, bootloader…), chặn lệnh SCSI/MMC thô và gắn phân vùng kiểu ghi được. **Khoá tệp chạy trên
   nhân 6.6 và 6.12** (bố cục đo từ BTF của nhân). Chặn ổ ảo device-mapper bằng hàm chung của nhân thay cho `dm_get_dev_t`. Đã thử trong máy ảo với nhân
-  thật 4.19, 5.10, 5.15, 6.1, 6.6, 6.12.
+  thật 4.14, 4.19, 5.4, 5.10, 5.15, 6.1, 6.6, 6.12, gồm 14 máy Red Magic, Redmi, Poco ([danh sách](compat.md)).
 * **0.19.0**: khoá thêm **bộ quét virus gốc** (`av/base`, `av/base-cv`: đặt vào được một lần khi còn trống, sau đó chỉ đổi khi mở bảo trì);
   **chặn gắn đè** (`mount --bind`, `move_mount`) lên mọi chỗ đang khoá; khoá thêm phân vùng `abl`, `xbl`, **cả ổ đĩa** chứa phân vùng boot và ổ ảo
   device-mapper trỏ vào đó; khoá tệp cài đặt của app Root Guard và APatch trong `/data/app` trước tiến trình su. Vá: tên tệp dài hơn khoảng 110

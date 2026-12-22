@@ -19,7 +19,9 @@ Bản mở rộng cho nhiều loại máy. **Hãy cân nhắc trước khi cài 
 
 **Khác:** `rguard test canhbao` luôn gửi một thông báo thật và kiểm nó có hiện. App hoặc terminal đang dùng thì tự hỏi GitHub có bản mới không, tối đa 12 giờ một lần.
 
-**Đã thử:** RootGuardK 0.20 chạy trên nhân thật trong **máy ảo**: 4.19 (của Debian và của chính Red Magic 5G), 5.10, 5.15 (của Google và của Redmi Note 12), 6.1, 6.6, 6.12, mỗi nhân khoảng 70 phép thử tấn công, chịu tải, gỡ và nạp lại. App chạy trên Android 8.0 – 17 ảo. **RootGuardK 0.20 CHƯA thử trên máy thật nào.** Máy ảo không có phần hãng sửa thêm: Samsung (RKP/KDP), Huawei (HKIP), MediaTek đời mới (MKP) dễ không chạy.
+**Đã thử trong máy ảo, với nhân thật của từng máy** (khoảng 70 phép thử mỗi nhân, tất cả đạt): Red Magic 5G, 6, 7, 8 Pro, 9 Pro, 10 Pro; Redmi Note 10, 11, 12, 13, 13 Pro 5G; Redmi 13C; Poco F3, X6 Pro; và nhân gốc của Google 5.10 – 6.12. App chạy trên Android 8.0 – 17 ảo.
+
+**RootGuardK 0.20 CHƯA thử trên máy thật nào.** Máy ảo không có driver, dịch vụ và lớp bảo vệ của hãng. Samsung (RKP/KDP), Huawei (HKIP), MediaTek đời cũ: chưa thử được, dễ không chạy.
 
 **Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › chờ app tự mở lại › khởi động lại. Sau đó làm theo thẻ **RootGuardK mới**.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).

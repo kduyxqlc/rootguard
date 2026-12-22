@@ -377,10 +377,10 @@ kpm_sig() { for f_ in "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && { sha256sum "$f_" 2>
 boot_ok() { echo 0 > "$RG_DATA/boot_count"; kpm_sig > "$RG_DATA/kpm_good"; }
 
 # Đọc sự kiện từ RootGuardK: mở /dev/.rgk_status_<mã> khiến KPM in bản kết xuất vào dmesg
-# nhân này đã thử với RootGuardK tới đâu (khớp KernelInfo.java của app): 0 = đã thử trên máy thật (4.19), 3 = mới đạt trong máy ảo với nhân
-# gốc của Google, 1 = chưa thử, 2 = chưa khoá được tệp (đời nhân mà bố cục bộ nhớ chưa được đo)
+# nhân này đã thử với RootGuardK tới đâu (khớp KernelInfo.java của app): 0 = đã thử trên máy thật (4.19), 3 = mới đạt trong máy ảo
+# (nhân Google hoặc nhân của vài máy), 1 = chưa thử, 2 = chưa khoá được tệp (đời nhân mà bố cục bộ nhớ chưa được đo)
 kn_level() { k_=${1:-$(uname -r)}; k1_=$(int0 "${k_%%.*}"); k2_=; case "$k_" in *.*) k2_=${k_#*.};; esac; k2_=$(int0 "${k2_%%[!0-9]*}")
-  case "$k1_.$k2_" in 4.19) echo 0; return;; 5.10|5.15|6.1|6.6|6.12) echo 3; return;; esac
+  case "$k1_.$k2_" in 4.19) echo 0; return;; 4.14|5.4|5.10|5.15|6.1|6.6|6.12) echo 3; return;; esac
   if [ "$k1_" -gt 6 ] || { [ "$k1_" = 6 ] && [ "$k2_" -ge 5 ]; }; then echo 2; else echo 1; fi; }
 KN_URL="https://github.com/kduyxqlc/rootguard/issues/5"
 # lần khởi động trước bị sập: trích phần lỗi của nhân (hãng giữ lại trong pstore). Chỉ lấy dòng kỹ thuật theo khuôn cho phép: không có số máy, MAC, tên app
@@ -397,7 +397,7 @@ cmd_device() { # thông tin máy để nhờ hỗ trợ: không có số máy, t
   echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1 | grep . || echo -) · module $(sed -n 's/^version=//p' "$RG_MOD/module.prop") · $(kpm_dump | grep -E '^lock2? ' | tr '\n' ' ')"
   case "$(kn_level)" in
     0) say "Nhân này đã được thử với RootGuardK trên máy thật." "This kernel has been tested with RootGuardK on a real phone.";;
-    3) say "Nhân này mới đạt trong máy ảo với nhân gốc của Google, CHƯA ai thử trên máy thật: Load thử trước, ổn mới Install." "This kernel passed only in an emulator with Google's stock kernel, NOT on a real phone yet: try Load first, Install only if it works.";;
+    3) say "Nhân này mới đạt trong máy ảo, CHƯA ai thử trên máy thật: Load thử trước, ổn mới Install." "This kernel passed only in an emulator, NOT on a real phone yet: try Load first, Install only if it works.";;
     1) say "Nhân này CHƯA được thử với RootGuardK: Load thử trước, chạy rguard test kpm, ổn mới Install." "This kernel has NOT been tested with RootGuardK: try Load first, run rguard test kpm, Install only if it works.";;
     *) say "Nhân này chưa được hỗ trợ khoá tệp." "File locks are not supported on this kernel yet.";;
   esac
