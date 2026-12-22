@@ -32,16 +32,24 @@
 > **Root Guard giúp bạn thấy và chặn những thay đổi đó**: khoá các vùng sống còn trong nhân, đặt mật khẩu cho cổng root,
 > và báo ngay khi máy có điều khác so với mốc bạn đã xác nhận. Bạn vẫn là người quyết định.
 
-Thử trên **Red Magic 5G (NX659J)**, Android 11, kernel 4.19, APatch 11307.
+## Máy nào chạy được
+
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.19; bản 0.20 đang chờ thử).
+* 🧪 **Mới đạt trong máy ảo** (nhân thật của máy, chưa ai thử trên điện thoại):
+  * Red Magic 6, 7, 8 Pro, 9 Pro, 10 Pro
+  * Redmi Note 10, 11, 12 4G, 13 4G, 13 Pro 5G · Redmi 13C
+  * Poco F3, X6 (cùng nhân Note 13 Pro 5G), X6 Pro
+* ❔ **Chưa biết:** Samsung, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
+
+Có máy trong danh sách 🧪? Load thử rồi bấm **Gửi kết quả** trong app để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
 > 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
-> thử. Red Magic 5G – 10 Pro, nhiều máy Redmi, Poco đã đạt trong **máy ảo** nhưng chưa ai thử trên máy thật: hãy cân nhắc, sao lưu,
-> **Load thử trước** rồi bấm **Gửi kết quả** trong app. Tốt hay xấu đều giúp dự án chạy ổn trên máy của bạn →
-> [Máy nào chạy được, giúp thế nào](docs/compat.md).
+> thử. Máy chưa có trong mục trên: hãy cân nhắc, sao lưu, **Load thử trước**, tốt hay xấu cũng gửi kết quả giúp →
+> [Trước khi thử và cách giúp](docs/compat.md#trước-khi-thử-hãy-cân-nhắc).
 >
 > **Máy không có KPM** (Magisk, KernelSU gốc…) vẫn cài được module Root Guard, chỉ **không đủ chức năng**:
 > * ✅ Vẫn có: quét module/script, `rguard run`, cách ly module lạ, cảnh báo sớm và thông báo, các lệnh `rguard check`,
