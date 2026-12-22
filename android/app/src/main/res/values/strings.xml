@@ -12,7 +12,7 @@
     <string name="ver_kpm_none">" · KPM chưa nạp"</string>
     <string name="ver_app">" · App %s"</string>
     <string name="nc_title">Chưa kết nối với Root Guard</string>
-    <string name="nc_steps">1. Cài module Root Guard v2.18 trở lên và nạp RootGuardK 0.15+.\n2. APatch › Siêu người dùng › bật Root Guard.\n3. Gõ maint trong Control, mở cổng root, vào tab Terminal gõ: rguard app link\n4. Gõ seal + dong. Từ giờ mở cổng ngay trong app bằng PIN.</string>
+    <string name="nc_steps">1. Nạp RootGuardK và cài module Root Guard trong APatch, khởi động lại.\n2. APatch › Siêu người dùng › bật Root Guard.\n3. APatch › KPModule › RootGuardK › Điều khiển › gõ maint.\n4. Vào Cài đặt › Thiết lập cổng root, đặt PIN. Từ đó mở cổng bằng PIN ngay trên Trang chủ.\n(Không dùng RootGuardK: chỉ cần bước 1 với module và bước 2.)</string>
     <string name="st_unchecked">Chưa kiểm tra</string>
     <string name="st_danger">✖  NGUY HIỂM</string>
     <string name="st_warn">⚠  CẦN XEM</string>
@@ -336,4 +336,7 @@
     <string name="chk_baseline_msg">Mốc mới coi MỌI thứ trên máy lúc này là bình thường và thôi cảnh báo về chúng. Chỉ ghi khi các thay đổi là do bạn làm (vừa cập nhật APatch, thêm module, cấp quyền…).\n\nCần mở bảo trì trước: APatch › KPModule › RootGuardK › Điều khiển › maint.</string>
     <string name="chk_mod_title">Module và script lạ</string>
     <string name="av_more">Thêm…</string>
+    <string name="pp_ascii">PIN chỉ dùng chữ không dấu, số và ký hiệu.</string>
+    <string name="web_dl_cookie">Trang phải đăng nhập mới tải được (gửi kèm cookie)</string>
+    <string name="web_old">WebView đã cũ (bản %1$d): cập nhật \"Android System WebView\" trong Play để an toàn và hiện đúng trang.</string>
 </resources>

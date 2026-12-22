@@ -94,7 +94,9 @@ final class Fs {
             "rm) r=0; for f; do rm -rf -- \"$f\" || r=1; ex \"$f\" && r=1; done; exit $r;;",
             "chmod) chmod -- \"$1\" \"$2\";;",
             "read) head -c \"$2\" -- \"$1\";;",
-            "write) cat > \"$1\";;",
+            // ghi tệp: nhận đủ vào tệp tạm trước rồi mới chép đè (đầy bộ nhớ thì tệp cũ còn nguyên; giữ chủ/quyền/liên kết).
+            // Thư mục không tạo được tệp (/sys, /proc…): ghi thẳng.
+            "write) t=\"$1.rgtmp.$$\"; if ( set -C; : > \"$t\" ) 2>/dev/null; then cat > \"$t\" && cat \"$t\" > \"$1\"; r=$?; rm -f -- \"$t\"; exit $r; else cat > \"$1\"; fi;;",
             "cat) cat -- \"$1\";;",
             "newout) ex \"$1\" && { echo EXISTS >&2; exit 17; }; set -C; cat > \"$1\";;",
             "zlist) unzip -l \"$1\";;",
@@ -355,13 +357,13 @@ final class Fs {
 
     static boolean modeOk(String m) { return m != null && m.matches("[0-7]{3,4}"); }
 
-    /** đặt chuỗi trong nháy đơn cho sh (dán đường dẫn vào terminal) */
     /** có ký tự điều khiển (gõ vào terminal sẽ thành phím bấm: Ctrl+C, Enter, Esc...) */
     static boolean hasControl(String s) {
         for (int i = 0; i < s.length(); i++) if (Character.isISOControl(s.charAt(i))) return true;
         return false;
     }
 
+    /** đặt chuỗi trong nháy đơn cho sh (dán đường dẫn vào terminal) */
     static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
 
     static String human(long b) {

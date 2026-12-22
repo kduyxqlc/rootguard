@@ -228,6 +228,7 @@ final class PinPad extends FrameLayout {
         if (codeStep ? val.length() != 6 : val.length() == 0) { paint(); return; }
         if (!codeStep) {
             for (int i = 0; i < val.length(); i++) if (val.charAt(i) == ' ') { msg.setText(getContext().getString(R.string.pp_nospace)); return; }
+                else if (val.charAt(i) > 0x7e) { msg.setTextColor(Ui.WARN); msg.setText(getContext().getString(R.string.pp_ascii)); return; }
             pin = new char[val.length()];
             val.getChars(0, val.length(), pin, 0);
             clearVal();

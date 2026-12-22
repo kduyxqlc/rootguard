@@ -11,7 +11,7 @@
     <string name="ver_kpm_none">" · KPM not loaded"</string>
     <string name="ver_app">" · App %s"</string>
     <string name="nc_title">Not connected to Root Guard</string>
-    <string name="nc_steps">1. Install the Root Guard module v2.18+ and load RootGuardK 0.15+.\n2. APatch › Superuser › enable Root Guard.\n3. Type maint in Control, open the root gate, then in the Terminal tab type: rguard app link\n4. Type seal + dong. From now on open the gate right in the app with your PIN.</string>
+    <string name="nc_steps">1. Load RootGuardK and install the Root Guard module in APatch, then reboot.\n2. APatch › Superuser › enable Root Guard.\n3. APatch › KPModule › RootGuardK › Control › type maint.\n4. Go to Settings › Set up root gate and choose a PIN. From then on, open the gate with your PIN on Home.\n(Without RootGuardK: only step 1 with the module, and step 2.)</string>
     <string name="st_unchecked">Not checked yet</string>
     <string name="st_danger">✖  DANGER</string>
     <string name="st_warn">⚠  REVIEW</string>
@@ -335,4 +335,7 @@
     <string name="chk_baseline_msg">A new baseline treats EVERYTHING on the phone right now as normal and stops warning about it. Only record it when the changes were yours (you just updated APatch, added a module, granted access…).\n\nOpen maintenance first: APatch › KPModule › RootGuardK › Control › maint.</string>
     <string name="chk_mod_title">Unknown modules and scripts</string>
     <string name="av_more">More…</string>
+    <string name="pp_ascii">The PIN can use plain letters, digits and symbols only.</string>
+    <string name="web_dl_cookie">This site needs a login to download (send cookies)</string>
+    <string name="web_old">WebView is old (version %1$d): update \"Android System WebView\" in Play for security and correct pages.</string>
 </resources>

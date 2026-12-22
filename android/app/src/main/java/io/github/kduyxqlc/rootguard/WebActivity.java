@@ -117,7 +117,11 @@ public class WebActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.CARD);
         prefs = getSharedPreferences(PREFS, 0);
         WebView.setWebContentsDebuggingEnabled(false);
-        new Thread(() -> WebBridge.recordWebView(getApplicationContext()), "rg-wv").start();
+        new Thread(() -> {
+            WebBridge.recordWebView(getApplicationContext());
+            int m = WebBridge.webViewMajor(WebBridge.webViewVersion(getApplicationContext()));
+            if (m > 0 && m < WebBridge.WEBVIEW_MIN) ui.post(() -> { if (!destroyed) toast(S(R.string.web_old, m)); });
+        }, "rg-wv").start();
         setContentView(build());
         newTab(urlFrom(getIntent()));
     }
@@ -663,16 +667,22 @@ public class WebActivity extends Activity {
             w.setPadding(0, px(8), 0, 0);
             col.addView(w);
         }
+        // cookie đăng nhập: trình tải của Android gửi lại nó cho mọi máy chủ được chuyển hướng tới, nên chỉ gửi khi người dùng cần
+        final android.widget.CheckBox ck = new android.widget.CheckBox(this);
+        ck.setText(S(R.string.web_dl_cookie));
+        ck.setTextColor(Ui.DIM);
+        ck.setMinHeight(px(48));
+        if (CookieManager.getInstance().getCookie(url) != null) col.addView(ck);
         return show(dlg().setTitle(S(R.string.web_dl_title)).setView(col)
                 .setNegativeButton(S(R.string.btn_cancel), null)
-                .setPositiveButton(S(R.string.web_dl_start), (x, y) -> startDownload(url, ua, mime, WebPolicy.safeFileName(name.getText().toString())))
+                .setPositiveButton(S(R.string.web_dl_start), (x, y) -> startDownload(url, ua, mime, WebPolicy.safeFileName(name.getText().toString()), ck.isChecked()))
                 .create());
     }
 
-    private void startDownload(String url, String ua, String mime, String name) {
+    private void startDownload(String url, String ua, String mime, String name, boolean cookie) {
         DownloadManager dm = getSystemService(DownloadManager.class);
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-        String ck = CookieManager.getInstance().getCookie(url);
+        String ck = cookie ? CookieManager.getInstance().getCookie(url) : null;
         if (ck != null) r.addRequestHeader("Cookie", ck);
         if (ua != null) r.addRequestHeader("User-Agent", ua);
         if (mime != null) r.setMimeType(mime);
@@ -785,6 +795,7 @@ public class WebActivity extends Activity {
                 r.setPadding(0, px(8), 0, 0);
                 String low = p.toLowerCase(Locale.ROOT);
                 addAct(r, S(R.string.web_dl_open_files), v -> openInFiles(p));
+                addAct(r, S(R.string.fm_av), v -> WebBridge.send(this, "av", p));
                 card.addView(r);
                 if (low.endsWith(".zip") || low.endsWith(".sh")) {
                     LinearLayout r2 = new LinearLayout(this);

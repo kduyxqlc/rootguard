@@ -90,7 +90,6 @@ final class Report {
         return m.find() ? new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))} : null;
     }
 
-    /** 2 nguy hiểm, 1 chú ý, 0 khác — theo nhãn đầu dòng của cả hai ngôn ngữ */
     /** mọi dòng cảnh báo của báo cáo, NGUY HIỂM trước CHÚ Ý */
     static java.util.List<String> alerts(String status) {
         java.util.List<String> d = new java.util.ArrayList<>(), w = new java.util.ArrayList<>();
@@ -99,6 +98,7 @@ final class Report {
         return d;
     }
 
+    /** 2 nguy hiểm, 1 chú ý, 0 khác, theo nhãn đầu dòng của cả hai ngôn ngữ */
     static int level(String line) {
         if (line == null) return 0;
         if (line.startsWith("[NGUY HIỂM]") || line.startsWith("[DANGER]")) return 2;

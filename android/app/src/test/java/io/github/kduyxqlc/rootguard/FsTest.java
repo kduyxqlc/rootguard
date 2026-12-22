@@ -266,4 +266,17 @@ public class FsTest {
         assertFalse(MainActivity.updatePending("UPDATE_NONE tag=v0.30.0\n", "v1", "1", "1"));
         assertFalse(MainActivity.updatePending(null, "v1", "1", "1"));
     }
+
+    @Test
+    public void writeKeepsOldFileWhenItCannotFinish() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("rgwr");
+        java.nio.file.Path f = d.resolve("a.txt");
+        java.nio.file.Files.write(f, "cu".getBytes(StandardCharsets.UTF_8));
+        assertTrue(Fs.run(false, "mới".getBytes(StandardCharsets.UTF_8), 1024, "write", f.toString()).ok());
+        assertEquals("mới", new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+        try (java.util.stream.Stream<java.nio.file.Path> l = java.nio.file.Files.list(d)) { assertEquals(1, l.count()); }   // không sót tệp tạm
+        // tệp nén đã có: "newout" phải từ chối, không đụng tệp cũ
+        assertEquals(17, Fs.run(false, new byte[200000], 1024, "newout", f.toString()).code);
+        assertEquals("mới", new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+    }
 }

@@ -890,6 +890,8 @@ cmd_sugate() {
       printf '%s' "$(M 'Nhập lại: ' 'Repeat: ')"; stty -echo 2>/dev/null; read -r p2; stty echo 2>/dev/null; echo
       [ "$p1" = "$p2" ] || { say "Hai lần nhập không khớp." "The two entries do not match."; return 1; }
       case "$p1" in *' '*|'') say "PIN không hợp lệ." "Invalid PIN."; return 1;; esac
+      # chữ có dấu: app và nhân tính theo byte khác nhau nên sẽ không bao giờ khớp
+      [ "$(pin_out "$p1" | LC_ALL=C tr -d '!-~\n' | wc -c)" -eq 0 ] || { say "PIN chỉ dùng chữ không dấu, số và ký hiệu." "The PIN can use plain letters, digits and symbols only."; return 1; }
       [ ${#p1} -ge 6 ] || { say "PIN quá ngắn (tối thiểu 6 ký tự; nên trộn chữ và số)." "PIN too short (minimum 6 characters; mix letters and digits)."; return 1; }
       [ ${#p1} -le 64 ] || { say "PIN quá dài (tối đa 64)." "PIN too long (maximum 64)."; return 1; }
       # PIN chỉ đi qua đường ống từ lệnh dựng sẵn của shell, không nằm trong tham số dòng lệnh
@@ -979,7 +981,7 @@ uids=${tu:+$tu,}2000"
     setpin)
       secret_hex || { say "LOI Thiếu PIN" "LOI Missing PIN"; return 1; }
       n=$(( ${#SX} / 2 ))
-      echo "$SX" | sed 's/../& /g' | grep -qwE '20|09|0a|0d' && { SX=; say "LOI PIN không được có dấu cách" "LOI The PIN must not contain spaces"; return 1; }
+      echo "$SX" | sed 's/../& /g' | grep -qwE '[01][0-9a-f]|20|7f|[89a-f][0-9a-f]' && { SX=; say "LOI PIN chỉ dùng chữ không dấu, số và ký hiệu, không dấu cách" "LOI The PIN can use plain letters, digits and symbols only, no spaces"; return 1; }
       [ $n -ge 6 ] && [ $n -le 64 ] || { SX=; say "LOI PIN cần 6-64 ký tự" "LOI The PIN needs 6-64 characters"; return 1; }
       RP="${0%/*}/rgpin"; [ -f "$RP" ] || RP="$MODDIR_RG/bin/rgpin"
       line=$(echo "$SX" | "$RP" hash -x) || line=""; SX=
