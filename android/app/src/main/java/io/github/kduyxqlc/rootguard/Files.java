@@ -28,7 +28,6 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -107,7 +106,7 @@ final class Files {
 
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
     private int px(float dp) { return Ui.px(a, dp); }
-    private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
+    private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
     private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
     private AlertDialog.Builder dlg() { return new AlertDialog.Builder(a); }
 

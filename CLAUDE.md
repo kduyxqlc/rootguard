@@ -101,5 +101,6 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   thật cho từng khoá. `selinux_*` khác tham số `security_*`: rename không có cờ, setattr chỉ có idmap từ 6.9, setprocattr không có lsm.
 * **Nút Dỡ bỏ KPM của APatch = gỡ + xoá thư mục `ap/kpm/<tên>`** (mất cả `sugate`): không bao giờ hướng dẫn bấm. Nhường chỗ bằng ctl `nghi` (0.20.1+). APatch: Install trả -1…-5 (-5 = không ghi
   được, do khoá), Load trả -1 cho mọi lỗi của nhân. Gỡ móc phải `hook_unwrap`, không `unhook` (gỡ cả móc KPM khác). Trước khi viết hướng dẫn thao tác APatch phải đọc mã APatch.
+* App: không dùng `Toast` trực tiếp (xếp hàng khi bấm liên tục), dùng `Tip.makeText(...).show()`.
 * **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
   Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

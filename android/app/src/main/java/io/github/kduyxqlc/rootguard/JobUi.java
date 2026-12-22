@@ -183,7 +183,7 @@ final class JobUi {
         cp.setOnClickListener(v -> {
             a.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
                     android.content.ClipData.newPlainText("rguard", "$ " + j.cmd + "\n" + android.text.TextUtils.join("\n", j.lines)));
-            android.widget.Toast.makeText(a, S(R.string.job_copied), android.widget.Toast.LENGTH_SHORT).show();
+            Tip.makeText(a, S(R.string.job_copied), Tip.LENGTH_SHORT).show();
         });
         Button t = Ui.secondary(a, S(R.string.job_term));
         t.setOnClickListener(v -> host.openTerminal());

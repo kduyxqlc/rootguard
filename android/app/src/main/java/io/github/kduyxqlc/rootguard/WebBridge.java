@@ -145,7 +145,7 @@ final class WebBridge {
         String tok = it.getStringExtra("tok"), kind = it.getStringExtra("kind"), arg = it.getStringExtra("arg");
         if (tok == null || kind == null || arg == null
                 || !MessageDigest.isEqual(tok.getBytes(StandardCharsets.US_ASCII), token(a).getBytes(StandardCharsets.US_ASCII))) {
-            android.widget.Toast.makeText(a, a.getString(R.string.web_cmd_rejected), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(a, a.getString(R.string.web_cmd_rejected), Tip.LENGTH_LONG).show();
             return true;
         }
         switch (kind) {

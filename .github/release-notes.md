@@ -5,6 +5,7 @@
 **Sửa lỗi**
 * **App tự báo có bản mới**: hỏi GitHub khi bạn mở app (tối đa mỗi giờ, không cần root, không chạy nền, tắt được trong Nâng cao). Trước đây nút cập nhật im lặng cho tới khi bạn bấm.
 * **"Tải không thành công: -5"** khi Cài đặt KPM: do RootGuardK đang khoá. App có nút **Vì sao APatch báo lỗi?** giải thích lỗi này và các lỗi cùng kiểu; [bảng tra](https://github.com/kduyxqlc/rootguard/blob/main/docs/rescue.md#apatch-báo-lỗi-khó-hiểu).
+* Bấm liên tục không còn làm thông báo nhỏ dưới màn hình hiện nối đuôi nhau (trong app Root Guard; thông báo của APatch thì do APatch).
 * Dỡ RootGuardK không còn làm hỏng móc của KPM khác trên cùng hàm (vd NoMount).
 
 **Mới:** gõ `nghi` ở ô Điều khiển để RootGuardK nhường chỗ, Load thử bản mới, khởi động lại là về bản cũ. Có từ 0.20.1 nên dùng được cho **lần lên bản sau**.

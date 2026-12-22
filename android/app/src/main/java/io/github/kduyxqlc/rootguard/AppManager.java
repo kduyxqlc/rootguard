@@ -23,7 +23,6 @@ import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -71,7 +70,7 @@ final class AppManager {
 
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
     private int px(float dp) { return Ui.px(a, dp); }
-    private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
+    private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
     private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
 
     // ======================= màn danh sách =======================
@@ -747,7 +746,7 @@ final class AppManager {
         q.addTextChangedListener(new Watch(s -> apply.run()));
         lv.setOnItemClickListener((parent, v, pos, id) -> {
             Apps.Info i = shown.get(pos);
-            if (!canEdit) { Toast.makeText(a, hint, Toast.LENGTH_LONG).show(); return; }
+            if (!canEdit) { Tip.makeText(a, hint, Tip.LENGTH_LONG).show(); return; }
             d.dismiss();
             cb.pick(i.pkg, i.label, !i.prot);
         });
