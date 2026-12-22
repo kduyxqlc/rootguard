@@ -113,16 +113,25 @@ Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư
 
 **Trình duyệt** trong app, để tải tệp/module và chép lệnh từ GitHub mà không rời app:
 
-* Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), lùi/tiến/tải lại, nhiều thẻ (tối đa 8), dấu trang có sẵn (GitHub Root
-  Guard, Bản phát hành, Tài liệu, Báo lỗi) + của bạn (giữ lâu để xoá).
-* **Tải về**: hỏi tên tệp, lưu vào `Download/RootGuard/`, bảng Tải về có tiến độ; xong thì **Mở trong Tệp**, **Quét**, **Quét virus**,
-  **Cài module** (quét trước, gõ `cai`).
+* Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), nhiều thẻ (tối đa 8), dấu trang, tìm trong trang, cỡ chữ, bản máy tính.
+* **Chạm ổ khoá** mở bảng **Trang này**: chứng chỉ, đã chặn gì, và công tắc **riêng cho trang đó** (chặn quảng cáo, JavaScript,
+  cookie bên thứ ba), xoá cookie của trang. Lựa chọn chung nằm trong Menu.
+* **Chặn quảng cáo, theo dõi** (công tắc, bật sẵn): chặn phần tải kèm từ bên thứ ba theo danh sách tự soạn đi kèm app
+  (`WebShield`), không tải danh sách ngoài, không gửi địa chỉ bạn xem đi đâu. Không chặn được quảng cáo do chính trang đó phục vụ.
+* **Chế độ riêng tư** (công tắc, cần Android 9+): cửa sổ viền tím ở tiến trình và thư mục dữ liệu riêng; đóng cửa sổ hoặc tắt công
+  tắc là xoá cookie, lịch sử, bộ nhớ đệm. Bị hệ thống dừng giữa chừng thì lần mở app sau xoá nốt. Tệp đã tải và dấu trang vẫn còn;
+  nhà mạng và trang web vẫn thấy kết nối của bạn.
+* **Cảnh báo tên miền giả**: địa chỉ bắt chước vài trang quen thuộc (sai một chữ, thay chữ bằng số, trộn bảng chữ cái, tên thật đứng
+  trước tên miền lạ) thì dừng và hỏi trước khi tải. Danh sách ngắn nên không cảnh báo không có nghĩa là trang thật.
+* **Tải về**: lưu vào `Download/RootGuard/`. Module, script, app được **tự quét ngay khi tải xong** (công tắc; cần cổng root đang
+  mở và trình duyệt còn mở); kết quả nằm ngay dưới tên tệp. Cổng đóng thì ghi "Chưa quét" và có nút mở cổng. Quét lỗi không bao giờ
+  được báo là sạch. Trình duyệt không tự gọi root: nó nhờ tiến trình chính (`ScanService`, chỉ nhận tệp trong Download).
 * Giữ lâu liên kết: sao chép, mở thẻ mới, tải. Bôi đen chữ → **Gửi vào Terminal**; hoặc bấm Copy trên GitHub rồi Menu ›
   **Dán lệnh từ bộ nhớ tạm**. Lệnh được hiện trước, gộp thành **một dòng** (bỏ dòng trống, chú thích, ký tự ẩn) và chỉ
   **dán**, không bao giờ tự chạy: bạn đọc rồi tự bấm Enter.
 * An toàn: chạy ở **tiến trình riêng** (`:web`), tiến trình chính (PIN, khoá TOTP) tắt hẳn WebView. Chỉ https (http tự
   thử bản https, không có thì báo và gợi ý trình duyệt ngoài); chứng chỉ lỗi là dừng, không có nút "vẫn vào"; không tin
-  CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được); không camera/micro/vị trí; không tự điền; chặn chụp
+  CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được, chung hoặc từng trang); không camera/micro/vị trí; không tự điền; chặn chụp
   màn hình; không cầu nối JavaScript ↔ app; không đọc `file:`/`content:`. Trang muốn mở app khác (`intent://`,
   `market://`, `mailto:`…) phải hỏi bạn, và không bao giờ được mở chính Root Guard. Menu: **Xoá dữ liệu duyệt web**.
 * Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Log

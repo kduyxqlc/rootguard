@@ -64,4 +64,27 @@ public class JobTest {
         assertEquals("v2.37.0", Report.logModule(l));
         assertNull(Report.logName("x"));
     }
+
+    private static int lv(String cmd, String... ls) { Job j = new Job(cmd, 0); for (String l : ls) j.feed(l); return j.scanLevel(); }
+
+    /** kết quả quét tệp tải về: không đọc được thì KHÔNG coi là sạch */
+    @Test public void scanLevel() {
+        String z = "/storage/emulated/0/Download/RootGuard/a b'c.zip";
+        for (String c : ScanService.commands(z, true)) assertTrue(c, Job.fits(c));
+        assertEquals(2, ScanService.commands(z, true).size());
+        assertEquals(1, ScanService.commands("/sdcard/Download/x.apk", true).size());
+        assertEquals(0, ScanService.commands("/sdcard/Download/x.apk", false).size());
+        assertEquals(0, lv("rguard scan 'x'", "Kết luận: Sạch (0 dấu hiệu)"));
+        assertEquals(0, lv("rguard scan 'x'", "Verdict: Low risk (1 signs)"));
+        assertEquals(1, lv("rguard scan 'x'", "Kết luận: CẦN XEM KỸ (2 dấu hiệu)"));
+        assertEquals(2, lv("rguard scan 'x'", "Kết luận: Sạch (0 dấu hiệu)", "Verdict: DANGER - do not run (3 signs)"));
+        assertEquals(-1, lv("rguard scan 'x'", "Không giải nén được x"));
+        assertEquals(0, lv("rguard av scan 'x'", "AV_SCAN 1 0 0"));
+        assertEquals(2, lv("rguard av scan 'x'", "AV_SCAN 1 1 0"));
+        assertEquals(1, lv("rguard av scan 'x'", "AV_SCAN 1 0 1"));
+        assertEquals(-1, lv("rguard av scan 'x'", "AV_SCAN 0 0 0"));
+        assertEquals(-1, lv("rguard av scan 'x'"));
+        assertEquals(-1, lv("rguard av scan 'x'", "Đang có một lượt quét chạy (dừng: rguard av stop). Theo dõi lượt đó, các mục bạn vừa chọn CHƯA được quét:", "AV_SCAN 47 0 0"));
+        assertTrue(WebBridge.isPrivateDir("app_webview_priv") && WebBridge.isPrivateDir("WebView_priv") && !WebBridge.isPrivateDir("app_webview") && !WebBridge.isPrivateDir("app_webview_web"));
+    }
 }

@@ -133,6 +133,38 @@ final class Job {
         return r;
     }
 
+    /** mức của lượt soát / quét một tệp: 0 sạch, 1 cần xem, 2 nguy hiểm; -1 = không đọc được kết quả (không coi là sạch) */
+    int scanLevel() {
+        if (cmd.startsWith("rguard av scan")) {
+            // đang bám theo lượt quét khác thì tệp này CHƯA được quét
+            for (String l : lines) if (l.contains("CHƯA được quét") || l.startsWith("A scan is already running")) return -1;
+            int[] r = avResult();
+            return r == null || r[0] == 0 ? -1 : r[1] > 0 ? 2 : r[2] > 0 ? 1 : 0;
+        }
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            String l = lines.get(i);
+            if (!l.startsWith("Kết luận: ") && !l.startsWith("Verdict: ")) continue;
+            String v = l.substring(l.indexOf(' ', 4) + 1);
+            if (v.contains("NGUY HIỂM") || v.contains("DANGER")) return 2;
+            if (v.contains("CẦN XEM KỸ") || v.contains("REVIEW")) return 1;
+            if (v.matches(".*(Ít rủi ro|Sạch|Low risk|Clean).*")) return 0;
+            return -1;
+        }
+        return -1;
+    }
+
+    /** một dòng lý do nặng nhất, bỏ nhãn */
+    String scanWhy() {
+        String best = "";
+        int lv = 0;
+        for (String l : lines) {
+            String t = l.trim();
+            int k = Report.level(t);
+            if (k > lv) { lv = k; best = t.substring(t.indexOf(']') + 1).trim(); }
+        }
+        return best.length() > 160 ? best.substring(0, 160) + "…" : best;
+    }
+
     /** {đạt, trượt} của bài diễn tập */
     int[] testResult() {
         int ok = 0, bad = 0;

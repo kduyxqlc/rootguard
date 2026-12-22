@@ -1,6 +1,6 @@
 package io.github.kduyxqlc.rootguard;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -95,7 +95,7 @@ public class WebShotTest {
             assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0);
             a.newTab("https://github.com/kduyxqlc/rootguard/releases");
             full(a.getWindow().getDecorView(), l + "-web-a-browser");
-            AlertDialog dl = a.askDownload("https://github.com/kduyxqlc/rootguard/releases/download/v2.26.0/root_guard-v2.26.0.zip",
+            Dialog dl = a.askDownload("https://github.com/kduyxqlc/rootguard/releases/download/v2.26.0/root_guard-v2.26.0.zip",
                     null, "attachment; filename=root_guard-v2.26.0.zip", "application/zip", 1_234_567);
             dialog(dl, l + "-web-b-download-sheet");
             dl.dismiss();
@@ -112,7 +112,38 @@ public class WebShotTest {
             dialog(a.askExternal(a.cur, "intent://scan/#Intent;scheme=zxing;package=com.google.zxing.client.android;end"), l + "-web-e-external");
             dialog(a.httpWarning("http://example.com/x"), l + "-web-f-http");
             dialog(a.menu(), l + "-web-g-menu");
+            dialog(a.menu(true), l + "-web-g2-menu-more");
+            a.cur.title = "Releases · kduyxqlc/rootguard";
             dialog(a.tabsDialog(), l + "-web-h-tabs");
+            for (String h : new String[]{"stats.doubleclick.net", "www.googletagmanager.com", "a.taboola.com", "b.criteo.com", "c.hotjar.com"}) for (int i = 0; i < 3; i++) a.cur.hit(h);
+            a.cur.shield = true;
+            dialog(a.sitePanel(), l + "-web-i-site");
+            a.newTab("https://githud.com/tai-ve");
+            assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+            assertEquals("", a.cur.url);   // chưa tải gì trước khi hỏi
+            dialog(org.robolectric.shadows.ShadowDialog.getLatestDialog(), l + "-web-j-fake");
+            // kết quả quét
+            int[][] sc = {{ScanService.DONE, 0}, {ScanService.RUN, 0}, {ScanService.DONE, 2}, {ScanService.CLOSED, -1}};
+            List<WebActivity.Dl> f2 = new ArrayList<>();
+            for (int i = 0; i < sc.length; i++) {
+                WebActivity.Dl q = new WebActivity.Dl();
+                q.id = 10 + i; q.name = new String[]{"root_guard_v2.39.0.zip", "Magisk-module.zip", "free-coins.apk", "setup.sh"}[i];
+                q.status = android.app.DownloadManager.STATUS_SUCCESSFUL; q.done = q.total = 2_000_000L * (i + 1);
+                q.path = "/storage/emulated/0/Download/RootGuard/" + q.name;
+                f2.add(q);
+                WebActivity.Scan x2 = new WebActivity.Scan();
+                x2.st = sc[i][0]; x2.level = sc[i][1]; x2.pct = 40; if (i == 2) x2.why = "Trùng mã độc đã biết";
+                a.scans.put(q.id, x2);
+            }
+            dialog(a.downloadsDialog(f2), l + "-web-k-scans");
+            a.openFind();
+            full(a.getWindow().getDecorView(), l + "-web-l-find");
+            WebActivity pv = Robolectric.buildActivity(PrivateWebActivity.class).setup().get();
+            ShadowLooper.idleMainLooper();
+            assertTrue(pv.isPrivate() && WebActivity.START.equals(pv.cur.url));
+            for (WebActivity w : new WebActivity[]{a, pv})
+                java.nio.file.Files.write(new File(System.getProperty("rg.shots", "build/ui-shots"), l + (w == a ? "-start.html" : "-start-private.html")).toPath(), w.startHtml().getBytes(StandardCharsets.UTF_8));
+            full(pv.getWindow().getDecorView(), l + "-web-m-private");
         }
         System.out.println("UI-LINT web:\n" + problems);
         assertTrue(problems.toString(), problems.length() == 0);

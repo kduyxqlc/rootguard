@@ -29,7 +29,10 @@ public class App extends Application {
         appCreateAt = SystemClock.uptimeMillis();
         installCrashHandler(this);
         // tiến trình chính giữ PIN/khoá TOTP: cấm WebView ở đây (trình duyệt chỉ chạy ở tiến trình :web)
-        if (!WebBridge.inWebProcess(this)) WebBridge.lockWebViewOut();
+        if (!WebBridge.inWebProcess(this)) {
+            WebBridge.lockWebViewOut();
+            new Thread(() -> { if (!WebBridge.privateAlive(this)) WebBridge.wipePrivate(this); }, "rg-wipe").start();
+        }
     }
 
     static void installCrashHandler(Context ctx) {

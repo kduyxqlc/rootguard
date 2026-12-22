@@ -27,12 +27,56 @@ final class WebBridge {
     static final String ACTION_CMD = "io.github.kduyxqlc.rootguard.WEBCMD";
     static final String PROC_SUFFIX = ":web";
 
+    static final String PRIV_SUFFIX = ":webp";
+    /** hậu tố thư mục dữ liệu WebView của chế độ riêng tư (Android 9+), xoá cả thư mục khi đóng */
+    static final String PRIV_DIR = "priv";
+    static final String PRIV_PREFS = "rg_web_priv";
+
+    /** công tắc "Chế độ riêng tư" (tệp, vì ba tiến trình cùng đọc) */
+    static boolean privateOn(Context c) { return Build.VERSION.SDK_INT >= 28 && new File(c.getFilesDir(), "web_private").exists(); }
+    static void setPrivate(Context c, boolean on) {
+        File f = new File(c.getFilesDir(), "web_private");
+        if (on) App.write(f, "1\n"); else f.delete();
+    }
+
     /** mở url trong trình duyệt của app (an toàn khi gọi từ tiến trình chính: không đụng android.webkit) */
     static void openUrl(Context c, String url) {
-        Intent it = new Intent(ACTION_WEB).setClassName(c.getPackageName(), c.getPackageName() + ".WebActivity");
+        Intent it = new Intent(ACTION_WEB).setClassName(c.getPackageName(), c.getPackageName() + (privateOn(c) ? ".PrivateWebActivity" : ".WebActivity"));
         if (url != null) it.putExtra(EXTRA_URL, url);
         it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         c.startActivity(it);
+    }
+
+    /** tiến trình riêng tư còn sống không */
+    static boolean privateAlive(Context c) {
+        android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> l = am == null ? null : am.getRunningAppProcesses();
+        if (l != null) for (android.app.ActivityManager.RunningAppProcessInfo p : l) if ((c.getPackageName() + PRIV_SUFFIX).equals(p.processName)) return true;
+        return false;
+    }
+
+    /** xoá dữ liệu còn sót của chế độ riêng tư (hệ thống dừng app giữa chừng thì lần mở sau dọn) */
+    static void wipePrivate(Context c) {
+        File data = c.getDataDir();
+        for (File root : new File[]{data, c.getCacheDir()}) {
+            File[] l = root == null ? null : root.listFiles();
+            if (l != null) for (File f : l) if (isPrivateDir(f.getName())) rm(f);
+        }
+        c.deleteSharedPreferences(PRIV_PREFS);
+    }
+
+    static boolean isPrivateDir(String n) {
+        String x = n.toLowerCase(java.util.Locale.ROOT);
+        return x.equals("app_webview_" + PRIV_DIR) || x.equals("webview_" + PRIV_DIR);
+    }
+
+    /** xoá cây thư mục, không đi theo symlink */
+    private static void rm(File f) {
+        if (!java.nio.file.Files.isSymbolicLink(f.toPath())) {
+            File[] l = f.listFiles();
+            if (l != null) for (File x : l) rm(x);
+        }
+        f.delete();
     }
 
     static String processName(Context c) {
@@ -49,7 +93,7 @@ final class WebBridge {
 
     static boolean inWebProcess(Context c) {
         String p = processName(c);
-        return p != null && p.equals(c.getPackageName() + PROC_SUFFIX);
+        return p != null && (p.equals(c.getPackageName() + PROC_SUFFIX) || p.equals(c.getPackageName() + PRIV_SUFFIX));
     }
 
     /** gọi ở tiến trình chính: mọi lần tạo WebView sau đó sẽ văng lỗi thay vì chạy mã web cạnh PIN/khoá */

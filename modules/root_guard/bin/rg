@@ -295,7 +295,6 @@ cmd_boot_guard() {
   lg_boot
   log "chốt chặn khởi động chạy (uptime $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s, nguồn: ${1:-tay})"
   [ "$1" = hook ] && boot_safety
-  self_protect
   first=0; [ -z "$(ls "$RG_DATA/approved" 2>/dev/null)" ] && first=1
   for d in "$MODS_UPD"/*/ "$MODS"/*/; do
     [ -d "$d" ] || continue
@@ -1243,7 +1242,16 @@ rg_yn() { # $1 câu hỏi vi, $2 en -> 0 nếu y; chỉ hỏi khi có terminal t
   printf '%s [y/n] ' "$(M "$1" "$2")"; IFS= read -r a_ || return 1
   case "$a_" in y|Y|yes|co|có|c|C) return 0;; *) return 1;; esac
 }
-rg_reboot() { log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot >/dev/null 2>&1; sleep 5; /system/bin/reboot; }
+# cài app chạy tách riêng (upd_apk ghi pid): khởi động lại giữa chừng có thể để lại app cài dở -> chờ tối đa 2 phút
+apk_wait() {
+  w_=0
+  while [ "$$" != "$(cat "$UPD_DIR/apk.pid" 2>/dev/null)" ] && pid_is "$(cat "$UPD_DIR/apk.pid" 2>/dev/null)" "update _apk" && [ $w_ -lt 120 ]; do
+    [ $w_ = 0 ] && say "Đang chờ app cài xong rồi mới khởi động lại..." "Waiting for the app to finish installing before rebooting..."
+    sleep 1; w_=$((w_+1))
+  done
+  return 0
+}
+rg_reboot() { apk_wait; log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot >/dev/null 2>&1; sleep 5; /system/bin/reboot; }
 upd_install() {
   w_=${1:-all}; case "$w_" in all|module|kpm|app) ;; *) say "Dùng: rguard update install [all|module|kpm|app]" "Usage: rguard update install [all|module|kpm|app]"; return 1;; esac
   say "Đang hỏi GitHub..." "Asking GitHub..."
@@ -1327,6 +1335,7 @@ upd_install() {
 upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động lại sau khi cài - chạy tách khỏi nhóm tiến trình của app
   # cài đè app thì Android đóng terminal -> tiến trình này nhận SIGHUP/SIGTERM; bỏ qua để còn khởi động lại được
   trap '' HUP INT TERM PIPE
+  echo $$ > "$UPD_DIR/apk.pid"
   [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
   ru_=0; [ -n "$(pidof "$APP_PKG" 2>/dev/null)" ] && ru_=1
   sz_=$(wc -c < "$1" | tr -d ' ')
@@ -1343,6 +1352,7 @@ upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động 
         *DOWNGRADE*) h_="$(M "bản này cũ hơn bản đang cài" "this build is older than the installed one")";; *) h_=$e_;; esac
       post_note "Root Guard" "$(M "Không cài được app $2: $h_" "Could not install app $2: $h_")";;
   esac
+  rm -f "$UPD_DIR/apk.pid"
   [ "$3" = 1 ] && { sleep 3; rg_reboot; }
   return 0
 }
