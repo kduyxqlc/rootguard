@@ -190,7 +190,8 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 
 ## Ô Điều khiển của RootGuardK (APatch › KPModule › RootGuardK)
 
-* `maint`: mở bảo trì 15 phút. `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
+* `maint`: mở bảo trì 15 phút, chỉ cho app APatch và app Root Guard *(0.21)*. `maint het`: mở hết 5 phút cho mọi tiến trình root
+  (Termux, `adb`, app flash kernel, module đặt script khởi động). `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
 * `su <PIN> [mã] [phút]`: mở cổng root (`[mã]` 6 số từ app xác thực, KPM 0.9). `dong`: đóng cổng.
 * `lock` / `unlock` (hoặc `monitor`): bật/tắt các lớp chặn. `reset`: đặt lại bộ đếm. Để trống: xem trạng thái.
 * Ô tham số khi **Load** bằng tay: bình thường để trống; `monitor` = chỉ ghi lại, `sealed` = khoá zygote ngay.

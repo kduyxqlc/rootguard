@@ -33,8 +33,12 @@ final class JobRunner {
     }
 
     /** nối lại việc đang chạy (app bị đóng giữa chừng rồi mở lại) */
-    static void reattach(String cmd) {
+    static void reattach(String cmd) { reattach(cmd, false); }
+
+    /** fromTerm: việc do rguard gõ trong terminal khởi chạy; trang chỉ đọc cùng tệp đầu ra, không chạy thêm bản nào */
+    static void reattach(String cmd, boolean fromTerm) {
         final Job j = new Job(cmd, System.currentTimeMillis());
+        j.inTerm = fromTerm;
         job = j;
         tell(false);
         new Thread(() -> pump(j, "job attach"), "rg-job").start();

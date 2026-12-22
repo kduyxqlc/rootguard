@@ -61,7 +61,8 @@ bar 40
 # ---------- 3. Chốt chặn chạy sớm ----------
 ui_print "$(M "▌ Chốt chặn lúc khởi động" "▌ Boot-time hook")"
 mkdir -p /data/adb/post-fs-data.d 2>/dev/null
-if ( cat > /data/adb/post-fs-data.d/root_guard.sh <<'H'
+HK=/data/adb/post-fs-data.d/root_guard.sh; HN="$TMPDIR/rg_hook.sh"
+cat > "$HN" <<'H'
 #!/system/bin/sh
 # Root Guard: chốt chặn chạy sớm. Không tự xóa; gỡ module Root Guard sẽ dọn file này.
 for RG in /data/adb/modules_update/root_guard/bin/rg /data/adb/modules/root_guard/bin/rg; do
@@ -69,10 +70,11 @@ for RG in /data/adb/modules_update/root_guard/bin/rg /data/adb/modules/root_guar
 done
 exit 0
 H
-) 2>/dev/null; then
-  chmod 755 /data/adb/post-fs-data.d/root_guard.sh; ok "$(M "Chốt chặn post-fs-data.d" "post-fs-data.d hook")"
+# giống hệt bản đang có thì không ghi lại: RootGuardK 0.21 giữ chỗ này khoá cả khi mở maint
+if cmp -s "$HN" "$HK" 2>/dev/null || [ "$(cat "$HN")" = "$(cat "$HK" 2>/dev/null)" ] || cat "$HN" > "$HK" 2>/dev/null; then
+  chmod 755 "$HK" 2>/dev/null; ok "$(M "Chốt chặn post-fs-data.d" "post-fs-data.d hook")"
 else
-  warn "$(M "Không ghi được post-fs-data.d (đang khoá?) - mở bảo trì: Control > maint rồi cài lại" "Cannot write post-fs-data.d (locked?) - open maintenance: Control > maint, then reinstall")"
+  warn "$(M "Không ghi được post-fs-data.d (đang khoá?) - Control > maint het rồi cài lại" "Cannot write post-fs-data.d (locked?) - Control > maint het, then reinstall")"
 fi
 if [ -d /data/adb/ap/bin ]; then
   rm -f /data/adb/ap/bin/rguard 2>/dev/null

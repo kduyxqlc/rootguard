@@ -13,7 +13,7 @@ import com.termux.view.TerminalViewClient;
 
 /** Nối TerminalView/TerminalSession của Termux với màn hình của app. */
 final class TermClient implements TerminalSessionClient, TerminalViewClient {
-    interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); }
+    interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); default void onJobTitle(TerminalSession s, String cmd) { } }
 
     private final Context ctx;
     private final Host host;
@@ -24,9 +24,17 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
 
     TermClient(Context ctx, Host host, int textSize) { this.ctx = ctx; this.host = host; this.textSize = textSize; }
 
+    /** PID thật của shell: 0 = chưa chạy, -1 = đã thoát. kill() với 0 hay số âm là giết cả nhóm tiến trình */
+    static boolean killable(int pid) { return pid > 1; }
+
     // ---- TerminalSessionClient ----
     @Override public void onTextChanged(TerminalSession s) { if (view != null) view.onScreenUpdated(); host.onOutput(s); }
-    @Override public void onTitleChanged(TerminalSession s) {}
+    /** rguard gõ trong terminal báo "có việc vừa chạy" bằng tiêu đề cửa sổ (chuỗi thoát chuẩn): trang app nối vào xem cùng một đầu ra */
+    static String jobTitle(String t) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgjob [0-9]{1,12} (rguard [ -~]{1,200})").matcher(t == null ? "" : t);
+        return m.matches() && Job.fits(m.group(1)) ? m.group(1) : null;
+    }
+    @Override public void onTitleChanged(TerminalSession s) { String c = jobTitle(s.getTitle()); if (c != null) host.onJobTitle(s, c); }
     @Override public void onSessionFinished(TerminalSession s) { host.onSessionEnded(s); }
     @Override public void onCopyTextToClipboard(TerminalSession s, String text) {
         ClipboardManager cm = ctx.getSystemService(ClipboardManager.class);

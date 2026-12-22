@@ -32,7 +32,7 @@
     <string name="set_gate_setup">Thiết lập cổng root</string>
     <string name="set_need_module">Cần module Root Guard (chưa thấy)</string>
     <string name="set_maint_nokpm">RootGuardK chưa nạp: không có khoá bảo trì.</string>
-    <string name="set_maint_how">Mở: APatch › KPModule › RootGuardK › Điều khiển › gõ maint (xong gõ seal). Cần trước khi cập nhật APatch, duyệt module, ghi mốc.</string>
+    <string name="set_maint_how">Mở: APatch › KPModule › RootGuardK › Điều khiển › gõ maint (xong gõ seal). Cần trước khi cập nhật APatch, duyệt module, ghi mốc.\nTừ RootGuardK 0.21, maint chỉ nhận APatch và app này; root khác vẫn bị chặn. Dùng Termux hay flash bằng app khác: gõ maint het (mở hết 5 phút).</string>
 
     <string name="set_sec_scan">Rà soát tự động</string>
     <string name="set_passive_hint">Rà quét thụ động (chỉ chờ sự kiện, không chạy liên tục). Máy giật hoặc báo lỗi thì tắt mục đó.</string>

@@ -88,6 +88,43 @@ public class App extends Application {
         return ls.length == 0 ? null : ls[ls.length - 1].trim();
     }
 
+    /**
+     * Vì sao tiến trình app từng bị dừng (Android 11+ tự ghi). Bị giết thẳng (SIGKILL, thiếu bộ nhớ, ANR) không qua bộ bắt lỗi ở trên nên
+     * crash.txt trống: chỗ này nói được. Bỏ các lần thoát bình thường.
+     */
+    static String exits(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return "";
+        try {
+            StringBuilder b = new StringBuilder();
+            int n = 0;
+            for (android.app.ApplicationExitInfo x : c.getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 20)) {
+                String w = exitWhy(x.getReason());
+                if (w == null || x.getImportance() > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE) continue;   // chạy nền bị dọn: bình thường
+                String d = x.getDescription(), p = x.getProcessName();
+                b.append("  ").append(new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(x.getTimestamp())))
+                        .append(' ').append(p == null ? "?" : p.substring(p.lastIndexOf('.') + 1)).append(' ').append(w).append(" status=").append(x.getStatus())
+                        .append(d == null ? "" : " " + d.replaceAll("[\\p{Cntrl}]", " ").substring(0, Math.min(80, d.length()))).append('\n');
+                if (++n >= 5) break;
+            }
+            return n == 0 ? "" : "bị dừng khi đang mở:\n" + b;
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    static String exitWhy(int r) {
+        switch (r) {
+            case 2: return "SIGNAL";
+            case 3: return "LOW_MEMORY";
+            case 4: return "CRASH";
+            case 5: return "CRASH_NATIVE";
+            case 6: return "ANR";
+            case 7: return "INIT_FAIL";
+            case 9: return "EXCESSIVE";
+            default: return null;
+        }
+    }
+
     static String crash(Context c) { return read(new File(c.getFilesDir(), "crash.txt")); }
 
     static String read(File f) {

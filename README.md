@@ -34,7 +34,7 @@
 
 ## Máy nào chạy được
 
-* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.19; bản 0.20 đang chờ thử).
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.20.1; bản 0.21 đang chờ thử).
 * 🧪 **Mới đạt trong máy ảo** (nhân thật của máy, chưa ai thử trên điện thoại):
   * Red Magic 6, 7, 8 Pro, 9 Pro, 10 Pro
   * Redmi Note 10, 11, 12 4G, 13 4G, 13 Pro 5G · Redmi 13C
@@ -117,9 +117,10 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 ## Cài đặt
 
 1. Tải ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
-2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
-3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
-4. **App Root Guard** (`RootGuard_app_*.apk`): cài, rồi APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
+2. **Module** và **app** trước: APatch › APModule › cài `root_guard_*.zip`; cài `RootGuard_app_*.apk`. Rồi **khởi động lại**, vì module chỉ có
+   hiệu lực sau khi khởi động lại.
+3. **KPM** sau: APatch › KPModule › **Load** (chạy ngay, khởi động lại là mất) để thử, ổn rồi mới **Install** (tự nạp từ lần khởi động sau).
+4. **Đặt PIN**: APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
    Control, mở app › Cài đặt › **Thiết lập cổng root**, đặt PIN. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
 5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
    không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
@@ -132,9 +133,11 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 
 **Bảo trì (`maint`)** là "mở khoá tạm" 15 phút: ngoài lúc này RootGuardK khoá cứng các tệp của Root Guard và
 APatch, kể cả với root, để mã độc không sửa được. Mở: APatch › KPModule › RootGuardK › **Control** › gõ `maint` ›
-Gửi. Hết giờ tự đóng (đóng sớm: gõ `dong`).
+Gửi. Hết giờ tự đóng (đóng sớm: gõ `seal`). Chỉ app APatch
+và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì gõ `maint het` (mở hết, 5 phút).
 
-* **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → khởi động lại.
+* **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
+* **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
 * **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
 

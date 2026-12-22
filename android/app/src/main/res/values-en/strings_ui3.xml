@@ -31,7 +31,7 @@
     <string name="set_gate_setup">Set up the root gate</string>
     <string name="set_need_module">Needs the Root Guard module (not found)</string>
     <string name="set_maint_nokpm">RootGuardK not loaded: no maintenance lock.</string>
-    <string name="set_maint_how">Open: APatch › KPModule › RootGuardK › Control › type maint (then seal). Needed before updating APatch, approving modules, recording a baseline.</string>
+    <string name="set_maint_how">Open: APatch › KPModule › RootGuardK › Control › type maint (then seal). Needed before updating APatch, approving modules, recording a baseline.\nSince RootGuardK 0.21, maint only accepts APatch and this app; other root stays blocked. For Termux or flashing with another app: type maint het (everything open for 5 minutes).</string>
 
     <string name="set_sec_scan">Automatic checks</string>
     <string name="set_passive_hint">Passive scans (event-driven, nothing runs continuously). If the phone lags or shows errors, turn that item off.</string>

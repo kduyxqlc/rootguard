@@ -166,7 +166,10 @@ và người đóng góp biết nên tập trung vào đâu.
       `rguard check` luôn liệt kê cái nào đang tắt.
     * Kết quả hiển thị (`last_check.txt`, tệp trạng thái trong thư mục app) sửa được trước khi app đọc.
     * Gói thêm cho terminal root (`pkgs/`) không khoá: từng cấp root cho app lạ thì gỡ rồi cài lại gói.
-    * Cửa sổ `maint` 15 phút mở cho **mọi** tiến trình root, không riêng Root Guard: mở khi cần, xong thì `seal`.
+    * `maint` *(từ RootGuardK 0.21)* chỉ nhận tiến trình do app APatch hoặc app Root Guard mở ra, nhưng vẫn là lúc yếu nhất: mở khi cần, xong thì `seal`.
+      Còn hở: module độc **bạn tự cài** đúng lúc này gài được bản cập nhật giả của Root Guard (nó đi qua `apd` y như bản thật); mã độc có root **trước khi** cài Root Guard;
+      mã độc tự chạm màn hình thay bạn trong app APatch; trang WebUI của module lạ mở trong APatch (chạy lệnh dưới tên APatch): đang `maint` thì đừng mở. `maint het` mở cho **mọi** tiến trình root trong 5 phút.
+    * Nhân không dò được dòng dõi tiến trình (`rguard kpm log`: `lin=0`) thì `maint` chỉ còn lớp "đúng phần".
     * Khoá cả ổ đĩa và `/data/app` chỉ áp dụng cho miền SELinux của su; kẻ có root đổi sang miền của dịch vụ hãng thì lách được. Lệnh SCSI/UFS
       thô (`SG_IO`) và ghi thô phân vùng `/data` chưa chặn, vì dịch vụ khoá mã của hãng cũng dùng, chặn nhầm là hỏng máy.
     * Kẻ có root giết được bộ chờ cảnh báo tới lần khởi động sau.

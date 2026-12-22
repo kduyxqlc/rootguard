@@ -35,6 +35,27 @@ final class AppCheck {
         void info(String s) { b.append(s).append('\n'); }
     }
 
+    /** {đạt, trượt} */
+    static int[] tally(String t) {
+        int ok = 0, bad = 0;
+        if (t != null) for (String l : t.split("\n")) { if (l.startsWith("[ĐẠT]") || l.startsWith("[PASS]")) ok++; else if (l.startsWith("[TRƯỢT]") || l.startsWith("[FAIL]")) bad++; }
+        return new int[]{ok, bad};
+    }
+
+    /** cho người đọc: trượt lên đầu, rồi đạt, rồi bỏ qua; thông tin kỹ thuật ở cuối */
+    static String pretty(String t) {
+        StringBuilder f = new StringBuilder(), p = new StringBuilder(), k = new StringBuilder(), i = new StringBuilder();
+        for (String l : t.split("\n")) {
+            String x = l.substring(l.indexOf(']') + 1).trim();
+            if (l.trim().isEmpty() || l.startsWith("###")) continue;
+            if (l.startsWith("[TRƯỢT]") || l.startsWith("[FAIL]")) f.append("✗  ").append(x).append('\n');
+            else if (l.startsWith("[ĐẠT]") || l.startsWith("[PASS]")) p.append("✓  ").append(x).append('\n');
+            else if (l.startsWith("[BỎ QUA]") || l.startsWith("[SKIP]")) k.append("–  ").append(x).append('\n');
+            else i.append(l).append('\n');
+        }
+        return (f.toString() + p + k + "\n" + i).trim();
+    }
+
     /** chạy mọi bài kiểm, trả phần "### app" (đã có dòng đầu) */
     static String run(Activity a, State ui) {
         long t0 = System.currentTimeMillis();
@@ -139,6 +160,8 @@ final class AppCheck {
         else o.skip("Cập nhật: chưa kiểm trong phiên này (bấm Kiểm tra cập nhật)", "Update: not checked this session (tap Check for updates)");
 
         o.info(o.m("văng gần nhất: ", "last crash: ") + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : o.m("không có", "none")));
+        String ex = App.exits(a);
+        if (!ex.isEmpty()) o.info(ex.trim());
         o.info(o.m("thời gian kiểm app: ", "app check time: ") + (System.currentTimeMillis() - t0) + "ms");
         String s = o.b.toString();
         App.write(new File(a.getFilesDir(), FILE), s);

@@ -334,7 +334,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             ic.setBackground(on ? Ui.round(this, Ui.alpha(Ui.RED, 0x2E), 15) : null);
             ((TextView) navItems[i].getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.DIM);
         }
-        if (idx == 1) { ensureSession(); termView.requestFocus(); }
+        if (idx == 1) { ensureSession(); termView.requestFocus(); ui.postDelayed(this::mirrorJob, 300); }
         if (idx == 2) fillModules();
         if (idx == 3) fillLog();
         if (idx == PAGE_FILES) files.onShow();
@@ -451,7 +451,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (k == null || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S("try".equals(k[1]) ? R.string.kpm_try : R.string.kpm_new, k[0]), 16));
-        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? kpmHow(running) : R.string.kpm_try_d), Ui.DIM, 4));
+        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : needReboot() && !"try".equals(k[1]) ? S(R.string.kpm_reboot_first) : S("got".equals(k[1]) ? kpmHow(running) : R.string.kpm_try_d), Ui.DIM, 4));
         if ("new".equals(k[1])) {
             Button b = Ui.primary(this, S(R.string.kpm_get));
             b.setOnClickListener(v -> runInTerm("rguard update install kpm"));
@@ -698,7 +698,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         TextView t = Ui.text(this, 13, Ui.DIM);
         t.setText(S(R.string.kpm_line, S("CHAN".equals(mode) ? R.string.kpm_mode_block : R.string.kpm_mode_watch),
                 S("KHONG".equals(lock) ? R.string.kpm_lock_none : "KHOA".equals(lock) ? R.string.kpm_lock_on : R.string.kpm_lock_off))
-                + "\n" + (maint.startsWith("MO") && ml > 0 ? S(R.string.kpm_maint_left, secs(String.valueOf(ml)))
+                + "\n" + (maint.startsWith("MO") && ml > 0 ? S("2".equals(g.get("maintlv")) ? R.string.kpm_maint_all : "1".equals(g.get("maintlv")) ? R.string.kpm_maint_some : R.string.kpm_maint_left, secs(String.valueOf(ml)))
                         : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed)));
         t.setPadding(0, Ui.px(this, 4), 0, 0);
         c.addView(t);
@@ -850,7 +850,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         // kiểm phía app (gộp từ Cài đặt; cập nhật: nút góc trên Trang chủ, gói: lối tắt Trang chủ)
         Button ac = Ui.secondary(this, S(appChecking ? R.string.btn_app_checking : R.string.btn_app_check));
         ac.setEnabled(!appChecking);
-        ac.setOnClickListener(v -> runAppCheck(this::fillSettings));
+        ac.setOnClickListener(v -> { runAppCheck(() -> { fillSettings(); showAppCheck(); }); fillSettings(); });
         c.addView(ac, fullLp(8));
         cardInto().addView(c, Ui.cardLp(this));
     }
@@ -970,7 +970,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
     private String fullLog(String selftest) {
         String a = AppCheck.last(this);
-        String x = a == null ? appSection() : a + appSection().replaceFirst("(?s)^\\s*### app\n.*?\n.*?\n", "");   // + webview, tường lửa, văng gần nhất
+        // phần tự kiểm đã có phiên bản, lần khởi động, lần văng: chỉ thêm dòng webview + tường lửa
+        String x = a == null ? appSection() : a.trim() + "\n" + appSection().replaceFirst("(?s)^.*\n(webview: [^\n]*\n).*$", "$1");
+        if (a != null) x = "\n" + x;
         if (selftest == null || selftest.isEmpty()) return x;
         return selftest + x;
     }
@@ -1001,6 +1003,24 @@ public class MainActivity extends Activity implements TermClient.Host {
         });
     }
 
+    /** kết quả tự kiểm app hiện ngay tại chỗ bấm (trước đây chỉ ghi vào Trang chủ nên bấm xong không thấy gì) */
+    AlertDialog showAppCheck() {
+        String t = AppCheck.last(this);
+        int[] n = AppCheck.tally(t);
+        TextView v = Ui.text(this, 14, Ui.TEXT);
+        v.setText(t == null ? S(R.string.appchk_fail) : AppCheck.pretty(t));
+        v.setTextIsSelectable(true);
+        int p = Ui.px(this, 20);
+        v.setPadding(p, p / 2, p, p / 2);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(v);
+        AlertDialog d = secure(new AlertDialog.Builder(this)
+                .setTitle(t == null ? S(R.string.btn_app_check) : n[1] > 0 ? S(R.string.appchk_bad, n[1]) : S(R.string.appchk_ok, n[0]))
+                .setView(sv).setPositiveButton(android.R.string.ok, null).create());
+        d.show();
+        return d;
+    }
+
     /** Test toàn bộ vừa xong (selftest.txt mới): tự chạy phần kiểm của app một lần cho log đó */
     private void maybeAutoAppCheck(String selftest) {
         if (selftest == null || selftest.isEmpty() || appChecking) return;
@@ -1017,7 +1037,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         String wv = WebBridge.webViewVersion(this);
         return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
                 + "\nwebview: " + (wv != null ? wv : "không thấy") + " · tường lửa: " + Fw.state(this)
-                + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n";
+                + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n" + App.exits(this);
     }
 
     /** kênh liên hệ của tác giả, cho người chưa dùng GitHub */
@@ -1983,12 +2003,14 @@ public class MainActivity extends Activity implements TermClient.Host {
      * thoát, rồi mới đóng phiên (đóng pty cũng gửi SIGHUP cho shell).
      */
     private void endSession(TerminalSession s) {
-        if (s == null) return;
+        // Phiên chưa từng hiện ra màn hình (chưa ghé tab Terminal) thì chưa có tiến trình: PID = 0 nhưng isRunning() của Termux vẫn trả true.
+        // finishIfRunning() khi đó gọi kill(0, SIGKILL) = giết cả nhóm tiến trình, tức chính app (văng khi mở cổng lần hai).
+        if (s == null || !TermClient.killable(s.getPid())) return;
         if (s.isRunning()) {
             byte[] b = "\u0003\u0003\r exit\r exit\r".getBytes(StandardCharsets.UTF_8);
             try { s.write(b, 0, b.length); } catch (Exception ignored) { }
         }
-        ui.postDelayed(s::finishIfRunning, 400);
+        ui.postDelayed(() -> { if (TermClient.killable(s.getPid())) s.finishIfRunning(); }, 400);
     }
 
     private void newSession() {
@@ -2081,8 +2103,33 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (TermClient.looksLikePrompt(line)) markReady();
     }
 
+    @Override
+    public void onJobTitle(TerminalSession s, String cmd) {
+        if (destroyed || s != session || !sessionRoot || JobRunner.busy()) return;
+        ui.removeCallbacks(hideStrip);
+        JobRunner.reattach(cmd, true);
+    }
+
+    /**
+     * Việc bấm từ trang cũng hiện trong Terminal: gõ "rguard job xem" (chỉ đọc tệp đầu ra của việc đang chạy). Chỉ khi terminal đang ở dấu nhắc
+     * root trống, mỗi việc một lần, để không chen vào lệnh bạn đang gõ.
+     */
+    private void mirrorJob() {
+        Job j = JobRunner.job;
+        if (current != 1 || j == null || !j.running() || !j.started || j.inTerm || !sessionRoot || !termReady || !pendingCmds.isEmpty()
+                || session == null || session.getEmulator() == null || !moduleAtLeast(2, 42)) return;
+        com.termux.terminal.TerminalEmulator e = session.getEmulator();
+        if (e.isAlternateBufferActive()) return;
+        String line;
+        try { line = e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()); } catch (Exception x) { return; }
+        if (!TermClient.looksLikePrompt(line)) return;
+        j.inTerm = true;
+        writeBytes(" rguard job xem\r".getBytes(StandardCharsets.UTF_8));
+    }
+
     private void markReady() {
         termReady = true;
+        ui.postDelayed(this::mirrorJob, 300);
         ui.removeCallbacks(readyTimeout);
         flushCmds();
         paintTermBar();
@@ -2186,6 +2233,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             String ud = j.find("UPDATE_DONE");
             if (ud != null && ud.contains("=ok")) markReboot();
             jobUi.update(j);
+            mirrorJob();
         } else { shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
         paintStrip();
     }

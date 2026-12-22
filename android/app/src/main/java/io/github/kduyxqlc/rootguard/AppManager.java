@@ -396,7 +396,7 @@ final class AppManager {
         wt.setPadding(0, px(4), 0, px(6));
         rg.addView(wt);
         List<Button> rb = new ArrayList<>();
-        rb.add(btn(S(i.prot ? R.string.am_prot_off : R.string.am_prot_on), root && maintOpen && i.installed, false, () -> protect(i, !i.prot, d, body)));
+        rb.add(btn(S(self && i.prot ? R.string.am_prot_always : i.prot ? R.string.am_prot_off : R.string.am_prot_on), root && maintOpen && i.installed && !(self && i.prot), false, () -> protect(i, !i.prot, d, body)));
         rb.add(btn(S(i.watched ? R.string.am_watch_off : R.string.am_watch_on), mt && state.rg, false,
                 () -> doAction(i, d, body, i.watched ? "watch-del" : "watch-add", false)));
         if (i.watched) rb.add(btn(S(R.string.am_watch_accept), mt && state.rg, false, () -> doAction(i, d, body, "watch-accept", false)));
@@ -746,6 +746,7 @@ final class AppManager {
         q.addTextChangedListener(new Watch(s -> apply.run()));
         lv.setOnItemClickListener((parent, v, pos, id) -> {
             Apps.Info i = shown.get(pos);
+            if (i.prot && a.getPackageName().equals(i.pkg)) { Tip.makeText(a, a.getString(R.string.am_prot_always), Tip.LENGTH_LONG).show(); return; }
             if (!canEdit) { Tip.makeText(a, hint, Tip.LENGTH_LONG).show(); return; }
             d.dismiss();
             cb.pick(i.pkg, i.label, !i.prot);

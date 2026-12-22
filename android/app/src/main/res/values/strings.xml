@@ -100,6 +100,8 @@
     <string name="kpm_lock_on">bật</string>
     <string name="kpm_lock_off">tắt</string>
     <string name="kpm_maint_left">Bảo trì: mở, còn %s</string>
+    <string name="kpm_maint_all">⚠ Bảo trì: MỞ HẾT cho mọi tiến trình root, còn %s. Xong việc gõ seal ngay</string>
+    <string name="kpm_maint_some">Bảo trì: mở cho APatch và app này, còn %s. Root khác vẫn bị chặn</string>
     <string name="apm_title">Bảo vệ bộ nhớ app (%d)</string>
     <string name="apm_none">Chưa bảo vệ app nào.</string>
     <string name="apm_orphan">(đã gỡ) uid %s</string>
@@ -213,6 +215,9 @@
     <string name="totp_need_key">Chưa có khoá mã 6 số: chạm để tạo/nạp</string>
     <string name="totp_need_key_mode">App chưa có khoá: chạm để nạp</string>
     <string name="totp_state_off">Lớp thứ hai cho cổng root: sau PIN, app tự tạo mã 6 số khi bạn chạm vân tay.</string>
+    <string name="appchk_ok">App ổn: %1$d mục đạt</string>
+    <string name="appchk_bad">App có %1$d mục trượt</string>
+    <string name="appchk_fail">Không kiểm được app. Đóng app mở lại rồi thử lần nữa.</string>
     <string name="btn_app_check">Kiểm app</string>
     <string name="btn_app_checking">Đang kiểm app…</string>
     <string name="rules_btn">Cập nhật luật soát</string>
@@ -365,12 +370,13 @@
     <string name="kpm_new">Có RootGuardK mới: %s</string>
     <string name="kpm_new_d">Bạn đang dùng %s, vẫn chạy bình thường. Root Guard không tự cài phần này vì nó chạy trong nhân: chỉ tải về, kèm cách tự nạp.</string>
     <string name="kpm_get">Tải về</string>
-    <string name="kpm_got_d">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ nghi\n2. Bấm + › Tải, chọn tệp vừa tải\n3. Quay lại đây, bấm Thử\nLỗi thì khởi động lại là về bản cũ.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
+    <string name="kpm_got_d">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ nghi\n2. Bấm + › Tải, chọn tệp vừa tải. Có hiệu lực ngay, không cần khởi động lại\n3. Quay lại đây, bấm Thử\nLỗi thì khởi động lại là về bản cũ.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
     <string name="kpm_got_old">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ maint\n2. Bấm + › Cài đặt, chọn tệp vừa tải (báo -5 là chưa mở maint)\n3. Khởi động lại, rồi thử\nKhởi động hỏng thì Root Guard tự cất bản mới. Tệp bản cũ để sẵn cạnh đó.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
     <string name="kpm_got_first">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. Bấm + › Tải, chọn tệp vừa tải\n2. Quay lại đây, bấm Thử\n3. Ổn thì bấm + › Cài đặt để giữ\nLỗi thì khởi động lại là hết.</string>
+    <string name="kpm_reboot_first">Đã tải về. Khởi động lại máy trước: module mới chỉ có hiệu lực sau khi khởi động lại. Máy lên rồi mở lại app, thẻ này sẽ chỉ cách nạp.</string>
     <string name="kpm_why">Vì sao APatch báo lỗi?</string>
     <string name="kpm_try">Đang chạy thử RootGuardK %s</string>
-    <string name="kpm_try_d">Chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Bấm + › Cài đặt, chọn tệp trong Download/RootGuard_update\n3. Khởi động lại</string>
+    <string name="kpm_try_d">Đang chạy, nhưng chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Bấm + › Cài đặt, chọn tệp trong Download/RootGuard_update\nXong, từ lần khởi động sau máy tự nạp bản này.</string>
     <string name="kpm_test">Thử RootGuardK</string>
     <string name="av_locked">Bộ quét gốc đã khoá trong nhân: app có root cũng không sửa được</string>
     <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>

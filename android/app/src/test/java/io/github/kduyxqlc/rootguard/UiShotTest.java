@@ -152,6 +152,19 @@ public class UiShotTest {
         System.out.println("UI-LINT:\n" + problems);
     }
 
+    /** bấm "Kiểm app" phải thấy kết quả ngay tại chỗ */
+    @Test
+    public void appCheckShowsResult() throws Exception {
+        put("gate.txt", gate("closed", "pin"));
+        MainActivity a = start();
+        AppCheck.run(a, new AppCheck.State());
+        android.app.AlertDialog d = a.showAppCheck();
+        assertTrue(d.isShowing());
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        d.getWindow().getDecorView().findViewsWithText(found, "Keystore", View.FIND_VIEWS_WITH_TEXT);
+        assertTrue("không thấy nội dung kết quả", !found.isEmpty());
+    }
+
     /** bấm lỗi liên tục: không xếp hàng, cái mới thay cái cũ, trùng nội dung thì không hiện lại */
     @Test
     public void tipNeverQueues() {

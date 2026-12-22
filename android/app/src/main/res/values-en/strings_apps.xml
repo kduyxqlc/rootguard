@@ -40,6 +40,7 @@
     <string name="am_watch_text">Watch: every rguard check (after boot, on screen-on if enabled) reports when the app changes version, signature, permissions or newly gets root. Nothing runs in the background.</string>
     <string name="am_prot_on">Protect memory</string>
     <string name="am_prot_off">Stop protecting</string>
+    <string name="am_prot_always">Always protected</string>
     <string name="am_watch_on">Watch</string>
     <string name="am_watch_off">Stop watching</string>
     <string name="am_watch_accept">Accept changes</string>

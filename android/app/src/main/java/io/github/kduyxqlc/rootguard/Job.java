@@ -32,6 +32,7 @@ final class Job {
     final List<String> lines = new ArrayList<>();
     long t0, t1;
     boolean detail, stopping;
+    boolean inTerm;        // terminal của app đang hiện cùng đầu ra này
 
     Job(String cmd, long now) { this.cmd = cmd; this.slot = slotOf(cmd); t0 = now; }
 

@@ -6,6 +6,12 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.21.0**: **mở bảo trì không còn là mở hết**. `maint` chỉ mở đúng phần cần cho cập nhật, và chỉ cho tiến trình do **app APatch** hoặc **app Root Guard** mở ra (nhân lần theo
+  tiến trình cha); root khác, kể cả mã độc nằm chờ đúng lúc này, vẫn bị chặn và bị ghi tên. Script của module (dưới `apd`) cũng không sửa được KPM, boot, mốc. `maint het` = mở hết
+  5 phút như trước. SELinux, cả ổ đĩa, lệnh thô xuống ổ thì `maint` nào cũng không mở. **Vá lỗ hổng:** nhân 5.10 nhúng `commit_creds` nên chốt chống giả danh APatch và mốc tự khoá
+  sau khi máy lên không chạy, nay móc thêm `cap_task_fix_setuid`; nhân không PREEMPT thì lớp bảo vệ bộ nhớ im lặng tắt; root tự đổi sang miền `crash_dump` là đọc được bộ nhớ app
+  được bảo vệ; root mở lại được đường ống lệnh của shell root APatch (`/proc/<pid>/fd`), gõ phím giả vào terminal (`TIOCSTI`). Không ai giả được uid app Root Guard; bộ nhớ app này
+  luôn được bảo vệ, không tắt được.
 * **0.20.1**: lệnh điều khiển **`nghi`**: bản đang chạy nhường chỗ để Load thử bản mới mà không cần Dỡ bỏ (APatch xoá cả bản đã cài lẫn PIN khi Dỡ bỏ); khởi động lại là về
   bản cũ. Dỡ RootGuardK không còn gỡ nhầm móc của KPM khác đặt trên cùng hàm.
 * **0.20.0**: **vá lỗ hổng lớn trên nhân 5.10 và 5.15** (Android 12 – 14): các khoá xoá, đổi tên, cắt tệp, gắn đè, ptrace, tự đổi miền có được móc nhưng
@@ -45,6 +51,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.19.0**: **sửa lỗi văng khi mở cổng root** lần thứ hai mà chưa ghé tab Terminal (app tự gửi lệnh giết cho chính nó, nên máy không ghi lại vết lỗi nào). **Kiểm app** hiện kết quả
+  ngay tại chỗ. **Terminal và trang app hiện cùng một việc**: quét virus, kiểm tra, diễn tập gõ trong Terminal thì trang có tiến độ, bấm ở trang thì Terminal cũng hiện; lệnh chỉ chạy
+  một bản. Log ghi thêm lý do Android từng dừng app (Android 11+). Thẻ RootGuardK mới nhắc khởi động lại trước khi nạp KPM.
 * **0.18.1**: **tự hỏi GitHub có bản mới khi bạn mở app** (tối đa mỗi giờ, không cần root, không chạy nền; tắt trong Nâng cao) và hiện thẻ ở Trang chủ. Trước đây chỉ biết khi bấm nút hoặc
   khi cổng root mở. Sửa hướng dẫn nạp RootGuardK: không bảo gỡ bản cũ nữa. Nút **Vì sao APatch báo lỗi?**
   Thông báo nhỏ dưới màn hình không còn xếp hàng khi bấm liên tục: cái mới thay cái cũ, trùng nội dung thì không hiện lại.
@@ -112,6 +121,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.42.0**: hiểu `maint` nhiều lớp của RootGuardK 0.21: hỏi nhân xem chính lệnh đang chạy có được ghi không, gọi từ Termux thì nói rõ phải làm gì. Có kẻ thò tay vào vùng khoá lúc đang mở
+  `maint` thì **báo ngay kèm tên**; đóng bảo trì xong tự soi lại máy một lần. Diễn tập chạy như tiến trình lạ nên đo đúng cả khi đang mở `maint`. Trong Terminal của app, lệnh lâu chạy
+  thành một việc dùng chung với trang app; `rguard job xem` để xem việc đang chạy. Báo cáo văng chỉ đánh dấu lỗi thật sự liên quan. Không tắt được bảo vệ bộ nhớ của app Root Guard.
 * **2.41.1**: `rguard kpm why` giải thích lỗi của APatch khi RootGuardK đang khoá. **Sửa hướng dẫn sai** ở 2.40 và 2.41.0: "gỡ nạp bản đang chạy" trong APatch xoá luôn bản đã cài kèm PIN; nay chỉ
   cách `nghi` + Load, hoặc `maint` + Install tuỳ bản đang chạy, và để sẵn tệp bản cũ trong Download.
 * **2.41.0**: **RootGuardK không bao giờ tự cài nữa**, kể cả máy đã thử: nút Cập nhật chỉ tải về Download và chỉ cách Load; có bản mới thì báo một lần. App hoặc terminal
