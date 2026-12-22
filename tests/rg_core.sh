@@ -63,6 +63,9 @@ for SH in ${SHELLS:-mksh dash}; do
   printf 'pin2=x\napp=10999\n' > "$sg"; lib self_protect; ck "tự bảo vệ: uid không khớp app đã liên kết thì thôi" '! grep -q protect "$sg"'
   printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: đã tự gỡ thì không thêm lại" '! grep -q protect "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
 
+  # dựng bộ công cụ không được mở shell khi đường dẫn lạ
+  lib "( TB_=1; cmd_term /tmp/la ); echo ma=\$?" > "$W/tb" < /dev/null 2>&1; ck "dựng công cụ: đường lạ thì thôi, không mở shell" 'grep -qx "ma=1" "$W/tb"'
+
   # khởi động lại phải chờ app cài xong
   mkdir -p "$W/data/update"; ( exec -a "rg update _apk x" sleep 3 ) & ap=$!; echo $ap > "$W/data/update/apk.pid"; sleep 0.3; t0=$(date +%s); lib apk_wait > "$W/aw"
   ck "chờ app cài xong rồi mới khởi động lại" '[ $(( $(date +%s) - t0 )) -ge 2 ] && grep -q "chờ app\|Waiting" "$W/aw"'

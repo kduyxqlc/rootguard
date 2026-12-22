@@ -32,6 +32,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.16.1**: trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
 * **0.16.0**: **trình duyệt mới**: chặn quảng cáo và trình theo dõi (công tắc chung + từng trang, đếm số đã chặn), **chế độ riêng tư**
   (công tắc; tiến trình và dữ liệu riêng, đóng là xoá), **tự quét tệp vừa tải**, cảnh báo tên miền giả. Giao diện làm lại: chạm ổ khoá
   mở bảng "Trang này" (JavaScript, cookie riêng từng trang), menu dạng bảng có công tắc, danh sách thẻ, tìm trong trang, cỡ chữ, bản máy tính.
@@ -89,6 +90,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.38.3**: Test toàn bộ không còn báo THIẾU bộ công cụ khi app vừa cập nhật mà chưa mở terminal (nay tự dựng lại trước khi kiểm).
 * **2.38.2**: nút Khởi động lại sau cập nhật chờ app cài xong (tối đa 2 phút), không còn cắt ngang. Bỏ lần tự bật bảo vệ bộ
   nhớ lúc khởi động: RootGuardK khoá tệp đó từ đầu nên luôn bị từ chối và cộng nhầm vào số lần chặn; bảo vệ được bật ở lần mở `maint`.
 * **2.38.1**: app Root Guard **tự được bảo vệ bộ nhớ**, không cần bấm, khi mở bảo trì. Không phụ thuộc cổng root; tự gỡ (`rguard protect del`) thì không thêm lại. Chữ ký app Root Guard không còn bị báo "MỚI so với mốc" (đã được so thẳng với bản chính thức).

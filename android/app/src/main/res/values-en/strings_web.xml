@@ -137,4 +137,5 @@
     <string name="web_site_clear_d">You will be signed out of it</string>
     <string name="web_site_cleared">Cookies and data of this site cleared.</string>
     <string name="web_find_t">Find</string>
+    <string name="web_start">Start page</string>
 </resources>

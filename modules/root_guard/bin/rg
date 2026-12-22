@@ -19,6 +19,7 @@ pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && tr '\000' ' ' < "/proc/$1/
 TB=$(printf '\t')
 # ---- tiến độ cho app (rguard job, v2.38): dòng máy đọc ra fd 9, kể cả khi hàm đang bị chuyển hướng đầu ra.
 # @P <xong> <tổng> <đang làm gì>  ("- -" = không đo được)   @L bước 1|bước 2|…   Gõ tay trong terminal thì không in gì.
+TB_=   # 1 = chỉ dựng bộ công cụ, không mở shell (selftest)
 JOB_=${RG_JOB:-}; unset RG_JOB   # lệnh rguard con không in lẫn vào
 [ -z "$JOB_" ] || exec 9>&1
 prog() { [ -z "$JOB_" ] || printf '@P %s %s %s\n' "$1" "$2" "$(M "$3" "${4:-$3}")" >&9; }
@@ -2337,7 +2338,7 @@ cmd_term() {
     return 0
   fi
   L_="$1"; R_="$RG_DATA/term"
-  fb_() { say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
+  fb_() { [ -z "$TB_" ] || exit 1; say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
       PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin /system/bin/sh -i; }
   case "$L_" in /data/app/*/"$APP_PKG"-*/lib/arm64|/data/app/"$APP_PKG"-*/lib/arm64) ;; *) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   case "$L_" in *..*) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
@@ -2377,6 +2378,7 @@ cmd_term() {
     if [ -f "$R_/usr/share/terminfo/x/xterm-256color" ] && [ -f "$R_/usr/share/vim/defaults.vim" ]; then echo "$st_" > "$R_/stamp"
     else rm -f "$R_/stamp"; say "Root Guard: chưa giải nén được dữ liệu công cụ từ APK (terminfo/vim) - thử lại ở phiên sau." "Root Guard: could not extract tool data from the APK (terminfo/vim) - will retry next session."; fi
   fi
+  [ -z "$TB_" ] || { rmdir "$R_/.lock" 2>/dev/null; exit 0; }
   # bashrc viết lại mỗi phiên (có hàm tiện ích x/pack/sha/scan/fm giống shell thường - bản gốc: Tools.HELPERS của app)
   cat > "$R_/bashrc" <<'RC'
 PS1='\[\e[1;31m\]root\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]# '
@@ -2619,6 +2621,9 @@ cmd_selftest() {
     echo "awk: $(command -v awk) · unzip: $(command -v unzip) · timeout: $(command -v timeout)"
     sect_ "$(M "bộ công cụ (shell root của app)" "toolkit (app root shell)")"
     T_="$RG_DATA/term/bin"
+    # app vừa cập nhật thì đường dẫn công cụ đổi; dựng lại như khi mở terminal, không thì báo THIẾU oan
+    ap_=$(pm path "$APP_PKG" 2>/dev/null | sed -n 's/^package://p' | grep '/base\.apk$' | head -n 1)
+    [ -z "$ap_" ] || ( TB_=1; cmd_term "${ap_%/base.apk}/lib/arm64" ) </dev/null >/dev/null 2>&1
     if [ -d "$T_" ]; then
       for x_ in bash nano less curl jq git vim htop busybox; do
         [ -e "$T_/$x_" ] || { say "$x_: THIẾU" "$x_: MISSING"; continue; }

@@ -20,3 +20,4 @@ tools/av/out/
 tools/av/work/
 tools/clamav/out/
 tools/clamav/work/
+__pycache__/

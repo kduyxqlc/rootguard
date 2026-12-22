@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Bài thử giao diện trên máy ảo. Mỗi bước: bấm theo chữ trên màn hình (vi hoặc en), kiểm kết quả, chụp ảnh từ phía máy chủ
+(app chặn chụp màn hình trong máy; ảnh lấy từ khung hình của máy ảo nên không cần nới lỏng app)."""
+import glob, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+PKG = "io.github.kduyxqlc.rootguard"
+OUT = sys.argv[1]
+SHOTS = os.path.join(OUT, "shots")
+os.makedirs(SHOTS, exist_ok=True)
+TEST = "https://rg-test.example/"
+res, n_shot = [], 0
+
+
+def adb(*a, t=60):
+    try:
+        return subprocess.run(["adb", *a], capture_output=True, text=True, errors="replace", timeout=t).stdout
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def sh(c, t=60):
+    return adb("shell", c, t=t).strip()
+
+
+def shot(name):
+    global n_shot
+    n_shot += 1
+    before = set(glob.glob(SHOTS + "/*"))
+    adb("emu", "screenrecord", "screenshot", SHOTS)
+    for _ in range(20):
+        new = set(glob.glob(SHOTS + "/*")) - before
+        if new:
+            time.sleep(0.3)
+            os.replace(new.pop(), f"{SHOTS}/{n_shot:02d}-{name}.png")
+            return
+        time.sleep(0.2)
+
+
+def nodes():
+    for _ in range(4):
+        sh("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
+        x = sh("cat /data/local/tmp/ui.xml")
+        try:
+            r = []
+            open(OUT + "/ui.xml", "w").write(x)
+            for e in ET.fromstring(x[x.index("<?xml"):].split("\n", 1)[-1] if x.startswith("<?xml") and "\n" in x else x).iter("node"):
+                b = [int(v) for v in re.findall(r"\d+", e.get("bounds", ""))]
+                if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:   # vị trí rỗng = chưa bày xong, không bấm được
+                    r.append((e.get("text", ""), e.get("content-desc", ""), b, e.get("checked") == "true", e.get("class", "")))
+            return r
+        except (ET.ParseError, ValueError):
+            time.sleep(1)
+    return []
+
+
+def find(rx, t=20, cls=""):
+    end = time.time() + t
+    while True:
+        for n in nodes():
+            if (re.search(rx, n[0]) or re.search(rx, n[1])) and cls in n[4]:
+                return n
+        if time.time() > end:
+            return None
+        time.sleep(1)
+
+
+def tap(rx, t=20, cls="", scroll=0):
+    for i in range(scroll + 1):
+        n = find(rx, t if i == 0 else 3, cls)
+        if n:
+            b = n[2]
+            sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(1.5)
+            return True
+        sh("input swipe 500 1500 500 700 300")
+        time.sleep(1)
+    print("   không thấy:", rx, "| đang có:", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40])
+    return False
+
+
+def back():
+    sh("input keyevent 4")
+    time.sleep(1)
+
+
+def ck(name, ok):
+    res.append((name, bool(ok)))
+    print(("  [ĐẠT] " if ok else "  [TRƯỢT] ") + name, flush=True)
+    if not ok:
+        shot("TRUOT-" + re.sub(r"\W+", "-", name)[:40])
+        print("   màn hình:", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40], flush=True)
+    return ok
+
+
+def web(url, act="WebActivity"):
+    sh(f"am start -n {PKG}/.{act} --es url '{url}'")
+    time.sleep(3)
+
+
+def log():
+    with open(OUT + "/web.log") as f:
+        return f.read()
+
+
+def seen(host):
+    return any(l.split(" ")[0] == host for l in log().splitlines())
+
+
+def clear_log():
+    open(OUT + "/web.log", "w").close()
+
+
+def crashes():
+    """chỉ lần văng của chính app (máy ảo vừa khởi động hay có app khác văng)"""
+    return [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
+
+
+# ---- app chính
+adb("logcat", "-c")
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+sh(f"am start -W -n {PKG}/.MainActivity")
+ck("app mở được, có thanh dưới", find(r"^(Trang chủ|Home)$", 40))
+shot("trang-chu")
+for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("Tệp", r"^Lọc trong thư mục$", "tep"),
+                      ("Cài đặt", r"^Tường lửa$", "cai-dat"), ("Terminal", r"^Xoá màn$", "terminal")):
+    ok = tap(f"^{ten}$") and find(dau, 8)
+    if not ok:
+        os.replace(OUT + "/ui.xml", f"{OUT}/cham-{tep}.xml")
+        with open(f"{OUT}/cham-{tep}.txt", "w") as f:
+            f.write(sh("dumpsys input") + "\n=====\n" + sh("dumpsys window windows") + "\n=====\n" + sh("dumpsys activity top"))
+        ok = tap(f"^{ten}$") and find(dau, 8)
+        print("   phải bấm lại lần hai:", ten, bool(ok))
+    ck(f"mở trang {ten}", ok and not crashes())
+    shot("trang-" + tep)
+ck("nút Web mở trình duyệt", tap(r"^Web$") and find(r"^Menu$", 30))
+print("WebView:", re.findall(r"versionName=(\S+)", sh("dumpsys package com.google.android.webview"))[:1])
+
+# ---- chặn quảng cáo / theo dõi: máy chủ là trọng tài
+clear_log()
+web(TEST)
+ck("trang https hiện nội dung", find(r"RG TRANG THU", 40))
+ck("JavaScript chạy", find(r"JS DANG CHAY", 15))
+time.sleep(3)
+ck("phần của chính trang vẫn tải", "rg-test.example /anh.png" in log())
+ck("hai máy chủ theo dõi KHÔNG nhận được yêu cầu nào", not seen("static.hotjar.com") and not seen("cdn.taboola.com"))
+ck("số đã chặn hiện trên thanh địa chỉ", find(r"(Đã chặn 2 |^2 ads)", 10))
+shot("trang-thu-da-chan")
+
+# ---- bảng Trang này
+ck("chạm ổ khoá mở bảng Trang này", tap(r"^(Trang này|This site)$") and find(r"(Kết nối được mã hoá|Connection is encrypted)", 10))
+shot("bang-trang-nay")
+clear_log()
+ck("tắt chặn riêng trang này", tap(r"^(Chặn quảng cáo, theo dõi|Block ads and trackers)$", cls="Switch"))
+time.sleep(4)
+ck("tắt rồi thì yêu cầu đi qua (chứng tỏ lúc nãy bị chặn thật)", seen("static.hotjar.com") and seen("cdn.taboola.com"))
+tap(r"^(Chặn quảng cáo, theo dõi|Block ads and trackers)$", cls="Switch")
+tap(r"^JavaScript$", cls="Switch")
+back()
+ck("tắt JavaScript riêng trang này", find(r"JS DANG TAT", 20))
+tap(r"^(Trang này|This site)$")
+tap(r"^JavaScript$", cls="Switch")
+back()
+ck("bật lại JavaScript", find(r"JS DANG CHAY", 20))
+
+# ---- tên miền giả
+clear_log()
+ck("bấm liên kết giả thì hiện cảnh báo", tap(r"LIEN KET GIA") and find(r"(Coi chừng trang giả|may be a fake site)", 15))
+shot("canh-bao-trang-gia")
+ck("chưa gửi gì tới trang giả", not seen("githud.com"))
+ck("Không vào thì ở lại trang cũ", tap(r"^(Không vào|Stay away)$") and find(r"RG TRANG THU", 10) and not seen("githud.com"))
+
+# ---- tải tệp (máy ảo không có cổng root: phải nói rõ là chưa quét)
+ck("bấm liên kết tải thì hỏi trước", tap(r"TAI MODULE THU") and find(r"mod-thu\.zip", 15))
+shot("hoi-tai-tep")
+ck("tải xong, tệp nằm đúng chỗ", tap(r"^(Tải|Download)$") and find(r"(Xong|Done) ·", 40) and "mod-thu.zip" in sh("ls /sdcard/Download/RootGuard"))
+ck("cổng đóng: ghi Chưa quét, không báo sạch", find(r"(Chưa quét: cổng root|Not scanned: the root gate)", 30) and not find(r"(không thấy gì đáng ngờ|nothing suspicious)", 0))
+shot("bang-tai-ve")
+tap(r"^(Đóng|Close)$")
+
+# ---- menu, tìm trong trang, danh sách thẻ
+ck("menu mở được", tap(r"^Menu$") and find(r"^(Chế độ riêng tư|Private mode)$", 10))
+shot("menu")
+ck("tìm trong trang", tap(r"^(Tìm chữ|Find)$") and find(r"(Tìm trong trang|Find in page)", 10))
+sh("input text TRANG")
+time.sleep(2)
+shot("tim-trong-trang")
+ck("đếm được kết quả tìm", find(r"^1/\d+$", 10))
+tap(r"^(Đóng|Close)$")
+ck("danh sách thẻ", tap(r"^(Các thẻ|Tabs)$") and find(r"rg-test\.example", 10))
+shot("danh-sach-the")
+back()
+
+# ---- chế độ riêng tư: dữ liệu tách riêng và bị xoá thật
+DIR = f"/data/data/{PKG}/app_webview_priv"
+ck("bật chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch") and find(r"(bị xoá khi đóng|erased when it closes)", 40))
+shot("rieng-tu")
+ck("trang chào ghi đúng tên, không phải about:blank", find(r"^(Trang chào|Start page)$", 5) and not find(r"about:blank", 0))
+web(TEST, "PrivateWebActivity")
+ck("cookie của cửa sổ thường không lọt sang", find(r"LAN VAO 1\.", 30))
+tap(r"^(Tải lại|Reload)$")
+ck("trong cửa sổ riêng tư cookie vẫn dùng được", find(r"LAN VAO 2\.", 20))
+ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
+ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
+time.sleep(4)
+ck("thư mục dữ liệu riêng tư đã bị xoá", sh(f"ls -d {DIR} 2>/dev/null") == "" and sh(f"ls /data/data/{PKG}/cache | grep -i priv") == "" and sh(f"ls /data/data/{PKG}/shared_prefs | grep priv") == "")
+ck("tiến trình riêng tư đã tắt", sh(f"pidof {PKG}:webp") == "")
+ck("về cửa sổ thường", find(r"RG TRANG THU|Google", 20))
+shot("ve-cua-so-thuong")
+tap(r"^Menu$"), tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch")
+web(TEST, "PrivateWebActivity")
+ck("mở riêng tư lần hai: không nhớ gì từ lần trước", find(r"LAN VAO 1\.", 30))
+
+# ---- không văng
+c = crashes()
+ck("không lần văng nào", not c and "crash.txt" not in sh(f"ls /data/data/{PKG}/files"))
+print("\n".join(c[:30]), sh(f"cat /data/data/{PKG}/files/crash.txt 2>/dev/null"))
+with open(OUT + "/crash-buffer.txt", "w") as f:
+    f.write(adb("logcat", "-d", "-b", "crash"))
+with open(OUT + "/logcat.txt", "w") as f:
+    f.write(adb("logcat", "-d", "-t", "4000"))
+bad = [n for n, ok in res if not ok]
+with open(OUT + "/ket-qua.md", "w") as f:
+    f.write(f"### Máy ảo Android {sh('getprop ro.build.version.release')}: {len(res) - len(bad)} đạt, {len(bad)} trượt\n\n")
+    f.writelines(f"* {'✅' if ok else '❌'} {n}\n" for n, ok in res)
+print(f"== {len(res) - len(bad)} đạt, {len(bad)} trượt ==")
+sys.exit(1 if bad else 0)

@@ -1,0 +1,45 @@
+# Chạy app thật trên máy Android ảo và bấm thử như người dùng (tests/emu). Không có APatch nên không thử cổng root / KPM.
+name: Máy ảo Android
+on:
+  pull_request:
+    paths: ['android/**', 'tests/emu/**', '.github/workflows/emulator.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]     # Android 11 (như máy chính của dự án) và 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Dựng app (khoá debug, không kèm bộ công cụ)
+        run: cd android && ./gradlew -q --no-daemon assembleDebug
+      - name: Bật KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Thử trên máy ảo
+        run: bash tests/emu/run.sh android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.api }} emu-out
+      - name: Tóm tắt
+        if: always()
+        run: cat emu-out/ket-qua.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emu-${{ matrix.api }}
+          path: emu-out
+          retention-days: 14
