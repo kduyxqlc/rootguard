@@ -1,0 +1,36 @@
+#!/bin/bash
+# Chạy app trên máy Android ảo (GitHub Actions, có KVM) và thử như người dùng: bấm, đọc màn hình, chụp ảnh.
+# Dùng: run.sh <app.apk> <api> <thư mục kết quả>. Cần ANDROID_HOME, sudo (cổng 443 cho trang web thử).
+set -eu
+apk=$(readlink -f "$1"); api=$2; mkdir -p "$3"; out=$(readlink -f "$3"); here=$(dirname "$(readlink -f "$0")")
+SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1); AM=${SM%sdkmanager}avdmanager
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+img="system-images;android-$api;google_apis;x86_64"
+{ yes || true; } | "$SM" --install platform-tools emulator "$img" > "$out/sdk.log" 2>&1 || { tail -n 20 "$out/sdk.log"; exit 1; }
+export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/avd"; mkdir -p "$ANDROID_AVD_HOME"
+echo no | "$AM" create avd -f -n rg -k "$img" -d pixel_5 >> "$out/sdk.log" 2>&1
+
+# CA riêng chỉ sống trong lượt thử này; đưa vào kho hệ thống của máy ảo (app không tin CA người dùng)
+w=$(mktemp -d)
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=RG Test CA" -keyout "$w/ca.key" -out "$w/ca.pem" 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -subj "/CN=rg-test.example" -keyout "$w/s.key" -out "$w/s.csr" 2>/dev/null
+printf 'subjectAltName=DNS:rg-test.example,DNS:static.hotjar.com,DNS:cdn.taboola.com,DNS:githud.com\nextendedKeyUsage=serverAuth\n' > "$w/ext"
+openssl x509 -req -in "$w/s.csr" -CA "$w/ca.pem" -CAkey "$w/ca.key" -CAcreateserial -days 30 -extfile "$w/ext" -out "$w/s.pem" 2>/dev/null
+cp "$w/ca.pem" "$w/$(openssl x509 -subject_hash_old -noout -in "$w/ca.pem").0"
+: > "$out/web.log"; chmod 666 "$out/web.log"
+sudo python3 "$here/server.py" 443 "$w/s.pem" "$w/s.key" "$out/web.log" & srv=$!
+
+emulator -avd rg -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -change-locale vi-VN > "$out/emulator.log" 2>&1 & emu=$!
+trap 'sudo kill $srv 2>/dev/null; kill $emu 2>/dev/null' EXIT
+timeout 300 adb wait-for-device
+timeout 420 sh -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -n 30 "$out/emulator.log"; exit 1; }
+adb root > /dev/null; sleep 3; adb wait-for-device
+adb shell settings put global hide_error_dialogs 1
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+adb shell svc power stayon true; adb shell input keyevent 82
+
+adb push "$w"/*.0 /data/local/tmp/ > /dev/null
+adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
+adb shell sh /data/local/tmp/guest.sh
+adb install -r "$apk"
+python3 "$here/run.py" "$out"
