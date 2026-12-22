@@ -92,6 +92,7 @@ static void klog_rgk(int all) {
     if (strstr(l, "rgk") || strstr(l, "BUG") || strstr(l, "WARNING:") || strstr(l, "Unable to handle") || (all && strstr(l, "KP"))) printf("  | %s\n", l);
 }
 static int klog_has(const char* s) { static char b[1 << 20]; int n = klogctl(3, b, sizeof b - 1); if (n < 0) return -1; b[n] = 0; return strstr(b, s) != 0; }
+static int klog_count(const char* s) { static char b[1 << 20]; int n = klogctl(3, b, sizeof b - 1), c = 0; if (n < 0) return 0; b[n] = 0; for (char* q = b; (q = strstr(q, s)); q++) c++; return c; }
 static void dump(const char* tag) { char p[80]; snprintf(p, sizeof p, "/dev/.rgk_status_%s", tag); close(open(p, O_RDONLY)); }
 
 /* nhiều tiến trình cùng tạo/xoá/đổi tên/gắn trong và ngoài chỗ khoá: tìm lỗi chạy đua, rò bộ nhớ, treo */
@@ -218,7 +219,13 @@ int main(void) {
   /* 5. chịu tải */
   struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); stress(12); clock_gettime(CLOCK_MONOTONIC, &b); ck(b.tv_sec - a.tv_sec < 60, "chịu tải 6 tiến trình, không treo (%ld giây)", (long)(b.tv_sec - a.tv_sec));
   if (khoa) { struct stat s; ck(!stat("/data/adb/root_guard/av/base/yara", &s) && s.st_size == 4, "sau chịu tải bộ gốc còn nguyên"); }
-  /* 6. gỡ nạp rồi nạp lại */
+  /* 6a. nhường chỗ cho bản mới: "nghi" rồi nạp bản khác cùng tên, không gỡ */
+  r = kload("sealed"); ck(r < 0, "đang chạy thì không nạp chồng được (mã %ld)", r);
+  r = kctl("nghi", out, sizeof out); ck(r >= 0 && strstr(out, "NGHI"), "lệnh nghi (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "đang nghỉ thì không khoá");
+  r = kload("sealed"); ck(r == 0, "nạp bản mới khi bản cũ đang nghỉ (mã %ld)", r); if (khoa) { NO("magisk", f_wr, "bản mới khoá lại ngay"); P = "/dev/block/by-name/boot_a"; NO("magisk", f_rw, "bản mới khoá phân vùng boot"); }
+  { int n0 = klog_count("rgk-dump_n begin"); dump("n"); ck(klog_count("rgk-dump_n begin") == n0 + 1, "chỉ bản mới trả lời trạng thái"); }
+  stress(4); r = sc(0x1021, "RGK-nghi", 0, 0, 0); ck(r == 0, "dỡ bản đang nghỉ (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; if (khoa) NO("magisk", f_wr, "dỡ bản nghỉ không làm mất khoá của bản mới"); stress(2);
+  /* 6b. gỡ nạp rồi nạp lại */
   r = kunload(); ck(r == 0, "gỡ nạp (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "gỡ rồi thì không còn khoá"); stress(3);
   r = kload("sealed"); ck(r == 0, "nạp lại (mã %ld)", r); if (khoa) NO("magisk", f_wr, "nạp lại thì khoá tiếp");
   stress(3); kunload();

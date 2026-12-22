@@ -136,6 +136,9 @@ static int maint_left(void);
 static int ndisk;
 static int bdev_hooked;
 static int lsm_hooks;
+/* 0.20.1 "nghi": nhường chỗ cho bản mới mà không cần Dỡ bỏ. Nút Dỡ bỏ của APatch xoá luôn bản đã cài kèm tệp sugate (PIN), nên khởi động lại
+ * không còn bản cũ. Bản đang nghỉ đứng yên trong bộ nhớ (mọi móc trả về ngay), đổi tên để KernelPatch cho nạp bản khác cùng tên. */
+static int idle;
 static int file_off_ok, nprot, lock_hooks, vmr_hooked, rdev_ok, prot_err, kmod_hooked;
 static void* setprocattr_fn;
 static void* ptac_fn;
@@ -312,6 +315,7 @@ static void record(uint8_t kind, uint32_t uid, uint32_t extra, const char* path)
 static void* commit_creds_fn;
 
 static void commit_creds_before(hook_fargs1_t* args, void* udata) {
+  if (idle) return;
   void* newc = (void*)args->arg0;
   if (!newc) return;
   uint32_t nu = cred_id(newc, cred_offset.uid_offset);
@@ -364,7 +368,7 @@ static void dump_events(const char* tag) {
   printk("rgk-dump%s lock %s maint_left=%d file_off=%d boot_parts=%d hooks=%d\n", tag,
          !lock_hooks ? "KHONG" : lock_active() ? "KHOA" : "MO", maint_left(), file_off_ok, nprot, lock_hooks);
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d nghi=1\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
   {
     char pl[128];
     int pos = 0;
@@ -417,6 +421,7 @@ static int is_crit_block(const char* p) {
 
 
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
+  if (idle) return;
   struct filename_hdr* fn = (struct filename_hdr*)args->arg1;
   struct open_flags_hdr* op = (struct open_flags_hdr*)args->arg2;
   if (!fn || !fn->name || fn->name[0] != '/') return;
@@ -572,6 +577,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) {
  * kernel < 5.1: (name, value, size); từ 5.1: (lsm, name, value, size) */
 static int spa_has_lsm;
 static void setprocattr_before(hook_fargs4_t* args, void* udata) {
+  if (idle) return;
   const char* name = (const char*)(spa_has_lsm ? args->arg1 : args->arg0);
   const char* val = (const char*)(spa_has_lsm ? args->arg2 : args->arg1);
   long size = (long)(spa_has_lsm ? args->arg3 : args->arg2);
@@ -608,6 +614,7 @@ static void setprocattr_before(hook_fargs4_t* args, void* udata) {
 /* ---------- 8. process_vm_writev vào miền được bảo vệ ---------- */
 #define RGK_NR_process_vm_writev 271
 static void vm_rw(hook_fargs6_t* args, int is_write) {
+  if (idle) return;
   int pid = (int)(long)syscall_argn(args, 0);
   int gk;
   if (pid <= 0 || pid == cur_pid() || !guard_hit(pid, &gk)) return;
@@ -632,6 +639,7 @@ static void vm_readv_before(hook_fargs6_t* args, void* udata) { vm_rw(args, 0); 
  * symlink, tiến trình 32-bit. Lớp này nhìn thẳng tiến trình đích. Chỉ xét mode ATTACH: đọc thông tin thường (ps…) không bị động. */
 #define RGK_PTRACE_MODE_ATTACH 0x02
 static void ptac_before(hook_fargs2_t* args, void* udata) {
+  if (idle) return;
   if (!((uint32_t)args->arg1 & RGK_PTRACE_MODE_ATTACH) || !args->arg0) return;
   uint32_t sid, tu;
   /* nhân đang giữ task_lock(task) nhưng đã nhả RCU trước khi gọi hàm này: tự giữ RCU khi đọc cred của đích */
@@ -725,7 +733,7 @@ static int is_prot_rdev(uint32_t d) {
 #define IS_ERRP(x) ((unsigned long)(x) >= (unsigned long)-4095)
 
 static int lock_active(void) {
-  if (!enforce) return 0;
+  if (!enforce || idle) return 0;
   if (maint_until && ktime_sec_fn && ktime_sec_fn() < maint_until) return 0;
   return 1;
 }
@@ -1162,15 +1170,15 @@ static int lock_setup(void) {
 }
 static void lock_teardown(void) {
   for (int i = 0; i < NLH; i++) {
-    if (lhooks[i].saddr) unhook(lhooks[i].saddr);
-    if (lhooks[i].addr) unhook(lhooks[i].addr);
+    if (lhooks[i].saddr) hook_unwrap(lhooks[i].saddr, lhooks[i].scb ? lhooks[i].scb : lhooks[i].cb, 0);
+    if (lhooks[i].addr) hook_unwrap(lhooks[i].addr, lhooks[i].cb, 0);
     lhooks[i].saddr = lhooks[i].addr = 0;
   }
   lsm_hooks = 0;
   for (int i = 0; i < 3; i++)
-    if (bdev_fn[i]) { unhook(bdev_fn[i]); bdev_fn[i] = 0; }
+    if (bdev_fn[i]) { hook_unwrap(bdev_fn[i], bdev_open_b, 0); bdev_fn[i] = 0; }
   bdev_hooked = 0;
-  if (bpath_fn) { unhook(bpath_fn); bpath_fn = 0; }
+  if (bpath_fn) { hook_unwrap(bpath_fn, 0, bdev_path_after); bpath_fn = 0; }
   for (int i = 0; i < nprot; i++)
     if (prot_file[i]) filp_close_fn(prot_file[i], 0);
   nprot = 0;
@@ -1181,7 +1189,7 @@ static void lock_teardown(void) {
 #define RGK_NR_init_module 105
 #define RGK_NR_finit_module 273
 static void kmod_check(void* fargs) {
-  if (!enforce) return;
+  if (!enforce || idle) return;
   char dom[48];
   if (cur_is_zygote_domain(dom, sizeof(dom)) < 0) return; /* không xác định được -> không chặn */
   if (ctx_is(dom, 48, "u:r:init:s0") || ctx_is(dom, 48, "u:r:vendor_modprobe:s0") || ctx_is(dom, 48, "u:r:modprobe:s0") ||
@@ -1389,6 +1397,7 @@ static void sg_apply(void) {
   }
 }
 static void su_add_before(hook_fargs3_t* a, void* u) {
+  if (idle) return;
   if (sg_in_apply) return;
   uint32_t uid = (uint32_t)a->arg0;
   int i = sg_idx(uid);
@@ -1541,6 +1550,7 @@ static int sg_pin_only(const char* a) {
 static int ptrace_hooked;
 
 static void ptrace_before(hook_fargs4_t* args, void* udata) {
+  if (idle) return;
   long req = (long)syscall_argn(args, 0);
   if (req != RGK_PTRACE_ATTACH && req != RGK_PTRACE_SEIZE) return;
   long pid = (long)syscall_argn(args, 1);
@@ -1592,7 +1602,18 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     }
     a = cmd;
   }
-  if (a && (!strcmp(a, "su-close") || !strcmp(a, "su-clone") || !strcmp(a, "suclose") || !strcmp(a, "su close") ||
+  if (idle) {
+    pos = append(buf, pos, sizeof(buf), "rgk: ban nay dang NGHI - nap ban moi, hoac khoi dong lai de ve ban cu\n");
+  } else if (a && (!strcmp(a, "nghi") || !strcmp(a, "rest"))) {
+    enforce = 0;
+    sg_apply(); /* trả uid như khi dỡ; bản mới nạp xong tự đọc lại tệp sugate và đóng cổng */
+    idle = 1;
+    volatile char* nm = (volatile char*)__kpm_info_name + 5; /* "name=RootGuardK": vùng này là bản sao ghi được của riêng module */
+    static const char nn[] = "RGK-nghi";
+    for (int i = 0; i < (int)sizeof(nn); i++) nm[i] = nn[i];
+    logk("dang nghi, cho nap ban moi\n");
+    pos = append(buf, pos, sizeof(buf), "rgk: da NGHI - gio bam +, Tai (Load) ban moi. Dung bam Do bo. Khoi dong lai la ve ban cu\n");
+  } else if (a && (!strcmp(a, "su-close") || !strcmp(a, "su-clone") || !strcmp(a, "suclose") || !strcmp(a, "su close") ||
             !strcmp(a, "su dong") || !strcmp(a, "su-dong") || !strcmp(a, "dong") || !strcmp(a, "close"))) {
     int was = sg_open_left();
     sg_until = 0;
@@ -1630,7 +1651,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     pos = append(buf, pos, sizeof(buf), line);
     /* KHÔNG in lại lệnh lạ: gõ nhầm "su1234" (thiếu dấu cách) sẽ làm lộ PIN vào dmesg/pstore */
     if (a && a[0]) {
-      sprintf(line, "(khong hieu lenh - lenh: maint seal lock unlock su dong reset)\n");
+      sprintf(line, "(khong hieu lenh - lenh: maint seal lock unlock su dong reset nghi)\n");
     } else line[0] = 0;
     pos = append(buf, pos, sizeof(buf), line);
     for (int i = 1; i < EV_MAX; i++) {
@@ -1658,12 +1679,13 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
   return 0;
 }
 
+/* hook_unwrap, không dùng unhook(): unhook gỡ cả móc của KPM khác (NoMount…) đang đặt trên cùng hàm */
 static void unhook_all(void) {
   if (sg_hooked & 4) {
     /* gỡ KPM: trả lại mọi uid đã rút để Termux không bị mất root vĩnh viễn */
     enforce = 0;
     sg_apply();
-    unhook((void*)su_add_allow_uid);
+    hook_unwrap((void*)su_add_allow_uid, su_add_before, 0);
     sg_add_fn = 0;
   }
   sg_hooked = 0;
@@ -1680,11 +1702,11 @@ static void unhook_all(void) {
     vmw_hooked = 0;
   }
   if (ptac_fn) {
-    unhook(ptac_fn);
+    hook_unwrap(ptac_fn, ptac_before, 0);
     ptac_fn = 0;
   }
   if (setprocattr_fn) {
-    unhook(setprocattr_fn);
+    hook_unwrap(setprocattr_fn, setprocattr_before, 0);
     setprocattr_fn = 0;
   }
   if (ptrace_hooked) {
@@ -1692,11 +1714,11 @@ static void unhook_all(void) {
     ptrace_hooked = 0;
   }
   if (do_filp_open_fn) {
-    unhook(do_filp_open_fn);
+    hook_unwrap(do_filp_open_fn, do_filp_open_before, do_filp_open_after);
     do_filp_open_fn = 0;
   }
   if (commit_creds_fn) {
-    unhook(commit_creds_fn);
+    hook_unwrap(commit_creds_fn, commit_creds_before, 0);
     commit_creds_fn = 0;
   }
 }

@@ -111,6 +111,14 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "KPM vừa thay: khởi động hỏng một lần là cất" '[ "$a1" = 0 ] && [ -e "$ADB/ap/kpm/RootGuardK/disable" ]'
   rm -rf "$ADB/ap" "$W/data/update" "$W/data/kpm_good" "$W/data/kpm_parked_reason"; echo 0 > "$W/data/boot_count"
 
+  # hướng dẫn nạp bản mới: không bao giờ bảo Dỡ bỏ; lệnh giải thích lỗi
+  o=$(lib 'run_kpm=0.19.0; kpm_dump() { echo "lock2 rdev=1 lsm=11"; }; kpm_steps'); ck "bản đang chạy cũ: chỉ maint + Cài đặt" 'grep -q "Điều khiển: maint" <<<"$o" && ! grep -q "Điều khiển: nghi" <<<"$o" && grep -q "KHÔNG bấm Dỡ bỏ" <<<"$o"'
+  o=$(lib 'run_kpm=0.20.1; kpm_dump() { echo "lock2 rdev=1 lsm=11 nghi=1"; }; kpm_steps'); ck "bản biết nghỉ: nghi rồi Load" 'grep -q "Điều khiển: nghi" <<<"$o" && grep -q "KHÔNG bấm Dỡ bỏ" <<<"$o"'
+  kw() { lib 'dmesg() { echo "$DM"; }; kpm_dump() { echo "lock KHOA maint_left=0"; echo "#5 LOCK_BLOCKED pid=9 comm=cp uid=0 x=1 '"$1"'"; }; kpm_why'; }
+  ck "giải thích lỗi: -5 khi cài KPM" 'DM= kw /adb/ap/kpm/RootGuardK/RootGuardK.kpm.tmp | grep -q "CHÚ Ý.*-5"'
+  ck "giải thích lỗi: APatch tự cập nhật, phân vùng, module" 'DM= kw /adb/ap/bin/busybox | grep -q "chương trình của APatch" && DM= kw "(phan vung boot/vbmeta/dtbo)" | grep -q "ghi phân vùng" && DM= kw /adb/modules/root_guard/disable | grep -q "module Root Guard"'
+  ck "giải thích lỗi: KernelPatch khác bản" 'DM="rgk: tu choi nap: KernelPatch d00 khac" kw /x | grep -q "khác bản 0.14.0"'
+
   # diễn tập cảnh báo luôn gửi thông báo thật và kiểm nó có hiện
   rm -f "$W/note"; printf '#!/bin/sh\n[ "$1" = notification ] && cat %s/note 2>/dev/null\nexit 0\n' "$W" > "$W/bin/dumpsys"
   o=$(lib 'APP_PKG=khong.co; : > "$RG_DATA/notify_off"; test_canhbao'); ck "diễn tập cảnh báo: gửi thông báo thật, kể cả khi đang tắt thông báo" 'grep -q "Diễn tập cảnh báo" "$W/note" && printf "%s\n" "$o" | grep -q "BẮT ĐƯỢC\] thông báo"'

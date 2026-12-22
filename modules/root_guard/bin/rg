@@ -420,6 +420,7 @@ kpm_dump() {
 
 cmd_kpm() {
   case "$1" in
+    why|loi) kpm_why; return;;
     log) out=$(kpm_dump); if [ -z "$out" ]; then say "RootGuardK chưa được nạp (nạp tay trong APatch > KPModule)." "RootGuardK is not loaded (load it manually in APatch > KPModule)."; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
     restore) [ -f "$KPM_AUTO/disable" ] || { say "$KPM_NAME không bị cất." "$KPM_NAME is not parked."; return; }
              rm -f "$KPM_AUTO/disable" && rm -f "$RG_DATA/kpm_parked_reason" "$RG_DATA/apatch_changed" && say "Đã trả $KPM_NAME về tự nạp (có hiệu lực lần khởi động sau)." "Returned $KPM_NAME to auto-load (takes effect next boot).";;
@@ -1309,7 +1310,7 @@ upd_check() {
   else upd_err_text; fi
   l_=$(upd_line); mkdir -p "$UPD_DIR" 2>/dev/null
   if [ -n "$UERR" ] && grep -q '^UPDATE_AVAILABLE' "$UPD_DIR/status" 2>/dev/null; then   # mất mạng: giữ tin cũ, 1 giờ sau mới hỏi lại
-    { grep -v '^time=' "$UPD_DIR/status"; echo "time=$(($(date +%s) - 39600))"; } > "$UPD_DIR/status.n" && mv -f "$UPD_DIR/status.n" "$UPD_DIR/status"
+    { grep -v '^time=' "$UPD_DIR/status"; echo "time=$(($(date +%s) - 7200))"; } > "$UPD_DIR/status.n" && mv -f "$UPD_DIR/status.n" "$UPD_DIR/status"
   else upd_status "$l_"; fi
   # báo một lần cho mỗi bản RootGuardK mới (chỉ máy đang dùng RootGuardK)
   if [ -z "$UERR" ] && [ $new_kpm = 1 ] && [ "$(cat "$UPD_DIR/kpm_noted" 2>/dev/null)" != "$U_KPM_V" ] && [ ! -f "$RG_DATA/notify_off" ]; then
@@ -1330,6 +1331,54 @@ KT_URL=${RG_KPM_TESTED:-https://raw.githubusercontent.com/kduyxqlc/rootguard/mai
 kpm_tested() {
   upd_get "$KT_URL" "$UPD_DIR/kpm-tested" 15 2>/dev/null || return 1
   grep -qxF -- "$U_KPM_V $(uname -r | cut -d. -f1,2) $(getprop ro.product.model)" "$UPD_DIR/kpm-tested"
+}
+# các bước tự nạp bản mới. KHÔNG bao giờ bảo bấm Dỡ bỏ: nút đó của APatch xoá cả bản đã cài lẫn tệp PIN của cổng root
+kpm_steps() {
+  if [ -z "$run_kpm" ]; then
+    say "     1. APatch > KPModule > + > Tải (Load) tệp trên  2. rguard test kpm  3. Ổn thì + > Cài đặt (Install) tệp đó" "     1. APatch > KPModule > + > Load the file above  2. rguard test kpm  3. If it works: + > Install that file"
+  elif kpm_dump | grep -q '^lock2 .* nghi=1'; then
+    say "     1. APatch > KPModule > RootGuardK > Điều khiển: nghi  2. + > Tải (Load) tệp trên  3. rguard test kpm" "     1. APatch > KPModule > RootGuardK > Control: nghi  2. + > Load the file above  3. rguard test kpm"
+    say "     Lỗi thì khởi động lại là về bản cũ. Ổn thì: Điều khiển: maint > + > Cài đặt (Install) tệp đó > khởi động lại." "     If it fails, a reboot brings the old version back. If it works: Control: maint > + > Install that file > reboot."
+  else
+    say "     1. APatch > KPModule > RootGuardK > Điều khiển: maint  2. + > Cài đặt (Install) tệp trên  3. khởi động lại  4. rguard test kpm" "     1. APatch > KPModule > RootGuardK > Control: maint  2. + > Install the file above  3. reboot  4. rguard test kpm"
+    say "     (Bản đang chạy chưa biết nhường chỗ để Load thử. Khởi động hỏng thì Root Guard tự cất bản mới; tệp bản cũ nằm cạnh đó.)" "     (The running version cannot step aside for a trial Load. If the boot fails, Root Guard parks the new one; the old file is kept next to it.)"
+  fi
+  say "     KHÔNG bấm Dỡ bỏ: APatch sẽ xoá cả bản đã cài lẫn PIN cổng root. APatch báo -5 là do chưa mở maint (xem: rguard kpm why)." "     Do NOT tap Uninstall: APatch deletes the installed version and the root gate PIN. Error -5 in APatch means maintenance is not open (see: rguard kpm why)."
+}
+# vì sao APatch báo lỗi / thao tác không ăn: đọc nhật ký chặn và lý do từ chối nạp rồi nói bằng chữ dễ hiểu
+kpm_why() {
+  d_=$(kpm_dump); n_=0
+  say "== Vì sao APatch báo lỗi? ==" "== Why does APatch show an error? =="
+  if [ -z "$d_" ]; then say "RootGuardK không chạy nên không chặn gì." "RootGuardK is not running, so it blocks nothing."
+  elif echo "$d_" | grep -q '^lock MO '; then say "Bảo trì đang MỞ: lúc này RootGuardK không chặn APatch." "Maintenance is OPEN: RootGuardK is not blocking APatch right now."
+  else say "RootGuardK đang KHOÁ (đúng như thiết kế)." "RootGuardK is LOCKED (as designed)."; fi
+  b_=$(echo "$d_" | awk '/^#[0-9]+ LOCK_BLOCKED /{p=$0; sub(/^.* x=[0-9]+ /,"",p); k="khac"
+      if (p ~ /^\/adb\/ap\/kpm/) k="kpm"; else if (p ~ /^\/adb\/(apd|ap\/bin)/) k="ap"; else if (p ~ /^\/adb\/modules(_update)?\/root_guard/) k="mod"
+      else if (p ~ /^\(/) k="pv"; else if (p ~ /^\/adb\/root_guard/) k="rg"; else if (p ~ /^\/adb\/[a-z-]+\.d/) k="sc"; else if (p ~ /^\/app\//) k="app"
+      c[k]++} END{for (k in c) print k, c[k]}')
+  while read -r k_ c_; do [ -n "$k_" ] || continue; n_=1
+    case "$k_" in
+      kpm) say "[CHÚ Ý] Vừa chặn sửa thư mục KPM ($c_ lần). Dấu hiệu trong APatch: Cài đặt báo \"Tải không thành công: -5\", công tắc KPM tự bật lại, KPM đã dỡ vẫn còn. Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked a change to the KPM folder ($c_ times). In APatch this looks like: Install shows \"Load failed: -5\", a KPM switch flips back, a removed KPM is still there. If it was you: open maint and do it again.";;
+      ap) say "[CHÚ Ý] Vừa chặn thay chương trình của APatch ($c_ lần). Dấu hiệu: APatch cập nhật xong vẫn đòi cập nhật, hoặc báo không cài được. Nếu là bạn: mở maint rồi bấm cập nhật lại trong APatch." "[WARN] Just blocked replacing APatch's own programs ($c_ times). Sign: APatch keeps asking to update, or says it cannot install. If it was you: open maint, then update again in APatch.";;
+      mod) say "[CHÚ Ý] Vừa chặn tắt, gỡ hoặc cập nhật module Root Guard ($c_ lần). Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked disabling, removing or updating the Root Guard module ($c_ times). If it was you: open maint and do it again.";;
+      pv) say "[CHÚ Ý] Vừa chặn ghi phân vùng ($c_ lần). Dấu hiệu: vá/khôi phục boot trong APatch, flash kernel, logo… báo thất bại. Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked writing a partition ($c_ times). Sign: patching/restoring boot in APatch, flashing a kernel or a logo fails. If it was you: open maint and do it again.";;
+      rg) say "[CHÚ Ý] Vừa chặn sửa dữ liệu của Root Guard ($c_ lần). Không phải do APatch; nếu bạn vừa chạy diễn tập thì bỏ qua." "[WARN] Just blocked a change to Root Guard's own data ($c_ times). Not caused by APatch; ignore it if you just ran a drill.";;
+      sc) say "[CHÚ Ý] Vừa chặn thêm script chạy lúc khởi động ($c_ lần). Nếu là bạn: mở maint rồi làm lại; không phải bạn: có app đang có root thử cài mã ngầm." "[WARN] Just blocked adding a boot script ($c_ times). If it was you: open maint and do it again; if not, an app with root tried to plant code.";;
+      app) say "[CHÚ Ý] Vừa chặn sửa tệp cài đặt của app Root Guard hoặc APatch ($c_ lần)." "[WARN] Just blocked a change to the installed files of the Root Guard or APatch app ($c_ times).";;
+      *) say "[CHÚ Ý] Vừa chặn $c_ thao tác khác. Chi tiết: rguard kpm log" "[WARN] Just blocked $c_ other operations. Details: rguard kpm log";;
+    esac
+  done <<W_
+$b_
+W_
+  w_=$(dmesg 2>/dev/null | grep -E 'rgk: (tu choi nap|hook commit_creds loi|hook do_filp_open loi)|\[RootGuardK\] failed' | tail -n 1)
+  case "$w_" in
+    '') ;;
+    *"tu choi nap: KernelPatch"*) n_=1; say "[CHÚ Ý] RootGuardK từ chối nạp: KernelPatch của bạn khác bản 0.14.0 mà RootGuardK được dựng cho. Cập nhật APatch, hoặc chờ bản RootGuardK khớp." "[WARN] RootGuardK refused to load: your KernelPatch is not 0.14.0, the version RootGuardK is built for. Update APatch, or wait for a matching RootGuardK.";;
+    *"tu choi nap"*) n_=1; say "[CHÚ Ý] RootGuardK từ chối nạp vì nhân này thiếu thứ nó cần. Gửi giúp: rguard device" "[WARN] RootGuardK refused to load because this kernel lacks something it needs. Please send: rguard device";;
+    *) n_=1; say "[CHÚ Ý] Nạp RootGuardK thất bại lúc móc vào nhân. Gửi giúp: rguard device" "[WARN] Loading RootGuardK failed while hooking the kernel. Please send: rguard device";;
+  esac
+  [ $n_ = 1 ] || say "Không thấy RootGuardK chặn gì gần đây." "No recent blocks by RootGuardK."
+  say "Mở maint: APatch > KPModule > RootGuardK > Điều khiển, gõ maint (15 phút, xong gõ seal). Tải (Load) báo lỗi khi bản cũ còn chạy: gõ nghi trước, đừng Dỡ bỏ." "Open maint: APatch > KPModule > RootGuardK > Control, type maint (15 minutes, then seal). Load fails while the old version is running: type nghi first, do not Uninstall."
 }
 upd_manual() { # chép tệp ra Download để cài tay qua APatch
   mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
@@ -1393,13 +1442,14 @@ upd_install() {
     if [ "$(kpm_fver "$f_")" != "$U_KPM_V" ]; then r_kpm=fail; say "  [!!] KPM: tệp tải về không ghi phiên bản $U_KPM_V - bỏ qua" "  [!!] KPM: downloaded file does not carry version $U_KPM_V - skipped"
     elif ! upd_manual "$U_KPM_N"; then r_kpm=fail; say "  [!!] KPM: không chép được vào Download" "  [!!] KPM: could not copy to Download"
     elif [ "$run_kpm" = "$U_KPM_V" ]; then r_kpm=keep
-      say "  [--] RootGuardK $U_KPM_V đang chạy thử, chưa lưu. Máy ổn thì tự lưu: RootGuardK > Điều khiển: maint > APatch > KPModule > Cài đặt (Install) tệp trên > khởi động lại." "  [--] RootGuardK $U_KPM_V is running as a trial, not saved. If the phone is fine, save it yourself: RootGuardK > Control: maint > APatch > KPModule > Install the file above > reboot."
+      say "  [--] RootGuardK $U_KPM_V đang chạy thử, chưa lưu. Máy ổn thì tự lưu: RootGuardK > Điều khiển: maint > + > Cài đặt (Install) tệp trên > khởi động lại (báo -5 là chưa mở maint)." "  [--] RootGuardK $U_KPM_V is running as a trial, not saved. If the phone is fine, save it yourself: RootGuardK > Control: maint > APatch > KPModule > Install the file above > reboot."
     else r_kpm=trial; log "cập nhật: đã tải RootGuardK $U_KPM_V, chờ bạn tự nạp"
       say "  [OK] Đã tải RootGuardK $U_KPM_V, KHÔNG tự cài. Bản cũ vẫn chạy bình thường." "  [OK] RootGuardK $U_KPM_V downloaded, NOT installed. The old version keeps working."
       if kpm_tested; then say "     Bản này đã có người thử đạt trên đúng đời máy và nhân của bạn." "     This version passed a test on your exact device model and kernel."
       else say "     Chưa có ai thử bản này trên đúng đời máy của bạn: hãy sao lưu trước." "     Nobody has tested this version on your exact device yet: back up first."; fi
-      say "     1. APatch > KPModule > gỡ nạp bản đang chạy  2. Nạp (Load, KHÔNG chọn Install) tệp trên  3. rguard test kpm" "     1. APatch > KPModule > unload the running one  2. Load (NOT Install) the file above  3. rguard test kpm"
-      say "     Lỗi thì khởi động lại là về bản cũ. Ổn thì: Điều khiển: maint > Cài đặt (Install) tệp đó để giữ lâu dài." "     If it fails, a reboot brings the old version back. If it works: Control: maint > Install that file to keep it."; fi
+      # cất sẵn tệp của bản đang cài cạnh đó: cần thì cài lại được
+      [ -n "$kf_" ] && [ -n "$cur_kpm" ] && cp "$kf_" "$RG_DL/RootGuard_update/RootGuardK-$cur_kpm.kpm" 2>/dev/null
+      kpm_steps; fi
   fi
   if [ $new_mod = 1 ]; then prog $uj_ $up_ "Module $U_MOD_V"; uj_=$((uj_+1))
     f_="$UPD_DIR/dl/$U_MOD_N"; pv_=$(unzip -p "$f_" module.prop 2>/dev/null | sed -n 's/^version=//p' | head -n 1)
@@ -2542,10 +2592,10 @@ term_motd() {
   term_upd_box; echo
 }
 # Khung cập nhật nổi bật (đọc kết quả kiểm tra gần nhất, không chờ mạng); kết quả cũ > 12 giờ thì kiểm lại ngầm một lần
-upd_auto() { # hỏi GitHub có bản mới không, tối đa 12 giờ một lần, chỉ khi app/terminal đang dùng (không chạy nền thường trực)
+upd_auto() { # hỏi GitHub có bản mới không, tối đa 3 giờ một lần, chỉ khi app/terminal đang dùng (không chạy nền thường trực)
   [ "$(id -u)" = 0 ] && [ -z "$RG_UPD_BG" ] && [ ! -f "$RG_DATA/update_off" ] || return 0
   tm_=$(int0 "$(sed -n 's/^time=//p' "$UPD_DIR/status" 2>/dev/null | head -n 1)")
-  [ $(( $(date +%s) - tm_ )) -gt 43200 ] || return 0
+  [ $(( $(date +%s) - tm_ )) -gt 10800 ] || return 0
   ( RG_UPD_BG=1 sh "$RG_MOD/bin/rg" update check </dev/null >/dev/null 2>&1 & )
 }
 term_upd_box() {

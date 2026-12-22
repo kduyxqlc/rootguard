@@ -20,6 +20,24 @@
   chỉ 1 lần), hoặc cất KPM khi APatch đổi phiên bản.
 * Phòng trước: luôn **Load** (nạp thử) KPM trước khi Install. KPM nạp bằng Load sẽ mất khi khởi động lại.
 
+## APatch báo lỗi khó hiểu
+
+RootGuardK khoá các chỗ APatch cần ghi, nên khi chưa mở bảo trì APatch chỉ báo một con số. Bấm **Vì sao APatch báo lỗi?** trong app, hoặc `rguard kpm why`.
+
+| Bạn thấy | Nghĩa là | Cách làm |
+|---|---|---|
+| Cài đặt KPM: **-5** | thư mục KPM đang khoá | `maint` rồi làm lại |
+| Cài đặt KPM: -1, -2, -3, -4 | không đọc được tệp, hoặc không phải tệp KPM | tải lại tệp `.kpm` |
+| Tải (Load) KPM: **-1** hoặc số âm khác | bản cũ còn chạy, hoặc KernelPatch khác 0.14.0 | gõ `nghi` rồi Tải lại; `rguard kpm why` |
+| Công tắc KPM tự bật lại, KPM đã dỡ vẫn còn | thư mục KPM đang khoá | `maint` rồi làm lại |
+| APatch cập nhật xong vẫn đòi cập nhật | `apd`, `busybox`, `kptools` đang khoá | `maint` rồi cập nhật lại |
+| Vá, khôi phục boot, flash kernel, logo thất bại | phân vùng đang khoá | `maint` rồi làm lại |
+| Không tắt, gỡ, cập nhật được module Root Guard | module tự bảo vệ | `maint` rồi làm lại |
+
+`maint`, `seal`, `nghi` gõ ở APatch › KPModule › RootGuardK › **Điều khiển**. `maint` mở 15 phút, xong gõ `seal`.
+
+⚠️ **Dỡ bỏ** RootGuardK trong APatch xoá luôn bản đã cài **và tệp PIN cổng root**. Muốn thử bản mới thì gõ `nghi` *(RootGuardK 0.20.1)*: bản cũ nhường chỗ, khởi động lại là trở về.
+
 ## Có máy tính (PC)
 
 Luôn thử chế độ an toàn ở trên trước. Dùng PC khi chế độ an toàn không cứu được, ví dụ boot bị hỏng hoặc KPM nằm sẵn

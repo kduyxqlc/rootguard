@@ -26,6 +26,7 @@ final class JobUi {
         void closeJob();
         void sendLog();
         void sendKpm();
+        int kpmHow();
         void manageApp(String pkg);
         void secureShow(AlertDialog d);
     }
@@ -105,6 +106,7 @@ final class JobUi {
         if (c.startsWith("rguard selftest")) return R.string.job_t_selftest;
         if (c.startsWith("rguard test redteam")) return R.string.job_t_drill;
         if (c.startsWith("rguard test") || c.startsWith("rguard av test") || c.startsWith("rguard log")) return R.string.job_t_test;
+        if (c.equals("rguard kpm why")) return R.string.kpm_why;
         if (c.startsWith("rguard scan")) return R.string.job_t_scan;
         return R.string.job_t_any;
     }
@@ -181,7 +183,7 @@ final class JobUi {
         cp.setOnClickListener(v -> {
             a.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
                     android.content.ClipData.newPlainText("rguard", "$ " + j.cmd + "\n" + android.text.TextUtils.join("\n", j.lines)));
-            android.widget.Toast.makeText(a, S(R.string.job_copied), android.widget.Toast.LENGTH_SHORT).show();
+            Tip.makeText(a, S(R.string.job_copied), Tip.LENGTH_SHORT).show();
         });
         Button t = Ui.secondary(a, S(R.string.job_term));
         t.setOnClickListener(v -> host.openTerminal());
@@ -366,8 +368,20 @@ final class JobUi {
             r.level = maint || bad ? 1 : 0;
             r.title = S(maint ? R.string.job_in_maint : trial ? R.string.job_in_trial : keep ? R.string.job_in_keep : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
             r.sub = S(maint ? R.string.job_in_maint_d : ud.contains("app=started") ? R.string.job_in_app_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
-            if (trial || keep) r.sub = S(trial ? R.string.kpm_got_d : R.string.kpm_try_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
+            if (trial || keep) r.sub = S(trial ? host.kpmHow() : R.string.kpm_try_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
             if (ok) { r.act = R.string.job_reboot; r.actCmd = "rguard update reboot"; } else if (maint) { r.act = R.string.job_again; r.actCmd = j.cmd; }
+            return r;
+        }
+        if (j.cmd.equals("rguard kpm why") && j.rc == 0) {
+            r.title = S(R.string.kpm_why);
+            StringBuilder b = new StringBuilder();
+            for (String l : j.lines) {
+                String t = l.trim();
+                if (t.isEmpty() || t.startsWith("==")) continue;
+                if (Report.level(t) > 0) { r.level = 1; r.hits.add(new String[]{"1", "", t.substring(t.indexOf(']') + 1).trim()}); }
+                else b.append(b.length() > 0 ? "\n" : "").append(t);
+            }
+            r.sub = b.toString();
             return r;
         }
         if (j.cmd.startsWith("rguard selftest") && j.rc == 0) {

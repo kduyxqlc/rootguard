@@ -21,7 +21,6 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -226,9 +225,9 @@ final class NetUi {
                         String res = Fw.set(r.pkg.startsWith("uid:") ? r.pkg.substring(4) : r.pkg, on ? "block" : "allow");
                         ui.post(() -> {
                             busy.remove(r.pkg);
-                            if (!"OK".equals(res)) Toast.makeText(a, res == null ? S(a, R.string.fw_noroot)
-                                    : S(a, R.string.fw_err, res.replaceFirst("^LOI ?", "")), Toast.LENGTH_LONG).show();
-                            else Toast.makeText(a, S(a, on ? R.string.fw_done_block : R.string.fw_done_allow, r.label), Toast.LENGTH_SHORT).show();
+                            if (!"OK".equals(res)) Tip.makeText(a, res == null ? S(a, R.string.fw_noroot)
+                                    : S(a, R.string.fw_err, res.replaceFirst("^LOI ?", "")), Tip.LENGTH_LONG).show();
+                            else Tip.makeText(a, S(a, on ? R.string.fw_done_block : R.string.fw_done_allow, r.label), Tip.LENGTH_SHORT).show();
                             blocked[0] = Fw.blocked(a);
                             status.setText(fwStateText(a));
                             refilter[0].run();
@@ -267,7 +266,7 @@ final class NetUi {
                 ui.post(() -> {
                     b.setEnabled(true);
                     if (!"OK".equals(res)) {
-                        Toast.makeText(a, res == null ? S(a, R.string.fw_noroot) : S(a, R.string.fw_err, res.replaceFirst("^LOI ?", "")), Toast.LENGTH_LONG).show();
+                        Tip.makeText(a, res == null ? S(a, R.string.fw_noroot) : S(a, R.string.fw_err, res.replaceFirst("^LOI ?", "")), Tip.LENGTH_LONG).show();
                     }
                     status.setText(fwStateText(a));
                 });

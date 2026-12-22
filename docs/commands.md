@@ -136,7 +136,7 @@ Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** kh
   bao giờ tự cài *(v2.41)*: bạn tự Load trong APatch. App cài bằng `pm install` (Android buộc cùng chữ ký); app tự đóng và mở lại.
   Không bao giờ tự khởi động lại: module mới có hiệu lực sau lần khởi động sau.
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
-* `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này và việc tự hỏi GitHub tối đa 12 giờ một lần (lựa chọn được giữ qua các lần cập nhật).
+* `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này và việc tự hỏi GitHub tối đa 3 giờ một lần (lựa chọn được giữ qua các lần cập nhật).
 
 ## Quét virus (thử nghiệm)
 
@@ -185,6 +185,7 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 ## KPM trong Termux
 
 * `rguard kpm`: trạng thái (tự nạp / đang bị cất / nạp tay).
+* `rguard kpm why`: giải thích bằng chữ vì sao APatch báo lỗi (vd -5) hoặc thao tác không ăn *(v2.41.1)*.
 * `rguard kpm park`: cất KPM, lần khởi động sau **không** tự nạp. `rguard kpm restore`: trả lại tự nạp.
 
 ## Ô Điều khiển của RootGuardK (APatch › KPModule › RootGuardK)

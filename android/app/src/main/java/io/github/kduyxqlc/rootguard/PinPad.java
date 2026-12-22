@@ -338,7 +338,7 @@ final class PinPad extends FrameLayout {
         if (obscured) {
             if (!warnedObscured) {
                 warnedObscured = true;
-                android.widget.Toast.makeText(getContext(), R.string.pin_obscured, android.widget.Toast.LENGTH_LONG).show();
+                Tip.makeText(getContext(), R.string.pin_obscured, Tip.LENGTH_LONG).show();
             }
             return true;
         }

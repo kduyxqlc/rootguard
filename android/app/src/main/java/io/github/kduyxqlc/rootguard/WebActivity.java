@@ -51,7 +51,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -126,7 +125,7 @@ public class WebActivity extends Activity {
 
     private String S(int id, Object... a) { return a.length == 0 ? getString(id) : getString(id, a); }
     private int px(float dp) { return Ui.px(this, dp); }
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private void toast(String s) { Tip.makeText(this, s, Tip.LENGTH_LONG).show(); }
     private <D extends Dialog> D up(D d) { d.show(); return d; }
     /** true ở PrivateWebActivity */
     boolean isPrivate() { return false; }
@@ -155,7 +154,7 @@ public class WebActivity extends Activity {
                 if (!allowAnyProcessForTest) WebView.setDataDirectorySuffix(WebBridge.PRIV_DIR);
                 privReady = true;
             }
-        }
+        } else if (!allowAnyProcessForTest && Build.VERSION.SDK_INT >= 28 && !WebBridge.privateOn(this)) WebBridge.wipeLater(getApplicationContext());
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
         loadPrefs();
@@ -472,7 +471,7 @@ public class WebActivity extends Activity {
         b.setMinimumWidth(px(48));
         b.setMinimumHeight(px(48));
         b.setOnClickListener(l);
-        b.setOnLongClickListener(v -> { Toast.makeText(this, desc, Toast.LENGTH_SHORT).show(); return true; });
+        b.setOnLongClickListener(v -> { Tip.makeText(this, desc, Tip.LENGTH_SHORT).show(); return true; });
         return b;
     }
 
@@ -963,7 +962,7 @@ public class WebActivity extends Activity {
     void copy(String s) {
         ClipboardManager cm = getSystemService(ClipboardManager.class);
         cm.setPrimaryClip(ClipData.newPlainText("Root Guard", s));
-        Toast.makeText(this, S(R.string.web_copied), Toast.LENGTH_SHORT).show();
+        Tip.makeText(this, S(R.string.web_copied), Tip.LENGTH_SHORT).show();
     }
 
     /** thêm "Gửi vào Terminal" vào thanh chọn chữ của trang */

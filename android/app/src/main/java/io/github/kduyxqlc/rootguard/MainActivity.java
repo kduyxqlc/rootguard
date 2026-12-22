@@ -256,6 +256,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onResume() {
         super.onResume();
         refreshAll();
+        askUpdate();
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
         if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
     }
@@ -388,16 +389,76 @@ public class MainActivity extends Activity implements TermClient.Host {
         return new String[]{v, v.equals(run) ? "try" : got ? "got" : "new", run.isEmpty() ? saved : run};
     }
 
+    /** chọn tin mới hơn giữa rguard (biết bản đã lưu, đã tải) và app tự hỏi (biết cả khi cổng đóng) */
+    static String[] kpmNews(String file, String own, String running) {
+        String[] a = kpmNews(file, running);
+        String kf = "";
+        for (String l : (file == null ? "" : file).split("\n")) if (l.startsWith("kf=")) kf = l;
+        String[] b = own == null ? null : kpmNews(own + "\n" + kf, running);
+        return b != null && "new".equals(b[1]) && (a == null || UpdCheck.newer(b[0], a[0])) ? b : a;
+    }
+
+    /** kết quả app tự hỏi GitHub, so với bản đang cài; null = không có gì mới */
+    private String ownNews(String mod, String kpm) {
+        return UpdCheck.line(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null), mod, kpm, BuildConfigInfo.version(this));
+    }
+
+    /** mở app: hỏi GitHub một lần, tối đa mỗi giờ (tắt được trong Nâng cao). Không chạy nền, không cần root. */
+    private void askUpdate() {
+        final android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        long now = System.currentTimeMillis(), next = sp.getLong("upd_next", 0);
+        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= UpdCheck.OK_GAP) return;
+        sp.edit().putLong("upd_next", now + UpdCheck.FAIL_GAP).apply();
+        new Thread(() -> {
+            final String rel = UpdCheck.fetch();
+            if (rel == null) return;
+            sp.edit().putString("upd_rel", rel).putLong("upd_next", System.currentTimeMillis() + UpdCheck.OK_GAP).apply();
+            ui.post(() -> { if (!destroyed) fillHome(); });
+        }, "upd").start();
+    }
+
+    /** thẻ báo có bản mới của module / app, ghi rõ từ bản nào lên bản nào */
+    private void addUpdNews(String mod, String own) {
+        if (!updAvail || needReboot() || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
+        String app = BuildConfigInfo.version(this), t = RgFiles.read(this, "update.txt");
+        if (own == null && !updatePending(t, mod, app)) return;
+        StringBuilder b = new StringBuilder();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(module|app)=([v0-9.]+)( |$)").matcher((own != null ? own : t).split("\n")[0]);
+        while (m.find()) {
+            boolean md = "module".equals(m.group(1));
+            b.append(b.length() > 0 ? "\n" : "").append(md ? "Module " : "App ").append(md ? mod : app).append(" → ").append(m.group(2));
+        }
+        if (b.length() == 0) return;
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, S(R.string.upd_found), 16));
+        c.addView(note(b.toString(), Ui.DIM, 4));
+        Button go = Ui.primary(this, S(R.string.btn_update_install));
+        go.setOnClickListener(v -> installUpdate());
+        c.addView(go, fullLp(10));
+        homeCol.addView(c, Ui.cardLp(this));
+    }
+
+    /** cách tự nạp bản mới tuỳ bản đang chạy: 0.20.1+ biết "nghi" (nhường chỗ) nên Load thử được; bản cũ hơn thì maint + Install. Không bao giờ Dỡ bỏ. */
+    int kpmHow(String running) {
+        if (running == null || running.trim().isEmpty()) return R.string.kpm_got_first;
+        String d = RgFiles.read(this, "kpm.txt");
+        return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
+    }
+
     /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
-    private void addKpmNews(String running) {
-        String[] k = kpmNews(RgFiles.read(this, "update.txt"), running);
+    private void addKpmNews(String running, String own) {
+        String[] k = kpmNews(RgFiles.read(this, "update.txt"), own, running);
         if (k == null || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S("try".equals(k[1]) ? R.string.kpm_try : R.string.kpm_new, k[0]), 16));
-        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? R.string.kpm_got_d : R.string.kpm_try_d), Ui.DIM, 4));
+        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : S("got".equals(k[1]) ? kpmHow(running) : R.string.kpm_try_d), Ui.DIM, 4));
         if ("new".equals(k[1])) {
             Button b = Ui.primary(this, S(R.string.kpm_get));
             b.setOnClickListener(v -> runInTerm("rguard update install kpm"));
+            c.addView(b, fullLp(10));
+        } else if ("got".equals(k[1])) {
+            Button b = Ui.secondary(this, S(R.string.kpm_why));
+            b.setOnClickListener(v -> runInTerm("rguard kpm why"));
             c.addView(b, fullLp(10));
         } else if ("try".equals(k[1])) {
             Button b = Ui.secondary(this, S(R.string.kpm_test));
@@ -431,6 +492,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         // dòng phiên bản đặt dưới cả hàng (không chung hàng với nút 🌐, kẻo bị bẻ dòng)
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
+        final String own = ownNews(rg, kpm);
+        if (!updWatch && !needReboot() && updatePending(own, rg, BuildConfigInfo.version(this))) updAvail = true;
         if (!updWatch && updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
@@ -470,7 +533,8 @@ public class MainActivity extends Activity implements TermClient.Host {
             rc.addView(rb, fullLp(10));
             homeCol.addView(rc, Ui.cardLp(this));
         }
-        addKpmNews(kpm);
+        addUpdNews(rg, own);
+        addKpmNews(kpm, own);
 
         if (st == null && g.isEmpty()) {
             // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
@@ -728,7 +792,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /** rguard protect add|del qua su; KHOA = ngoài bảo trì */
     private void apmSet(boolean add, String target, String shown) {
-        android.widget.Toast.makeText(this, S(R.string.apm_busy), android.widget.Toast.LENGTH_SHORT).show();
+        Tip.makeText(this, S(R.string.apm_busy), Tip.LENGTH_SHORT).show();
         bg.execute(() -> {
             String r = Gate.protect(add, target);
             if (r != null && "OK".equals(r)) Gate.syncAsRoot();
@@ -736,7 +800,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 if (destroyed) return;
                 String msg = r == null ? S(R.string.apm_noroot) : "OK".equals(r) ? S(add ? R.string.apm_done_on : R.string.apm_done_off, shown)
                         : "KHOA".equals(r) ? S(R.string.apm_need_maint) : S(R.string.apm_err, r.replaceFirst("^LOI ", ""));
-                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                Tip.makeText(this, msg, Tip.LENGTH_LONG).show();
                 refreshAll();
             });
         });
@@ -834,7 +898,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         LinearLayout box = Ui.toggle(this, S(R.string.bio_toggle), Bio.wanted(this), miss, fix, (v, on) -> {
             Bio.setWanted(this, on);
-            if (on) android.widget.Toast.makeText(this, S(R.string.bio_state_wait), android.widget.Toast.LENGTH_LONG).show();
+            if (on) Tip.makeText(this, S(R.string.bio_state_wait), Tip.LENGTH_LONG).show();
             fillHome();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -964,7 +1028,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** Gửi log cho tác giả bằng tệp: nhắc gửi riêng (log có tên app trên máy), rồi mở bảng chia sẻ của Android. */
     AlertDialog sendLogDialog() {
         if (RgFiles.read(this, "selftest.txt") == null) {
-            android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.toast_no_log), Tip.LENGTH_LONG).show();
             return null;
         }
         String log = RgFiles.read(this, "selftest.txt"), was = Report.logModule(log), cur = RgFiles.kv(this, "gate.txt").get("rg");
@@ -997,7 +1061,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
                 out.write((t == null ? "" : t).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception e) {
-                android.widget.Toast.makeText(this, S(R.string.send_log_fail), android.widget.Toast.LENGTH_LONG).show();
+                Tip.makeText(this, S(R.string.send_log_fail), Tip.LENGTH_LONG).show();
                 return;
             }
             android.net.Uri u = ShareProvider.logUri(this, n);
@@ -1014,12 +1078,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         runAppCheck(() -> {
             String t = fullLog(t0);
             if (t == null || t.isEmpty()) {
-                android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
+                Tip.makeText(this, S(R.string.toast_no_log), Tip.LENGTH_LONG).show();
                 return;
             }
             android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
             cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard selftest", t));
-            android.widget.Toast.makeText(this, S(R.string.toast_copied, t.length()), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.toast_copied, t.length()), Tip.LENGTH_LONG).show();
         });
     }
 
@@ -1091,7 +1155,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (fb) db.setNeutralButton(S(R.string.kn_fb), (x, y) -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", title + "\n\n" + body));
-            android.widget.Toast.makeText(this, S(R.string.kn_copied), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.kn_copied), Tip.LENGTH_LONG).show();
             openUrl(AUTHOR_FB);
         });
         AlertDialog d = db.create();
@@ -1138,7 +1202,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                         boolean ok = Gate.hasRoot() && Lang.pushToModule(app, v);
                         android.content.Context lc = Lang.wrap(app);
                         String msg = ok ? lc.getString(R.string.lang_pushed) : lc.getString(R.string.lang_not_pushed, v);
-                        main.post(() -> android.widget.Toast.makeText(app, msg, android.widget.Toast.LENGTH_LONG).show());
+                        main.post(() -> Tip.makeText(app, msg, Tip.LENGTH_LONG).show());
                     }, "rg-lang").start();
                     recreate();
                 })
@@ -1194,7 +1258,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                         if (destroyed) return;
                         if (r == Gate.Result.OPENED) {
                             if (auto) TotpVault.markUsed(MainActivity.this, step);
-                            if (!synced) android.widget.Toast.makeText(MainActivity.this, S(R.string.toast_opened_noroot), android.widget.Toast.LENGTH_LONG).show();
+                            if (!synced) Tip.makeText(MainActivity.this, S(R.string.toast_opened_noroot), Tip.LENGTH_LONG).show();
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
@@ -1205,8 +1269,8 @@ public class MainActivity extends Activity implements TermClient.Host {
                                 bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
                                     bioCancel = null;
                                     if (destroyed) return;
-                                    android.widget.Toast.makeText(MainActivity.this, err == null ? S(R.string.bio_saved) : err,
-                                            android.widget.Toast.LENGTH_LONG).show();
+                                    Tip.makeText(MainActivity.this, err == null ? S(R.string.bio_saved) : err,
+                                            Tip.LENGTH_LONG).show();
                                     refreshAll();
                                 });
                                 java.util.Arrays.fill(keep, '\0');
@@ -1408,7 +1472,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         try {
             startActivity(it);
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, S(R.string.toast_no_browser), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.toast_no_browser), Tip.LENGTH_LONG).show();
         }
     }
 
@@ -1621,7 +1685,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         termClient.view = termView;
         termClient.onModifiersChanged = this::paintModifiers;
         termClient.onEmulatorReady = () -> termView.post(this::checkReady);
-        termClient.onCopied = () -> android.widget.Toast.makeText(this, S(R.string.term_copied), android.widget.Toast.LENGTH_SHORT).show();
+        termClient.onCopied = () -> Tip.makeText(this, S(R.string.term_copied), Tip.LENGTH_SHORT).show();
         // dải trạng thái trên terminal: "đang khởi động…" khi lệnh còn chờ, nút Cài cập nhật khi có bản mới
         termBar = new LinearLayout(this);
         termBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1835,7 +1899,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         long t = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent ev = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.px(this, 16), y, 0);
         try { termView.startTextSelectionMode(ev); } catch (Exception ignored) { } finally { ev.recycle(); }
-        android.widget.Toast.makeText(this, S(R.string.term_select_hint), android.widget.Toast.LENGTH_LONG).show();
+        Tip.makeText(this, S(R.string.term_select_hint), Tip.LENGTH_LONG).show();
     }
 
     // vùng chọn của TerminalView (thư viện để private): đọc/ghi qua phản chiếu
@@ -1875,7 +1939,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (t == null || t.trim().isEmpty()) return;
         android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", t.trim()));
-        android.widget.Toast.makeText(this, S(R.string.term_copied), android.widget.Toast.LENGTH_SHORT).show();
+        Tip.makeText(this, S(R.string.term_copied), Tip.LENGTH_SHORT).show();
     }
 
     private void selectAll() {
@@ -2183,6 +2247,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
             @Override public void sendLog() { sendLogDialog(); }
             @Override public void sendKpm() { kernelDialog(); }
+            @Override public int kpmHow() { return MainActivity.this.kpmHow(RgFiles.kv(MainActivity.this, "gate.txt").get("kpm")); }
             @Override public void manageApp(String pkg) { new AppManager(MainActivity.this, MainActivity.this::refreshAll).open(pkg); }
             @Override public void secureShow(AlertDialog d) { secure(d).show(); }
         }, this::goJob);
@@ -2191,7 +2256,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void typeAndRun(String cmd) {
         // tên tệp có ký tự điều khiển (Ctrl+C, Enter giấu trong tên) sẽ thành phím bấm trong terminal root: không gõ
         if (Fs.hasControl(cmd)) {
-            android.widget.Toast.makeText(this, S(R.string.term_bad_name), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.term_bad_name), Tip.LENGTH_LONG).show();
             return;
         }
         show(1);
@@ -2404,7 +2469,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** sang tab Tệp kèm lời nhắc phải làm gì ở đó */
     private void toFiles(int hint) {
         show(PAGE_FILES);
-        android.widget.Toast.makeText(this, S(hint), android.widget.Toast.LENGTH_LONG).show();
+        Tip.makeText(this, S(hint), Tip.LENGTH_LONG).show();
     }
 
     /** ghi mốc mới: nói rõ hậu quả trước, rguard hỏi lại lần nữa nếu đang có cảnh báo */
@@ -2455,6 +2520,15 @@ public class MainActivity extends Activity implements TermClient.Host {
         advItem(labels, acts, R.string.adv_logo, R.string.adv_logo_d, R.string.adv_logo_on, "rguard splash tao", R.string.adv_logo_off, "rguard splash restore");
         advItem(labels, acts, R.string.adv_bl, R.string.adv_bl_d, R.string.adv_on, "rguard bl on", R.string.adv_off, "rguard bl off");
         advItem(labels, acts, R.string.adv_upd, R.string.adv_upd_d, R.string.adv_on, "rguard update on", R.string.adv_off, "rguard update off");
+        final android.content.SharedPreferences up = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        final boolean ask = up.getBoolean("upd_ask", true);
+        avItem(labels, acts, ask ? R.string.adv_ask_on : R.string.adv_ask_off, () -> {
+            up.edit().putBoolean("upd_ask", !ask).remove("upd_next").remove("upd_rel").apply();
+            updAvail = false;
+            if (!ask) askUpdate();
+            refreshAll();
+            Tip.makeText(this, S(ask ? R.string.adv_ask_off : R.string.adv_ask_on), Tip.LENGTH_LONG).show();
+        });
         avItem(labels, acts, R.string.adv_tests, this::testMenu);
         return listDialog(S(R.string.adv_title), labels, acts);
     }
@@ -2486,7 +2560,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void avScan(List<String> items) {
         String cmd = Files.avScanCmd(items);
         if (cmd == null) {
-            android.widget.Toast.makeText(this, S(R.string.av_too_many), android.widget.Toast.LENGTH_LONG).show();
+            Tip.makeText(this, S(R.string.av_too_many), Tip.LENGTH_LONG).show();
             return;
         }
         runInTerm(cmd);

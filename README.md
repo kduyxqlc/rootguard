@@ -41,7 +41,7 @@
   * Poco F3, X6 (cùng nhân Note 13 Pro 5G), X6 Pro
 * ❔ **Chưa biết:** Samsung, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
 
-Có máy trong danh sách 🧪? Load thử rồi bấm **Gửi kết quả** trong app để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
+Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước

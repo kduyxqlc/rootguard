@@ -16,7 +16,6 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -41,7 +40,7 @@ final class TotpUi {
 
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
 
-    private void toast(String s) { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
+    private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
 
     private AlertDialog secure(AlertDialog d) {
         MainActivity.secure(d.getWindow());

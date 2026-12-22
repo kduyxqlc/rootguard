@@ -39,6 +39,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `tests/kvm/` + `kvm.yml` — nạp RootGuardK vào **nhân thật** trong QEMU rồi tấn công thử (`ci.sh <đời nhân> <kpm>`; `init.c` là bộ phép thử, `kcheck.py` soi
   boot.img gốc, `btf.py` đo bố cục). **Sửa KPM là phải chạy.** Nhân hãng (Qualcomm): thêm `MACH=,dtb-randomness=off,virtualization=on`, `semi=1` + semihosting.
   Dựng KPM bằng Arm GNU 12.2 như CI (gcc khác → KernelPatch từ chối nạp, mã -8). Không nhận boot đã vá APatch (chứa superkey).
+* `UpdCheck` (app) tự hỏi API release khi mở app, tối đa mỗi giờ, chỉ đọc số phiên bản; tải/cài vẫn do `rguard update`. `rguard kpm why` giải thích lỗi APatch: thêm chỗ khoá mới thì thêm nhánh ở đó.
 * `update/root_guard.json` — updateJson cho nút Cập nhật của APatch (trỏ asset của release mới nhất).
 * `.github/workflows/release.yml` — CI dựng KPM (KP 0.14.0) + module; tag `v*` → tự tạo Release + attestation.
 
@@ -98,5 +99,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Bộ quét virus: `av/base`, `av/base-cv` do KPM khoá (đổi tên vào MỘT lần khi còn trống), `av/*` là bản mới chỉ cộng thêm. `av_kst` = 0/1/2.
 * **Móc "thành công" chưa chắc đã chạy**: nhân dựng bằng LTO nhúng `security_*` vào nơi gọi. Luôn móc hàm gọi qua con trỏ (`selinux_*`) và có phép thử tấn công
   thật cho từng khoá. `selinux_*` khác tham số `security_*`: rename không có cờ, setattr chỉ có idmap từ 6.9, setprocattr không có lsm.
+* **Nút Dỡ bỏ KPM của APatch = gỡ + xoá thư mục `ap/kpm/<tên>`** (mất cả `sugate`): không bao giờ hướng dẫn bấm. Nhường chỗ bằng ctl `nghi` (0.20.1+). APatch: Install trả -1…-5 (-5 = không ghi
+  được, do khoá), Load trả -1 cho mọi lỗi của nhân. Gỡ móc phải `hook_unwrap`, không `unhook` (gỡ cả móc KPM khác). Trước khi viết hướng dẫn thao tác APatch phải đọc mã APatch.
+* App: không dùng `Toast` trực tiếp (xếp hàng khi bấm liên tục), dùng `Tip.makeText(...).show()`.
 * **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
   Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

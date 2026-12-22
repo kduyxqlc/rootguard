@@ -272,8 +272,10 @@ else:
     ck("trong cửa sổ riêng tư cookie vẫn dùng được", page(r"LAN VAO 2\.", "lan-2", moc))
     ck("dữ liệu nằm ở thư mục riêng", sh(f"ls -d {DIR}") == DIR)
     ck("tắt chế độ riêng tư", tap(r"^Menu$") and tap(r"^(Chế độ riêng tư|Private mode)$", cls="Switch"))
-    time.sleep(4)
-    ck("thư mục dữ liệu riêng tư đã bị xoá", sh(f"ls -d {DIR} 2>/dev/null") == "" and sh(f"ls /data/data/{PKG}/cache | grep -i priv") == "" and sh(f"ls /data/data/{PKG}/shared_prefs | grep priv") == "")
+    for _ in range(8):      # máy ảo chậm: đợi tới 8 giây, vẫn còn là lỗi
+        time.sleep(1)
+        if sh(f"ls -d {DIR}* 2>/dev/null") == "" and sh(f"pidof {PKG}:webp") == "": break
+    ck("thư mục dữ liệu riêng tư đã bị xoá", sh(f"ls -d {DIR}* 2>/dev/null") == "" and sh(f"ls /data/data/{PKG}/cache | grep -i priv") == "" and sh(f"ls /data/data/{PKG}/shared_prefs | grep priv") == "")
     ck("tiến trình riêng tư đã tắt", sh(f"pidof {PKG}:webp") == "")
     ck("về cửa sổ thường", find(r"RG TRANG THU|Google", 20))
     shot("ve-cua-so-thuong")

@@ -274,6 +274,23 @@ public class FsTest {
         assertNull(MainActivity.kpmNews(k + "kd=1\nkf=0.19.1\n", "0.19.1"));
         assertNull(MainActivity.kpmNews(u, "0.19.0"));
         assertNull(MainActivity.kpmNews(null, null));
+        // app tự hỏi GitHub: cổng đóng, rguard chưa gửi gì vẫn biết có bản mới
+        String D = "https://github.com/kduyxqlc/rootguard/releases/download/v0.35.0/";
+        String js = "{\"tag_name\": \"v0.35.0\",\"assets\":[{\"browser_download_url\":\"" + D + "root_guard_v2.41.0.zip\"},{\"browser_download_url\":\"" + D
+                + "RootGuardK-0.20.0.kpm\"},{\"browser_download_url\":\"" + D + "RootGuard_app_0.18.0.apk\"},{\"browser_download_url\":\"https://evil.example/RootGuard_app_9.9.9.apk\"}]}";
+        String rel = UpdCheck.parse(js);
+        assertEquals("v0.35.0 v2.41.0 0.20.0 0.18.0", rel);
+        String own = UpdCheck.line(rel, "v2.40.0", "0.19.0", "0.17.1");
+        assertEquals("UPDATE_AVAILABLE module=v2.41.0 kpm=0.20.0 app=0.18.0 tag=v0.35.0", own);
+        assertTrue(MainActivity.updatePending(own, "v2.40.0", "0.17.1"));
+        assertNull(UpdCheck.line(rel, "v2.41.0", "0.20.0", "0.18.0"));
+        assertNull(UpdCheck.line(rel, "v2.42.0", null, "0.18.1"));                  // bản đang dùng mới hơn, hoặc không cài KPM: không báo
+        assertNull(UpdCheck.parse("<html>"));
+        assertTrue(UpdCheck.newer("0.10.0", "0.9.9") && !UpdCheck.newer("0.9.9", "0.10.0") && !UpdCheck.newer("1.0", null));
+        String onlyK = UpdCheck.line(rel, "v2.41.0", "0.19.0", "0.18.0");
+        assertEquals("new", MainActivity.kpmNews("UPDATE_NONE tag=v0.34.0\nkf=0.19.0\n", onlyK, "0.19.0")[1]);
+        assertNull(MainActivity.kpmNews("UPDATE_NONE tag=v0.34.0\nkf=0.20.0\n", onlyK, "0.19.0"));     // đã Install, chờ khởi động lại
+        assertEquals("got", MainActivity.kpmNews(k.replace("0.19.1", "0.20.0") + "kd=1\nkf=0.19.0\n", onlyK, "0.19.0")[1]);  // rguard biết đã tải rồi
     }
 
     @Test

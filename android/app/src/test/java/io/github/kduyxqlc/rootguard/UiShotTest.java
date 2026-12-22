@@ -152,6 +152,20 @@ public class UiShotTest {
         System.out.println("UI-LINT:\n" + problems);
     }
 
+    /** bấm lỗi liên tục: không xếp hàng, cái mới thay cái cũ, trùng nội dung thì không hiện lại */
+    @Test
+    public void tipNeverQueues() {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        org.robolectric.shadows.ShadowToast.reset();
+        for (int i = 0; i < 10; i++) Tip.makeText(c, "Lỗi -5", Tip.LENGTH_LONG).show();
+        org.junit.Assert.assertEquals(1, org.robolectric.shadows.ShadowToast.shownToastCount());
+        android.widget.Toast first = org.robolectric.shadows.ShadowToast.getLatestToast();
+        org.junit.Assert.assertEquals(android.widget.Toast.LENGTH_SHORT, first.getDuration());
+        Tip.makeText(c, "Lỗi khác", Tip.LENGTH_LONG).show();
+        assertTrue(org.robolectric.Shadows.shadowOf(first).isCancelled());
+        org.junit.Assert.assertEquals("Lỗi khác", org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+    }
+
     @Test
     public void home() throws Exception {
         shot(start(), "home-a-nodata");
