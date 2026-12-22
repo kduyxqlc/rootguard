@@ -90,6 +90,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.38.3**: Test toàn bộ không còn báo THIẾU bộ công cụ khi app vừa cập nhật mà chưa mở terminal (nay tự dựng lại trước khi kiểm).
 * **2.38.2**: nút Khởi động lại sau cập nhật chờ app cài xong (tối đa 2 phút), không còn cắt ngang. Bỏ lần tự bật bảo vệ bộ
   nhớ lúc khởi động: RootGuardK khoá tệp đó từ đầu nên luôn bị từ chối và cộng nhầm vào số lần chặn; bảo vệ được bật ở lần mở `maint`.
 * **2.38.1**: app Root Guard **tự được bảo vệ bộ nhớ**, không cần bấm, khi mở bảo trì. Không phụ thuộc cổng root; tự gỡ (`rguard protect del`) thì không thêm lại. Chữ ký app Root Guard không còn bị báo "MỚI so với mốc" (đã được so thẳng với bản chính thức).

@@ -13,4 +13,6 @@ if [ "$src" != /system/etc/security/cacerts ]; then
   mount -o bind $d $src
   for p in $(pidof zygote64) $(pidof zygote) 1; do nsenter --mount=/proc/$p/ns/mnt -- /system/bin/mount -o bind $d $src; done
 fi
+# tiến trình tải của hệ thống đã chạy từ trước nên chưa thấy CA thử: cho nó khởi động lại
+am force-stop com.android.providers.downloads; pkill -f android.process.media
 grep -c . /system/etc/hosts

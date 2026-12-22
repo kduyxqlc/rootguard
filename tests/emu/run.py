@@ -121,12 +121,17 @@ sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 sh(f"am start -W -n {PKG}/.MainActivity")
 ck("app mở được, có thanh dưới", find(r"^(Trang chủ|Home)$", 40))
 shot("trang-chu")
-for vi, en in (("Kiểm tra", "Check"), ("Tệp", "Files"), ("Cài đặt", "Settings"), ("Terminal", "Terminal")):
-    ok = tap(f"^({vi}|{en})$")
-    time.sleep(1.5)
-    ck(f"mở trang {vi}", ok and not crashes())
-    shot("trang-" + {"Kiểm tra": "kiem-tra", "Tệp": "tep", "Cài đặt": "cai-dat", "Terminal": "terminal"}[vi])
-ck("nút Web mở trình duyệt", tap(r"^Web$") and find(r"^(Các thẻ|Tabs)$|^(Menu)$", 30))
+for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("Tệp", r"^Lọc trong thư mục$", "tep"),
+                      ("Cài đặt", r"^Tường lửa$", "cai-dat"), ("Terminal", r"^Xoá màn$", "terminal")):
+    ok = tap(f"^{ten}$") and find(dau, 8)
+    if not ok:
+        with open(f"{OUT}/cham-{tep}.txt", "w") as f:
+            f.write(sh("dumpsys input") + "\n=====\n" + sh("dumpsys window windows") + "\n=====\n" + sh("dumpsys activity top"))
+        ok = tap(f"^{ten}$") and find(dau, 8)
+        print("   phải bấm lại lần hai:", ten, bool(ok))
+    ck(f"mở trang {ten}", ok and not crashes())
+    shot("trang-" + tep)
+ck("nút Web mở trình duyệt", tap(r"^Web$") and find(r"^Menu$", 30))
 print("WebView:", re.findall(r"versionName=(\S+)", sh("dumpsys package com.google.android.webview"))[:1])
 
 # ---- chặn quảng cáo / theo dõi: máy chủ là trọng tài
