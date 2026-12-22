@@ -34,7 +34,11 @@ again settings put global hide_error_dialogs 1
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do again settings put global $s 0; done
 # Google Play Services hay tự khởi động lại lúc máy mới lên; Android giết theo mọi tiến trình đang mượn phông của nó, có trình duyệt
 # (am_kill "depends on provider ...FontsProvider in dying proc"). Tắt hẳn: hết nhiễu, và kiểm luôn máy không có dịch vụ Google.
-again pm disable-user --user 0 com.google.android.gms
+gms_off() {
+  adb shell 'pm disable-user --user 0 com.google.android.gms; am force-stop com.google.android.gms' >/dev/null 2>&1
+  adb shell pm list packages -d 2>/dev/null | grep -q '^package:com.google.android.gms' && [ -z "$(adb shell 'pidof com.google.android.gms com.google.android.gms.persistent' | tr -d '\r\n')" ]
+}
+n=0; until gms_off && sleep 5 && gms_off; do n=$((n+1)); [ $n -lt 20 ] || { echo "không tắt được Google Play Services"; exit 1; }; sleep 4; done
 again settings put global heads_up_notifications_enabled 0   # hệ thống nhắc bật lại Play Services, che nút của app
 adb shell svc power stayon true || true
 # vừa khởi động xong, máy ảo còn đổi sang tiếng Việt và dựng lại màn hình chính: chờ yên rồi mới thử
@@ -45,4 +49,5 @@ adb push "$w"/*.0 /data/local/tmp/ > /dev/null
 adb push "$here/guest.sh" /data/local/tmp/guest.sh > /dev/null
 adb shell sh /data/local/tmp/guest.sh
 adb install -r "$apk"
+gms_off || { sleep 10; gms_off; } || { echo "Google Play Services tự bật lại"; exit 1; }
 python3 "$here/run.py" "$out"
