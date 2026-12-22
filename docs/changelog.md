@@ -6,6 +6,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.19.0**: khoá thêm **bộ quét virus gốc** (`av/base`, `av/base-cv`: đặt vào được một lần khi còn trống, sau đó chỉ đổi khi mở bảo trì);
+  **chặn gắn đè** (`mount --bind`, `move_mount`) lên mọi chỗ đang khoá; khoá thêm phân vùng `abl`, `xbl`, **cả ổ đĩa** chứa phân vùng boot và ổ ảo
+  device-mapper trỏ vào đó; khoá tệp cài đặt của app Root Guard và APatch trong `/data/app` trước tiến trình su. Vá: tên tệp dài hơn khoảng 110
+  ký tự lách được mọi khoá thư mục; `approved/rg_test_*` để ngỏ theo tiền tố.
 * **0.18.0**: bảo vệ bộ nhớ app móc thêm `security_ptrace_access_check` (điểm chung của ptrace, `/proc/<pid>/mem`,
   `process_vm_*`) nên chặn cả đường vòng `/proc/<pid>/task/<tid>/mem`, đường tương đối và tiến trình 32-bit. Xoá tệp cấu
   hình cổng thì trạng thái trong nhân được đặt lại hết. Chưa nạp được móc này thì các lớp cũ vẫn chạy.
@@ -32,6 +36,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.17.1**: thẻ Quét virus ghi rõ khi bộ quét gốc đã được khoá trong nhân; thử thêm trên máy ảo Android 8.0, 8.1 và 17.
 * **0.17.0**: trình duyệt bị Android đóng đột ngột (thiếu RAM, Google Play Services khởi động lại) thì lần mở sau **tự mở lại các thẻ**;
   chỉ tải thẻ đang xem, tự đóng trình duyệt thì quên, chế độ riêng tư không bao giờ ghi.
 * **0.16.1**: thẻ quét virus ghi dung lượng ClamAV và nơi cất; Android 8-9 tải được tệp trong trình duyệt (nay hỏi quyền Bộ nhớ khi cần); trang chào không còn hiện `about:blank` trên thanh địa chỉ; WebView cũ không còn dính biểu tượng vào chữ.
@@ -92,6 +97,11 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.40.0** (cần RootGuardK 0.19 cho phần khoá): **app có root không sửa được bộ quét virus nữa**: bộ gốc nằm trong chỗ nhân khoá, bản tải mỗi
+  ngày chỉ cộng thêm luật; ClamAV chỉ nạp đích danh ba kho `.cvd` có chữ ký và đếm số mẫu đã nạp. Vá: "số" đọc từ tệp (`boot_count`, `bl_user`…)
+  có lệnh giấu bên trong thì `mksh` chạy lệnh đó bằng root, hoặc làm chốt chặn khởi động dừng giữa chừng; module tên `rg_test_*` tự ghi "đã duyệt";
+  lệnh tắt `rguard` và liên kết lạ trong `ap/bin`; lệnh hệ thống luôn đứng trước trong PATH; công cụ terminal root dựng lại sau mỗi lần khởi động.
+  `rguard test kpm` thêm phép thử 10-13.
 * **2.39.0**: trước mỗi lượt quét virus, **đối chiếu bộ quét và ClamAV với mã băm chính thức trên GitHub**; bị tráo hay cũ thì tải lại bản
   đúng, xoá tệp lạ trong kho mẫu ClamAV; tải lại không được thì dừng chứ không báo sạch. Không có mạng: vẫn quét, ghi rõ chưa đối chiếu.
 * **2.38.3**: gửi dung lượng ClamAV cho app; Test toàn bộ không còn báo THIẾU bộ công cụ khi app vừa cập nhật mà chưa mở terminal (nay tự dựng lại trước khi kiểm).

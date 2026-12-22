@@ -96,7 +96,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Diễn tập (vô hại)
 
-* `rguard test kpm`: các lớp chặn của KPM *(phép thử 9, khoá mốc: v2.11)*.
+* `rguard test kpm`: các lớp chặn của KPM *(9, khoá mốc: v2.11; 10-13, bộ quét virus, gắn đè, tên dài, cả ổ đĩa: v2.40)*.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
 * `rguard test sugate` *(v2.6)*: diễn tập tấn công vào cổng root PIN + mã.
 * `rguard test protect` *(v2.6)*: đọc trộm bộ nhớ app được bảo vệ.

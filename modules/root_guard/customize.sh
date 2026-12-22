@@ -128,6 +128,7 @@ bar 85
 
 # thông báo: chỉ báo lại từ đầu khi nâng cấp từ bản trước v2.13 (bản cũ gửi mà ROM bỏ mất)
 ovc=$(sed -n 's/^versionCode=//p' /data/adb/modules/root_guard/module.prop 2>/dev/null)
+case "$ovc" in *[!0-9]*) ovc=;; esac   # "số" lạ: mksh sẽ chạy lệnh giấu bên trong
 [ -n "$ovc" ] && [ "$ovc" -lt 27 ] 2>/dev/null && rm -f /data/adb/root_guard/notified 2>/dev/null
 
 # ---------- 6. Mốc ban đầu ----------

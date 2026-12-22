@@ -158,6 +158,18 @@ và người đóng góp biết nên tập trung vào đâu.
     shell root (không che lệnh hệ thống) và không có trong shell thường (thư mục app ghi được → giả được gói).
     Xem [docs/packages.md](docs/packages.md).
 
+26. **Đợt rà "app có root sửa được gì của Root Guard"** *(RootGuardK 0.19, module v2.40)*. Đã vá: bộ quét virus, gắn đè, tên tệp dài lách khoá,
+    ghi boot qua cả ổ đĩa hoặc device-mapper, "số" có lệnh giấu trong tệp trạng thái, module mượn tên bài thử, lệnh tắt `rguard`, tệp cài đặt của
+    app trong `/data/app`. **Còn lại, nói rõ:**
+    * Công tắc và danh sách bỏ qua (tắt thông báo, tắt báo app mới có root, app được bỏ qua) không khoá, vì khoá thì mỗi lần đổi phải mở bảo trì.
+      `rguard check` luôn liệt kê cái nào đang tắt.
+    * Kết quả hiển thị (`last_check.txt`, tệp trạng thái trong thư mục app) sửa được trước khi app đọc.
+    * Gói thêm cho terminal root (`pkgs/`) không khoá: từng cấp root cho app lạ thì gỡ rồi cài lại gói.
+    * Cửa sổ `maint` 15 phút mở cho **mọi** tiến trình root, không riêng Root Guard: mở khi cần, xong thì `seal`.
+    * Khoá cả ổ đĩa và `/data/app` chỉ áp dụng cho miền SELinux của su; kẻ có root đổi sang miền của dịch vụ hãng thì lách được. Lệnh SCSI/UFS
+      thô (`SG_IO`) và ghi thô phân vùng `/data` chưa chặn, vì dịch vụ khoá mã của hãng cũng dùng, chặn nhầm là hỏng máy.
+    * Kẻ có root giết được bộ chờ cảnh báo tới lần khởi động sau.
+
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.
 

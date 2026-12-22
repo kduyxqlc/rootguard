@@ -5,11 +5,12 @@ set -eu
 apk=$(readlink -f "$1"); api=$2; mkdir -p "$3"; out=$(readlink -f "$3"); here=$(dirname "$(readlink -f "$0")")
 SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1); AM=${SM%sdkmanager}avdmanager
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-img="system-images;android-$api;google_apis;x86_64"
+kind=google_apis; [ "$api" != 27 ] || kind=default   # Android 8.1: Google chỉ có bản google_apis 32-bit
+img="system-images;android-$api;$kind;x86_64"
 { yes || true; } | "$SM" --install platform-tools emulator "$img" > "$out/sdk.log" 2>&1 || { tail -n 20 "$out/sdk.log"; exit 1; }
 export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/avd"; mkdir -p "$ANDROID_AVD_HOME"
 # Android 11: uiautomator cắt phần dưới màn hình trên mẫu có khoét lỗ (thanh nút thành vị trí rỗng) -> dùng mẫu không khoét
-dev=pixel_5; [ "$api" -gt 30 ] || dev=pixel_2
+dev=pixel_5; [ "${api%%.*}" -gt 30 ] || dev=pixel_2
 echo no | "$AM" create avd -f -n rg -k "$img" -d "$dev" >> "$out/sdk.log" 2>&1
 
 # CA riêng chỉ sống trong lượt thử này; đưa vào kho hệ thống của máy ảo (app không tin CA người dùng)

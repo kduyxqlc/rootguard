@@ -56,10 +56,18 @@ Có ClamAV thì phải thấy `[NGUY HIỂM] eicar.txt: ClamAV:Eicar-Test-Signat
 
 ## Bộ quét có bị mã độc tráo được không?
 
-Bộ quét nằm trong `/data/adb/root_guard/av`. App không có root không đụng tới được. App **có root** thì được: RootGuardK không khoá thư
-mục này vì bộ quét cập nhật hằng ngày. Từ module v2.39.0, trước mỗi lượt quét Root Guard so mã băm với bản trên GitHub: khác thì tải lại
-bản chính thức, xoá tệp lạ trong kho mẫu ClamAV; tải lại không được thì dừng chứ không báo sạch. Không có mạng thì vẫn quét nhưng ghi rõ
-chưa đối chiếu. Mã độc đang có root vẫn còn cách khác để đánh lừa (sửa kết quả, chặn mạng), nên cách chắc nhất là **đừng cấp root cho app lạ**.
+App không có root không đụng tới được. Với app **có root**, từ RootGuardK 0.19 + module v2.40 có hai lớp:
+
+* **Bộ gốc** (YARA, luật, mã băm, chương trình ClamAV) nằm trong thư mục do **nhân khoá**: lần quét có mạng đầu tiên tự đặt vào, sau đó không
+  tiến trình root nào sửa, xoá, đổi tên hay gắn đè được. Muốn thay bộ gốc: mở `maint` rồi bấm Cập nhật.
+* **Bản mới** tải mỗi ngày nằm ngoài chỗ khoá, được so mã băm với GitHub trước mỗi lượt quét, và chỉ **cộng thêm** luật. Kẻ xấu sửa nó thì bộ
+  gốc vẫn bắt.
+
+Kho mẫu ClamAV không khoá (đổi hằng ngày, 300 MB) nhưng có chữ ký số, chương trình đã khoá tự kiểm lúc nạp. Root Guard chỉ nạp đích danh ba
+tệp `.cvd`, xoá tệp lạ và đếm số mẫu đã nạp: ít bất thường thì báo phần ClamAV không đáng tin.
+
+**Vẫn không chống được** kẻ đang có root ngay lúc bạn quét: nó giết được lượt quét, sửa kết quả trước khi hiện, hoặc giấu tệp. RootGuardK cũ hơn
+0.19 hoặc không có thì chỉ còn lớp so mã băm. Cách chắc nhất vẫn là **đừng cấp root cho app lạ**.
 
 ClamAV nằm trong `/data/adb/root_guard/av/clamav` (khoảng 300 MB cùng kho mẫu), không tính vào dung lượng của app
 trong Cài đặt › Ứng dụng.

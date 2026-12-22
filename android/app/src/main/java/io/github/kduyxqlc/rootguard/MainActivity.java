@@ -2233,7 +2233,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         boolean avOk = avf.length >= 4 && avf[0].matches("av-v[0-9A-Za-z._-]{1,30}") && avf[1].matches("[0-9]{1,7}") && avf[2].matches("[0-9]{1,9}");
         final boolean clam = avf.length >= 5 && "clamav".equals(avf[4]);
         final int watch = avf.length < 6 ? -1 : "off".equals(avf[5]) ? 0 : 1;
-        vc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) + (clam ? "\n" + (avf.length >= 7 && avf[6].matches("[1-9][0-9]{0,8}") ? S(R.string.av_cv_size, Fs.human(Long.parseLong(avf[6]) * 1024)) : "ClamAV") : "") : S(R.string.av_none), Ui.DIM, 4));
+        vc.addView(note(avOk ? getString(R.string.av_have, avf[0], avf[1], avf[2], avf[3].replaceAll("[^0-9-]", "")) + (clam ? "\n" + (avf.length >= 7 && avf[6].matches("[1-9][0-9]{0,8}") ? S(R.string.av_cv_size, Fs.human(Long.parseLong(avf[6]) * 1024)) : "ClamAV") : "")
+                + (avf.length >= 8 && "lock".equals(avf[7]) ? "\n" + S(R.string.av_locked) : "") : S(R.string.av_none), Ui.DIM, 4));
         if (avOk) {
             Button pa = Ui.primary(this, S(R.string.av_pick_apps));
             pa.setOnClickListener(v -> AppManager.scanPicker(this, this::avScan, null));
