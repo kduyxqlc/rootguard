@@ -922,6 +922,13 @@ static void ptac_before(hook_fargs2_t* args, void* udata) { hit(udata);
 static int64_t maint_until;
 static int maint_lv; /* 1 = "maint" (đúng phần, đúng người), 2 = "maint het" (mở gần hết, 5 phút) */
 static ssize_t (*kernel_read_fn)(void* f, void* buf, size_t n, loff_t* pos);
+/* trước 4.14 thứ tự tham số khác: kernel_read(file, vị trí, vùng nhớ, cỡ). 0.21 gọi kiểu mới trên nhân 4.4 / 4.9 nên không đọc được cấu hình cổng root */
+static ssize_t kread(void* f, void* buf, size_t n, loff_t* pos) {
+  if (kver >= VERSION(4, 14, 0)) return kernel_read_fn(f, buf, n, pos);
+  int r = ((int (*)(void*, loff_t, char*, unsigned long))(void*)kernel_read_fn)(f, *pos, (char*)buf, n);
+  if (r > 0) *pos += r;
+  return r;
+}
 static char* (*dentry_path_raw_fn)(void* dentry, char* buf, int len);
 static void (*fput_fn)(void* f);
 static void* (*filp_open_fn)(const char* name, int flags, int mode);
@@ -1438,7 +1445,7 @@ static uint32_t parent_disk(uint32_t d) {
   sprintf(path, "/sys/dev/block/%u:%u/../dev", d >> 20, d & 0xfffffu);
   void* f = filp_open_fn(path, 0, 0);
   if (!f || IS_ERRP(f)) return 0;
-  ssize_t n = kernel_read_fn(f, b, sizeof(b) - 1, &pos);
+  ssize_t n = kread(f, b, sizeof(b) - 1, &pos);
   filp_close_fn(f, 0);
   if (n < 3 || n >= (ssize_t)sizeof(b)) return 0;
   uint32_t v[2] = { 0, 0 };
@@ -1747,7 +1754,7 @@ static void sg_load(void) {
   }
   char buf[1024];
   loff_t pos = 0;
-  ssize_t n = kernel_read_fn(f, buf, sizeof(buf) - 1, &pos);
+  ssize_t n = kread(f, buf, sizeof(buf) - 1, &pos);
   filp_close_fn(f, 0);
   if (n <= 0) return;
   if (n >= (ssize_t)sizeof(buf) - 1) logk("CANH BAO: tep sugate dai hon %d byte - co the mat dong cuoi\n", (int)sizeof(buf) - 1);
@@ -2302,6 +2309,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     void* spa = real_fn("selinux_setprocattr");
     if (spa) spa_has_lsm = 0;
     else spa = real_fn("security_setprocattr");
+    if (kver < VERSION(4, 12, 0)) spa_has_lsm = 1; /* 4.4, 4.9: tham số đầu là tiến trình, phần sau lùi một ô như bản có tên lsm */
     if (spa && !hook_wrap4(spa, setprocattr_before, setprocattr_after, hku(2, 4))) setprocattr_fn = spa;
   }
   if (!hook_syscalln(RGK_NR_process_vm_writev, 6, vm_writev_before, 0, 0)) vmw_hooked = 1;

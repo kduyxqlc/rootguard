@@ -2,6 +2,7 @@
 
 **RootGuardK 0.22.0: vá nhiều đường vòng (nên cập nhật)**
 * Tự tấn công bản 0.21 trong máy ảo thì thấy app có root vẫn lách được khoá qua lối bên cạnh: thư mục cha, lớp phủ, lệnh su của KernelPatch, mượn tên dịch vụ của hãng, nhờ nhân chạy hộ, gửi hàng loạt PIN cùng lúc… Tất cả đã vá, mỗi lối có một bài thử riêng.
+* Nhân **4.4, 4.9**: PIN cổng root trước đây không có tác dụng, nay chạy đủ.
 * Dữ liệu hiệu chuẩn cảm biến, sóng (`persist`, `efs`) được khoá cả khi đang gắn.
 
 **Máy nhẹ hơn**
@@ -10,6 +11,7 @@
 **App**
 * Dưới mỗi chức năng ghi rõ **Cần: quyền root · mạng…**. Cổng đang đóng thì chạm vào dòng đó để mở.
 * **Terminal hiện cả việc bạn bấm ở trang khác**, kể cả việc vừa xong. Cổng mở ở nơi khác thì Terminal tự vào shell root.
+* **Android 8 – 10**: app nhận được trạng thái từ module (trước đây luôn báo chưa thấy module nếu máy không có `awk`).
 * Máy không dùng cổng root (Magisk, KernelSU…) bật được tường lửa.
 * Cập nhật app: **báo trước** là app sẽ đóng, tự mở lại, báo đã lên bản mấy. Có tác dụng từ **lần cập nhật sau** bản này.
 

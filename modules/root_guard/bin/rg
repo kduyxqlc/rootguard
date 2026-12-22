@@ -35,6 +35,10 @@ for b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/bus
   [ -x "$b" ] && { BB="$b"; break; }
 done
 bb() { if [ -n "$BB" ]; then "$BB" "$@"; else "$@"; fi; }
+# Android 8, 9 không có awk, vài máy thiếu lệnh khác: mượn busybox của trình root (chỉ khi máy thật sự không có)
+[ -z "$BB" ] || for c_ in awk unzip timeout comm od stat sha256sum setsid nohup cmp diff xargs readlink realpath pkill pgrep pidof mktemp seq tac fold expr; do
+  command -v $c_ >/dev/null 2>&1 || eval "$c_() { \"\$BB\" $c_ \"\$@\"; }"
+done
 
 # Nhật ký chống sửa (v2.16, #4): mỗi dòng gửi mã băm cho RootGuardK, nhân giữ đầu chuỗi (xem lg_verify).
 # guard.log còn được đặt cờ chỉ-ghi-thêm lúc khởi động; RootGuardK chặn gỡ cờ sau khi máy lên.
@@ -2335,7 +2339,7 @@ av_test() { # thử thật cả hai bộ quét bằng mẫu vô hại, đi đún
   return $bad_
 }
 # chỉ cho dòng của RootGuardK đi tiếp: nhân của vài máy in hàng trăm dòng mỗi giây, để shell đọc hết thì tốn CPU
-only_rgk() { if [ -x /system/bin/awk ]; then /system/bin/awk '/rgk: /{print; fflush()}'; else cat; fi; }
+only_rgk() { if [ -x /system/bin/awk ]; then /system/bin/awk '/rgk: /{print; fflush()}'; elif [ -n "$BB" ]; then "$BB" awk '/rgk: /{print; fflush()}'; else cat; fi; }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
