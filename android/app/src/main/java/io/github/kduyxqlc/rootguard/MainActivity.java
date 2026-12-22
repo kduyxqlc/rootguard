@@ -1143,7 +1143,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void addKernelNote(LinearLayout c) {
         String k = System.getProperty("os.version");
         int lv = KernelInfo.level(k);
-        if (moduleAtLeast(2, 42)) {
+        if (!jobHere(c, "kpm") && moduleAtLeast(2, 42)) {
             Button x = Ui.secondary(this, S(R.string.kn_check));
             x.setOnClickListener(v -> runInTerm("rguard kernel"));
             c.addView(x, fullLp(8));
@@ -2209,7 +2209,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         switch (slot) {
             case "dev": case "av": case "mod": return 2;
             case "upd": return 0;
-            case "diag": return PAGE_SETTINGS;
+            case "diag": case "kpm": return PAGE_SETTINGS;
             default: return -1;
         }
     }

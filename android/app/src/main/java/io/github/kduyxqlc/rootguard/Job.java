@@ -54,7 +54,8 @@ final class Job {
         if (c.startsWith("rguard av")) return "av";
         if (c.matches("rguard (rules|scan|status|approve)( .*)?")) return "mod";
         if (c.matches("rguard update( install| reboot)?")) return "upd";
-        if (c.matches("rguard (selftest|kernel|test .*)")) return "diag";
+        if (c.equals("rguard kernel")) return "kpm";      // hiện ngay trong thẻ RootGuardK, nơi có nút
+        if (c.matches("rguard (selftest|test .*)")) return "diag";
         return "misc";
     }
 

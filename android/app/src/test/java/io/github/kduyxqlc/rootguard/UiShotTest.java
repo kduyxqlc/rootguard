@@ -810,6 +810,22 @@ public class UiShotTest {
             shot(jobPage("open", 2, "rguard av scan", true, "@S", "[NGUY HIỂM] com.example.bad: ClamAV:Andr.Trojan.Mau;", "[CHÚ Ý] com.example.odd (nghi vấn): RG_SUS_Mau;", "AV_SCAN 47 1 1", "@E 0"), l + "-job-4-result");
             shot(jobPage("open", 0, "rguard update install", false, "@S", "@L Tải tệp|Kiểm mã SHA256|RootGuardK 0.18.0|Module v2.38.0|App 0.15.0, app tự mở lại", "@P 3 5 Module v2.38.0", "  Cài module qua APatch (apd)..."), l + "-job-5-update");
             shot(jobPage("closed", 2, "rguard av scan", true, "Permission denied"), l + "-job-6-closed");
+            a = jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel", true, "@S", "== Khám nhân cho RootGuardK ==", "[ĐẠT] Bảo vệ bộ nhớ app", "[CHÚ Ý] KALLSYMS_ALL tắt: vài lớp có thể không móc được. Nên bật",
+                    "[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả", "== Kết luận: thiếu 1 chỗ, 1 điểm cần để ý, 9 đạt ==", "@E 0");
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_miss, 1)) >= 0 && b.indexOf(a.getString(R.string.kn_result)) >= 0);
+            // kết quả phải nằm trong thẻ RootGuardK (nơi bấm), trước phần báo lỗi ở cuối trang
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_miss, 1)) < b.indexOf(a.getString(R.string.diag_title)));
+            shot(a, l + "-job-8-kernel");
+            JobRunner.job = null;
+            put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.42.0").replaceAll("maint=[^\\n]*", "maint=MO 800\nmaintlv=1"));
+            a = start();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_check)) >= 0 && b.indexOf(a.getString(R.string.kn_check)) == b.lastIndexOf(a.getString(R.string.kn_check)));
+            shot(a, l + "-job-9-settings");
             shot(jobPage("open", 2, "rguard check", true, "@S", "== Root Guard: 0 nguy hiểm, 2 chú ý ==", "[OK] x", "[CHÚ Ý] Gỡ lỗi USB đang bật", "[CHÚ Ý] App mới được cấp camera", "@E 0"), l + "-job-7-check");
         }
         JobRunner.job = null;
