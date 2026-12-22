@@ -567,11 +567,26 @@ static int is_crit_block(const char* p) {
 }
 
 
+/* 0.22: superkey nằm dạng chữ thường trong boot đã vá, root nào cũng đọc được. Có superkey là ra lệnh "unlock", "maint het", gỡ RootGuardK hay
+ * nạp KPM khác được. Từ khi máy lên, các lệnh đó chỉ nhận từ chính app APatch (nó gọi thẳng bằng uid của mình) hoặc từ shell do app APatch /
+ * app Root Guard mở; tiến trình su khác cầm đúng superkey cũng không được. */
+static int key_thief(void) { return enforce && zyg_sealed && !IS_MGR(current_uid()) && cur_is_su_dom() && !cur_trusted(); }
+static int cur_sysno(void) {
+  struct pt_regs* r = _task_pt_reg(current);
+  return r ? *(int*)((uintptr_t)r + 280) : -1; /* user_pt_regs (272), orig_x0, syscallno: như nhau từ 4.4 tới 6.12 */
+}
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
   if (idle) return;
   struct filename_hdr* fn = (struct filename_hdr*)args->arg1;
   struct open_flags_hdr* op = (struct open_flags_hdr*)args->arg2;
-  if (!fn || !fn->name || fn->name[0] != '/') return;
+  if (!fn || !fn->name) return;
+  if (!fn->uptr && cur_sysno() == 45 && key_thief()) { /* KernelPatch mở hộ tệp KPM để nạp */
+    args->skip_origin = 1;
+    args->ret = (uint64_t)(long)-13;
+    record(EV_LOCK_BLK, current_uid(), 1, "(nap KPM bang superkey)");
+    return;
+  }
+  if (fn->name[0] != '/') return;
   const char* p = fn->name;
   int wr = op ? (op->open_flag & RGK_O_WRITE) : 0;
   if (sg_until && ktime_sec_fn && !sg_busy && ktime_sec_fn() >= sg_until) {
@@ -2115,7 +2130,10 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     }
     a = cmd;
   }
-  if (idle) {
+  if (!idle && a && a[0] && strcmp(a, "seal") && strcmp(a, "dong") && key_thief()) {
+    record(EV_LOCK_BLK, current_uid(), 1, "(lenh RootGuardK bang superkey)");
+    pos = append(buf, pos, sizeof(buf), "rgk: TU CHOI - chi nhan lenh tu app APatch (KPModule > RootGuardK > Dieu khien)\n");
+  } else if (idle) {
     pos = append(buf, pos, sizeof(buf), "rgk: ban nay dang NGHI - nap ban moi, hoac khoi dong lai de ve ban cu\n");
   } else if (a && (!strcmp(a, "nghi") || !strcmp(a, "rest"))) {
     enforce = 0;
@@ -2405,6 +2423,13 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
 }
 
 static long rgk_exit(void* __user reserved) {
+  /* KernelPatch không cho module từ chối việc gỡ (nó giải phóng mã ngay sau hàm này). Kẻ cầm superkey ra lệnh gỡ thì cho chính nó chết tại
+   * đây: mã không bị giải phóng, mọi lớp khoá chạy tiếp tới khi khởi động lại (chỉ mất tên trong danh sách KPM của APatch). */
+  if (!idle && key_thief()) {
+    void (*die)(long) = (void*)kallsyms_lookup_name("do_exit");
+    record(EV_LOCK_BLK, current_uid(), 1, "(go RootGuardK bang superkey)");
+    if (die) die(9);
+  }
   unhook_all();
   logk("da go\n");
   return 0;

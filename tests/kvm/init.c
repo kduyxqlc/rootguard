@@ -245,6 +245,23 @@ static void gate_test(char* out, long n) {
   kctl("su 1234 5", out, n); ck(!in_su(), "dò quá nhiều thì khoá, đúng PIN cũng phải chờ (%.60s)", out);
   kunload(); ck(in_su(), "gỡ RootGuardK: trả lại quyền su đã rút"); sc(0x1101, (void*)10299L, 0, 0, 0);
 }
+/* 8. mã độc đọc được superkey trong boot rồi tự ra lệnh. Để cuối: đòn gỡ làm RootGuardK mất tên trong danh sách KPM */
+static char CO[4096];
+static int f_kctl(void) { long r = kctl(P, CO, sizeof CO); return r < 0 ? -r : strstr(CO, "TU CHOI") ? EPERM : 0; }
+static int f_kunload(void) { long r = kunload(); return r < 0 ? -r : 0; }
+static int f_kloadx(void) { long r = sc(0x1020, "/rk.kpm", "", 0, 0); return r < 0 ? -r : 0; }
+static int f_kloadr(void) { if (chdir("/")) return 1; long r = sc(0x1020, "rk.kpm", "", 0, 0); return r < 0 ? -r : 0; }
+static void key_test(char* out, long n) {
+  long r = kload("sealed"); if (r) { ck(0, "nạp để thử superkey bị lộ (mã %ld)", r); return; }
+  static const char* c[] = { "unlock", "maint het", "nghi", "reset", 0 };
+  for (int i = 0; c[i]; i++) { P = c[i]; int e = as("magisk", f_kctl); ck(e == EPERM, "su cầm superkey ra lệnh %s (chặn, mã %d)", c[i], e); }
+  P = "seal"; int e = as("magisk", f_kctl); ck(e == 0, "su cầm superkey đóng bảo trì thì được (mã %d)", e);
+  e = as("magisk", f_kloadx); ck(e == EACCES, "su cầm superkey nạp KPM (chặn, mã %d)", e);
+  e = as("magisk", f_kloadr); ck(e == EACCES, "su cầm superkey nạp KPM bằng đường tương đối (chặn, mã %d)", e);
+  r = kctl("maint", out, n); ck(r >= 0 && strstr(out, "MO BAO TRI"), "lệnh từ ngoài miền su vẫn nhận (mã %ld)", r); kctl("seal", out, n);
+  e = as("magisk", f_kunload); P = "/data/adb/ap/bin/busybox"; int w = as("magisk", f_wr); ck(w == EACCES, "su cầm superkey gỡ RootGuardK: kẻ gỡ chết (%d), khoá vẫn còn (%d)", e, w);
+  stress(3);
+}
 int main(void) {
   if (getenv("semi")) stdout = fopencookie(0, "w", (cookie_io_functions_t){ .write = semi_w });
   mkdir("/proc", 0755); mkdir("/sys", 0755); mkdir("/dev", 0755); mkdir("/data", 0755);
@@ -403,6 +420,7 @@ int main(void) {
   r = kload("sealed"); ck(r == 0, "nạp lại (mã %ld)", r); if (khoa) NO("magisk", f_wr, "nạp lại thì khoá tiếp");
   stress(3); kunload();
   gate_test(out, sizeof out);
+  key_test(out, sizeof out);
   ck(klog_has("Unable to handle") != 1 && klog_has("BUG:") != 1 && klog_has("Internal error") != 1 && klog_has("WARNING: CPU") != 1, "nhân không ghi lỗi nào");
   if (klog_has("Unable to handle") == 1 || klog_has("BUG:") == 1 || klog_has("WARNING: CPU") == 1) klog_rgk(1);
 het:

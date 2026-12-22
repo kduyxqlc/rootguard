@@ -9,7 +9,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.22.0**: **vá các đường vòng** mà tiến trình có root lách được khoá của bản trước, đều dựng lại được trong máy ảo rồi mới vá:
   đổi tên hoặc gắn đè **thư mục cha** của chỗ khoá; ghi qua **lớp phủ overlay**, qua thẻ tệp (`open_by_handle_at`), qua **io_uring** trên nhân 5.10 đời đầu; **mượn miền SELinux** của
   dịch vụ hãng; nhờ chính **lệnh su của KernelPatch** đổi sang uid APatch hoặc miền zygote/init, tự thêm mình vào danh sách su; sửa `packages.list` để app lạ được nhận là APatch; bắt nhân
-  chạy hộ chương trình (`core_pattern`, `modprobe`…); xoá tệp hiệu chuẩn trong `persist`/`efs` đang gắn; gửi hàng loạt mã PIN cùng lúc. Chống giả danh APatch thêm chốt thứ ba
+  chạy hộ chương trình (`core_pattern`, `modprobe`…); xoá tệp hiệu chuẩn trong `persist`/`efs` đang gắn; gửi hàng loạt mã PIN cùng lúc; đọc **superkey** trong boot rồi tự ra lệnh `unlock`, `maint het`, nạp KPM khác hoặc gỡ RootGuardK
+  (nay chỉ nhận lệnh từ chính app APatch, #3); ghi vòng vào boot qua ổ ảo trên nhân 5.4 dựng bằng LTO. Chống giả danh APatch thêm chốt thứ ba
   (`security_task_fix_setuid`): trên Red Magic 5G thật, chốt mới của 0.21.0 đặt được mà nhân không đi qua (chốt cũ `commit_creds` vẫn chặn), chưa rõ nguyên nhân nên nhân ghi thêm dấu để tìm.
   Ghi lại nạp kiểu gì, từ giây thứ mấy. **Nhân 4.4 và 4.9**: bản cũ không đọc được cấu hình cổng root
   (PIN không có tác dụng) và không chặn được đổi miền SELinux, vì hàm của nhân cũ xếp tham số khác; nay đạt đủ bộ thử. Tệp hiệu `/dev/.rgk_mtclose` để Root Guard tự **đóng** bảo trì (không mở được). `rguard test kpm` thêm bài 15 – 19.
@@ -134,7 +135,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 ## Root Guard (module)
 
 * **2.43.0**: giám sát **camera/micro nhẹ hơn**: không còn đọc từng dòng nhật ký hệ thống bằng shell, không nhầm bàn phím là micro, không hỏi dồn dịch vụ âm thanh. Test toàn bộ ghi thêm **app bị đơ kẹt ở đâu**,
-  lúc đó máy bận vì ai, và Root Guard đã dùng bao nhiêu CPU. **Android 8 – 10**: hệ thống không có lệnh `awk` nên app không nhận được trạng thái của module; nay mượn busybox của trình root.
+  lúc đó máy bận vì ai, và Root Guard đã dùng bao nhiêu CPU. **App luôn báo "chưa kết nối"** trên một số máy Android 8 – 10: máy mã hoá `/data`
+  không cho chuyển thẳng tệp trạng thái sang thư mục app, hoặc thiếu lệnh `awk`; nay chép qua vùng cùng khoá mã và mượn busybox của trình root.
   **Khám nhân chạy một lần là đủ**: khám, thử tấn công, rồi ghi nạp kiểu gì, từ lúc nào, đang bảo trì không, có KPM nào khác, máy root bằng gì và phiên bản nào (APatch, KernelSU, Magisk và bản phái sinh), mã chẩn đoán của nhân. Không còn báo "mất tác dụng"
   khi chốt cũ vẫn chặn. Sau khi cập nhật app: tự mở lại app, thử tới 4 lần và kiểm app đã đứng vững. Tệp nhân đính kèm trên GitHub được bot phân tích ngay.
   Máy dùng **Magisk, KernelSU**: Khám nhân nói rõ RootGuardK chỉ dành cho APatch, **Lấy nhân gốc** dùng `magiskboot` có sẵn.
