@@ -335,7 +335,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             ic.setBackground(on ? Ui.round(this, Ui.alpha(Ui.RED, 0x2E), 15) : null);
             ((TextView) navItems[i].getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.DIM);
         }
-        if (idx == 1) { ensureSession(); termView.requestFocus(); ui.postDelayed(this::mirrorJob, 300); }
+        if (idx == 1) { ensureSession(); termView.requestFocus(); rootAgain(); ui.postDelayed(this::mirrorJob, 300); }
         if (idx == 2) fillModules();
         if (idx == 3) fillLog();
         if (idx == PAGE_FILES) files.onShow();
@@ -2107,7 +2107,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             ui.post(() -> {
                 if (destroyed || session != ns) return;
                 sessionRoot = r;
-                if (r) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
+                if (r) { ui.postDelayed(rootWatch, ROOT_WATCH_MS); mirrorJob(); }
             });
         });
     }
@@ -2149,19 +2149,42 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /**
      * Việc bấm từ trang cũng hiện trong Terminal: gõ "rguard job xem" (chỉ đọc tệp đầu ra của việc đang chạy). Chỉ khi terminal đang ở dấu nhắc
-     * root trống, mỗi việc một lần, để không chen vào lệnh bạn đang gõ.
+     * root trống, mỗi việc một lần (kể cả khi bạn đang ở trang khác), để không chen vào lệnh bạn đang gõ.
      */
     private void mirrorJob() {
+        ui.removeCallbacks(mirrorTry);
         Job j = JobRunner.job;
-        if (current != 1 || j == null || !j.running() || !j.started || j.inTerm || !sessionRoot || !termReady || !pendingCmds.isEmpty()
-                || session == null || session.getEmulator() == null || !moduleAtLeast(2, 42)) return;
+        if (destroyed || j == null || !j.started || j.inTerm || session == null || !moduleAtLeast(2, 42)) return;
+        if (j.running()) ui.postDelayed(mirrorTry, 1000);   // lúc này chưa chen vào được (đang có lệnh, chưa có root…): thử lại tới khi việc xong
+        // việc vừa xong mà Terminal chưa kịp hiện: mở Terminal ra vẫn thấy đầu ra của nó
+        else if (current != 1 || !moduleAtLeast(2, 43) || System.currentTimeMillis() - j.t1 > 600000L) return;
+        if (!sessionRoot || !termReady || !pendingCmds.isEmpty() || session.getEmulator() == null) return;
         com.termux.terminal.TerminalEmulator e = session.getEmulator();
         if (e.isAlternateBufferActive()) return;
         String line;
         try { line = e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()); } catch (Exception x) { return; }
         if (!TermClient.looksLikePrompt(line)) return;
         j.inTerm = true;
+        ui.removeCallbacks(mirrorTry);
         writeBytes(" rguard job xem\r".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private final Runnable mirrorTry = this::mirrorJob;
+
+    /** Terminal mở lúc cổng còn đóng rồi cổng được mở ở nơi khác (nút APatch, Termux, dòng lệnh): shell vẫn không có root. Đang rảnh thì mở lại. */
+    private void rootAgain() {
+        if (session == null || sessionRoot || !termReady || System.currentTimeMillis() - sessionStart < 3000) return;
+        final TerminalSession old = session;
+        bg.execute(() -> {
+            boolean r = Gate.hasRoot();
+            ui.post(() -> {
+                if (!r || destroyed || session != old || sessionRoot || session.getEmulator() == null || !pendingCmds.isEmpty()) return;
+                com.termux.terminal.TerminalEmulator e = session.getEmulator();
+                try {
+                    if (!e.isAlternateBufferActive() && TermClient.looksLikePrompt(e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()))) newSession();
+                } catch (Exception ignored) { }
+            });
+        });
     }
 
     private void markReady() {

@@ -4602,7 +4602,8 @@ cmd_job() {
       case "$(cat "$JOB_D/cmd" 2>/dev/null)" in av\ scan*) sh "$RG_MOD/bin/rg" av stop >/dev/null 2>&1;; esac
       p_=$(cat "$JOB_D/pid"); kill -TERM "-$p_" 2>/dev/null || { pkill -TERM -P "$p_" 2>/dev/null; kill -TERM "$p_" 2>/dev/null; }
       i_=0; while job_on && [ $i_ -lt 10 ]; do sleep 0.1; i_=$((i_+1)); done; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
-    xem|view) job_on || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
+    xem|view) if ! job_on; then [ -s "$JOB_D/out" ] || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
+        say "(việc vừa xong: rguard $(cat "$JOB_D/cmd" 2>/dev/null))" "(just finished: rguard $(cat "$JOB_D/cmd" 2>/dev/null))"; JF_H=1; job_follow; return 0; fi
       say "(đang xem: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C để thôi xem, việc vẫn chạy)" "(watching: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C stops watching, the job keeps running)"; JF_H=1; job_follow; return 0;;
     attach) job_on || [ -s "$JOB_D/out" ] || return 1; echo "@C $(cat "$JOB_D/cmd" 2>/dev/null)"; job_follow; return 0;;
     _run) shift; echo $$ > "$JOB_D/pid"
