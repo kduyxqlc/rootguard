@@ -32,6 +32,18 @@ final class Report {
         Sum(String n, int o, int b, int q, int c, String t) { name = n; ok = o; bad = b; other = q; code = c; time = t; }
     }
 
+    /** tên tệp log theo giờ chạy ghi ở dòng đầu (khớp tệp rguard lưu trong Download, lệch tối đa vài giây) */
+    static String logName(String log) {
+        Matcher m = log == null ? null : Pattern.compile("selftest (\\d\\d)/(\\d\\d)/(\\d{4}) (\\d\\d):(\\d\\d):(\\d\\d)").matcher(log);
+        return m != null && m.find() ? "RootGuard_test_" + m.group(3) + m.group(2) + m.group(1) + "_" + m.group(4) + m.group(5) + m.group(6) + ".txt" : null;
+    }
+
+    /** phiên bản module lúc chạy log */
+    static String logModule(String log) {
+        Matcher m = log == null ? null : Pattern.compile("(?m)^module: (v[0-9.]{1,12})").matcher(log);
+        return m != null && m.find() ? m.group(1) : null;
+    }
+
     static final class Parsed {
         final List<Sum> sums = new ArrayList<>();
         final Map<String, String> perf = new LinkedHashMap<>();

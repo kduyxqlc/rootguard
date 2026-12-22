@@ -256,6 +256,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onResume() {
         super.onResume();
         refreshAll();
+        fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
         if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
     }
 
@@ -633,19 +634,46 @@ public class MainActivity extends Activity implements TermClient.Host {
             c.addView(row);
         }
         c.addView(note(names.length() > 0 ? names.toString() : S(R.string.apm_none), Ui.DIM, 4));
+        // app tự được bảo vệ (module v2.38.1+): chưa có thì nói rõ khi nào có
+        if (prot.isEmpty() || !prot.containsKey(String.valueOf(android.os.Process.myUid())))
+            c.addView(note(S(R.string.apm_self), Ui.WARN, 4));
         {
             Button add = Ui.secondary(this, S(R.string.btn_apm_add));
             // cổng đóng / ngoài bảo trì: vẫn mở được danh sách, dòng mờ + gợi ý
-            boolean canEdit = gateOpen && !maint.startsWith("KHOA");
-            java.util.HashSet<Integer> pu = new java.util.HashSet<>();
-            for (String u : prot.keySet()) try { pu.add(Integer.parseInt(u)); } catch (Exception ignored) { }
-            add.setOnClickListener(v -> AppManager.protectPicker(this, pu, canEdit,
-                    S(gateOpen ? R.string.apm_need_maint : R.string.apm_need_gate), (pkg, label, on) -> apmSet(on, pkg, label)));
+            add.setOnClickListener(v -> {
+                add.setEnabled(false);
+                fresh(() -> { add.setEnabled(true); protectDialog(); });
+            });
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(this, 44));
             al.setMargins(0, Ui.px(this, 10), 0, 0);
             c.addView(add, al);
         }
         cardInto().addView(c, Ui.cardLp(this));
+    }
+
+    private long freshAt;
+
+    /** cổng đang mở: xin module gửi lại trạng thái (bảo trì, danh sách bảo vệ…) rồi chạy then; cổng đóng thì chạy luôn với dữ liệu đang có */
+    private void fresh(Runnable then) {
+        Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        long now = System.currentTimeMillis();
+        boolean can = g.get("rg") != null && !g.getOrDefault("kpm", "").isEmpty() && !"closed".equals(gateState(g)) && !JobRunner.busy();
+        if (!can || then == null && now - freshAt < 5000) { if (then != null) then.run(); return; }
+        freshAt = now;
+        bg.execute(() -> {
+            Gate.syncAsRoot();
+            ui.post(() -> { if (destroyed) return; if (pad == null) refreshAll(); if (then != null) then.run(); });
+        });
+    }
+
+    /** danh sách app được bảo vệ bộ nhớ, luôn theo trạng thái vừa hỏi lại */
+    private void protectDialog() {
+        Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        boolean open = !"closed".equals(gateState(g)), canEdit = open && !g.getOrDefault("maint", "").startsWith("KHOA");
+        java.util.HashSet<Integer> pu = new java.util.HashSet<>();
+        String pt = RgFiles.read(this, "protect.txt");
+        if (pt != null) for (String l : pt.split("\n")) try { pu.add(Integer.parseInt(l.split("\t")[0])); } catch (Exception ignored) { }
+        AppManager.protectPicker(this, pu, canEdit, S(open ? R.string.apm_need_maint : R.string.apm_need_gate), (pkg, label, on) -> apmSet(on, pkg, label));
     }
 
     /** tên hiển thị của app (Android 11+ có thể ẩn app khác: khi đó dùng tên gói) */
@@ -838,7 +866,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
     private String fullLog(String selftest) {
         String a = AppCheck.last(this);
-        String x = (a == null ? "" : a) + appSection();   // + webview, tường lửa, văng gần nhất
+        String x = a == null ? appSection() : a + appSection().replaceFirst("(?s)^\\s*### app\n.*?\n.*?\n", "");   // + webview, tường lửa, văng gần nhất
         if (selftest == null || selftest.isEmpty()) return x;
         return selftest + x;
     }
@@ -891,11 +919,23 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** kênh liên hệ của tác giả, cho người chưa dùng GitHub */
     static final String AUTHOR_FB = "https://www.facebook.com/share/1ARMXWuDwJ/";
 
+    private boolean oldLogOk;
+
     /** Gửi log cho tác giả bằng tệp: nhắc gửi riêng (log có tên app trên máy), rồi mở bảng chia sẻ của Android. */
     AlertDialog sendLogDialog() {
         if (RgFiles.read(this, "selftest.txt") == null) {
             android.widget.Toast.makeText(this, S(R.string.toast_no_log), android.widget.Toast.LENGTH_LONG).show();
             return null;
+        }
+        String log = RgFiles.read(this, "selftest.txt"), was = Report.logModule(log), cur = RgFiles.kv(this, "gate.txt").get("rg");
+        if (!oldLogOk && was != null && cur != null && !was.equals(cur)) {
+            // log của bản trước: gửi đi thì người nhận soi nhầm bản
+            AlertDialog o = new AlertDialog.Builder(this).setTitle(S(R.string.log_old)).setMessage(S(R.string.log_old_d, was, String.valueOf(Report.parse(log).when), cur))
+                    .setPositiveButton(S(R.string.btn_test_all), (x, y) -> runInTerm("rguard selftest"))
+                    .setNeutralButton(S(R.string.log_old_send), (x, y) -> { oldLogOk = true; sendLogDialog(); oldLogOk = false; })
+                    .setNegativeButton(S(R.string.btn_cancel), null).create();
+            secure(o).show();
+            return o;
         }
         AlertDialog d = new AlertDialog.Builder(this).setTitle(S(R.string.btn_send_log)).setMessage(S(R.string.send_log_msg))
                 .setPositiveButton(S(R.string.send_log_go), (x, y) -> shareLog())
@@ -956,10 +996,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         i.startup = st;
         i.crash = App.crash(this);
         String log = RgFiles.read(this, "selftest.txt");
-        if (log != null) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("RootGuard_test_[0-9_]+\\.txt").matcher(log);
-            if (m.find()) i.logName = m.group();
-        }
+        i.logName = Report.logName(log);
         return i;
     }
 

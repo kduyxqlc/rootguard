@@ -55,4 +55,13 @@ public class JobTest {
         assertTrue(MainActivity.jobReady("v2.38.0") && MainActivity.jobReady("v3.0.0"));
         assertFalse(MainActivity.jobReady("v2.37.0") || MainActivity.jobReady(null) || MainActivity.jobReady("?"));
     }
+
+    @Test
+    public void logNameAndVersion() {
+        String l = "== Root Guard selftest 22/12/2026 09:05:20 ==\nmáy: X\nmodule: v2.37.0 · uid: 0\n";
+        assertEquals("RootGuard_test_20261222_090520.txt", Report.logName(l));
+        assertTrue(Report.logName(l).matches(ShareProvider.LOG_NAME));
+        assertEquals("v2.37.0", Report.logModule(l));
+        assertNull(Report.logName("x"));
+    }
 }
