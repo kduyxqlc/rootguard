@@ -6,10 +6,13 @@ chmod 644 $t/hosts; chcon u:object_r:system_file:s0 $t/hosts; mount -o bind $t/h
 iptables -t nat -A OUTPUT -d 10.0.2.2 -p tcp --dport 443 -j DNAT --to-destination 10.0.2.2:8443
 d=$t/cacerts; mkdir -p $d
 src=/system/etc/security/cacerts; [ -d /apex/com.android.conscrypt/cacerts ] && src=/apex/com.android.conscrypt/cacerts
-cp $src/* $d/; cp $t/*.0 $d/; chmod 755 $d; chmod 644 $d/*; chcon -R u:object_r:system_security_cacerts_file:s0 $d 2>/dev/null || chcon -R u:object_r:system_file:s0 $d
-mount -o bind $d /system/etc/security/cacerts
-if [ "$src" != /system/etc/security/cacerts ]; then
-  # Android 14: mỗi app thừa hưởng không gian gắn kết của zygote
+# giữ đúng nhãn SELinux của kho gốc: tên nhãn khác nhau giữa các bản Android, gán nhãn lạ thì app không đọc được kho
+lb=$(ls -Zd $src | awk '{for(i=1;i<=NF;i++) if($i ~ /:object_r:/){print $i; exit}}')
+cp $src/* $d/; cp $t/*.0 $d/; chmod 755 $d; chmod 644 $d/*; chcon -R $lb $d
+if [ "$src" = /system/etc/security/cacerts ]; then mount -o bind $d $src
+else
+  # Android 14+: mỗi app thừa hưởng không gian gắn kết của zygote. Chỉ gắn vào kho mới, KHÔNG gắn vào /system: WebView coi CA có
+  # trong /system là CA công khai và đòi Certificate Transparency (Android 16: lỗi -210)
   mount -o bind $d $src
   for p in $(pidof zygote64) $(pidof zygote) 1; do nsenter --mount=/proc/$p/ns/mnt -- /system/bin/mount -o bind $d $src; done
 fi
