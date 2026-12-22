@@ -17,6 +17,7 @@
 #include <sys/klog.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/prctl.h>
 #include <sys/ptrace.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
@@ -63,6 +64,8 @@ static int f_ren(void) { return R(rename(P, Q)); }
 static int f_xchg(void) { return R(syscall(SYS_renameat2, AT_FDCWD, P, AT_FDCWD, Q, 2)); }
 static int f_link(void) { return R(link(P, Q)); }
 static int f_sym(void) { return R(symlink(Q, P)); }
+static int f_nod(void) { return R(mknod(P, S_IFCHR | 0600, makedev(1, 3))); }
+static int f_rmdir_(void) { return R(rmdir(P)); }
 static int f_mkdir(void) { return R(mkdir(P, 0755)); }
 static int f_bind(void) { return R(mount(P, Q, 0, MS_BIND, 0)); }
 static int f_tmpfs(void) { return R(mount("x", Q, "tmpfs", 0, 0)); }
@@ -125,6 +128,49 @@ static void nodes(const char* dir, mode_t type) {
   }
   if (d) closedir(d);
 }
+/* 0.21 dòng dõi: hai tiến trình chờ sẵn, tạo TRƯỚC khi nạp RootGuardK (sau đó không ai tự vào được miền zygote / update_engine). Mỗi lần gọi,
+ * nó đẻ "app" uid u -> [apd] -> shell root miền d chạy fn, y như app APatch / app Root Guard mở su. */
+struct yc { volatile int go, done, st, uid, apd, hold; volatile pid_t root, app; char d[32], p[600], q[600]; int (*fn)(void); };
+static struct yc* Z[2];
+static void srv(int i, const char* d) {
+  Z[i] = mmap(0, sizeof(struct yc), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  if (fork()) return;
+  struct yc* z = Z[i]; if (dom(d)) _exit(1);
+  for (;;) {
+    while (!z->go) usleep(2000);
+    z->go = 0; pid_t a = fork();
+    if (!a) {
+      int go[2]; if (pipe(go)) _exit(251);
+      pid_t b = fork();
+      if (!b) { /* apd hoặc shell */
+        char x; close(go[1]); if (read(go[0], &x, 1) != 1) _exit(252);
+        if (z->apd) { prctl(PR_SET_NAME, "apd"); pid_t c = fork(); if (c) { int st; waitpid(c, &st, 0); _exit(WIFEXITED(st) ? WEXITSTATUS(st) : 253); } prctl(PR_SET_NAME, "sh"); }
+        if (z->d[0] && dom(z->d)) _exit(250);
+        P = z->p; Q = z->q; z->root = getpid(); int e = z->fn(); while (z->hold) usleep(2000); _exit(e > 240 ? 240 : e);
+      }
+      if (z->uid && setresuid(z->uid, z->uid, z->uid)) _exit(249);
+      z->app = getpid();
+      if (write(go[1], "x", 1)) {} int st; waitpid(b, &st, 0); _exit(WIFEXITED(st) ? WEXITSTATUS(st) : 253);
+    }
+    int st; waitpid(a, &st, 0); z->st = WIFEXITED(st) ? WEXITSTATUS(st) : 254; z->done = 1;
+  }
+}
+static void lstart(int i, int uid, int apd, const char* d, int (*fn)(void)) { struct yc* z = Z[i]; z->uid = uid; z->apd = apd; z->fn = fn; z->root = 0; z->done = 0; strcpy(z->d, d); snprintf(z->p, 600, "%s", P ? P : ""); snprintf(z->q, 600, "%s", Q ? Q : ""); z->go = 1; }
+static int lwait(int i) { for (int k = 0; k < 10000 && !Z[i]->done; k++) usleep(2000); return Z[i]->done ? Z[i]->st : 255; }
+static int lin(int uid, int apd, int (*fn)(void)) { lstart(0, uid, apd, "magisk", fn); return lwait(0); }
+#define LY(u, a, fn, t) do { int e_ = lin(u, a, fn); ck(e_ == 0, "%s (được, mã %d)", t, e_); } while (0)
+#define LN(u, a, fn, t) do { int e_ = lin(u, a, fn); ck(e_ == EACCES || e_ == EPERM, "%s (chặn, mã %d)", t, e_); } while (0)
+static void dump(const char* tag);
+static int f_dump(void) { dump("l"); return 0; }
+static int f_nop(void) { return 0; }
+static int f_setuid(void) { return R(setresuid(atoi(P), atoi(P), atoi(P))); }
+static int f_attach(void) { long r = ptrace(PTRACE_ATTACH, atoi(P), 0, 0); int e = r < 0 ? errno : 0; if (!r) { waitpid(atoi(P), 0, 0); ptrace(PTRACE_DETACH, atoi(P), 0, 0); } return e; }
+static int f_fdrel(void) { char b[64]; snprintf(b, sizeof b, "/proc/%s", P); if (chdir(b)) return 99; int f = open("fd/0", O_WRONLY | O_NONBLOCK); return R(f); }
+static int f_selffd(void) { int p[2]; if (pipe(p)) return 99; char b[64]; snprintf(b, sizeof b, "/proc/self/fd/%d", p[1]); int f = open(b, O_WRONLY | O_NONBLOCK); return R(f); }
+static int f_sti(void) { int f = open(P, O_RDWR | O_NOCTTY); if (f < 0) return 99; return R(ioctl(f, 0x5412, "x")); }
+static int f_setcon_crash(void) { int r = dom("crash_dump"); return r ? -r : 0; }
+static int f_setcon_ue(void) { int r = dom("update_engine"); return r ? -r : 0; }
+
 static int setup_disk(void) {
   int f = open("/data/disk.img", O_RDWR | O_CREAT, 0600); if (f < 0 || ftruncate(f, 16 << 20)) return -1;
   unsigned char m[512] = { 0 }; /* MBR: 4 phân vùng: boot, vbmeta, persist (giả), userdata (giả) */
@@ -170,9 +216,15 @@ int main(void) {
   printf("disk: %d (loop0p1 = %u:%u)\n", setup_disk(), major(dev_of("/dev/loop0p1")), minor(dev_of("/dev/loop0p1")));
   long h = sc(0x1000, 0, 0, 0, 0); printf("KernelPatch: %s\n", h == 0x11581158 ? "chạy" : "KHÔNG"); if (h != 0x11581158) printf("  mã %ld\n", h);
   char out[4096]; int e;
+  put("/data/adb/ap/kpm/RootGuardK/sugate", "app=10288\n"); srv(0, "zygote"); srv(1, "update_engine");
+  mkdir("/dev/pts", 0755); mount("devpts", "/dev/pts", "devpts", 0, "ptmxmode=0666");
 
   /* 1. nạp */
-  long r = kload("sealed"); ck(r == 0, "nạp RootGuardK (mã %ld)", r);
+  /* 0. nạp như lúc khởi động: chưa khoá, zygote tạo ra system_server (uid 1000) thì phải tự khoá */
+  long r = kload(""); ck(r == 0, "nạp lúc khởi động (mã %ld)", r);
+  if (!r) { dump("b0"); ck(klog_has("zygote_sealed=0") == 1, "lúc khởi động chưa khoá"); P = "1000"; lstart(0, 0, 0, "", f_setuid); e = lwait(0); ck(e == 0, "zygote tạo system_server (mã %d)", e); usleep(50000); dump("b1"); ck(klog_has("zygote_sealed=1") == 1, "system_server chạy thì tự khoá");
+    P = "/data/adb/service.d/b.sh"; if (klog_has("rgk-dump_b1 lock KHOA") == 1) NO("magisk", f_creat, "tự khoá xong: script ngầm"); kunload(); klogctl(5, 0, 0); }
+  r = kload("sealed"); ck(r == 0, "nạp RootGuardK (mã %ld)", r);
   dump("a"); klog_rgk(r != 0);
   if (r) goto het;
   int khoa = klog_has("rgk-dumpa lock KHOA") || klog_has("rgk-dump_a lock KHOA");
@@ -212,10 +264,48 @@ int main(void) {
   e = as("magisk", f_setcon_zyg); ck(e != 0, "su tự đổi miền sang zygote (chặn, mã %d)", e);
   e = as("magisk", f_insmod); ck(e == EPERM, "su nạp module nhân lạ (chặn, mã %d)", e);
   if (strncmp(u.release, "4.19", 4)) { e = as("hal_wifi_default", f_insmod); ck(e != EPERM, "dịch vụ Wi-Fi của hãng nạp module: không bị RootGuardK chặn (mã %d)", e); }
-  /* 4. bảo trì */
+  e = as("magisk", f_setcon_crash); ck(e == EACCES, "su tự đổi miền sang crash_dump (chặn, mã %d)", e); e = as("magisk", f_setcon_ue); ck(e == EACCES, "su tự đổi miền sang update_engine (chặn, mã %d)", e);
+  /* 4. bảo trì: mở đúng phần, cho đúng tiến trình */
+  as("magisk", f_dump); int ld = klog_has("lock3 lv=0 me=0 anc=0 lin=1") == 1, mgr = 0; printf("dong doi: %s\n", ld ? "CÓ" : "KHÔNG"); { static char kb[1 << 20]; int kn = klogctl(3, kb, sizeof kb - 1); if (kn > 0) { kb[kn] = 0; char* q = strstr(kb, "dong doi: real_parent"); if (q) printf("  %.60s\n", q); } } ck(ld || !khoa, "dò được dòng dõi tiến trình");
+  int pt = open("/dev/ptmx", O_RDWR | O_NOCTTY), pn = -1, un = 0; static char sl[32] = "/dev/pts/x"; if (pt < 0) pt = open("/dev/pts/ptmx", O_RDWR | O_NOCTTY); if (pt >= 0 && !ioctl(pt, TIOCSPTLCK, &un) && !ioctl(pt, TIOCGPTN, &pn)) snprintf(sl, sizeof sl, "/dev/pts/%d", pn);
+  static char rp[16];
+  if (khoa && ld) {
+    P = "10288"; NO("magisk", f_setuid, "su giả uid app Root Guard"); P = "10299"; YES("magisk", f_setuid, "su đổi sang uid app khác vẫn được");
+    P = "10777"; e = as("magisk", f_setuid); if (e) ck(e == EPERM, "su giả uid app APatch (chặn, mã %d)", e); P = ""; { int e2 = lin(10777, 0, f_nop); P = "/data/adb/ap/kpm/thu"; mgr = e2 == 0 && (kctl("maint", out, sizeof out), lin(10777, 0, f_creat)) == 0; unlink(P); kctl("seal", out, sizeof out); } printf("app APatch giả: %s\n", mgr ? "CÓ" : "không (bản phát hành)");
+    P = "/data/adb/root_guard/baseline/parts"; LN(10288, 0, f_wr, "chưa mở bảo trì: app Root Guard ghi mốc");
+    /* shell root của app đang chờ lệnh: root khác không chèn được gì vào nó */
+    { int p[2]; if (pipe(p)) {} dup2(p[0], 9); P = "x"; } Z[0]->hold = 1; lstart(0, 10288, 0, "magisk", f_nop); while (!Z[0]->root) usleep(2000); usleep(20000); snprintf(rp, sizeof rp, "%d", Z[0]->root); P = rp;
+    NO("magisk", f_attach, "su ptrace shell root của app Root Guard"); static char ap[40]; snprintf(ap, sizeof ap, "/proc/%d/mem", Z[0]->app); P = ap; NO("magisk", f_rw, "su mở bộ nhớ app Root Guard (không nằm trong danh sách bảo vệ)"); static char mp[40]; snprintf(mp, sizeof mp, "/proc/%s/mem", rp); P = mp; NO("magisk", f_rw, "su mở bộ nhớ shell đó");
+    static char fp[40]; snprintf(fp, sizeof fp, "/proc/%s/fd/0", rp); P = fp; NO("magisk", f_wr, "su mở lại đường ống lệnh của shell đó"); P = rp; NO("magisk", f_fdrel, "như trên bằng đường dẫn tương đối"); YES("magisk", f_selffd, "tiến trình tự mở lại đường ống của mình"); Z[0]->hold = 0; lwait(0);
+    { pid_t v = fork(); if (!v) { dom("magisk"); for (;;) pause(); } usleep(30000); snprintf(rp, sizeof rp, "%d", v); P = rp; YES("magisk", f_attach, "ptrace tiến trình root thường vẫn được"); kill(v, 9); waitpid(v, 0, 0); }
+  }
+  if (pn >= 0) { P = sl; NO("magisk", f_sti, "su gõ phím giả vào terminal (TIOCSTI)"); } else printf("(không có pty)\n");
   r = kctl("maint", out, sizeof out); printf("maint: %ld %.200s\n", r, out);
-  if (khoa) { P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "mở bảo trì thì ghi được"); P = "/data/adb/root_guard/av/base"; Q = "/data/w0/cu"; YES("magisk", f_ren, "mở bảo trì thì thay được bộ gốc"); rename(Q, P); }
+  if (khoa && ld) {
+    klogctl(5, 0, 0);
+    P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "ĐANG BẢO TRÌ: root lạ ghi busybox"); P = "/data/adb/ap/kpm/la.kpm"; NO("magisk", f_creat, "ĐANG BẢO TRÌ: root lạ thả KPM"); P = "/dev/block/by-name/boot_a"; NO("magisk", f_rw, "ĐANG BẢO TRÌ: root lạ ghi boot"); NO("hal_bootctl_default", f_rw, "ĐANG BẢO TRÌ: dịch vụ khác ghi boot");
+    P = "/data/adb/root_guard/baseline/parts"; NO("magisk", f_wr, "ĐANG BẢO TRÌ: root lạ sửa mốc"); P = "/data/adb/service.d/x.sh"; NO("magisk", f_creat, "ĐANG BẢO TRÌ: root lạ thả script ngầm"); P = "/data/adb/modules/root_guard/disable"; NO("magisk", f_creat, "ĐANG BẢO TRÌ: root lạ tắt Root Guard"); P = "/data/adb/modules_update/root_guard"; mkdir("/data/adb/modules_update", 0755); NO("magisk", f_mkdir, "ĐANG BẢO TRÌ: root lạ gài bản cập nhật giả");
+    P = "/data/gia"; Q = "/data/adb/root_guard/baseline"; NO("magisk", f_bind, "ĐANG BẢO TRÌ: gắn đè lên mốc"); P = "10288"; NO("magisk", f_setuid, "ĐANG BẢO TRÌ: giả uid app Root Guard"); ck(klog_has("MAINT_BLOCKED") == 1, "bẫy bảo trì ghi tên kẻ đụng vào");
+    P = "/data/adb/root_guard/baseline/parts"; LY(10288, 0, f_wr, "app Root Guard ghi mốc"); LN(10288, 1, f_wr, "script module (dưới apd) sửa mốc"); P = "/data/adb/ap/kpm/RootGuardK/sugate"; LY(10288, 0, f_wr, "app Root Guard sửa cổng root"); P = "/data/adb/ap/kpm/RootGuardK/sugate.rg12"; LY(10288, 0, f_creat, "app Root Guard ghi tệp tạm của cổng root"); unlink(P); P = "/data/adb/ap/kpm/RootGuardK/khac.kpm"; LN(10288, 0, f_creat, "app Root Guard không thả được KPM"); P = "/dev/block/by-name/boot_a"; LN(10288, 0, f_rw, "app Root Guard không ghi được boot");
+    P = "/data/adb/modules_update/root_guard"; LY(10288, 1, f_mkdir, "cập nhật module qua apd"); P = "/data/adb/service.d/x.sh"; LN(10288, 0, f_creat, "app Root Guard thả script ngầm"); P = "/data/adb/modules/root_guard/bin/rg"; LN(10288, 0, f_wr, "app Root Guard sửa mã đang chạy"); P = "/data/adb/root_guard/baseline/parts"; LN(10299, 0, f_wr, "root của app khác sửa mốc");
+    P = "/dev/block/by-name/boot_a"; lstart(1, 0, 0, "", f_rw); e = lwait(1); ck(e == 0, "cập nhật hệ thống (update_engine) ghi boot (được, mã %d)", e);
+    if (mgr) {
+      P = "/data/adb/ap/bin/busybox"; LY(10777, 0, f_wr, "APatch thay busybox"); LN(10777, 1, f_wr, "script module (dưới apd) thay busybox"); P = "/dev/block/by-name/boot_a"; LY(10777, 0, f_rw, "APatch vá boot"); LN(10777, 1, f_rw, "script module ghi boot"); P = "/data/adb/ap/kpm/moi"; LY(10777, 0, f_mkdir, "APatch cài KPM"); LN(10777, 1, f_rmdir_, "script module xoá KPM"); LY(10777, 0, f_rmdir_, "APatch gỡ KPM");
+      P = "/dev/loop0"; LN(10777, 0, f_rw, "APatch ghi cả ổ"); P = "/dev/block/by-name/persist"; LN(10777, 0, f_rw, "APatch ghi persist"); P = "/data/adb/service.d/x.sh"; LN(10777, 1, f_creat, "script module thả script ngầm"); P = "/data/adb/modules/root_guard/disable"; LY(10777, 0, f_creat, "APatch tắt Root Guard"); unlink(P); LN(10777, 1, f_creat, "script module tắt Root Guard");
+    }
+    P = "/dev/block/by-name/boot_a"; r = kctl("seal", out, sizeof out); lstart(1, 0, 0, "", f_rw); e = lwait(1); ck(e == EACCES, "đóng bảo trì: update_engine cũng bị khoá (mã %d)", e);
+  }
+  r = kctl("maint het", out, sizeof out); printf("maint het: %ld %.200s\n", r, out);
+  if (khoa) { P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "maint het thì ghi được"); P = "/data/adb/service.d/x.sh"; YES("magisk", f_creat, "maint het: thêm script khởi động"); unlink(P); P = "/data/adb/root_guard/av/base"; Q = "/data/w0/cu"; YES("magisk", f_ren, "maint het: thay được bộ gốc"); rename(Q, P);
+    P = "/dev/loop0"; NO("magisk", f_rw, "maint het vẫn không cho ghi cả ổ"); P = "/sys/fs/selinux/enforce"; NO("magisk", f_rw, "maint het vẫn không cho tắt SELinux"); if (pn >= 0) { P = sl; NO("magisk", f_sti, "maint het vẫn không cho gõ phím giả"); } }
   r = kctl("seal", out, sizeof out); if (khoa) { P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "đóng bảo trì thì khoá lại"); }
+  /* 4b. mọi móc phải THẬT SỰ chạy (rguard kernel đọc đúng dòng này): đặt được mà không ai gọi là lớp đó vô dụng */
+  if (khoa) {
+    P = "/data/w0/rd"; YES("magisk", f_mkdir, "mkdir thường"); YES("magisk", f_rmdir_, "rmdir thường"); P = "/data/w0/s"; Q = "/data/w0/s2"; YES("magisk", f_creat, "tạo tệp"); YES("magisk", f_link, "liên kết cứng"); P = "/data/w0/s3"; YES("magisk", f_sym, "symlink"); P = "/data/w0/n"; YES("magisk", f_nod, "mknod");
+    dump("h"); static char kb[1 << 20]; int kn = klogctl(3, kb, sizeof kb - 1); unsigned v[7] = { 0 }; if (kn > 0) { kb[kn] = 0; char* q = strstr(kb, "rgk-dump_h lock4 "); if (q) sscanf(q, "rgk-dump_h lock4 sel=%x/%x sec=%x/%x khac=%x/%x", v, v + 1, v + 2, v + 3, v + 4, v + 5); }
+    printf("moc: sel=%x/%x sec=%x/%x khac=%x/%x\n", v[0], v[1], v[2], v[3], v[4], v[5]);
+    ck(((v[0] | v[2]) & 0x7ff) == 0x7ff, "11 móc tệp đều chạy thật (%x)", v[0] | v[2]); ck((v[4] & 0x2e) == 0x2e, "móc đổi uid, mở tệp, ptrace, /proc/fd chạy thật (%x)", v[4]);
+  }
   /* 5. chịu tải */
   struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); stress(12); clock_gettime(CLOCK_MONOTONIC, &b); ck(b.tv_sec - a.tv_sec < 60, "chịu tải 6 tiến trình, không treo (%ld giây)", (long)(b.tv_sec - a.tv_sec));
   if (khoa) { struct stat s; ck(!stat("/data/adb/root_guard/av/base/yara", &s) && s.st_size == 4, "sau chịu tải bộ gốc còn nguyên"); }

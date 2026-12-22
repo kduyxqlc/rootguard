@@ -152,6 +152,19 @@ public class UiShotTest {
         System.out.println("UI-LINT:\n" + problems);
     }
 
+    /** bấm "Kiểm app" phải thấy kết quả ngay tại chỗ */
+    @Test
+    public void appCheckShowsResult() throws Exception {
+        put("gate.txt", gate("closed", "pin"));
+        MainActivity a = start();
+        AppCheck.run(a, new AppCheck.State());
+        android.app.AlertDialog d = a.showAppCheck();
+        assertTrue(d.isShowing());
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        d.getWindow().getDecorView().findViewsWithText(found, "Keystore", View.FIND_VIEWS_WITH_TEXT);
+        assertTrue("không thấy nội dung kết quả", !found.isEmpty());
+    }
+
     /** bấm lỗi liên tục: không xếp hàng, cái mới thay cái cũ, trùng nội dung thì không hiện lại */
     @Test
     public void tipNeverQueues() {
@@ -777,6 +790,40 @@ public class UiShotTest {
         return a;
     }
 
+    /** ảnh cho phần "Gửi nhân của máy" trong README (tools/guide/make_guide.py vẽ mũi tên lên). In vị trí nút ra guide.txt */
+    @Test
+    public void guideShots() throws Exception {
+        String os = System.getProperty("os.version");
+        StringBuilder pos = new StringBuilder();
+        try {
+            System.setProperty("os.version", "4.19.113-perf+");
+            for (int i = 0; i < 2; i++) {
+                put("kpm.txt", "mode CHAN x\nlock KHOA maint_left=0\nprotect n=1 apps=10234\n");
+                MainActivity a = i == 0 ? null : jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel xuat", true, "@S", "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch",
+                        "KERNEL_OUT RootGuard_kernel_NX659J_4.19.113.gz 16 " + new String(new char[64]).replace('\0', 'a'), "@E 0");
+                put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.42.0").replaceAll("kpm=[^\\n]*", "kpm=0.21.0"));
+                if (i == 0) { JobRunner.job = null; a = start(); }
+                android.widget.ScrollView sv = settings(a);
+                shot(a, "guide-" + (i + 1));   // đo bố cục
+                TextView b = null;
+                java.util.ArrayList<View> f = new java.util.ArrayList<>();
+                a.getWindow().getDecorView().findViewsWithText(f, a.getString(i == 0 ? R.string.kn_boot : R.string.kn_post), View.FIND_VIEWS_WITH_TEXT);
+                for (View v : f) if (v instanceof android.widget.Button) b = (TextView) v;
+                int[] xy = new int[2];
+                int y = 0;
+                for (View v = b; v != sv; v = (View) v.getParent()) y += v.getTop();
+                sv.scrollTo(0, Math.max(0, y - 1100));
+                shot(a, "guide-" + (i + 1));
+                b.getLocationInWindow(xy);
+                pos.append(i + 1).append(' ').append(xy[0]).append(' ').append(xy[1]).append(' ').append(b.getWidth()).append(' ').append(b.getHeight()).append('\n');
+            }
+        } finally {
+            System.setProperty("os.version", os);
+            JobRunner.job = null;
+        }
+        java.nio.file.Files.write(new File(System.getProperty("rg.shots", "build/ui-shots"), "guide.txt").toPath(), pos.toString().getBytes());
+    }
+
     /** việc chạy tại trang: đang chạy, chi tiết, sang trang khác, kết quả, cập nhật, cổng đóng */
     @Test
     public void jobCards() throws Exception {
@@ -797,6 +844,26 @@ public class UiShotTest {
             shot(jobPage("open", 2, "rguard av scan", true, "@S", "[NGUY HIỂM] com.example.bad: ClamAV:Andr.Trojan.Mau;", "[CHÚ Ý] com.example.odd (nghi vấn): RG_SUS_Mau;", "AV_SCAN 47 1 1", "@E 0"), l + "-job-4-result");
             shot(jobPage("open", 0, "rguard update install", false, "@S", "@L Tải tệp|Kiểm mã SHA256|RootGuardK 0.18.0|Module v2.38.0|App 0.15.0, app tự mở lại", "@P 3 5 Module v2.38.0", "  Cài module qua APatch (apd)..."), l + "-job-5-update");
             shot(jobPage("closed", 2, "rguard av scan", true, "Permission denied"), l + "-job-6-closed");
+            a = jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel", true, "@S", "== Khám nhân cho RootGuardK ==", "[ĐẠT] Bảo vệ bộ nhớ app", "[CHÚ Ý] KALLSYMS_ALL tắt: vài lớp có thể không móc được. Nên bật",
+                    "[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả", "== Kết luận: thiếu 1 chỗ, 1 điểm cần để ý, 9 đạt ==", "@E 0");
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_miss, 1)) >= 0 && b.indexOf(a.getString(R.string.kn_result)) >= 0);
+            // kết quả phải nằm trong thẻ RootGuardK (nơi bấm), trước phần báo lỗi ở cuối trang
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_miss, 1)) < b.indexOf(a.getString(R.string.diag_title)));
+            shot(a, l + "-job-8-kernel");
+            a = jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel xuat", true, "@S", "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch", "KERNEL_OUT RootGuard_kernel_NX659J_4.19.113.gz 16 " + new String(new char[64]).replace('\0', 'a'), "@E 0");
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_post)) >= 0 && b.indexOf("RootGuard_kernel_NX659J") >= 0);
+            JobRunner.job = null;
+            put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.42.0").replaceAll("maint=[^\\n]*", "maint=MO 800\nmaintlv=1"));
+            a = start();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            b.setLength(0);
+            texts((View) field(a, "settingsCol"), b);
+            assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_check)) >= 0 && b.indexOf(a.getString(R.string.kn_check)) == b.lastIndexOf(a.getString(R.string.kn_check)));
+            shot(a, l + "-job-9-settings");
             shot(jobPage("open", 2, "rguard check", true, "@S", "== Root Guard: 0 nguy hiểm, 2 chú ý ==", "[OK] x", "[CHÚ Ý] Gỡ lỗi USB đang bật", "[CHÚ Ý] App mới được cấp camera", "@E 0"), l + "-job-7-check");
         }
         JobRunner.job = null;

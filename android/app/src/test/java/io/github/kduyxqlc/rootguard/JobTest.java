@@ -102,4 +102,26 @@ public class JobTest {
         assertEquals(-1, lv("rguard av scan 'x'", "Đang có một lượt quét chạy (dừng: rguard av stop). Theo dõi lượt đó, các mục bạn vừa chọn CHƯA được quét:", "AV_SCAN 47 0 0"));
         assertTrue(WebBridge.isPrivateDir("app_webview_priv") && WebBridge.isPrivateDir("WebView_priv") && !WebBridge.isPrivateDir("app_webview") && !WebBridge.isPrivateDir("app_webview_web"));
     }
+
+    /** kill(0, SIGKILL) = tự giết app: phiên terminal chưa hiện ra màn hình có PID 0 */
+    @Test
+    public void neverKillsOwnProcessGroup() {
+        for (int p : new int[]{0, -1, 1, -500}) org.junit.Assert.assertFalse(TermClient.killable(p));
+        assertTrue(TermClient.killable(4242));
+    }
+
+    @Test
+    public void jobTitleOnlyKnownCommands() {
+        org.junit.Assert.assertEquals("rguard av scan all", TermClient.jobTitle("rgjob 1766425000 rguard av scan all"));
+        for (String t : new String[]{null, "", "bash", "rgjob 1 rguard av scan x; id", "rgjob 1 rguard run x.sh", "rgjob 1 su -c id", "rgjob x rguard check"})
+            org.junit.Assert.assertNull(t, TermClient.jobTitle(t));
+    }
+
+    @Test
+    public void appCheckReadable() {
+        String t = "\n### app\nphiên bản: 1\n[ĐẠT] Keystore: ok\n[TRƯỢT] Vân tay: hỏng\n[BỎ QUA] Cập nhật: chưa\n";
+        org.junit.Assert.assertArrayEquals(new int[]{1, 1}, AppCheck.tally(t));
+        String p = AppCheck.pretty(t);
+        assertTrue(p, p.startsWith("✗  Vân tay: hỏng\n✓  Keystore: ok\n–  Cập nhật: chưa") && p.contains("phiên bản: 1") && !p.contains("###"));
+    }
 }

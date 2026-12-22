@@ -20,7 +20,7 @@ category c0;
 level s0:c0;
 mlsconstrain file { read } ( l1 dom l2 );
 attribute domain;'
-D="kernel init zygote installd magisk su untrusted_app shell hal_bootctl_default hal_wifi_default vendor_modprobe system_server"
+D="kernel init zygote installd magisk su untrusted_app shell hal_bootctl_default hal_wifi_default vendor_modprobe system_server update_engine crash_dump"
 for d in $D; do echo "type $d, domain;"; done
 echo 'type obj;
 allow domain domain:process { transition dyntransition setcurrent setexec ptrace };

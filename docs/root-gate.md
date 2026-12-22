@@ -11,6 +11,7 @@ Khi bật, Termux và `adb shell` **không có root** cho tới khi bạn mở c
 không bị ảnh hưởng. Mọi thao tác nằm trong **WebUI**: APatch › APModule › chạm vào thẻ Root Guard.
 
 Muốn đổi cài đặt thì mở bảo trì trước: APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint`. Làm xong gõ `seal`.
+Từ RootGuardK 0.21, `maint` chỉ nhận lệnh từ app Root Guard (và APatch); đổi cài đặt bằng Termux thì gõ `maint het`.
 
 > 🔒 **Khoá luôn app APatch** bằng tính năng khoá ứng dụng của máy (vân tay hoặc mật khẩu). App APatch lưu sẵn superkey,
 > nên ai mở được nó là vượt được cổng PIN.

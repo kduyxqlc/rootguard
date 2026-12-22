@@ -34,14 +34,31 @@
 
 ## Máy nào chạy được
 
-* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.19; bản 0.20 đang chờ thử).
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.20.1; bản 0.21 đang chờ thử).
 * 🧪 **Mới đạt trong máy ảo** (nhân thật của máy, chưa ai thử trên điện thoại):
   * Red Magic 6, 7, 8 Pro, 9 Pro, 10 Pro
   * Redmi Note 10, 11, 12 4G, 13 4G, 13 Pro 5G · Redmi 13C
   * Poco F3, X6 (cùng nhân Note 13 Pro 5G), X6 Pro
-* ❔ **Chưa biết:** Samsung, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
+  * realme 8 Pro · ROG Phone 7, 8
+* ❔ **Chưa biết:** Samsung, vivo, Huawei, MediaTek đời cũ (Redmi 12C, Note 10S…) và máy không có ở trên.
 
 Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
+
+<a name="gui-nhan"></a>
+
+## Gửi nhân của máy để được hỗ trợ
+
+Máy bạn chưa có ở trên, hoặc còn 🧪? Gửi nhân gốc để dự án thử trong máy ảo trước, **bạn chưa phải nạp gì**. App soạn sẵn bài, làm khoảng 3 phút:
+
+<p align="center">
+<img src="docs/screenshots/gui-nhan-1.png" width="270" alt="Bước 1: vào Cài đặt. Bước 2: ở thẻ RootGuardK bấm Lấy nhân gốc">
+<img src="docs/screenshots/gui-nhan-2.png" width="270" alt="Bước 3: thấy dòng xanh không còn superkey thì bấm Tạo bài hỗ trợ">
+<img src="docs/screenshots/gui-nhan-3.png" width="270" alt="Bước 4: đính kèm tệp trong Download/RootGuard_kernel. Bước 5: đọc lại rồi gửi">
+</p>
+
+Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml) và dán link ROM gốc.
+
+> 🔑 **Bài đăng là công khai. Đừng đăng `boot.img` tự lấy khi máy đang dùng APatch:** superkey nằm trong đó, ai tải về cũng đọc được. Nút **Lấy nhân gốc** đã gỡ phần này.
 
 > ⚠️ Dự án cá nhân, chưa được kiểm định độc lập, **không kèm bảo hành**: bạn tự chịu trách nhiệm với máy và dữ liệu
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước
@@ -117,9 +134,10 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 ## Cài đặt
 
 1. Tải ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
-2. **KPM**: APatch › KPModule › **Load** để thử, ổn rồi mới **Install**.
-3. **Module**: APatch › APModule › cài `root_guard_*.zip`.
-4. **App Root Guard** (`RootGuard_app_*.apk`): cài, rồi APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
+2. **Module** và **app** trước: APatch › APModule › cài `root_guard_*.zip`; cài `RootGuard_app_*.apk`. Rồi **khởi động lại**, vì module chỉ có
+   hiệu lực sau khi khởi động lại.
+3. **KPM** sau: APatch › KPModule › **Load** (chạy ngay, khởi động lại là mất) để thử, ổn rồi mới **Install** (tự nạp từ lần khởi động sau).
+4. **Đặt PIN**: APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
    Control, mở app › Cài đặt › **Thiết lập cổng root**, đặt PIN. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
 5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
    không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
@@ -132,9 +150,11 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 
 **Bảo trì (`maint`)** là "mở khoá tạm" 15 phút: ngoài lúc này RootGuardK khoá cứng các tệp của Root Guard và
 APatch, kể cả với root, để mã độc không sửa được. Mở: APatch › KPModule › RootGuardK › **Control** › gõ `maint` ›
-Gửi. Hết giờ tự đóng (đóng sớm: gõ `dong`).
+Gửi. Hết giờ tự đóng (đóng sớm: gõ `seal`). Chỉ app APatch
+và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì gõ `maint het` (mở hết, 5 phút).
 
-* **App, module, KPM**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → khởi động lại.
+* **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
+* **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
 * **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
 

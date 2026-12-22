@@ -104,4 +104,5 @@ def main():
         if p in cfg: print("Cách dựng:", n)
     print("== KẾT LUẬN:", "có %d chỗ không chạy được" % bad if bad else "có %d điểm cần để ý" % warn if warn else "không thấy gì lạ", "| vẫn phải Load thử trên máy thật ==")
     sys.exit(2 if bad else 0)
-main()
+if __name__ == "__main__":
+    main()

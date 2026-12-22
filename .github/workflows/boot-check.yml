@@ -1,0 +1,24 @@
+# Bài trên GitHub là công khai. Ai lỡ đính kèm boot đã vá APatch (bên trong có superkey) thì gỡ link và nhắc đổi khoá ngay.
+# Không đưa nội dung bài vào lệnh shell: script tự đọc tệp sự kiện của GitHub.
+name: Soi boot trong bài
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+permissions:
+  contents: read
+  issues: write
+concurrency: boot-check-${{ github.event.issue.number }}
+jobs:
+  check:
+    if: contains(github.event.comment.body || github.event.issue.body, '/files/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -I tools/ci/boot_check.py
+        env:
+          GH_TOKEN: ${{ github.token }}

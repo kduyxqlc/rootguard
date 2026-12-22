@@ -40,6 +40,7 @@
     <string name="am_watch_text">Theo dõi: mỗi lần rguard check (sau khởi động, khi mở màn hình nếu bật) báo khi app đổi phiên bản, chữ ký, quyền hoặc mới được cấp root. Không chạy nền.</string>
     <string name="am_prot_on">Bảo vệ bộ nhớ</string>
     <string name="am_prot_off">Tắt bảo vệ bộ nhớ</string>
+    <string name="am_prot_always">Luôn được bảo vệ</string>
     <string name="am_watch_on">Theo dõi</string>
     <string name="am_watch_off">Bỏ theo dõi</string>
     <string name="am_watch_accept">Chấp nhận thay đổi</string>

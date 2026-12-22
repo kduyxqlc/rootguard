@@ -89,7 +89,7 @@ for SH in ${SHELLS:-mksh dash}; do
   printf 'pin2=1000:aa:bb\nuids=10277,10288\napp=10288\nprotect=10300\n' > "$sg"; lib self_protect; lib self_protect
   ck "tự bảo vệ: thêm một lần, giữ nguyên PIN và app khác" '[ "$(cat "$sg")" = "$(printf "pin2=1000:aa:bb\nuids=10277,10288\napp=10288\nprotect=10300,10288")" ] && [ "$(ls "${sg%/*}")" = sugate ] && [ "$(stat -c %a "$sg")" = 600 ]'
   printf 'pin2=x\napp=10999\n' > "$sg"; lib self_protect; ck "tự bảo vệ: uid không khớp app đã liên kết thì thôi" '! grep -q protect "$sg"'
-  printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: đã tự gỡ thì không thêm lại" '! grep -q protect "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
+  printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: luôn bật, kể cả từng tự gỡ ở bản cũ" 'grep -qx "protect=10288" "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
 
   # RootGuardK mới: chỉ tải về, không bao giờ tự cài (kể cả đời máy đã có trong danh sách thử)
   R="$W/rel"; rm -rf "$R" "$W/dl" "$W/data/update"; mkdir -p "$R" "$ADB/ap/kpm/RootGuardK" "$W/dl"
@@ -144,6 +144,47 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "job: đang bận thì báo việc đang chạy" 'rg job status | grep -q "^@B check"'
   rg job stop; wait $jp; ck "job: dừng được, có kết thúc" 'tail -n1 "$W/j1" | grep -qx "@E 143"'
   printf '#!/bin/sh\nexit 0\n' > "$W/bin/getprop"; pkill -f "^sleep 30$"
+
+  # một việc, nhiều nơi cùng xem; bản trong terminal bỏ dòng máy
+  o=$(rg job check > /dev/null; lib 'JF_H=1; job_follow; echo "rc=$JF_RC"')
+    ck "job xem: chỉ chữ cho người đọc, đúng mã thoát" 'printf "%s\n" "$o" | tail -n1 | grep -q "rc=[0-9]*$" && ! printf "%s\n" "$o" | sed "s/^.*\[K//" | grep -qE "^@[A-Z]"'
+  mkdir -p "$W/data/job"; printf '@S\ndong 1\ndo' > "$W/data/job/out"; ( sleep 1; printf 'ng 2\n@E 7\n' >> "$W/data/job/out" ) & o=$(lib 'job_on() { return 0; }; job_follow'); wait
+  ck "job: dòng ghi dở được ghép lại" 'printf "%s\n" "$o" | grep -qx "dong 2" && printf "%s\n" "$o" | tail -n1 | grep -qx "@E 7"'
+  ck "job từ terminal: chỉ trong terminal của app, không nhận tên lạ" '! lib "RG_APPTERM=1; job_wants check" </dev/null'
+
+  # khám nhân bằng bảng tên hàm và cấu hình giả
+  printf '0 T %s\n' commit_creds do_filp_open cap_task_fix_setuid dentry_path_raw ktime_get_seconds filp_open filp_close fput selinux_inode_create.llvm.77 selinux_inode_link.cfi_jt > "$W/ks"; printf 'CONFIG_KALLSYMS_ALL=y\nCONFIG_DEVMEM=y\nCONFIG_RKP=y\n' > "$W/kc"
+  export KH_SYM="$W/ks" KH_CFG="$W/kc"; o=$(rg kernel); unset KH_SYM KH_CFG
+  ck "khám nhân: nhận tên có đuôi LTO, bỏ ô bảng nhảy, nêu đúng chỗ thiếu" 'printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_link " && ! printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_create "'
+  ck "khám nhân: báo lớp bảo vệ của hãng, mục nguy hiểm, lưu để gửi" 'printf "%s\n" "$o" | grep -q "Samsung-RKP" && printf "%s\n" "$o" | grep -q "DEVMEM" && grep -q "^== Kết luận: thiếu" "$W/data/kernel.txt" && ! grep -q "ĐẠT" "$W/data/kernel.txt"'
+
+  # lấy nhân gốc: kptools giả. "vá" = có chữ KP1158 + khoá; gỡ được thì xuất bản sạch, không gỡ được thì KHÔNG xuất
+  cat > "$W/kpt" <<'K'
+#!/bin/sh
+if [ "$1" = unpack ]; then cp "$2" kernel; exit; fi
+[ "$1" = -u ] && { if [ -e "$HONG" ]; then cp "$3" "$5"; else sed '/KP1158/d' "$3" > "$5"; fi; exit 0; }
+if grep -q KP1158 "$2"; then echo patched=true; echo superkey=BiMat; else echo patched=false; fi
+K
+  chmod 755 "$W/kpt"; printf 'Linux version 4.19.113 x\nKP1158 BiMat\n' > "$W/boot"; export KH_KPT="$W/kpt" KH_BOOT="$W/boot" RG_DL="$W/dl" HONG="$W/hong"; rm -rf "$W/dl" "$W/hong"
+  o=$(rg kernel xuat); ck "lấy nhân gốc: boot đã vá thì gỡ sạch rồi mới xuất, không in superkey" 'printf "%s\n" "$o" | grep -q "ĐÃ vá" && [ "$(gzip -dc "$W"/dl/RootGuard_kernel/*.gz)" = "Linux version 4.19.113 x" ] && ! printf "%s\n" "$o" | grep -q BiMat'
+  rm -rf "$W/dl"; : > "$W/hong"; o=$(rg kernel xuat); ck "lấy nhân gốc: gỡ không sạch thì không xuất tệp nào" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && ! ls "$W"/dl/RootGuard_kernel/* >/dev/null 2>&1 && ! printf "%s\n" "$o" | grep -q BiMat && ! ls -d "$W"/data/.kx.* >/dev/null 2>&1'
+  unset KH_KPT KH_BOOT RG_DL HONG
+
+  # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
+  d1='lock MO maint_left=800 file_off=1
+lock3 lv=1 me=0 anc=0 lin=1 fd=1 uid=1
+sugate hooked=4 loaded=1 app=10288'
+  export d1
+  ck "maint mở nhưng gọi từ Termux: coi là khoá" 'lib "kl_shut \"\$d1\" && [ \$KL_ = ai ]"'
+  ck "maint mở, gọi từ app: ghi được" '! lib "kl_shut \"\$(echo \"\$d1\" | sed s/me=0/me=2/)\""'
+  ck "maint het, KPM cũ, chưa liên kết app: ghi được" '! lib "kl_shut \"\$(echo \"\$d1\" | sed s/lv=1/lv=2/)\"" && ! lib "kl_shut \"lock MO maint_left=5\"" && ! lib "kl_shut \"\$(echo \"\$d1\" | sed s/app=10288/app=0/)\""'
+  ck "chưa mở maint: khoá" 'lib "kl_shut \"lock KHOA maint_left=0\" && [ \$KL_ = khoa ]"'
+  rm -f "$W/note"; lib 'APP_PKG=khong.co; SU_ST="$RG_DATA/su"; mt_alert "[  12.3] rgk: MAINT_BLOCKED pid=77 comm=ma doc uid=0 extra=2 /adb/ap/kpm/la.kpm"'
+  ck "bẫy bảo trì: thông báo nêu đúng tên và chỗ" 'grep -q "\"ma doc\" đụng vào /adb/ap/kpm/la.kpm" "$W/note"'
+  rm -f "$W/note"; date +%s > "$W/data/baseline/.drill"; rm -rf "$W/data/su"; lib 'APP_PKG=khong.co; SU_ST="$RG_DATA/su"; mt_alert "rgk: MAINT_BLOCKED pid=77 comm=sh uid=0 extra=2 /adb/x"'
+  ck "bẫy bảo trì: đang diễn tập thì không báo" '[ ! -e "$W/note" ]'; rm -f "$W/data/baseline/.drill"
+  o=$(lib 'kpm_dump() { echo "lock3 lv=1 me=2 anc=0"; }; test_kpm() { :; }; as_stranger test_redteam')
+  ck "diễn tập chạy như tiến trình mồ côi, có kết quả" 'printf "%s\n" "$o" | grep -qE "đường lọt / [0-9]+"'
 
   # chốt chặn + script ngầm
   sed -n "/<<'H'/,/^H\$/p" modules/root_guard/customize.sh | sed '1d;$d' > "$ADB/post-fs-data.d/root_guard.sh"

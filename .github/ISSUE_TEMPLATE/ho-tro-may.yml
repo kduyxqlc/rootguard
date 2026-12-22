@@ -1,0 +1,47 @@
+name: Nhờ hỗ trợ máy của tôi / Support my phone
+description: Gửi thông tin máy và nhân gốc để dự án thử trong máy ảo trước, bạn không phải liều. / Send device details and the stock kernel so we can test it in an emulator first.
+title: "[Hỗ trợ máy] "
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Cách dễ nhất, làm trong app Root Guard** (Cài đặt › RootGuardK):
+        1. **Khám nhân**: xem máy thiếu gì.
+        2. **Lấy nhân gốc**: app tách nhân từ boot, **tự gỡ phần APatch đã vá**, lưu vào `Download/RootGuard_kernel`.
+        3. **Tạo bài hỗ trợ**: app soạn sẵn bài này, bạn chỉ việc đính kèm tệp.
+
+        Làm bằng lệnh: `rguard kernel`, `rguard kernel xuat`, `rguard device`.
+
+        🔑 **Bài đăng là công khai. ĐỪNG đăng `boot.img` đã vá APatch: bên trong có superkey, ai tải về cũng đọc được.** Tệp do nút **Lấy nhân gốc** tạo ra thì an toàn.
+        Chưa cài Root Guard? Dán link ROM gốc đúng phiên bản đang dùng là được. Không gửi PIN, mã khôi phục, số máy.
+  - type: input
+    id: may
+    attributes: {label: Máy và mã máy / Phone and model code, placeholder: "Redmi Note 12 · tapas"}
+    validations: {required: true}
+  - type: input
+    id: rom
+    attributes: {label: "Bản ROM và Android / ROM build", placeholder: "V14.0.14.0.TMTMIXM · Android 13"}
+    validations: {required: true}
+  - type: input
+    id: nhan
+    attributes: {label: "Nhân (uname -r) / Kernel", placeholder: "5.15.167-android13-8"}
+    validations: {required: true}
+  - type: input
+    id: root
+    attributes: {label: Trình root / Root manager, placeholder: "APatch 11307, KernelPatch 0.14.0"}
+  - type: textarea
+    id: kham
+    attributes: {label: "Kết quả `rguard kernel` hoặc `rguard device`", render: text}
+  - type: textarea
+    id: tep
+    attributes:
+      label: Nhân gốc / Stock kernel
+      description: "Kéo tệp RootGuard_kernel_….gz vào ô này (dưới 25 MB), hoặc dán link ROM gốc / Drive."
+  - type: checkboxes
+    id: sach
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tệp do nút Lấy nhân gốc tạo ra, hoặc là ROM gốc của hãng; không phải boot.img đã vá APatch
+          required: true

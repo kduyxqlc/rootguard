@@ -18,7 +18,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 
 ## Bản đồ kho
 * `kpm/rootguardk/rootguardk.c` — KPM (`MYKPM_VERSION` trong Makefile). Hook `do_filp_open`, ptrace,
-  `process_vm_*`, setprocattr, supercall cổng su. Khoá đường dẫn khi `zyg_sealed` và ngoài bảo trì (`maint`).
+  `process_vm_*`, setprocattr, supercall cổng su. Khoá đường dẫn khi `zyg_sealed`. Bảo trì (0.21): `zone_of` chia vùng, `zone_open` xét phần nào + ai
+  (`lin_walk`: tổ tiên là app APatch / app Root Guard; dưới `apd` là script module). Thêm chỗ khoá mới thì xếp vào đúng vùng.
 * `modules/root_guard/bin/rg` — lệnh `rguard` (mksh/dash, ~3900 dòng; dispatcher ở cuối tệp). `bin/rules.txt` luật quét.
 * `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
 * `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
@@ -61,11 +62,21 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID
   nên tránh mọi thứ có thể xoá `/data`. Không thích tác vụ chạy nền liên tục.
 * Lệnh gửi người dùng chạy trong Termux: `rguard …` (alias có sẵn) hoặc `sudo /system/bin/sh -c '…'`.
-  Không viết `sudo su 2000 -c` (wrapper sudo hiểu sai). Thứ tự: `maint` → mở cổng root → Termux → `dong` + `seal`.
+  Không viết `sudo su 2000 -c` (wrapper sudo hiểu sai). Việc cần `maint`: làm trong Terminal của app Root Guard; Termux thì phải `maint het`.
 * Diễn tập: `rguard test kpm` (8/8), `test canhbao` (16/16), `test su`, `test sugate`, `test protect`, `test redteam`.
 * Thông báo phải gửi bằng uid 2000 (ROM Nubia bỏ thông báo của uid 0) — xem `post_note` trong `rg`.
 
 ## Bẫy đã gặp
+* **Hướng dẫn cài/cập nhật luôn theo thứ tự** (người dùng chốt 23/12/2026): app + module → khởi động lại (module chỉ có hiệu lực sau đó) → KPM Load (chạy ngay) → thử → Install.
+* `commit_creds` bị nhúng trên GKI 5.10: chặn đổi uid ở `cap_task_fix_setuid`. Nhân không PREEMPT không có `__rcu_read_lock`. `real_cred_offset` của KernelPatch phải kiểm lại (`cred_setup`).
+* Quyền ghi khi bảo trì: trong `rg` hỏi bằng `kl_shut` (nhân trả lời cho CHÍNH tiến trình gọi), không tự đọc `lock MO/KHOA`. Diễn tập phải chạy qua `as_stranger`.
+* `int0` cắt số từ 10 chữ số trở lên thành 0: mốc giờ (epoch) dùng `sec0`.
+* Superkey nằm dạng chữ thường trong boot đã vá (`kptools -l` in ra): không bao giờ in/ghi đầu ra của `kptools -l`; nhân gửi lên GitHub chỉ qua `kernel_export` (gỡ vá + kiểm lại). Nhận tệp của người khác: chạy `kcheck.py` trước, thấy dấu KernelPatch thì xoá và báo họ đổi superkey.
+* `boot-check.yml` + `tools/ci/boot_check.py`: soi tệp đính kèm trong bài mới, boot đã vá thì gỡ link và nhắc đổi superkey. Ảnh hướng dẫn trong README: chạy `UiShotTest` rồi `tools/guide/make_guide.py`.
+* `rguard kernel` (khám nhân): móc mới trong KPM phải có `hit(u)` + `hku(nhóm, bit)`; thêm bit thì sửa cả `cmd_kernel` (phần 4) và bài 4b trong `tests/kvm/init.c`.
+* Termux `TerminalSession.isRunning()` trả true khi PID = 0; `kill(0)` là giết chính app. App chết mà không có vết = bị SIGKILL: xem `App.exits`.
+* Việc lâu gõ trong Terminal của app chạy qua `rguard job` (`job_wants`), app nối vào nhờ tiêu đề cửa sổ `rgjob`. Không chạy hai bản cùng lúc.
+* App Root Guard luôn được bảo vệ bộ nhớ, không cho tắt. Không làm bộ nạp `.ko` tổng quát (đã bàn 23/12/2026); RootGuardK bản `.ko` cho KernelSU để sau.
 * KPM 0.12 khoá `baseline/`, `approved/`, `su_allowed`, `strict`: mọi đường ghi phải kiểm `RG_LOCKED`/`need_maint`.
 * CSDL LSPosed là nhị phân: lọc tên bằng so tiền tố, không dựa `pm list` (app bị ẩn sẽ mất).
 * Biến trong `test_*` có thể bị hàm khác ghi đè (đã gặp `T`), đặt tên riêng.

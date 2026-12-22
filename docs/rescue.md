@@ -31,10 +31,11 @@ RootGuardK khoá các chỗ APatch cần ghi, nên khi chưa mở bảo trì APa
 | Tải (Load) KPM: **-1** hoặc số âm khác | bản cũ còn chạy, hoặc KernelPatch khác 0.14.0 | gõ `nghi` rồi Tải lại; `rguard kpm why` |
 | Công tắc KPM tự bật lại, KPM đã dỡ vẫn còn | thư mục KPM đang khoá | `maint` rồi làm lại |
 | APatch cập nhật xong vẫn đòi cập nhật | `apd`, `busybox`, `kptools` đang khoá | `maint` rồi cập nhật lại |
-| Vá, khôi phục boot, flash kernel, logo thất bại | phân vùng đang khoá | `maint` rồi làm lại |
+| Vá, khôi phục boot, flash kernel, logo thất bại | phân vùng đang khoá | trong APatch: `maint`; bằng app khác: `maint het` |
 | Không tắt, gỡ, cập nhật được module Root Guard | module tự bảo vệ | `maint` rồi làm lại |
 
-`maint`, `seal`, `nghi` gõ ở APatch › KPModule › RootGuardK › **Điều khiển**. `maint` mở 15 phút, xong gõ `seal`.
+`maint`, `seal`, `nghi` gõ ở APatch › KPModule › RootGuardK › **Điều khiển**. `maint` mở 15 phút cho riêng APatch và app Root Guard; `maint het` mở 5 phút cho mọi tiến trình root (Termux, app flash,
+module có script khởi động). Xong gõ `seal`.
 
 ⚠️ **Dỡ bỏ** RootGuardK trong APatch xoá luôn bản đã cài **và tệp PIN cổng root**. Muốn thử bản mới thì gõ `nghi` *(RootGuardK 0.20.1)*: bản cũ nhường chỗ, khởi động lại là trở về.
 

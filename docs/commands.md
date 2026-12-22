@@ -96,6 +96,9 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 
 ## Diễn tập (vô hại)
 
+* `rguard kernel` *(v2.42)*: khám nhân: thiếu gì, mất lớp nào, móc nào đặt được mà không chạy, người dựng nhân cần bật mục nào. Chỉ đọc; chưa nạp RootGuardK cũng chạy được.
+* `rguard kernel xuat [boot.img]` *(v2.42)*: tách nhân gốc ra `Download/RootGuard_kernel` để đính kèm bài GitHub. Kiểm boot đã vá APatch chưa, gỡ phần vá; còn dấu vết là không xuất.
+* `rguard job xem` *(v2.42)*: xem việc đang chạy (bấm từ app hay gõ ở terminal khác) mà không chạy thêm bản nào. Ctrl+C chỉ thôi xem.
 * `rguard device`: thông tin máy để nhờ hỗ trợ khi nhân chưa được thử *(v2.40)*, kèm kết quả `test kpm` và lần sập nhân gần nhất *(v2.41)*. Xem [Máy nào chạy được](compat.md).
 * `rguard test kpm`: các lớp chặn của KPM *(9, khoá mốc: v2.11; 10-13, bộ quét virus, gắn đè, tên dài, cả ổ đĩa: v2.40; 14, phân vùng phần cứng: v2.41)*. Kết quả được giữ lại để gửi giúp.
 * `rguard test su`: đóng vai từng app có root để chắc không app nào bị mất root.
@@ -190,7 +193,8 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 
 ## Ô Điều khiển của RootGuardK (APatch › KPModule › RootGuardK)
 
-* `maint`: mở bảo trì 15 phút. `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
+* `maint`: mở bảo trì 15 phút, chỉ cho app APatch và app Root Guard *(0.21)*. `maint het`: mở hết 5 phút cho mọi tiến trình root
+  (Termux, `adb`, app flash kernel, module đặt script khởi động). `seal`: đóng bảo trì. Khởi động lại cũng tự đóng.
 * `su <PIN> [mã] [phút]`: mở cổng root (`[mã]` 6 số từ app xác thực, KPM 0.9). `dong`: đóng cổng.
 * `lock` / `unlock` (hoặc `monitor`): bật/tắt các lớp chặn. `reset`: đặt lại bộ đếm. Để trống: xem trạng thái.
 * Ô tham số khi **Load** bằng tay: bình thường để trống; `monitor` = chỉ ghi lại, `sealed` = khoá zygote ngay.
