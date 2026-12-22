@@ -180,7 +180,12 @@ K
   o=$(rg kernel xuat); ck "Magisk: boot còn dấu APatch thì không xuất" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && [ -z "$(ls "$W/dl/RootGuard_kernel" 2>/dev/null)" ]'
   echo 'Linux version 4.19.113 x' > "$W/boot"; o=$(rg kernel xuat); ck "Magisk: tách nhân bằng magiskboot" 'printf "%s\n" "$o" | grep -q "KERNEL_OUT RootGuard_kernel_" && zcat "$W"/dl/RootGuard_kernel/*.gz | grep -q "4.19.113"'
   KH_SYM="$W/ks" KH_CFG="$W/kc" rg kernel > "$W/o"; ck "Magisk: khám nhân không khuyên nạp RootGuardK" 'grep -q "Máy không dùng APatch" "$W/o" && ! grep -q "Load thử rồi" "$W/o"'
-  rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'; rm -rf "$W/adb/ksu"; unset RG_DL KH_BOOT
+  printf 'MAGISK_VER="27.0"\nMAGISK_VER_CODE=27000\n' > "$W/adb/magisk/util_functions.sh"; ck "ghi trình root và phiên bản: Magisk" 'rg device | grep -q "^root Magisk 27.0 (27000)"'
+  rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'
+  printf '#!/bin/sh\n[ "$1" = -V ] && echo "ksud 1.0.5"; [ "$1" = debug ] && echo "Kernel Version: 12081"; exit 0\n' > "$W/adb/ksud"; chmod 755 "$W/adb/ksud"; mkdir -p "$W/dd/com.sukisu.nova" "$W/dd/me.yuki.folk" "$W/dd/org.la.kernelsu.x" "$W/dd/com.bank.app" "$W/dd/com.starksun.game"
+  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Ultra org.la.kernelsu.x$"'
+  rm -rf "$W/adb/ksu" "$W/adb/ksud"; mkdir -p "$W/adb/ap/bin"; echo 11307 > "$W/adb/ap/version"; printf '#!/bin/sh\n[ "$1" = -v ] && echo e00\n' > "$W/adb/ap/bin/kptools"; chmod 755 "$W/adb/ap/bin/kptools"
+  ck "ghi trình root và phiên bản: APatch, chưa nạp KPM" 'KH_DD="$W/dd0" rg device | grep -q "^root APatch 11307.* · KernelPatch 0.14.0$"'; rm -rf "$W/adb/ap" "$W/dd"; unset RG_DL KH_BOOT
 
   # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
   d1='lock MO maint_left=800 file_off=1

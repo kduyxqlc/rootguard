@@ -1,7 +1,7 @@
 **app 0.19.1 · module v2.42.1 · RootGuardK 0.21.1** (thay đổi so với v0.36.0)
 
 **Khám nhân: bấm một lần là đủ**
-* Tự kiểm nhân, tự thử tấn công RootGuardK (vô hại), rồi ghi sẵn mọi thứ cần để sửa lỗi: nạp kiểu gì, từ lúc nào, đang bảo trì không, có KPM nào khác, mã chẩn đoán. Bài hỗ trợ tự điền tất cả, bạn không phải chạy thêm lệnh.
+* Tự kiểm nhân, tự thử tấn công RootGuardK (vô hại), rồi ghi sẵn mọi thứ cần để sửa lỗi: nạp kiểu gì, từ lúc nào, đang bảo trì không, có KPM nào khác, máy root bằng gì, phiên bản nào, mã chẩn đoán. Bài hỗ trợ tự điền tất cả, bạn không phải chạy thêm lệnh.
 * Bài hỗ trợ không còn dán nhầm kết quả thử của bản RootGuardK cũ.
 * Máy dùng **Magisk, KernelSU** hoặc chưa nạp RootGuardK đều khám được; **Lấy nhân gốc** dùng được với Magisk.
 

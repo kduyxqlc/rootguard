@@ -63,6 +63,8 @@ public class ReportTest {
         String t2 = KernelInfo.title(info(), "4.19.113"), b2 = KernelInfo.fit(t2, KernelInfo.body(info(), "4.19.113-perf+", "nubia", null, null, hw, ck.toString()));
         assertTrue(b2, b2.contains("APatch 11307 · KernelPatch 0.14.0") && b2.contains("[THIẾU] Móc") && !b2.contains("a@b.c") && !b2.contains("<b>"));
         assertTrue(Report.url(t2, b2).length() < Report.MAX_URL);
+        assertEquals("KernelSU 1.0.5 (nhân 12081) (đang chạy) · Magisk 27.0 (27000) · app SukiSU-Ultra", KernelInfo.root("root KernelSU 1.0.5 (nhân 12081) (đang chạy) · Magisk 27.0 (27000) · app SukiSU-Ultra\n"));
+        assertEquals("", KernelInfo.root("root <b>x</b>\n"));
     }
 
     @Test public void parse() {

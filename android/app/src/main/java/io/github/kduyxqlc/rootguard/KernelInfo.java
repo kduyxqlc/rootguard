@@ -93,7 +93,7 @@ final class KernelInfo {
 
     /** "root APatch 11307 · KernelPatch 0.14.0" do rguard ghi */
     static String root(String t) {
-        for (String l : (t == null ? "" : t).split("\n")) if (l.matches("root [A-Za-z0-9 .·]{3,60}")) return l.substring(5).trim();
+        for (String l : (t == null ? "" : t).split("\n")) if (l.matches("root [\\p{L}0-9 .·()_+-]{3,200}")) return l.substring(5).trim();
         return "";
     }
 

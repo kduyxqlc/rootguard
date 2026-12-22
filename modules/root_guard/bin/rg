@@ -420,12 +420,31 @@ kh_probe() { # vài việc vô hại, mỗi việc đi qua một móc của nhâ
   bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; "$RG_MOD/bin/rgsut" 2000 open /dev/null </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
   rmdir "$t_/e"; rm -rf "$t_"; } >/dev/null 2>&1
 kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
+# tên các trình quản lý root có trên máy, chỉ để GHI vào bài hỗ trợ (danh sách được tin là gw_mgr_pkgs, cố ý ngắn hơn: tên gói ai cũng đặt được).
+# Các nhánh KernelSU dùng chung /data/adb/ksu nên chỉ phân biệt được qua đây. Nhánh lạ có chữ quen trong tên thì ghi nguyên tên gói.
+kn_mgrs() {
+  for f_ in $(ls "${KH_DD:-/data/data}" 2>/dev/null | grep -E '(^|\.)(apatch|kernelsu|ksunext|sukisu|resukisu|bakasu|kazesu|magisk|supersu|superuser)(\.|$)|^me\.yuki\.folk$|^com\.kowx712\.supermanager$' | head -n 6); do
+    case "$f_" in me.bmax.apatch) echo APatch;; me.garfieldhan.apatch.next) echo APatch-Next;; me.yuki.folk) echo FolkPatch;; me.weishu.kernelsu|me.weishu.kernelsu.pr) echo KernelSU;; com.rifsxd.ksunext) echo KernelSU-Next;;
+      com.sukisu.ultra|com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
+      com.kazesu.manager*) echo KazeSU;; com.topjohnwu.magisk) echo Magisk;; io.github.vvb2060.magisk) echo Magisk-Alpha;; io.github.huskydg.magisk) echo Kitsune-Magisk;; eu.chainfire.supersu) echo SuperSU;; *) printf '%s\n' "$f_" | tr -cd 'A-Za-z0-9._\n-' | cut -c1-50;; esac; done; }
+kn_root() { # máy root bằng gì, bản nào, cái nào đang chạy (có máy còn sót thư mục của trình root cũ)
+  o_=; v_() { tr -cd 'A-Za-z0-9._()+-' | cut -c1-32; }
+  if [ -d "$ADB/ap" ]; then a_=$(tr -cd '0-9.' < "$ADB/ap/version" 2>/dev/null); kp_=$(kpm_dump | sed -n 's/^lock4 .* kp=\([0-9a-f]*\).*/\1/p' | tail -n 1)
+    [ -n "$kp_" ] || kp_=$(timeout 5 "$ADB/ap/bin/kptools" -v 2>/dev/null | head -n 1 | grep -xE '[0-9a-f]{3,6}')   # -v chỉ in số bản; KHÔNG dùng -l (in cả superkey)
+    case "$kp_" in ?*) kp_="$((0x$kp_ >> 16)).$(( (0x$kp_ >> 8) & 255 )).$((0x$kp_ & 255))";; esac
+    o_="$o_ · APatch${a_:+ $a_}$([ -n "$(pidof apd 2>/dev/null)" ] && M ' (đang chạy)' ' (running)')${kp_:+ · KernelPatch $kp_}"; fi
+  if [ -d "$ADB/ksu" ] || [ -e "$ADB/ksud" ]; then a_=$(timeout 5 "$ADB/ksud" -V 2>/dev/null | head -n 1 | sed 's/^ksud *//' | v_); k_=$(timeout 5 "$ADB/ksud" debug version 2>/dev/null | sed -n 's/^Kernel Version: *//p' | v_)
+    o_="$o_ · KernelSU${a_:+ $a_}${k_:+ ($(M 'nhân' 'kernel') $k_)}$(grep -qE ' (ksu_|kernelsu)' "${KH_SYM:-/proc/kallsyms}" 2>/dev/null && M ' (đang chạy)' ' (running)')"; fi
+  if [ -d "$ADB/magisk" ]; then f_="$ADB/magisk/util_functions.sh"; a_=$(sed -n "s/^MAGISK_VER=//p" "$f_" 2>/dev/null | head -n 1 | v_); k_=$(sed -n "s/^MAGISK_VER_CODE=//p" "$f_" 2>/dev/null | head -n 1 | v_)
+    o_="$o_ · Magisk${a_:+ $a_}${k_:+ ($k_)}$([ -n "$(pidof magiskd 2>/dev/null)" ] && M ' (đang chạy)' ' (running)')"; fi
+  # bản phái sinh (SukiSU, KernelSU Next, FolkPatch…) chỉ phân biệt được qua tên app quản lý
+  k_=$(kn_mgrs | sort -u | tr '\n' ' ' | sed 's/ $//'); [ -n "$k_" ] && o_="$o_ · app $k_"
+  o_=${o_# · }; echo "root ${o_:-$(M "không rõ" "unknown")}"; }
 kn_id() { # đủ để tìm đúng boot.img gốc và dựng cho đúng máy; không có số máy, IMEI, tài khoản. Tên người dựng ROM (eng.<tên>…) bị bỏ
   g_() { getprop "$1" 2>/dev/null | sed 's/eng\.[A-Za-z0-9_-]*/eng/g' | tr -cd 'A-Za-z0-9 ._()+-' | cut -c1-70; }
   echo "$(g_ ro.product.manufacturer) $(g_ ro.product.model) · $(M "mã" "code") $(g_ ro.product.device) · chip $(g_ ro.board.platform) $(g_ ro.soc.model)"
   echo "ROM $(g_ ro.build.display.id) · $(M "vá" "patch") $(g_ ro.build.version.security_patch) · Android $(g_ ro.build.version.release)$([ -n "$(g_ ro.boot.slot_suffix)" ] && echo " · A/B")"
-  a_=$(cat "$ADB/ap/version" 2>/dev/null | tr -cd '0-9.'); kp_=$(kpm_dump | sed -n 's/^lock4 .* kp=\([0-9a-f]*\).*/\1/p'); case "$kp_" in ?*) kp_="$((0x$kp_ >> 16)).$(( (0x$kp_ >> 8) & 255 )).$((0x$kp_ & 255))";; esac
-  echo "root $([ -n "$a_" ] && echo "APatch $a_")$([ -d "$ADB/ksu" ] && echo " KernelSU")$([ -d "$ADB/magisk" ] && echo " Magisk")${kp_:+ · KernelPatch $kp_}"
+  kn_root
 }
 cmd_kernel() {
   KO=0; KB=0; KN=0; kr_=$(uname -r); kv_=$(echo "$kr_" | cut -d- -f1); kl_=$(kn_level "$kv_")
