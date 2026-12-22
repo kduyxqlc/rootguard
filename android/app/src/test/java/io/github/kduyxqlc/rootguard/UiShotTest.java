@@ -732,4 +732,59 @@ public class UiShotTest {
         assertTrue(!TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2\nroot:~# rguard update install\nOK\n"));
         assertTrue(!TermClient.updateAvailable(null));
     }
+
+    /** log gửi qua ShareProvider: chỉ đúng tệp log, không thoát ra thư mục riêng khác của app */
+    @Test
+    public void shareLogOnly() throws Exception {
+        lang("vi");
+        MainActivity a = start();
+        java.io.File d = ShareProvider.logDir(a);
+        d.mkdirs();
+        java.nio.file.Files.write(new java.io.File(d, "RootGuard_test_1.txt").toPath(), "ok".getBytes());
+        java.nio.file.Files.write(new java.io.File(a.getCacheDir(), "x.txt").toPath(), "bi mat".getBytes());
+        ShareProvider p = org.robolectric.Robolectric.setupContentProvider(ShareProvider.class);
+        try (android.os.ParcelFileDescriptor f = p.openFile(ShareProvider.logUri(a, "RootGuard_test_1.txt"), "r")) { assertTrue(f.getStatSize() == 2); }
+        for (String n : new String[]{"../x.txt", "x.txt", "..", "RootGuard_test_2.txt"}) {
+            try { p.openFile(ShareProvider.logUri(a, n), "r"); org.junit.Assert.fail(n); } catch (java.io.FileNotFoundException expected) { }
+        }
+    }
+
+    private MainActivity jobPage(String gateState, int page, String cmd, boolean end, String... lines) throws Exception {
+        put("gate.txt", gate(gateState, "pin").replaceAll("rg=[^\\n]*", "rg=v2.38.0"));
+        put("av.txt", "av-v1\t120\t900\t2026-12-20\tclamav\ton");
+        put("status.txt", "== 22/12 07:30 Root Guard: 0 nguy hiểm, 0 chú ý ==\n");
+        Job j = new Job(cmd, System.currentTimeMillis() - 60000);
+        for (String l : lines) j.feed(l);
+        if (end) j.end(System.currentTimeMillis());
+        JobRunner.job = j;
+        MainActivity a = start();
+        call(a, "show", new Class<?>[]{int.class}, page);
+        ShadowLooper.idleMainLooper();
+        return a;
+    }
+
+    /** việc chạy tại trang: đang chạy, chi tiết, sang trang khác, kết quả, cập nhật, cổng đóng */
+    @Test
+    public void jobCards() throws Exception {
+        String[] run = {"@S", "== Quét virus (av-v1) - thử nghiệm ==", "ClamAV: nạp kho mẫu (~10 giây) rồi quét 47 tệp", "@P 261 470 ClamAV 29/47 com.zing.zalo"};
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            MainActivity a = jobPage("open", 2, "rguard av scan", false, run);
+            StringBuilder b = new StringBuilder();
+            texts((View) field(a, "moduleCol"), b);
+            assertTrue(b.toString(), b.indexOf("55%") >= 0 && b.indexOf("29/47") >= 0);
+            shot(a, l + "-job-1-run");
+            JobRunner.job.detail = true;
+            call(a, "show", new Class<?>[]{int.class}, 2);
+            shot(a, l + "-job-2-detail");
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            assertTrue(((JobUi) field(a, "jobUi")).strip.getVisibility() == View.VISIBLE);
+            shot(a, l + "-job-3-strip");
+            shot(jobPage("open", 2, "rguard av scan", true, "@S", "[NGUY HIỂM] com.example.bad: ClamAV:Andr.Trojan.Mau;", "[CHÚ Ý] com.example.odd (nghi vấn): RG_SUS_Mau;", "AV_SCAN 47 1 1", "@E 0"), l + "-job-4-result");
+            shot(jobPage("open", 0, "rguard update install", false, "@S", "@L Tải tệp|Kiểm mã SHA256|RootGuardK 0.18.0|Module v2.38.0|App 0.15.0, app tự mở lại", "@P 3 5 Module v2.38.0", "  Cài module qua APatch (apd)..."), l + "-job-5-update");
+            shot(jobPage("closed", 2, "rguard av scan", true, "Permission denied"), l + "-job-6-closed");
+            shot(jobPage("open", 2, "rguard check", true, "@S", "== Root Guard: 0 nguy hiểm, 2 chú ý ==", "[OK] x", "[CHÚ Ý] Gỡ lỗi USB đang bật", "[CHÚ Ý] App mới được cấp camera", "@E 0"), l + "-job-7-check");
+        }
+        JobRunner.job = null;
+    }
 }

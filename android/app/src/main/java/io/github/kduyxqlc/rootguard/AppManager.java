@@ -77,6 +77,9 @@ final class AppManager {
     // ======================= màn danh sách =======================
     Dialog open() { return open(true); }
 
+    /** mở và lọc sẵn đúng một app */
+    Dialog open(String pkg) { filter = Apps.F_ALL; query = pkg; return open(true); }
+
     /** load=false: không nạp (test đặt dữ liệu bằng setData) */
     Dialog open(boolean load) {
         dialog = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -97,6 +100,7 @@ final class AppManager {
         col.setBackgroundColor(Ui.BG);
         col.addView(topBar(S(R.string.am_title), () -> dialog.dismiss(), this::reload));
         EditText q = search(S(R.string.am_search));
+        q.setText(query);
         q.addTextChangedListener(new Watch(s -> { query = s; apply(); }));
         LinearLayout ql = new LinearLayout(a);
         ql.setPadding(px(12), px(4), px(12), 0);

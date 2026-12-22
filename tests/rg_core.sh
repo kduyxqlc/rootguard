@@ -54,6 +54,18 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "duyệt thiếu tên bị từ chối" 'rg approve | grep -q "Dùng:" && [ ! -e "$W/data/approved/.new" ]'
   rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^2:" "$W/data/approved/evil"'
 
+  # rguard job: tiến độ cho app
+  o=$(rg job check); ck "job: có mở đầu, tiến độ, kết thúc" 'printf "%s\n" "$o" | head -n1 | grep -qx "@S" && printf "%s\n" "$o" | grep -q "^@P 9 10 " && printf "%s\n" "$o" | tail -n1 | grep -qE "^@E [0-9]+$"'
+  ck "job: gõ tay thì không in dòng máy" '! rg check | grep -q "^@"'
+  o=$(rg job log "a b;c"); ck "job: đối số giữ nguyên, mã thoát đúng" 'printf "%s\n" "$o" | tail -n1 | grep -q "^@E "'
+  o=$(rg job khong-co); ck "job: lệnh lạ trả lỗi" 'printf "%s\n" "$o" | tail -n1 | grep -qx "@E 1"'
+  ck "job: lệnh cần gõ phím bị từ chối" '! rg job run x >/dev/null'
+  # việc dài: đang chạy thì từ chối việc khác, dừng được
+  printf '#!/bin/sh\nsleep 30\n' > "$W/bin/getprop"; ( rg job check > "$W/j1" ) & jp=$!; sleep 1.5
+  ck "job: đang bận thì báo việc đang chạy" 'rg job status | grep -q "^@B check"'
+  rg job stop; wait $jp; ck "job: dừng được, có kết thúc" 'tail -n1 "$W/j1" | grep -qx "@E 143"'
+  printf '#!/bin/sh\nexit 0\n' > "$W/bin/getprop"; pkill -f "^sleep 30$"
+
   # chốt chặn + script ngầm
   sed -n "/<<'H'/,/^H\$/p" modules/root_guard/customize.sh | sed '1d;$d' > "$ADB/post-fs-data.d/root_guard.sh"
   ck "chốt chặn do customize.sh ghi ra = bản rg chờ đợi" 'lib hook_state'

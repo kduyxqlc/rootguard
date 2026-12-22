@@ -1,23 +1,21 @@
-**app 0.14.0 · module v2.37.0 · RootGuardK 0.18.0** (thay đổi so với v0.29.1)
+**app 0.15.0 · module v2.38.0 · RootGuardK 0.18.0** (thay đổi so với v0.30.1)
 
 **Mới**
-* Giao diện xếp lại: **Trang chủ** chỉ có thông tin, **Kiểm tra** gom mọi việc quét, **Cài đặt** gom chức năng, mục **Nâng cao** cho người rành. Mỗi nút chỉ có ở một nơi.
-* Quét virus: chọn từng app, từng tệp hoặc thư mục; quét chạy nền, cổng root đóng vẫn quét tới cùng rồi thông báo.
-* Quét module và script nhanh hơn nhiều.
-* Đang chạy lệnh mà bấm nút khác: app hỏi dừng, chờ hay huỷ, không gõ chồng lên nhau.
-
-**Vá bảo mật**
-* RootGuardK: bảo vệ bộ nhớ app chặn thêm các đường vòng (`/proc/<pid>/task/…/mem`, đường tương đối, tiến trình 32-bit).
-* Quét: không còn bỏ sót tệp có dấu cách trong tên, script giả đuôi ảnh/zip, script quá lớn.
-* Phát hiện: móc khởi động của Root Guard bị sửa, địa chỉ cập nhật bị đổi, thư mục Root Guard bị gắn đè.
-* Trình duyệt: chỉ gửi cookie đăng nhập khi tải tệp nếu bạn chọn.
+* **Chạy ngay tại trang, không nhảy sang Terminal**: quét virus, kiểm tra máy, cập nhật, Test toàn bộ… hiện tiến độ %, đang làm gì, còn bao lâu và log ngắn ngay trong thẻ vừa bấm.
+* Người rành: **Xem chi tiết** có lệnh thật và log đầy đủ, sao chép được. Terminal vẫn như cũ.
+* Sang trang khác vẫn còn thanh tiến độ nhỏ. Xong thì có nút xử lý: gỡ app, cách ly, khởi động lại, gửi log.
+* Cổng root đang đóng: mở bằng PIN xong là việc tự chạy tiếp.
+* Cài đặt › Báo lỗi › **Gửi tệp log**: gửi kết quả Test toàn bộ qua Messenger, Zalo, email… không cần tìm tệp. Nên gửi riêng, đừng đăng công khai.
+* Cài đặt › Giới thiệu › **Liên hệ tác giả qua Facebook**, cho người chưa dùng GitHub.
 
 **Sửa lỗi**
-* Tab Tệp: không còn cắt mất nội dung khi sửa tệp lớn hoặc tệp không phải UTF-8; nén trùng tên không xoá tệp cũ.
-* PIN có dấu tiếng Việt (không bao giờ mở được cổng) bị từ chối ngay lúc đặt; PIN 64 ký tự dùng được.
-* Rời mức giám sát Nghiêm ngặt thì tắt hết phần của mức đó. Lệnh gõ sai báo lỗi rõ.
+* Test toàn bộ đo đúng chi phí móc nhân (trước đây luôn ra 0.0 µs).
 
-**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › khởi động lại. **RootGuardK 0.18.0 chưa được thử trên máy thật**: hãy **Load** thử trong APatch trước, ổn rồi mới **Install**. Chưa muốn thử thì cập nhật riêng app và module: `rguard update install app`, `rguard update install module`.
-**Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt). Chi tiết từng bản: [Lịch sử vá](https://github.com/kduyxqlc/rootguard/blob/main/docs/changelog.md).
+**RootGuardK không đổi (0.18.0)**: đã chạy ổn trên Red Magic 5G (Android 11), qua 8/8 bài diễn tập nhân. Riêng bài thử bảo vệ bộ nhớ app chưa chạy trên máy thật. Máy khác: hãy **Load** thử trong APatch trước khi **Install**.
+
+Phần chạy tại trang cần cả **app 0.15.0 và module v2.38.0**; hãy cập nhật cả hai.
+
+**Cập nhật:** mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › khởi động lại.
+**Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt). Lên từ bản cũ hơn: xem thêm [thay đổi của v0.30.1](https://github.com/kduyxqlc/rootguard/releases/tag/v0.30.1).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

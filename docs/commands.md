@@ -116,6 +116,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard suwatch on|off` *(v2.15)*: **báo ngay** khi có app mới được cấp root (mặc định **bật**). Chỉ chờ sự kiện:
   APatch ghi danh sách su, hoặc RootGuardK *(KPM 0.13)* thấy uid mới vào danh sách su. Không có KPM thì chỉ có cách
   thứ nhất. `rguard suwatch` xem trạng thái.
+* `rguard job <lệnh rguard>` *(v2.38)*: chạy một lệnh tách nền, in tiến độ cho app (`@P xong tổng nhãn`, `@E mã thoát`). `job attach`: xem lại
+  việc đang chạy; `job stop`: dừng. Lệnh cần gõ phím bị từ chối.
 * `rguard passive [on|off <mục>]` *(v2.26)*: bật/tắt rà quét thụ động khi máy giật/lỗi. Mục: `boot` (kiểm sau khởi
   động), `notify` (thông báo khi có thay đổi), `suwatch`, `screen` (= `watch`), `net` (quét cổng mạng trong check).
   Không đối số: xem trạng thái. App: Cài đặt › Giám sát và thông báo.

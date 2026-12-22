@@ -16,8 +16,8 @@ import java.util.Locale;
 /**
  * Cho app khác đọc (chỉ đọc) một tệp ở bộ nhớ trong khi người dùng bấm Mở bằng / Chia sẻ ở tab Tệp.
  * Không export: app khác chỉ đọc được đúng URI được cấp quyền tạm (FLAG_GRANT_READ_URI_PERMISSION).
- * Chỉ phục vụ tệp thường dưới /storage (đường thật sau khi giải liên kết), không bao giờ thư mục riêng của app
- * hay tệp của root.
+ * Chỉ phục vụ tệp thường dưới /storage (đường thật sau khi giải liên kết) và log tự kiểm app vừa soạn (cache/share);
+ * không bao giờ thư mục riêng khác của app hay tệp của root.
  */
 public final class ShareProvider extends ContentProvider {
     static String authority(Context c) { return c.getPackageName() + ".share"; }
@@ -26,6 +26,21 @@ public final class ShareProvider extends ContentProvider {
         return new Uri.Builder().scheme("content").authority(authority(c)).appendPath("f").appendEncodedPath(Uri.encode(path, "/").replaceFirst("^/", "")).build();
     }
 
+    /** tệp log vừa soạn (cache/share/<tên>): chỉ đúng thư mục này, chỉ tên dạng RootGuard_test_*.txt */
+    static final String LOG_NAME = "RootGuard_test_[0-9_]{1,20}\\.txt";
+    static File logDir(Context c) { return new File(c.getCacheDir(), "share"); }
+    static Uri logUri(Context c, String name) {
+        return new Uri.Builder().scheme("content").authority(authority(c)).appendPath("log").appendPath(name).build();
+    }
+    private File resolve(Uri u) throws FileNotFoundException {
+        java.util.List<String> seg = u.getPathSegments();
+        if (seg.size() == 2 && "log".equals(seg.get(0)) && getContext() != null) {
+            File f = new File(logDir(getContext()), seg.get(1));
+            if (!seg.get(1).matches(LOG_NAME) || !f.isFile()) throw new FileNotFoundException();
+            return f;
+        }
+        return allowed(u);
+    }
     static String mime(String path) {
         String n = path.toLowerCase(Locale.ROOT);
         int dot = n.lastIndexOf('.');
@@ -53,13 +68,13 @@ public final class ShareProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (mode == null || !mode.equals("r")) throw new FileNotFoundException("read only");
-        return ParcelFileDescriptor.open(allowed(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+        return ParcelFileDescriptor.open(resolve(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override
     public Cursor query(Uri uri, String[] proj, String sel, String[] args, String order) {
         File f;
-        try { f = allowed(uri); } catch (FileNotFoundException e) { return null; }
+        try { f = resolve(uri); } catch (FileNotFoundException e) { return null; }
         String[] cols = proj != null ? proj : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor c = new MatrixCursor(cols);
         Object[] row = new Object[cols.length];
