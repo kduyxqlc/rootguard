@@ -10,7 +10,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 |---|---|---|---|
 | 4.19 | 10 – 12 | đạt | Red Magic 5G (NX659J), RootGuardK 0.19.0 |
 | 5.10 | 12 – 13 | đạt | chưa có |
-| 5.15 | 13 – 14 | đạt | chưa có |
+| 5.15 | 13 – 14 | đạt, kể cả nhân của Redmi Note 12 (tapas, MIUI 14) | chưa có |
 | 6.1 | 14 | đạt | chưa có |
 | 6.6 | 15 | đạt | chưa có |
 | 6.12 | 16 | đạt | chưa có |
