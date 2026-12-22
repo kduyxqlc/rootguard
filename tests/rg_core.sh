@@ -158,6 +158,12 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "khám nhân: nhận tên có đuôi LTO, bỏ ô bảng nhảy, nêu đúng chỗ thiếu" 'printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_link " && ! printf "%s\n" "$o" | grep "Không móc được:" | grep -q " inode_create "'
   ck "khám nhân: báo lớp bảo vệ của hãng, mục nguy hiểm, lưu để gửi" 'printf "%s\n" "$o" | grep -q "Samsung-RKP" && printf "%s\n" "$o" | grep -q "DEVMEM" && grep -q "^== Kết luận: thiếu" "$W/data/kernel.txt" && ! grep -q "ĐẠT" "$W/data/kernel.txt"'
 
+  # móc đổi uid: chốt nào chạy cũng được, chỉ còn chốt cũ thì nói đúng như vậy (issue #130), không chốt nào thì mới báo thiếu
+  km() { KH_SYM="$W/ks" KH_CFG="$W/kc" lib "kpm_dump() { printf 'begin RootGuardK 0.21.1\nlock KHOA maint_left=0 boot_parts=6 hooks=11\nlock3 lv=0 me=2 anc=1 lin=1\nlock4 sel=7ff/7ff sec=7ff/7ff khac=$1 kp=e00 fs=58000051/58000051\nlock5 ev=post-fs-data at=12 now=99\ncounts setuid_ok=0 ap_write=3 MEM_BLOCKED=0\n'; }; kh_probe() { :; }; $2"; }
+  ck "khám nhân: móc đổi uid đủ, chỉ chốt cũ, không chốt nào" 'km bd/ff cmd_kernel | grep -q "Mọi móc đều chạy thật" && km 3d/7f cmd_kernel | grep -q "chỉ còn chốt cũ" && km 3d/7f cmd_kernel | grep -q "Mã chẩn đoán: .*khac=3d/7f" && km 3c/ff cmd_kernel | grep -q "KHÔNG chạy: setuid"'
+  o=$(km bd/ff kn_diag)
+  ck "khám nhân: tự ghi đủ chi tiết, không phải hỏi lại" 'printf "%s\n" "$o" | grep -q "post-fs-data ở giây 12" && printf "%s\n" "$o" | grep -q "^· lock4 .*fs=58000051" && printf "%s\n" "$o" | grep -q "^· ap_write=3$" && printf "%s\n" "$o" | grep -q "KPM khác:"'
+
   # lấy nhân gốc: kptools giả. "vá" = có chữ KP1158 + khoá; gỡ được thì xuất bản sạch, không gỡ được thì KHÔNG xuất
   cat > "$W/kpt" <<'K'
 #!/bin/sh
@@ -169,6 +175,17 @@ K
   o=$(rg kernel xuat); ck "lấy nhân gốc: boot đã vá thì gỡ sạch rồi mới xuất, không in superkey" 'printf "%s\n" "$o" | grep -q "ĐÃ vá" && [ "$(gzip -dc "$W"/dl/RootGuard_kernel/*.gz)" = "Linux version 4.19.113 x" ] && ! printf "%s\n" "$o" | grep -q BiMat'
   rm -rf "$W/dl"; : > "$W/hong"; o=$(rg kernel xuat); ck "lấy nhân gốc: gỡ không sạch thì không xuất tệp nào" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && ! ls "$W"/dl/RootGuard_kernel/* >/dev/null 2>&1 && ! printf "%s\n" "$o" | grep -q BiMat && ! ls -d "$W"/data/.kx.* >/dev/null 2>&1'
   unset KH_KPT KH_BOOT RG_DL HONG
+  # không có APatch: Magisk dùng magiskboot; KernelSU không có công cụ thì chỉ dẫn; boot lạ còn dấu APatch vẫn không xuất
+  mkdir -p "$W/adb/magisk"; printf '#!/bin/sh\ncp "$2" kernel\n' > "$W/adb/magisk/magiskboot"; chmod 755 "$W/adb/magisk/magiskboot"; export RG_DL="$W/dl" KH_BOOT="$W/boot"; rm -rf "$W/dl"
+  o=$(rg kernel xuat); ck "Magisk: boot còn dấu APatch thì không xuất" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && [ -z "$(ls "$W/dl/RootGuard_kernel" 2>/dev/null)" ]'
+  echo 'Linux version 4.19.113 x' > "$W/boot"; o=$(rg kernel xuat); ck "Magisk: tách nhân bằng magiskboot" 'printf "%s\n" "$o" | grep -q "KERNEL_OUT RootGuard_kernel_" && zcat "$W"/dl/RootGuard_kernel/*.gz | grep -q "4.19.113"'
+  KH_SYM="$W/ks" KH_CFG="$W/kc" rg kernel > "$W/o"; ck "Magisk: khám nhân không khuyên nạp RootGuardK" 'grep -q "Máy không dùng APatch" "$W/o" && ! grep -q "Load thử rồi" "$W/o"'
+  printf 'MAGISK_VER="27.0"\nMAGISK_VER_CODE=27000\n' > "$W/adb/magisk/util_functions.sh"; ck "ghi trình root và phiên bản: Magisk" 'rg device | grep -q "^root Magisk 27.0 (27000)"'
+  rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'
+  printf '#!/bin/sh\n[ "$1" = -V ] && echo "ksud 1.0.5"; [ "$1" = debug ] && echo "Kernel Version: 12081"; exit 0\n' > "$W/adb/ksud"; chmod 755 "$W/adb/ksud"; mkdir -p "$W/dd/com.sukisu.nova" "$W/dd/me.yuki.folk" "$W/dd/org.la.kernelsu.x" "$W/dd/com.bank.app" "$W/dd/com.starksun.game"
+  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Ultra org.la.kernelsu.x$"'
+  rm -rf "$W/adb/ksu" "$W/adb/ksud"; mkdir -p "$W/adb/ap/bin"; echo 11307 > "$W/adb/ap/version"; printf '#!/bin/sh\n[ "$1" = -v ] && echo e00\n' > "$W/adb/ap/bin/kptools"; chmod 755 "$W/adb/ap/bin/kptools"
+  ck "ghi trình root và phiên bản: APatch, chưa nạp KPM" 'KH_DD="$W/dd0" rg device | grep -q "^root APatch 11307.* · KernelPatch 0.14.0$"'; rm -rf "$W/adb/ap" "$W/dd"; unset RG_DL KH_BOOT
 
   # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
   d1='lock MO maint_left=800 file_off=1
@@ -196,6 +213,12 @@ sugate hooked=4 loaded=1 app=10288'
   # trích dẫn khi gửi thông báo qua su
   rm -f "$W/pwn"; lib 'APP_PKG=khong.co; post_note "a'"'"'b" "\$(touch '"$W"'/pwn)'"'"'; touch '"$W"'/pwn; '"'"' \"x\""'
   ck "nội dung thông báo có dấu nháy không thành lệnh" '[ ! -e "$W/pwn" ] && grep -qF "a'"'"'b|" "$W/note" && grep -qF "touch" "$W/note"'
+
+  # giám sát micro: không hỏi dồn dịch vụ âm thanh, không nhầm bộ gõ là micro
+  n=$(date +%s); printf '%s\n' "  $((n-5)).1 1 2 I APM: startInput(1)" "$((n-5)).3 1 2 I APM: startInput(2)" "$((n-4)).3 1 2 I AR: startRecording" \
+    "$n.1 1 2 D InputMethodManager: startInputInner" "$((n+9)).1 1 2 I APM: startInput(3)" > "$W/ev"
+  o=$(lib 'cm_mic_now() { echo hoi >&2; echo a.b; }; cm_event() { :; }; sleep() { :; }; cm_loop < "'"$W"'/ev"' 2>&1 | grep -c hoi)
+  ck "giám sát micro: 5 dòng nhật ký chỉ hỏi 2 lần" '[ "$o" = 2 ]'
 
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'

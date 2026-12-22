@@ -42,6 +42,12 @@ jobs:
           make -C kpm/rootguardk KP_DIR="$RUNNER_TEMP/KernelPatch" TARGET_COMPILE="$RUNNER_TEMP/$TC/bin/aarch64-none-elf-"
       - name: Thử trên nhân ${{ matrix.v }}
         run: bash tests/kvm/ci.sh ${{ matrix.v }} kpm/rootguardk/RootGuardK.kpm
+      - name: Thử lại với app APatch giả (bản thử, không phát hành)
+        run: |
+          mkdir -p /tmp/kvm-log1; cp /tmp/kvm-${{ matrix.v }}/log-*.txt /tmp/kvm-log1/
+          sed -i 's/-DMYKPM_VERSION/-DRGK_TEST_MGR=10777 -DMYKPM_VERSION/' kpm/rootguardk/Makefile; rm -f kpm/rootguardk/*.o kpm/rootguardk/*.kpm
+          make -C kpm/rootguardk KP_DIR="$RUNNER_TEMP/KernelPatch" TARGET_COMPILE="$RUNNER_TEMP/$TC/bin/aarch64-none-elf-"
+          CPUS=cortex-a76 bash tests/kvm/ci.sh ${{ matrix.v }} kpm/rootguardk/RootGuardK.kpm
       - uses: actions/upload-artifact@v4
         if: always()
         with:

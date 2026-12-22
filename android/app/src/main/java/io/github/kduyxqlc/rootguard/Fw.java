@@ -44,6 +44,8 @@ final class Fw {
     /** cổng root có đang mở theo gate.txt không (để bật/tắt được nút) */
     static boolean gateOpen(Context c) {
         Map<String, String> g = RgFiles.kv(c, "gate.txt");
+        // không dùng cổng (vd máy Magisk, KernelSU): quyền root do trình quản lý root giữ, không có gì để mở
+        if ("off".equals(g.get("state"))) return g.get("rg") != null;
         if (!"open".equals(g.get("state"))) return false;
         try {
             long t = Long.parseLong(g.get("time")), left = Long.parseLong(g.get("left"));

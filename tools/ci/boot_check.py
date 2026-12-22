@@ -2,7 +2,7 @@
 """Soi tệp đính kèm trong bài mới (issue / bình luận): boot đã vá APatch có superkey dạng chữ thường, mà bài thì công khai.
 Thấy thì gỡ link khỏi bài và nhắc chủ bài đổi superkey. Chỉ đọc, không chạy gì trong tệp; không in nội dung tệp ra nhật ký.
 Chạy trong .github/workflows/boot-check.yml. Thử tại chỗ: python3 tools/ci/boot_check.py <tệp...> -> in SACH / DA_VA."""
-import io, json, os, re, sys, urllib.request, zipfile, zlib
+import hashlib, io, json, os, re, sys, urllib.request, zipfile, zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "kvm"))
 import kcheck
 
@@ -28,6 +28,21 @@ def patched(b, depth=0):
                 if not i.is_dir() and i.file_size <= MAX and i.filename.lower().endswith(KINDS) and patched(z.read(i), depth + 1): return True
     return False
 
+def image(b, depth=0):
+    """nhân ARM64 đã giải nén bên trong tệp (None nếu không thấy)"""
+    if b[56:60] == b"ARMd": return b
+    if depth > 2: return None
+    if b[:8] == b"ANDROID!": return image(kcheck.kernel_of(b), depth + 1)
+    if b[:2] == b"\x1f\x8b": return image(gunzip(b), depth + 1)
+    if b[:4] == b"\x02\x21\x4c\x18": return image(kcheck.lz4_legacy(b), depth + 1)
+    if b[:4] == b"PK\x03\x04":
+        with zipfile.ZipFile(io.BytesIO(b)) as z:
+            for i in z.infolist()[:20]:
+                if not i.is_dir() and i.file_size <= MAX and i.filename.lower().endswith(KINDS):
+                    k = image(z.read(i), depth + 1)
+                    if k: return k
+    return None
+
 def api(method, path, body):
     r = urllib.request.Request("https://api.github.com" + path, data=json.dumps(body).encode(), method=method, headers={
         "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"})
@@ -50,7 +65,12 @@ def main():
     for u in seen[:4]:
         try:
             with urllib.request.urlopen(u, timeout=120) as r: b = r.read(MAX + 1)
-            if len(b) <= MAX and patched(b): bad.append(u)
+            if len(b) > MAX: continue
+            if patched(b): bad.append(u); continue
+            k = image(b); out = os.environ.get("RG_OUT")  # nhân sạch: để bước sau (không có token) phân tích
+            if k and out:
+                with open(os.path.join(out, "k%d.img" % seen.index(u)), "wb") as f: f.write(k)
+                print("nhân sạch, SHA256", hashlib.sha256(k).hexdigest())
         except Exception as e: print("không soi được một tệp:", type(e).__name__)
     print("tệp soi: %d, phải gỡ: %d" % (len(seen[:4]), len(bad)))
     if not bad: return

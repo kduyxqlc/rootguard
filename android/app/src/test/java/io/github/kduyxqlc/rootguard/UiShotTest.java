@@ -165,6 +165,23 @@ public class UiShotTest {
         assertTrue("không thấy nội dung kết quả", !found.isEmpty());
     }
 
+    /** dòng "Cần: …": nói đủ thứ cần, đổi theo trạng thái cổng; máy không dùng cổng (Magisk, KernelSU) vẫn dùng được tường lửa */
+    @Test
+    public void needLine() throws Exception {
+        android.content.Context c = start();
+        int w = Need.ROOT | Need.NO_KPM;
+        assertTrue(Need.text(c, w, "open", true).startsWith("Cần: quyền root"));
+        assertTrue(!Need.text(c, w, "open", true).contains("\n") && !Need.missing(w, "off"));
+        assertTrue(Need.text(c, w, "closed", true).contains("đang đóng") && Need.missing(w, "closed"));
+        assertTrue(Need.text(c, Need.ROOT | Need.NET, null, false).contains("mạng"));
+        put("gate.txt", gate("off", "pin"));
+        assertTrue(Fw.gateOpen(c));
+        org.junit.Assert.assertEquals("off", Need.gate(c));
+        put("gate.txt", gate("closed", "pin"));
+        assertTrue(!Fw.gateOpen(c));
+        org.junit.Assert.assertEquals("closed", Need.gate(c));
+    }
+
     /** bấm lỗi liên tục: không xếp hàng, cái mới thay cái cũ, trùng nội dung thì không hiện lại */
     @Test
     public void tipNeverQueues() {

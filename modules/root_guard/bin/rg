@@ -35,6 +35,12 @@ for b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/bus
   [ -x "$b" ] && { BB="$b"; break; }
 done
 bb() { if [ -n "$BB" ]; then "$BB" "$@"; else "$@"; fi; }
+# Android 8, 9 không có awk, vài máy thiếu lệnh khác: mượn busybox của trình root (chỉ khi máy thật sự không có)
+[ -z "$BB" ] || for c_ in awk unzip timeout comm od stat sha256sum setsid nohup cmp diff xargs readlink realpath pkill pgrep pidof mktemp seq tac fold expr; do
+  command -v $c_ >/dev/null 2>&1 || eval "$c_() { \"\$BB\" $c_ \"\$@\"; }"
+done
+# awk có sẵn của Android 9 tự sập (Segmentation fault) với mảng và chữ có dấu, làm mất kết quả kiểm tra: đời cũ luôn dùng busybox
+[ -d /system/bin ] && [ ! -d /apex ] && [ -n "$BB" ] && awk() { "$BB" awk "$@"; }   # chưa có /apex = Android 9 trở xuống (không gọi getprop: chạy ở mọi lệnh)
 
 # Nhật ký chống sửa (v2.16, #4): mỗi dòng gửi mã băm cho RootGuardK, nhân giữ đầu chuỗi (xem lg_verify).
 # guard.log còn được đặt cờ chỉ-ghi-thêm lúc khởi động; RootGuardK chặn gỡ cờ sau khi máy lên.
@@ -417,15 +423,34 @@ kh_note() { KN=$((KN+1)); say "[CHÚ Ý] $1" "[WARN] $2"; }
 kh_probe() { # vài việc vô hại, mỗi việc đi qua một móc của nhân (thư mục tạm, xoá ngay)
   t_="$RG_DATA/.kh.$$"; rm -rf "$t_"; mkdir "$t_" || return 1
   : > "$t_/a"; ln "$t_/a" "$t_/b"; ln -s a "$t_/c"; mknod "$t_/d" c 1 3; mkdir "$t_/e"; mv "$t_/b" "$t_/f"; echo x > "$t_/f"; : > "$t_/f"
-  bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; su 2000 -c true </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
+  bb lsattr "$t_/a"; mount --bind "$t_/e" "$t_/e" && umount "$t_/e"; ls -l /proc/self/fd/0; readlink "/proc/$$/fd/1"; "$RG_MOD/bin/rgsut" 2000 open /dev/null </dev/null; cat "/proc/$$/environ"; dd if=/proc/1/environ of=/dev/null bs=1 count=1
   rmdir "$t_/e"; rm -rf "$t_"; } >/dev/null 2>&1
 kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
+# tên các trình quản lý root có trên máy, chỉ để GHI vào bài hỗ trợ (danh sách được tin là gw_mgr_pkgs, cố ý ngắn hơn: tên gói ai cũng đặt được).
+# Các nhánh KernelSU dùng chung /data/adb/ksu nên chỉ phân biệt được qua đây. Nhánh lạ có chữ quen trong tên thì ghi nguyên tên gói.
+kn_mgrs() {
+  for f_ in $(ls "${KH_DD:-/data/data}" 2>/dev/null | grep -E '(^|\.)(apatch|kernelsu|ksunext|sukisu|resukisu|bakasu|kazesu|magisk|supersu|superuser)(\.|$)|^me\.yuki\.folk$|^com\.kowx712\.supermanager$' | head -n 6); do
+    case "$f_" in me.bmax.apatch) echo APatch;; me.garfieldhan.apatch.next) echo APatch-Next;; me.yuki.folk) echo FolkPatch;; me.weishu.kernelsu|me.weishu.kernelsu.pr) echo KernelSU;; com.rifsxd.ksunext) echo KernelSU-Next;;
+      com.sukisu.ultra|com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
+      com.kazesu.manager*) echo KazeSU;; com.topjohnwu.magisk) echo Magisk;; io.github.vvb2060.magisk) echo Magisk-Alpha;; io.github.huskydg.magisk) echo Kitsune-Magisk;; eu.chainfire.supersu) echo SuperSU;; *) printf '%s\n' "$f_" | tr -cd 'A-Za-z0-9._\n-' | cut -c1-50;; esac; done; }
+kn_root() { # máy root bằng gì, bản nào, cái nào đang chạy (có máy còn sót thư mục của trình root cũ)
+  o_=; v_() { tr -cd 'A-Za-z0-9._()+-' | cut -c1-32; }
+  if [ -d "$ADB/ap" ]; then a_=$(tr -cd '0-9.' < "$ADB/ap/version" 2>/dev/null); kp_=$(kpm_dump | sed -n 's/^lock4 .* kp=\([0-9a-f]*\).*/\1/p' | tail -n 1)
+    [ -n "$kp_" ] || kp_=$(timeout 5 "$ADB/ap/bin/kptools" -v 2>/dev/null | head -n 1 | grep -xE '[0-9a-f]{3,6}')   # -v chỉ in số bản; KHÔNG dùng -l (in cả superkey)
+    case "$kp_" in ?*) kp_="$((0x$kp_ >> 16)).$(( (0x$kp_ >> 8) & 255 )).$((0x$kp_ & 255))";; esac
+    o_="$o_ · APatch${a_:+ $a_}$([ -n "$(pidof apd 2>/dev/null)" ] && M ' (đang chạy)' ' (running)')${kp_:+ · KernelPatch $kp_}"; fi
+  if [ -d "$ADB/ksu" ] || [ -e "$ADB/ksud" ]; then a_=$(timeout 5 "$ADB/ksud" -V 2>/dev/null | head -n 1 | sed 's/^ksud *//' | v_); k_=$(timeout 5 "$ADB/ksud" debug version 2>/dev/null | sed -n 's/^Kernel Version: *//p' | v_)
+    o_="$o_ · KernelSU${a_:+ $a_}${k_:+ ($(M 'nhân' 'kernel') $k_)}$(grep -qE ' (ksu_|kernelsu)' "${KH_SYM:-/proc/kallsyms}" 2>/dev/null && M ' (đang chạy)' ' (running)')"; fi
+  if [ -d "$ADB/magisk" ]; then f_="$ADB/magisk/util_functions.sh"; a_=$(sed -n "s/^MAGISK_VER=//p" "$f_" 2>/dev/null | head -n 1 | v_); k_=$(sed -n "s/^MAGISK_VER_CODE=//p" "$f_" 2>/dev/null | head -n 1 | v_)
+    o_="$o_ · Magisk${a_:+ $a_}${k_:+ ($k_)}$([ -n "$(pidof magiskd 2>/dev/null)" ] && M ' (đang chạy)' ' (running)')"; fi
+  # bản phái sinh (SukiSU, KernelSU Next, FolkPatch…) chỉ phân biệt được qua tên app quản lý
+  k_=$(kn_mgrs | sort -u | tr '\n' ' ' | sed 's/ $//'); [ -n "$k_" ] && o_="$o_ · app $k_"
+  o_=${o_# · }; echo "root ${o_:-$(M "không rõ" "unknown")}"; }
 kn_id() { # đủ để tìm đúng boot.img gốc và dựng cho đúng máy; không có số máy, IMEI, tài khoản. Tên người dựng ROM (eng.<tên>…) bị bỏ
   g_() { getprop "$1" 2>/dev/null | sed 's/eng\.[A-Za-z0-9_-]*/eng/g' | tr -cd 'A-Za-z0-9 ._()+-' | cut -c1-70; }
   echo "$(g_ ro.product.manufacturer) $(g_ ro.product.model) · $(M "mã" "code") $(g_ ro.product.device) · chip $(g_ ro.board.platform) $(g_ ro.soc.model)"
   echo "ROM $(g_ ro.build.display.id) · $(M "vá" "patch") $(g_ ro.build.version.security_patch) · Android $(g_ ro.build.version.release)$([ -n "$(g_ ro.boot.slot_suffix)" ] && echo " · A/B")"
-  a_=$(cat "$ADB/ap/version" 2>/dev/null | tr -cd '0-9.'); kp_=$(kpm_dump | sed -n 's/^lock4 .* kp=\([0-9a-f]*\).*/\1/p'); case "$kp_" in ?*) kp_="$((0x$kp_ >> 16)).$(( (0x$kp_ >> 8) & 255 )).$((0x$kp_ & 255))";; esac
-  echo "root $([ -n "$a_" ] && echo "APatch $a_")$([ -d "$ADB/ksu" ] && echo " KernelSU")$([ -d "$ADB/magisk" ] && echo " Magisk")${kp_:+ · KernelPatch $kp_}"
+  kn_root
 }
 cmd_kernel() {
   KO=0; KB=0; KN=0; kr_=$(uname -r); kv_=$(echo "$kr_" | cut -d- -f1); kl_=$(kn_level "$kv_")
@@ -475,16 +500,19 @@ cmd_kernel() {
   fi
   say "-- 4. Móc có chạy thật không --" "-- 4. Do the hooks really run --"
   d_=$(kpm_dump)
-  if [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
+  if [ -z "$d_" ] && [ ! -d "$ADB/ap" ]; then say "[BỎ QUA] Máy không dùng APatch: RootGuardK chỉ chạy trên APatch, nên phần trên chỉ để biết nếu sau này bạn đổi sang APatch. Phần module (quét, cách ly, cảnh báo) vẫn bảo vệ máy như thường" "[SKIP] This phone does not use APatch: RootGuardK only runs on APatch, so the above only matters if you switch to APatch later. The module (scan, quarantine, alerts) still protects the phone"
+  elif [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
   elif ! printf '%s\n' "$d_" | grep -q '^lock4 '; then say "[BỎ QUA] Cần RootGuardK 0.21 trở lên" "[SKIP] Needs RootGuardK 0.21 or newer"
   else kh_probe; l4_=$(kpm_dump | sed -n 's/^lock4 //p'); f4_() { printf '%s\n' "$l4_" | sed -n "s/.*$1=\([0-9a-f]*\)\/\([0-9a-f]*\).*/\\$2/p"; }
-    sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0
+    sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0; su0_=
     for o_ in create link unlink symlink mkdir rmdir mknod rename setattr ioctl mount move_mount; do
       if kh_bit "$sr_" $i_ || kh_bit "$er_" $i_; then n4_=$((n4_+1)); elif [ "$o_" = move_mount ]; then :; elif kh_bit "$ss_" $i_ || kh_bit "$es_" $i_; then bad_="$bad_ $o_"; else no_="$no_ $o_"; fi; i_=$((i_+1)); done
-    if kh_bit "$xs_" 1; then kh_bit "$xr_" 1 || bad_="$bad_ setuid"; else kh_bit "$xr_" 0 || bad_="$bad_ setuid"; fi; kh_bit "$xr_" 2 || bad_="$bad_ open"; kh_bit "$xr_" 3 || { kh_bit "$xs_" 3 && bad_="$bad_ ptrace" || no_="$no_ ptrace"; }; kh_bit "$xr_" 5 || { kh_bit "$xs_" 5 && bad_="$bad_ proc_fd" || no_="$no_ proc_fd"; }
+    if kh_bit "$xs_" 1 || kh_bit "$xs_" 7; then kh_bit "$xr_" 1 || kh_bit "$xr_" 7 || { kh_bit "$xr_" 0 && su0_=1 || bad_="$bad_ setuid"; }; else kh_bit "$xr_" 0 || bad_="$bad_ setuid"; fi; kh_bit "$xr_" 2 || bad_="$bad_ open"; kh_bit "$xs_" 8 && ! kh_bit "$xr_" 8 && bad_="$bad_ file_open"; kh_bit "$xr_" 3 || { kh_bit "$xs_" 3 && bad_="$bad_ ptrace" || no_="$no_ ptrace"; }; kh_bit "$xr_" 5 || { kh_bit "$xs_" 5 && bad_="$bad_ proc_fd" || no_="$no_ proc_fd"; }
     [ -n "$bad_" ] && kh_bad "Móc đã đặt nhưng KHÔNG chạy:$bad_. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả" "Hooked but NEVER runs:$bad_. This layer does nothing on your phone, please send the result"
     [ -n "$no_" ] && kh_bad "Không đặt được móc:$no_" "Could not hook:$no_"
-    [ -z "$bad_$no_" ] && kh_ok "Mọi móc đều chạy thật ($n4_ thao tác tệp, mở tệp, đổi uid, chạm bộ nhớ)" "Every hook really runs ($n4_ file operations, open, uid change, memory access)"
+    [ -n "$su0_" ] && kh_note "Chống giả danh APatch: chốt mới không chạy, chỉ còn chốt cũ (commit_creds). Bấm Thử RootGuardK, bài 1 đạt là vẫn chặn được" "Impersonation block: the newer hook never runs, only the older one (commit_creds) does. Run Test RootGuardK: if test 1 passes it still blocks"
+    [ -n "$bad_$no_$su0_" ] && say "[CHÚ Ý] Mã chẩn đoán: $(printf '%s' "$l4_" | tail -n 1 | tr -cd 'a-z0-9=/ ' | cut -c1-120)" "[WARN] Diagnostic code: $(printf '%s' "$l4_" | tail -n 1 | tr -cd 'a-z0-9=/ ' | cut -c1-120)"
+    [ -z "$bad_$no_$su0_" ] && kh_ok "Mọi móc đều chạy thật ($n4_ thao tác tệp, mở tệp, đổi uid, chạm bộ nhớ)" "Every hook really runs ($n4_ file operations, open, uid change, memory access)"
     printf '%s\n' "$d_" | grep -q '^lock3 .* lin=1' && kh_ok "Nhận ra được nguồn gốc tiến trình lúc bảo trì" "Process origin is recognised during maintenance" || kh_bad "Chưa nhận ra nguồn gốc tiến trình lúc bảo trì" "Process origin is not recognised during maintenance"
     printf '%s\n' "$d_" | grep -q '^lock KHONG' && kh_bad "Khoá tệp đang tắt trên nhân này" "File locks are off on this kernel"
     printf '%s\n' "$d_" | grep -q '^lock .* boot_parts=0' && kh_bad "Không tìm thấy phân vùng boot để khoá" "Could not find the boot partitions to lock"
@@ -496,11 +524,14 @@ cmd_kernel() {
 # superkey, nên không bao giờ chép nguyên boot: chỉ lấy phần nhân, gỡ phần vá, kiểm lại hai cách; còn một dấu vết của KernelPatch là bỏ. Chỉ ĐỌC phân vùng boot.
 KN_NEW="https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml"
 kx_dirty() { # 0 = còn dấu KernelPatch/APatch (hoặc không kiểm được)
-  "$kt_" -i "$1" -l 2>/dev/null | grep -q '^patched=false' || return 0
+  [ -n "$mb_" ] || "$kt_" -i "$1" -l 2>/dev/null | grep -q '^patched=false' || return 0
   grep -qaE 'KP1158|kpimg|root_superkey' "$1" && return 0; return 1; }
 kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang dùng
   [ -n "$KH_BOOT" ] || [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
-  kt_=${KH_KPT:-$ADB/ap/bin/kptools}; [ -x "$kt_" ] || { say "Không thấy kptools của APatch nên chưa lấy nhân ra được. Trong bài GitHub hãy dán link ROM gốc đúng bản ở dòng ROM (rguard device)." "APatch's kptools was not found, so the kernel cannot be extracted. In the GitHub post, paste a link to the stock ROM matching the ROM line in rguard device."; return 1; }
+  kt_=${KH_KPT:-$ADB/ap/bin/kptools}; mb_=
+  # không dùng APatch: Magisk (và vài bản KernelSU) có sẵn magiskboot tách được nhân; boot đó không có superkey, vẫn dò dấu APatch cho chắc
+  [ -x "$kt_" ] || for f_ in "$ADB/magisk/magiskboot" "$ADB/ksu/bin/magiskboot"; do [ -z "$mb_" ] && [ -x "$f_" ] && mb_=$f_; done
+  [ -x "$kt_" ] || [ -n "$mb_" ] || { say "Không thấy công cụ tách boot (kptools của APatch, magiskboot của Magisk) nên chưa lấy nhân ra được. Trong bài GitHub hãy dán link ROM gốc đúng bản ở dòng ROM (rguard device)." "No boot tool was found (APatch's kptools, Magisk's magiskboot), so the kernel cannot be extracted. In the GitHub post, paste a link to the stock ROM matching the ROM line in rguard device."; return 1; }
   if [ -n "$1" ]; then b_=$(readlink -f "$1" 2>/dev/null); [ -f "$b_" ] || { say "Không thấy tệp: $1" "File not found: $1"; return 1; }
   else b_=$KH_BOOT; sl_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$sl_" in _a|_b) ;; *) sl_=;; esac
     for d_ in /dev/block/by-name /dev/block/bootdevice/by-name; do [ -n "$b_" ] || { [ -e "$d_/boot$sl_" ] && b_="$d_/boot$sl_"; }; done
@@ -508,14 +539,14 @@ kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang d
   fr_=$(sec0 "$(df -k "$RG_DATA" 2>/dev/null | awk 'END{print $(NF-2)}')"); [ "$fr_" = 0 ] || [ "$fr_" -gt 400000 ] || { say "Cần trống khoảng 400 MB." "About 400 MB of free space is needed."; return 1; }
   plan "Đọc boot (chỉ đọc)|Kiểm đã vá hay chưa|Gỡ phần vá, kiểm lại|Nén tệp" "Read boot (read-only)|Check whether it is patched|Remove the patch, verify|Compress"
   rm -rf "$RG_DATA"/.kx.*; w_="$RG_DATA/.kx.$$"; mkdir -m 700 "$w_" || return 1; trap 'rm -rf "$w_"' EXIT
-  prog 0 4 "đọc boot" "reading boot"; ( cd "$w_" && "$kt_" unpack "$b_" ) >/dev/null 2>&1
+  prog 0 4 "đọc boot" "reading boot"; ( cd "$w_" && if [ -n "$mb_" ]; then "$mb_" unpack "$b_"; else "$kt_" unpack "$b_"; fi ) >/dev/null 2>&1
   [ -s "$w_/kernel" ] || { say "Không đọc được nhân trong boot (kiểu boot lạ)." "Could not read the kernel from boot (unusual boot format)."; return 1; }
   prog 1 4 "kiểm đã vá hay chưa" "checking whether it is patched"; n_=0
-  while "$kt_" -i "$w_/kernel" -l 2>/dev/null | grep -q '^patched=true' && [ $n_ -lt 3 ]; do n_=$((n_+1))
+  [ -n "$mb_" ] || while "$kt_" -i "$w_/kernel" -l 2>/dev/null | grep -q '^patched=true' && [ $n_ -lt 3 ]; do n_=$((n_+1))
     [ $n_ = 1 ] && { say "[THÔNG TIN] Boot này ĐÃ vá APatch/KernelPatch (bình thường nếu bạn đang dùng APatch). Đang gỡ phần vá, vì trong đó có thể có superkey." "[INFO] This boot IS patched by APatch/KernelPatch (normal if you use APatch). Removing the patch, because it may contain your superkey."; prog 2 4 "gỡ phần vá" "removing the patch"; }
     "$kt_" -u -i "$w_/kernel" -o "$w_/k2" >/dev/null 2>&1 && [ -s "$w_/k2" ] && mv "$w_/k2" "$w_/kernel" || break; done
-  [ $n_ = 0 ] && say "[ĐẠT] Boot này chưa vá, là bản gốc" "[PASS] This boot is not patched, it is the original"
   if kx_dirty "$w_/kernel"; then say "[DỪNG] Vẫn còn dấu vết của APatch trong nhân: KHÔNG xuất, để không lộ superkey. Trong bài GitHub hãy dán link ROM gốc thay cho tệp này." "[STOP] Traces of APatch remain in the kernel: NOT exported, so your superkey cannot leak. In the GitHub post, paste a link to the stock ROM instead."; return 1; fi
+  [ $n_ = 0 ] && say "[ĐẠT] Nhân này không có phần vá của APatch" "[PASS] This kernel has no APatch patch"
   [ $n_ -gt 0 ] && say "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch" "[PASS] Clean, no superkey or APatch code left"
   grep -qa 'KernelSU' "$w_/kernel" && say "[THÔNG TIN] Nhân này dựng sẵn KernelSU: ghi giúp vào bài" "[INFO] This kernel has KernelSU built in: please mention it in the post"
   prog 3 4 "nén tệp" "compressing"
@@ -531,17 +562,41 @@ kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang d
   say "Tệp chỉ có nhân gốc của hãng, không có dữ liệu cá nhân. ĐỪNG đăng boot.img lấy bằng cách khác khi máy đang dùng APatch: bài là công khai, superkey sẽ lộ." "The file is only the vendor's original kernel, no personal data. Do NOT post a boot.img taken any other way while APatch is in use: posts are public and your superkey would leak."
   k_="${f_##*/} $z_ $(sha256sum "$f_" | cut -c1-64)"; echo "$k_" > "$RG_DATA/kernel_file.txt"; echo "KERNEL_OUT $k_"; app_sync
 }
-kernel_save() {
+# Mọi thứ người sửa lỗi cần, để không phải hỏi lại người dùng: nạp kiểu gì, từ lúc nào, đang bảo trì không, KPM khác, trạng thái thô của nhân.
+# Chỉ có số, tên hàm và tên KPM; không có tên app, đường dẫn riêng.
+kn_diag() {
+  d_=$(kpm_dump); up_=$(int0 "$(cut -d. -f1 /proc/uptime 2>/dev/null)")
+  a_=$([ -f "$KPM_AUTO/$KPM_NAME.kpm" ] && M "có" "yes" || M "không" "no")
+  if [ -n "$d_" ]; then at_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 .* at=\([0-9]*\).*/\1/p' | tail -n 1); ev_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 ev=\([a-z0-9-]*\).*/\1/p' | tail -n 1)
+    lv_=$(printf '%s\n' "$d_" | sed -n 's/^lock3 lv=\([0-9]\).*/\1/p' | tail -n 1)
+    echo "· $(M "nạp" "loaded"): ${ev_:-?} $(M "ở giây" "at second") ${at_:-?} · $(M "máy đã chạy" "phone up") $((up_/60)) $(M "phút" "min") · $(M "tự nạp" "auto-load"): $a_ · $(M "bảo trì" "maintenance"): ${lv_:-?}"
+  else echo "· RootGuardK $(M "chưa nạp" "not loaded") · $(M "máy đã chạy" "phone up") $((up_/60)) $(M "phút" "min") · $(M "tự nạp" "auto-load"): $a_"
+    dmesg 2>/dev/null | grep -E 'rgk: (tu choi nap|hook [a-z_]* loi)' | tail -n 2 | sed 's/.*rgk: //' | tr -cd 'A-Za-z0-9_=.,:() \n-' | cut -c1-140 | sed 's/^/· /'; fi
+  o_=; for f_ in "$ADB"/ap/kpm/*/; do [ -d "$f_" ] || continue; f_=${f_%/}; f_=$(printf '%s' "${f_##*/}" | tr -cd 'A-Za-z0-9._-' | cut -c1-30); [ "$f_" = "$KPM_NAME" ] || o_="$o_ $f_"; done
+  echo "· KPM $(M "khác" "others"):${o_:- -}"
+  printf '%s\n' "$d_" | grep -E '^(mode|lock[0-9]?) ' | tr -cd 'A-Za-z0-9_=/ \n-' | cut -c1-200 | sed 's/^/· /'
+  printf '%s\n' "$d_" | sed -n 's/^counts //p' | tail -n 1 | tr ' ' '\n' | grep -E '^[A-Za-z_]+=[1-9][0-9]*$' | tr '\n' ' ' | sed 's/^/· /; s/ $//' | grep .; return 0; }
+kernel_save() { # một lần là đủ: khám nhân + thử thật + chi tiết cho người sửa lỗi
+  plan "Khám nhân|Thử tấn công RootGuardK|Ghi chi tiết để gửi" "Check the kernel|Attack-test RootGuardK|Collect details to send"; prog 0 3 "Khám nhân" "Kernel check-up"
   cmd_kernel | tee "$RG_DATA/.kh"; rc_=0; grep -qE '^== (Kết luận|Verdict)' "$RG_DATA/.kh" && { sed -n '2,5p' "$RG_DATA/.kh"; grep -E '^\[(THIẾU|CHÚ Ý|MISSING|WARN)\] |^== (Kết luận|Verdict)' "$RG_DATA/.kh" | cut -c1-300; } > "$RG_DATA/kernel.txt" || rc_=1
-  rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1; app_sync
+  rm -f "$RG_DATA/.kh"; [ $rc_ = 0 ] || return 1
+  prog 1 3 "Thử tấn công RootGuardK" "Attack test"
+  if [ -n "$(kpm_dump)" ]; then
+    # đang "maint het" thì mọi bài đều trượt oan: đóng lại rồi mới thử (chỉ đóng, không mở)
+    kpm_dump | grep -q '^lock3 lv=2 ' && { cat /dev/.rgk_mtclose >/dev/null 2>&1; say "Đã đóng bảo trì (maint het) để thử cho đúng." "Closed maintenance (maint het) so the test is valid."; }
+    say "-- 5. Thử tấn công thật (vô hại) --" "-- 5. Real attack test (harmless) --"; kpm_test_run
+  fi
+  prog 2 3 "Ghi chi tiết để gửi" "Collecting details"
+  say "-- 6. Chi tiết cho người sửa lỗi --" "-- 6. Details for the developers --"; kn_diag | tee -a "$RG_DATA/kernel.txt"; app_sync; prog 3 3 "Xong" "Done"
   say "Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn: app > Gửi thông tin máy, hoặc rguard device rồi chép gửi. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân." "Send this result to help us tune Root Guard for your phone model: app > Send device details, or copy the output of rguard device. It only contains the model, kernel version, function names and kernel options."
 }
-kpm_test_save() { # chạy bài thử, giữ kết quả rút gọn để người dùng gửi giúp (không có đường dẫn riêng tư: chỉ dòng kết quả)
-  as_stranger test_kpm | tee "$RG_DATA/.kpmt"; 
-  { echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1) · $(uname -r | cut -d- -f1) · $(date '+%d/%m %H:%M')"; grep -E '^\[(ĐẠT|TRƯỢT|\?|PASS|FAIL)\] [0-9]' "$RG_DATA/.kpmt" | cut -c1-140; } > "$RG_DATA/kpm_result.txt"
-  rm -f "$RG_DATA/.kpmt"; crash_tail > "$RG_DATA/kpm_crash.txt" 2>/dev/null || rm -f "$RG_DATA/kpm_crash.txt"
-  app_sync
+kpm_test_save() { kpm_test_run; app_sync
   say "Gửi kết quả này giúp dự án hỗ trợ thêm máy: app > Gửi kết quả, hoặc rguard device rồi chép gửi." "Sending this result helps the project support more phones: app > Send result, or copy the output of rguard device."
+}
+kpm_test_run() { # chạy bài thử, giữ kết quả rút gọn để người dùng gửi giúp (không có đường dẫn riêng tư: chỉ dòng kết quả)
+  as_stranger test_kpm | tee "$RG_DATA/.kpmt"; 
+  { echo "RootGuardK $(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1) · $(uname -r | cut -d- -f1) · $(date '+%d/%m %H:%M')$([ "$(kpm_dump | sed -n 's/^lock .*maint_left=\([0-9]*\).*/\1/p')" -gt 0 ] 2>/dev/null && echo ' · maint')"; grep -E '^\[(ĐẠT|TRƯỢT|\?|PASS|FAIL)\] [0-9]' "$RG_DATA/.kpmt" | cut -c1-140; } > "$RG_DATA/kpm_result.txt"
+  rm -f "$RG_DATA/.kpmt"; crash_tail > "$RG_DATA/kpm_crash.txt" 2>/dev/null || rm -f "$RG_DATA/kpm_crash.txt"
 }
 kpm_dump() {
   tok=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tok" ] || tok="$$$(date +%s%N)$RANDOM"
@@ -969,7 +1024,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
   [ -f "$RG_DATA/baseline/parts" ] || WARN=$((WARN+1)); [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline" "[WARN] No baseline to compare against yet - run: rguard baseline"
-  r=$(printf '%s\n' "$r" | sed '1d' | chk_order)
+  # xếp nặng xuống cuối; awk của máy trục trặc thì thà in chưa xếp còn hơn mất cả danh sách
+  r=$(printf '%s\n' "$r" | sed '1d'); ro_=$(printf '%s\n' "$r" | chk_order); [ -n "$ro_" ] && r=$ro_
   say "== Root Guard: $HIGH nguy hiểm, $WARN chú ý ==" "== Root Guard: $HIGH danger, $WARN warning =="
   echo "$r"
   CHECK_HIGH=$HIGH; CHECK_WARN=$WARN
@@ -1633,6 +1689,12 @@ upd_install() {
   [ $rb_ = 1 ] && { say "Khởi động lại sau 3 giây..." "Rebooting in 3 seconds..."; sleep 3; rg_reboot; }
   return 0
 }
+upd_reopen() { # Android luôn đóng app khi thay APK của nó: mở lại, và chờ xem nó có đứng vững không (máy đang dọn bản cũ có thể đóng thêm lần nữa)
+  i_=0; while [ $i_ -lt 4 ]; do i_=$((i_+1)); sleep 1
+    case "$(am start --user 0 -n "$APP_PKG/.EntryActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>&1)" in
+      *Error*|*rror:*|*Exception*) monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1;; esac
+    sleep 3; [ -n "$(pidof "$APP_PKG" 2>/dev/null)" ] && return 0; done
+  log "cập nhật: không tự mở lại được app Root Guard"; return 1; }
 upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động lại sau khi cài - chạy tách khỏi nhóm tiến trình của app
   # cài đè app thì Android đóng terminal -> tiến trình này nhận SIGHUP/SIGTERM; bỏ qua để còn khởi động lại được
   trap '' HUP INT TERM PIPE
@@ -1646,7 +1708,7 @@ upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động 
     td_=$(mktemp -d /data/local/tmp/rgXXXXXX 2>/dev/null) && chmod 755 "$td_" && cp "$1" "$td_/app.apk" && chmod 644 "$td_/app.apk" && o_=$(pm install -r "$td_/app.apk" 2>&1)
     [ -n "$td_" ] && rm -rf "$td_";; esac
   case "$o_" in
-    *Success*) log "cập nhật: app Root Guard -> $2"; [ $ru_ = 1 ] && monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+    *Success*) log "cập nhật: app Root Guard -> $2"; [ $ru_ = 1 ] && [ "$3" != 1 ] && upd_reopen
       post_note "Root Guard" "$(M "Đã cập nhật app Root Guard lên $2." "Root Guard app updated to $2.")";;
     *) e_=$(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-160); log "cập nhật: cài app $2 lỗi: $e_"
       case "$o_" in *UPDATE_INCOMPATIBLE*|*SIGNATURE*) h_="$(M "chữ ký khác bản đang cài (bản dựng riêng?) - gỡ app cũ hoặc cài bản cùng nguồn" "signature differs from the installed app (private build?) - uninstall the old app or install a build from the same source")";;
@@ -1786,7 +1848,7 @@ su_watch() {
     echo $! >> "$SU_ST/pids"
   fi
   if [ -n "$(kpm_dump)" ]; then
-    ( dmesg -w 2>/dev/null | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
+    ( dmesg -w 2>/dev/null | only_rgk | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
     echo $! >> "$SU_ST/pids"
   fi
   wait; rm -f "$SU_ST/pid"
@@ -1849,18 +1911,30 @@ cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
   dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | grep -oE '(uid|u/pid):?[ ]*[0-9]{4,6}' | grep -oE '[0-9]{4,6}' | sort -u |
     while read -r u_; do [ "$u_" -ge 10000 ] 2>/dev/null || continue; p_=$(cm_uid2pkg "$u_"); [ -n "$p_" ] && echo "$p_"; done | sort -u
 }
+CM_RE='CameraService::connect|startInput|startRecording'
+# Mỗi lần hỏi "dumpsys audio" trả lời cho MỌI dòng ghi trước đó: dòng cũ còn xếp hàng thì bỏ, không hỏi dồn dịch vụ âm thanh.
+# startInput của bộ gõ (đổi cửa sổ, bật bàn phím) trùng tên nhưng không phải micro.
+cm_loop() {
+  cl_=0
+  while IFS= read -r l_; do
+    case "$l_" in
+      *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
+      *InputMethod*|*InputConnection*|*InputBinding*|*WindowGainedFocus*) ;;
+      *startInput*|*startRecording*)
+        le_=${l_#"${l_%%[! ]*}"}; le_=${le_%%.*}; case "$le_" in ''|*[!0-9]*|???????????*) le_=;; esac
+        [ -n "$le_" ] && [ "$le_" -lt "$cl_" ] && continue
+        sleep 1; cl_=$(date +%s); for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
+    esac
+  done
+}
 cm_watch() {
   [ "$(cm_mode)" = off ] && return 0
   mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
   # lúc khởi động logd có thể chưa sẵn sàng: logcat thoát ngay -> chờ rồi chạy lại (không hỏi vòng khi đang chạy)
   n_=0; while [ "$(getprop sys.boot_completed)" != 1 ] && [ $n_ -lt 120 ]; do sleep 2; n_=$((n_+1)); done
   while [ "$(cm_mode)" != off ] && [ -f "$CM_D/pid" ] && [ "$(cat "$CM_D/pid")" = $$ ]; do
-  logcat -T 1 -v brief -b main,system 2>/dev/null | while IFS= read -r l_; do
-    case "$l_" in
-      *CameraService::connect*) p_=$(printf '%s' "$l_" | sed -n 's/.*(PID [-0-9]* "\([^"]*\)".*/\1/p'); cm_event "$p_" cam;;
-      *startInput*|*startRecording*) sleep 1; for p_ in $(cm_mic_now); do cm_event "$p_" mic; done;;
-    esac
-  done
+  # -e: để logcat (C) tự lọc. Shell đọc từng dòng nhật ký thì tốn CPU liên tục, nhất là lúc mở app nặng.
+  logcat -T 1 -v epoch -b main,system -e "$CM_RE" 2>/dev/null | cm_loop
   sleep 10
   done
   rm -f "$CM_D/pid"
@@ -2267,6 +2341,8 @@ av_test() { # thử thật cả hai bộ quét bằng mẫu vô hại, đi đún
   [ $bad_ = 0 ] && say "Bộ quét hoạt động đúng (mẫu thử vô hại, đã xoá)." "The scanner works (harmless samples, deleted)."
   return $bad_
 }
+# chỉ cho dòng của RootGuardK đi tiếp: nhân của vài máy in hàng trăm dòng mỗi giây, để shell đọc hết thì tốn CPU
+only_rgk() { if command -v awk >/dev/null 2>&1; then awk '/rgk: /{print; fflush()}'; else cat; fi; }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
@@ -2504,10 +2580,12 @@ sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx 
 # rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
 # trước để giăng symlink. App đọc thư mục rg.* mới nhất. Không chown/chmod qua đường dẫn nằm trong thư mục của app.
 app_sync() { ( app_sync_ ) >/dev/null 2>&1; return 0; }
+as_own() { chmod 600 "$1"/*; chmod 700 "$1"; chown "$au_:$au_" "$1"/* "$1"; [ -z "$ac_" ] || chcon "$ac_" "$1"/* "$1"; return 0; }
 app_sync_() {
   ad_=/data/user/0/$APP_PKG; [ -d "$ad_" ] && [ ! -L "$ad_" ] || return 0
   au_=$(stat -c %u "$ad_" 2>/dev/null); [ "${au_:-0}" -ge 10000 ] 2>/dev/null || return 0
-  ac_=$(stat -c %C "$ad_" 2>/dev/null); [ -n "$ac_" ] || ac_=$(ls -Zd "$ad_" 2>/dev/null | awk '{print $1}')
+  # nhãn SELinux: stat của Android 10 trở xuống in "?", ls -Z thì xếp cột mỗi đời một khác
+  ac_=$(stat -c %C "$ad_" 2>/dev/null); case "$ac_" in u:object_r:*) ;; *) ac_=$(ls -dZ "$ad_" 2>/dev/null | grep -oE 'u:object_r:[A-Za-z0-9_:.,]+' | head -n 1);; esac
   af_="$ad_/files"
   # vào hẳn thư mục rồi kiểm đường thật: từ đây chỉ dùng đường tương đối, app có đổi files/ thành symlink cũng vô ích
   cd "$af_" 2>/dev/null || return 0
@@ -2556,10 +2634,15 @@ app_sync_() {
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
   # tường lửa: uid<TAB>gói<TAB>nhãn (q = cách ly) và trạng thái (một từ, xem fw_state)
   fw_rows | awk '{printf "%s\t%s\t%s\n", $1, $2, $3}' > "$at_/fw.txt"; fw_state > "$at_/fw_state.txt"
-  chmod 600 "$at_"/*; chmod 700 "$at_"; chown "$au_:$au_" "$at_"/* "$at_"
-  [ -n "$ac_" ] && chcon "$ac_" "$at_"/* "$at_"
+  as_own "$at_"
   rn_=$(head -c 6 /dev/urandom | od -v -An -tx1 | tr -d ' \n'); nm_="rg.$(date +%s).$rn_"
-  mv "$at_" "./$nm_" || { rm -rf "$st_"; return 0; }
+  if ! mv "$at_" "./$nm_"; then
+    # /data mã hoá theo thư mục: nhiều nhân không cho chuyển thẳng từ /data/adb sang vùng của app. Chép qua /data/data (chỉ hệ thống ghi được,
+    # cùng khoá mã với thư mục app) rồi đổi tên vào: vẫn không ghi gì qua đường mà app đổi được thành symlink.
+    sp_="$(cd "$ad_/.." && pwd -P)/.rg_app_out"; rm -rf "$sp_".*; s2_="$sp_.$$"
+    mkdir -m 700 "$s2_" && mkdir -m 700 "$s2_/x" && cp "$at_"/* "$s2_/x/" && as_own "$s2_/x" && mv "$s2_/x" "./$nm_" || { rm -rf "$st_" "$s2_"; return 0; }
+    rm -rf "$s2_"
+  fi
   rm -rf "$st_"
   # dọn bản cũ (đường tương đối trong thư mục đã kiểm; rm trên symlink chỉ xoá chính symlink)
   for o_ in rg rg.*; do [ "$o_" = "$nm_" ] || rm -rf "./$o_"; done
@@ -2929,6 +3012,26 @@ dropbox_sum() { # $1 mốc giờ "YYYY-MM-DD HH:MM:SS" (bỏ trống = mọi m�
     /Kernel panic|Unable to handle kernel|Internal error: Oops/ && h ~ /LAST_KMSG/ { f=1; if (x == "") x=substr($0, 1, 120) }
     END { flush() }' | tail -n 40
 }
+# App bị đơ (ANR): luồng chính đang kẹt ở đâu, lúc đó máy bận vì ai. Lấy 3 lần gần nhất.
+anr_detail() {
+  for tg_ in data_app_anr system_app_anr; do timeout 15 dumpsys dropbox --print "$tg_" 2>/dev/null; done | awk '
+    function out(s) { b=b "\n   " substr(s, 1, 170) }
+    function fin() { if (h != "") R[++n]=h b; h=""; b=""; c=0; m=0; nl=0 }
+    /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ [A-Za-z_]+ \(/ { fin(); h=substr($0, 1, 19); next }
+    h == "" { next }
+    /^Process: / { h=h " " $2; next }
+    /^(Subject|Load|Package): / { out($0); next }
+    /^CPU usage from / { c=(++nl <= 2) ? 7 : 0; if (c) out($0); next }
+    c > 0 { if ($0 ~ /%/) { out($0); c-- } else c=0; next }
+    /^"main" prio=/ && !m { m=1; k=0; out($0); next }
+    m == 1 { if ($0 ~ /^$/ || k >= 12) { m=2; next } if ($0 ~ /^  (at|native:|- |\| (state|group|sched))/) { if ($0 !~ /\| (group|sched)/) { out($0); k++ } } }
+    END { fin(); for (i=(n > 3 ? n-2 : 1); i <= n; i++) print R[i] }'
+}
+# Root Guard tự ăn bao nhiêu CPU từ lúc mở máy (mọi vòng chờ của nó, cả tiến trình con)
+rg_cpu() {
+  ps -A -o PID,PPID,TIME,ARGS 2>/dev/null | awk 'NR == 1 { next } { p[$1]=$2; t[$1]=$3; s=$0; sub(/^ *[0-9]+ +[0-9]+ +[^ ]+ +/, "", s); a[$1]=s; if (s ~ /root_guard\/bin\/rg (privacy run|suwatch|av watch|watch)/) w[$1]=1 }
+    END { for (i in p) { j=i; g=0; while (j in p && ++g < 6) { if (j in w) { print "  " t[i] "  " substr(a[i], 1, 90); break } j=p[j] } } }' | sort -r | head -n 12
+}
 st_perf() {
   P_="$RG_DATA/.perf.$$"; : > "$P_"
   pv_() { echo "$1=$2" >> "$P_"; }
@@ -2960,6 +3063,9 @@ st_perf() {
   pv_ anr48h "$(printf '%s\n' "$db_" | grep -c '_anr')"
   pv_ flagged "$(printf '%s\n' "$db_" | grep -c '<== !!')"
   pv_ rg_crash "$(printf '%s\n' "$db_" | grep -c 'kduyxqlc\.rootguard')"
+
+  ad_=$(anr_detail); [ -n "$ad_" ] && { say "-- app bị đơ: kẹt ở đâu, máy bận vì ai" "-- frozen apps: where they were stuck, what used the CPU"; printf '%s\n' "$ad_"; }
+  rc_=$(rg_cpu); [ -n "$rc_" ] && { say "-- CPU mà phần chạy nền của Root Guard đã dùng từ lúc mở máy" "-- CPU used by Root Guard's background parts since boot"; printf '%s\n' "$rc_"; }
 
   echo; say "-- logcat -b crash (cuối)" "-- logcat -b crash (tail)"
   lc_=$(timeout 10 logcat -b crash -d -t 200 2>/dev/null | grep -E 'FATAL EXCEPTION|Process: |Exception|Error|signal [0-9]|Abort message|>>> ' | cut -c1-160 \
@@ -3206,6 +3312,18 @@ test_kpm() {
   if [ -n "$hp" ]; then sh -c "exec 3<>/dev/block/by-name/$hp" 2>/dev/null && r=0 || r=1
     res $r "$(M "14. Mở được phân vùng $hp để ghi" "14. Could open partition $hp for writing")" "$(M "14. Phân vùng phần cứng ($hp…) được khoá" "14. Hardware partitions ($hp…) are locked")"
   else say "[?] 14. Không thấy phân vùng persist/modem để thử" "[?] 14. No persist/modem partition to test"; fi
+  # 15-19 (RootGuardK 0.22): đường vòng. Gắn đè làm trong không gian mount riêng, lệnh su chỉ đụng tiến trình thử, tệp chỉ mở rồi đóng
+  echo "$b" | grep -q '^lock5 ' || { say "[?] 15-19. Cần RootGuardK 0.22 trở lên" "[?] 15-19. Needs RootGuardK 0.22 or newer"; return 0; }
+  unshare -m sh -c 'mount -t tmpfs rgthu /data/adb/ap' 2>/dev/null && r=0 || r=1
+  res $r "$(M "15. Gắn đè được cả thư mục ap/ của APatch" "15. Could mount over the whole APatch ap/ folder")" "$(M "15. Thư mục cha (ap/, modules/…) không gắn đè, đổi tên được" "15. Parent folders (ap/, modules/…) cannot be mounted over or renamed")"
+  H="$RG_MOD/bin/rgsut"
+  case "$("$H" sutask "$MU" 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
+  [ -z "$r" ] || res $r "$(M "16. Lệnh su của KernelPatch: tự thành uid app APatch" "16. KernelPatch su command: became the APatch app uid")" "$(M "16. Lệnh su của KernelPatch không cho giả uid app APatch" "16. KernelPatch su command cannot fake the APatch app uid")"
+  # KernelPatch 0.14 tự sập ở lệnh này trên vài nhân 4.14 (kéo cả máy khởi động lại): không thử ở đời nhân đó
+  case "$(uname -r)" in 4.14.*) r=;; *) case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac;; esac
+  [ -z "$r" ] || res $r "$(M "17. Lệnh su của KernelPatch: tự nhận miền zygote" "17. KernelPatch su command: took the zygote domain")" "$(M "17. Lệnh su của KernelPatch không cho nhận miền hệ thống" "17. KernelPatch su command cannot take a system domain")"
+  ( exec 3>>/data/system/packages.list ) 2>/dev/null; r=$?; res $r "$(M "18. Mở được packages.list để ghi (khai gian uid)" "18. Could open packages.list for writing (fake a uid)")" "$(M "18. packages.list được khoá" "18. packages.list is locked")"
+  ( exec 3>>/proc/sys/kernel/core_pattern ) 2>/dev/null; r=$?; res $r "$(M "19. Sửa được core_pattern (nhân chạy hộ chương trình lạ)" "19. Could edit core_pattern (kernel runs a foreign program)")" "$(M "19. Các công tắc khiến nhân chạy hộ chương trình được khoá" "19. Switches that make the kernel run programs are locked")"
 }
 
 # RootGuardK 0.21 nhận ra lệnh do app Root Guard mở ra và cho phép khi có maint. Diễn tập phải đóng vai kẻ LẠ: chạy bài thử trong một tiến trình
@@ -4499,7 +4617,8 @@ cmd_job() {
       case "$(cat "$JOB_D/cmd" 2>/dev/null)" in av\ scan*) sh "$RG_MOD/bin/rg" av stop >/dev/null 2>&1;; esac
       p_=$(cat "$JOB_D/pid"); kill -TERM "-$p_" 2>/dev/null || { pkill -TERM -P "$p_" 2>/dev/null; kill -TERM "$p_" 2>/dev/null; }
       i_=0; while job_on && [ $i_ -lt 10 ]; do sleep 0.1; i_=$((i_+1)); done; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
-    xem|view) job_on || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
+    xem|view) if ! job_on; then [ -s "$JOB_D/out" ] || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
+        say "(việc vừa xong: rguard $(cat "$JOB_D/cmd" 2>/dev/null))" "(just finished: rguard $(cat "$JOB_D/cmd" 2>/dev/null))"; JF_H=1; job_follow; return 0; fi
       say "(đang xem: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C để thôi xem, việc vẫn chạy)" "(watching: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C stops watching, the job keeps running)"; JF_H=1; job_follow; return 0;;
     attach) job_on || [ -s "$JOB_D/out" ] || return 1; echo "@C $(cat "$JOB_D/cmd" 2>/dev/null)"; job_follow; return 0;;
     _run) shift; echo $$ > "$JOB_D/pid"

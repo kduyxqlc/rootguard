@@ -250,6 +250,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         handleIntent(getIntent());
         // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
         root.post(() -> App.recordStartup(this, createAt));
+        saidUpdated();
     }
 
     @Override
@@ -334,7 +335,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             ic.setBackground(on ? Ui.round(this, Ui.alpha(Ui.RED, 0x2E), 15) : null);
             ((TextView) navItems[i].getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.DIM);
         }
-        if (idx == 1) { ensureSession(); termView.requestFocus(); ui.postDelayed(this::mirrorJob, 300); }
+        if (idx == 1) { ensureSession(); termView.requestFocus(); rootAgain(); ui.postDelayed(this::mirrorJob, 300); }
         if (idx == 2) fillModules();
         if (idx == 3) fillLog();
         if (idx == PAGE_FILES) files.onShow();
@@ -853,6 +854,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ac.setEnabled(!appChecking);
         ac.setOnClickListener(v -> { runAppCheck(() -> { fillSettings(); showAppCheck(); }); fillSettings(); });
         c.addView(ac, fullLp(8));
+        c.addView(note(S(R.string.diag_need), Ui.DIM, 6));
         cardInto().addView(c, Ui.cardLp(this));
     }
 
@@ -1152,10 +1154,12 @@ public class MainActivity extends Activity implements TermClient.Host {
             x.setOnClickListener(v -> runInTerm("rguard kernel"));
             c.addView(x, fullLp(8));
             c.addView(note(S(R.string.kn_check_d), Ui.DIM, 4));
+            c.addView(need(Need.ROOT | Need.NO_KPM, 2));
             Button y = Ui.secondary(this, S(R.string.kn_boot));
             y.setOnClickListener(v -> runInTerm("rguard kernel xuat"));
             c.addView(y, fullLp(8));
             c.addView(note(S(R.string.kn_boot_d), Ui.DIM, 4));
+            c.addView(need(Need.ROOT | Need.NO_KPM, 2));
             Button z = Ui.secondary(this, S(R.string.kn_guide));
             z.setOnClickListener(v -> openUrl(GUIDE_URL));
             c.addView(z, fullLp(8));
@@ -1408,6 +1412,19 @@ public class MainActivity extends Activity implements TermClient.Host {
         return t;
     }
 
+    /** dòng "Cần: quyền root …"; cổng đang đóng thì chạm vào là mở được luôn */
+    private TextView need(int what, int topDp) {
+        final Map<String, String> g = RgFiles.kv(this, "gate.txt");
+        String st = g.get("rg") == null ? null : gateState(g);
+        TextView t = Need.line(this, what, st, topDp, true);
+        if ("closed".equals(st) && (what & Need.ROOT) != 0) {
+            t.setMinHeight(Ui.px(this, 44));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setOnClickListener(v -> pinDialog(g.getOrDefault("mode", "pin")));
+        }
+        return t;
+    }
+
     /** trạng thái cổng hiện tại (gate.txt + thay đổi app vừa làm): "open" / "closed" / "off" */
     private String gateState(Map<String, String> g) {
         String state = g.getOrDefault("state", "off");
@@ -1570,7 +1587,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         totpUi.addCard(settingsCol, g, state, mode);
         final String kpm = g.get("kpm");
         cardTarget = settingsCol;
-        try { addKpmCard(g, "open".equals(state)); } finally { cardTarget = null; }
+        try { addKpmCard(g, !"closed".equals(state)); } finally { cardTarget = null; }
 
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
         settingsCol.addView(Ui.section(this, S(R.string.al_title)));
@@ -1592,6 +1609,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ign.setOnClickListener(v -> IgnoreUi.show(this, this::runInTerm));
         if (!mod) { ign.setEnabled(false); ign.setAlpha(0.55f); }
         alc.addView(ign, fullLp(10));
+        if (mod) alc.addView(need(Need.ROOT, 6));
         settingsCol.addView(alc, Ui.cardLp(this));
 
         // --- từng mục rà quét thụ động: cùng phần Giám sát ---
@@ -1675,6 +1693,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         ab1.setOnClickListener(v -> advMenu());
         if (!mod) { ab1.setEnabled(false); ab1.setAlpha(0.55f); }
         adv.addView(ab1, fullLp(10));
+        if (mod) adv.addView(need(Need.ROOT, 6));
         settingsCol.addView(adv, Ui.cardLp(this));
 
         // --- Giới thiệu ---
@@ -2088,7 +2107,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             ui.post(() -> {
                 if (destroyed || session != ns) return;
                 sessionRoot = r;
-                if (r) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
+                if (r) { ui.postDelayed(rootWatch, ROOT_WATCH_MS); mirrorJob(); }
             });
         });
     }
@@ -2130,19 +2149,42 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /**
      * Việc bấm từ trang cũng hiện trong Terminal: gõ "rguard job xem" (chỉ đọc tệp đầu ra của việc đang chạy). Chỉ khi terminal đang ở dấu nhắc
-     * root trống, mỗi việc một lần, để không chen vào lệnh bạn đang gõ.
+     * root trống, mỗi việc một lần (kể cả khi bạn đang ở trang khác), để không chen vào lệnh bạn đang gõ.
      */
     private void mirrorJob() {
+        ui.removeCallbacks(mirrorTry);
         Job j = JobRunner.job;
-        if (current != 1 || j == null || !j.running() || !j.started || j.inTerm || !sessionRoot || !termReady || !pendingCmds.isEmpty()
-                || session == null || session.getEmulator() == null || !moduleAtLeast(2, 42)) return;
+        if (destroyed || j == null || !j.started || j.inTerm || session == null || !moduleAtLeast(2, 42)) return;
+        if (j.running()) ui.postDelayed(mirrorTry, 1000);   // lúc này chưa chen vào được (đang có lệnh, chưa có root…): thử lại tới khi việc xong
+        // việc vừa xong mà Terminal chưa kịp hiện: mở Terminal ra vẫn thấy đầu ra của nó
+        else if (current != 1 || !moduleAtLeast(2, 43) || System.currentTimeMillis() - j.t1 > 600000L) return;
+        if (!sessionRoot || !termReady || !pendingCmds.isEmpty() || session.getEmulator() == null) return;
         com.termux.terminal.TerminalEmulator e = session.getEmulator();
         if (e.isAlternateBufferActive()) return;
         String line;
         try { line = e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()); } catch (Exception x) { return; }
         if (!TermClient.looksLikePrompt(line)) return;
         j.inTerm = true;
+        ui.removeCallbacks(mirrorTry);
         writeBytes(" rguard job xem\r".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private final Runnable mirrorTry = this::mirrorJob;
+
+    /** Terminal mở lúc cổng còn đóng rồi cổng được mở ở nơi khác (nút APatch, Termux, dòng lệnh): shell vẫn không có root. Đang rảnh thì mở lại. */
+    private void rootAgain() {
+        if (session == null || sessionRoot || !termReady || System.currentTimeMillis() - sessionStart < 3000) return;
+        final TerminalSession old = session;
+        bg.execute(() -> {
+            boolean r = Gate.hasRoot();
+            ui.post(() -> {
+                if (!r || destroyed || session != old || sessionRoot || session.getEmulator() == null || !pendingCmds.isEmpty()) return;
+                com.termux.terminal.TerminalEmulator e = session.getEmulator();
+                try {
+                    if (!e.isAlternateBufferActive() && TermClient.looksLikePrompt(e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()))) newSession();
+                } catch (Exception ignored) { }
+            });
+        });
     }
 
     private void markReady() {
@@ -2241,6 +2283,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             String nx = j.state == Job.State.OK ? nextJobs.poll() : null;
             if (nx != null) { JobRunner.start(nx); return; }
             nextJobs.clear();
+            if (swapDlg != null) { try { swapDlg.dismiss(); } catch (Exception ignored) { } swapDlg = null; }   // cài không được nên app còn sống
             String ud = j.find("UPDATE_DONE");
             if (j.cmd.startsWith("rguard update install") && ud != null && ud.contains("=ok")) markReboot();
             refreshAll();
@@ -2250,10 +2293,29 @@ public class MainActivity extends Activity implements TermClient.Host {
             // app sắp bị cài đè: ghi nhớ cần khởi động lại ngay khi thấy kết quả, không đợi kết thúc
             String ud = j.find("UPDATE_DONE");
             if (ud != null && ud.contains("=ok")) markReboot();
+            if (ud != null && ud.contains("app=started") && swapDlg == null) swapNote();
             jobUi.update(j);
             mirrorJob();
         } else { shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
         paintStrip();
+    }
+
+    private AlertDialog swapDlg;
+
+    /** Android luôn đóng app khi thay APK của chính nó: nói trước, để không ai tưởng app văng */
+    private void swapNote() {
+        try {
+            swapDlg = new AlertDialog.Builder(this).setTitle(R.string.swap_t).setMessage(R.string.swap_d).setPositiveButton(android.R.string.ok, null).show();
+        } catch (Exception ignored) { }
+    }
+
+    /** lần mở đầu tiên sau khi đổi bản */
+    private void saidUpdated() {
+        android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
+        String v = BuildConfigInfo.version(this), o = sp.getString("last_ver", "");
+        if (v.equals(o)) return;
+        sp.edit().putString("last_ver", v).apply();
+        if (!o.isEmpty()) Tip.makeText(this, getString(R.string.swap_done, v), Tip.LENGTH_LONG).show();
     }
 
     private void paintStrip() {
@@ -2424,6 +2486,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button drill = Ui.secondary(this, S(R.string.btn_drill));
         drill.setOnClickListener(v -> runInTerm("rguard test redteam"));
         qc.addView(row2(base, drill, 8));
+        if (rgOk) qc.addView(need(Need.ROOT, 6));
         if (!jobHere(moduleCol, "dev")) moduleCol.addView(qc, Ui.cardLp(this));
 
         // 2. virus: trạng thái bộ quét, chọn gì để quét
@@ -2452,6 +2515,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             avg.setOnClickListener(v -> runInTerm("rguard av update"));
             vc.addView(avg, fullLp(10));
         }
+        if (rgOk) vc.addView(need(avOk ? Need.ROOT : Need.ROOT | Need.NET, 6));
         if (!jobHere(moduleCol, "av")) moduleCol.addView(vc, Ui.cardLp(this));
 
         // 3. module và script lạ: soát trước khi cài + luật soát
@@ -2463,6 +2527,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));
         mdc.addView(row2(file, rules, 10));
+        if (rgOk) mdc.addView(need(Need.ROOT | Need.NET, 6));
         if (!jobHere(moduleCol, "mod")) moduleCol.addView(mdc, Ui.cardLp(this));
 
         moduleCol.addView(Ui.section(this, S(R.string.mod_title)));

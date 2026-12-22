@@ -34,7 +34,7 @@
     <string name="report_title">Báo cáo rguard check</string>
     <string name="btn_close">Đóng</string>
     <string name="diag_title">Báo lỗi / chẩn đoán</string>
-    <string name="diag_hint">Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút, cần cổng root đang mở), rồi gửi log cho nhà phát triển.</string>
+    <string name="diag_hint">Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút), rồi gửi log cho nhà phát triển.</string>
     <string name="diag_last">Lần test gần nhất%1$s: %2$d đạt, %3$d trượt</string>
     <string name="btn_test_all">Test toàn bộ</string>
     <string name="btn_copy_log">Sao chép log</string>
@@ -235,14 +235,14 @@
     <string name="cm_revoke_q">Thu hồi camera và micro của %1$s? App sẽ bị buộc dừng; xin lại thì Android hỏi bạn.</string>
     <string name="cm_allow">Duyệt</string>
     <string name="cm_unallow">Bỏ duyệt</string>
-    <string name="cm_empty">Chưa có dữ liệu - bấm Chi tiết (cần mở cổng root).</string>
+    <string name="cm_empty">Chưa có dữ liệu - bấm Chi tiết.</string>
     <string name="cm_details">Chi tiết</string>
     <string name="pin_obscured">Có app khác đang phủ lên màn hình - Root Guard bỏ qua lần chạm này để chống lừa bấm. Tắt lớp phủ/bong bóng chat rồi nhập lại.</string>
     <string name="a11y_title">Trợ năng đang bật</string>
     <string name="a11y_msg">Các app sau đang có quyền Trợ năng (đọc màn hình, bấm thay bạn):\n%1$s\nMã độc hay mượn quyền này để lấy PIN. Nếu không nhận ra app nào, đừng nhập PIN - tắt nó trong Cài đặt > Trợ năng trước.</string>
     <string name="a11y_continue">Vẫn nhập</string>
     <string name="a11y_trust">Tin các app này</string>
-    <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm). Cần mở cổng root.</string>
+    <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm).</string>
     <string name="al_title">Giám sát và thông báo</string>
     <string name="al_hint">Chọn mức báo phù hợp. Thấy phiền thì hạ xuống; muốn chặt hơn thì chọn Nghiêm ngặt.</string>
     <string name="al_relaxed">Thoải mái</string>
@@ -273,7 +273,7 @@
     <string name="av_cv_remove">ClamAV: xoá (giải phóng ~300 MB)</string>
     <string name="av_update">Cập nhật bộ quét</string>
     <string name="av_get">Tải bộ quét virus</string>
-    <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm; cần root, không cần KPM.</string>
+    <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm. Không cần KPM.</string>
     <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
     <string name="nav_web">Web</string>
     <string name="quick_title">Công cụ</string>
@@ -361,7 +361,7 @@
     <string name="kn_nolock">Nhân %1$s chưa được hỗ trợ khoá tệp (KPM, boot, bộ quét virus). Cổng root và chặn giả danh cũng chưa được thử trên nhân này. Muốn có bản cho máy này thì gửi thông tin máy cho tác giả.</string>
     <string name="kn_emu">Nhân %1$s mới đạt trong máy ảo, chưa ai thử trên máy thật như máy bạn. Nên sao lưu trước, nạp thử bằng Load, đừng Install ngay. Thử xong bấm gửi kết quả để dự án làm bản chạy ổn cho máy này.</string>
     <string name="kn_check">Khám nhân</string>
-    <string name="kn_check_d">Xem nhân của máy có thiếu gì không, lớp bảo vệ nào không chạy, người dựng nhân cần bật gì. Chỉ đọc, không nạp gì.</string>
+    <string name="kn_check_d">Xem nhân của máy có thiếu gì không, lớp bảo vệ nào không chạy, người dựng nhân cần bật gì. Chạy luôn bài thử tấn công (vô hại) nếu đã nạp RootGuardK, và gom sẵn mọi chi tiết cần gửi: bấm một lần là đủ.</string>
     <string name="kn_miss">Nhân thiếu %1$d chỗ</string>
     <string name="kn_full">Nhân đủ mọi lớp bảo vệ</string>
     <string name="kn_help">Gửi kết quả này để giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn. Chỉ gồm đời máy, đời nhân, tên hàm và cấu hình nhân; bạn đọc lại rồi mới gửi.</string>
@@ -391,4 +391,15 @@
     <string name="kpm_test">Thử RootGuardK</string>
     <string name="av_locked">Bộ quét gốc đã khoá trong nhân: app có root cũng không sửa được</string>
     <string name="av_cv_size">ClamAV: %1$s, nằm ở vùng root nên mục Bộ nhớ của Android không tính vào app</string>
+    <string name="swap_t">Đang cập nhật app</string>
+    <string name="swap_d">App sẽ tự đóng trong vài giây rồi tự mở lại. Đây không phải lỗi: Android luôn đóng app khi thay bản mới.\n\nQuá 30 giây chưa thấy mở lại thì bạn tự mở app.</string>
+    <string name="swap_done">Đã cập nhật app lên %1$s</string>
+    <string name="need_line">Cần: %1$s</string>
+    <string name="need_root">quyền root</string>
+    <string name="need_net">mạng</string>
+    <string name="need_no_kpm">(không cần RootGuardK)</string>
+    <string name="need_grant">App chưa có root hoặc chưa nối với module: cấp root cho app trong trình quản lý root.</string>
+    <string name="need_closed">Cổng root đang đóng: chạm để mở ›</string>
+    <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
+    <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
 </resources>

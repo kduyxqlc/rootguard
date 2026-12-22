@@ -61,7 +61,7 @@ và người đóng góp biết nên tập trung vào đâu.
 - **APK giả mạo và lừa đảo**: APatch/app xác thực/app mod giả tải từ nguồn lạ; người tự xưng "hỗ trợ" xin PIN, superkey, mã
   OTP. Root Guard chỉ chặn đổi sang UID của trình quản lý APatch, không xác minh nguồn APK.
 - **Chứng chỉ CA hệ thống do module thêm vào** (nghe lén HTTPS): chỉ được quét tĩnh.
-- **Kẻ đã biết superkey**: superkey là gốc tin cậy; lộ superkey là mất tất cả.
+- **Kẻ đã biết superkey và mở được app APatch**: superkey là gốc tin cậy; nhập nó vào app APatch là toàn quyền.
 - **Lỗi trong nhân hoặc KernelPatch** cho phép chạy mã ở mức nhân.
 - **Tiến trình root đã chạy trước khi RootGuardK được nạp** (KPM nạp ở giai đoạn post-fs-data).
 - **Cổng USB độc, phần không cần root**: khi gỡ lỗi USB đang bật và máy tính đã được uỷ quyền, ADB vẫn cài/gỡ app,
@@ -85,7 +85,8 @@ và người đóng góp biết nên tập trung vào đâu.
    (#2): báo ngay khi apd ghi danh sách su hoặc khi RootGuardK thấy uid mới vào danh sách su (cả cấp thẳng qua
    supercall). Chỉ chờ sự kiện (`inotifyd`, `dmesg -w`), không quét định kỳ. **Còn lại:** tiến trình root có thể giết
    bộ chờ trước rồi mới tự cấp root – khi đó vẫn chỉ bị phát hiện ở lần `rguard check` sau; chưa chặn su cho uid mới.
-3. **Không giới hạn số lần thử superkey** qua supercall.
+3. ~~Không giới hạn số lần thử superkey~~ – **đã xử lý** (#3): KernelPatch 0.14 bỏ qua supercall của app không có root, nên app thường không dò được. Tiến trình **đã có root** thì
+   không cần dò (đọc được superkey trong boot đã vá), nên từ RootGuardK 0.22 có đúng superkey cũng không điều khiển, gỡ RootGuardK hay nạp KPM khác được: chỉ nhận từ chính app APatch.
 4. ~~Nhật ký sự kiện có thể bị tiến trình root xoá/sửa~~ – **đã sửa ở RootGuardK 0.14.0 / Root Guard v2.16** (#4):
    đầu chuỗi băm của `guard.log` nằm trong nhân, `guard.log` chỉ ghi thêm được, KPM chặn gỡ cờ và đổi tên thư mục.
    Bộ đếm và vòng sự kiện trong nhân vốn chỉ xoá được bằng `reset` (cần superkey). **Còn lại:** tiến trình root vẫn
@@ -180,6 +181,11 @@ và người đóng góp biết nên tập trung vào đâu.
     bootloader, system…) và không gửi được lệnh SCSI/MMC thô khi chưa mở bảo trì. Ngoại lệ: `userdata`, `cache`, `metadata`, `misc`, `splash`. **Còn lại:** dịch
     vụ của hãng (không phải su) vẫn ghi được phân vùng của nó; tiến trình root tự đổi sang miền của một dịch vụ như vậy thì lách được (trừ các phân vùng
     boot, vốn khoá với mọi tiến trình); root vẫn xoá được dữ liệu trong `/data`.
+29. **Đường vòng quanh chỗ khoá** *(vá ở RootGuardK 0.22)*. Bản 0.21 trở về trước khoá đúng tệp nhưng để hở lối bên cạnh: thư mục cha, lớp phủ overlay, thẻ tệp, io_uring, miền SELinux mượn
+    của dịch vụ hãng, lệnh su của KernelPatch, `packages.list`, chương trình do nhân chạy hộ, tệp trong `persist`/`efs` đang gắn. Mỗi lối có một bài tấn công trong `tests/kvm`. **Còn lại:**
+    * Kẻ có root chiếm được một **dịch vụ hãng chạy uid 0** (ptrace vào nó) thì hành động dưới tên dịch vụ đó; phân vùng boot và chỗ khoá của Root Guard vẫn khoá.
+    * Kẻ sửa được chính sách SELinux lúc chạy thì tạo được lối chuyển miền mới mà RootGuardK chưa biết.
+    * Tiến trình mượn miền rồi bỏ uid 0 nhưng giữ lại đặc quyền (capability) chưa bị tính là su.
 
 Đã kiểm lại: module chưa duyệt **không** chạy trước bộ quét, vì chốt chặn của Root Guard nằm trong `post-fs-data.d`,
 chạy trước script `post-fs-data` của mọi module.

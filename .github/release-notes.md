@@ -1,33 +1,31 @@
-**app 0.19.0 · module v2.42.0 · RootGuardK 0.21.0** (thay đổi so với v0.35.1)
+**app 0.20.0 · module v2.43.0 · RootGuardK 0.22.0** (thay đổi so với v0.36.0)
 
-**Bảo mật: mở bảo trì không còn là mở hết**
-* Trước đây gõ `maint` là mọi tiến trình có root sửa được mọi thứ trong 15 phút; mã độc chỉ cần nằm chờ. Nay `maint` **chỉ mở đúng phần cần**, và **chỉ cho app APatch, app Root Guard**. Root khác vẫn bị chặn.
-* Kẻ nào thò tay lúc đó bị chặn và **bạn được báo ngay kèm tên**. Đóng bảo trì xong, Root Guard tự soi lại máy một lần.
-* `maint` không bao giờ mở: SELinux, ghi cả ổ đĩa, lệnh thô xuống ổ.
-* Dùng **Termux**, app flash kernel, hoặc module có script khởi động: gõ `maint het` (mở hết, 5 phút).
-* Bộ nhớ app Root Guard luôn được bảo vệ, không tắt được.
+**RootGuardK 0.22.0: vá nhiều đường vòng (nên cập nhật)**
+* Tự tấn công bản 0.21 trong máy ảo thì thấy app có root vẫn lách được khoá qua lối bên cạnh: thư mục cha, lớp phủ, lệnh su của KernelPatch, mượn tên dịch vụ của hãng, nhờ nhân chạy hộ, gửi hàng loạt PIN cùng lúc, đọc superkey trong boot rồi tự ra lệnh tắt RootGuardK… Tất cả đã vá, mỗi lối có một bài thử riêng.
+* Nhân **4.4, 4.9**: PIN cổng root trước đây không có tác dụng, nay chạy đủ.
+* Lệnh `kpatch … kpm ctl0` gõ trong Termux không còn điều khiển được RootGuardK; dùng app APatch.
+* Dữ liệu hiệu chuẩn cảm biến, sóng (`persist`, `efs`) được khoá cả khi đang gắn.
 
-**Mới: Khám nhân** (Cài đặt › RootGuardK, hoặc `rguard kernel`)
-* Cho biết nhân của máy thiếu gì, lớp bảo vệ nào không chạy, người tự dựng nhân cần bật mục nào. Chỉ đọc, **chưa nạp RootGuardK cũng dùng được**.
-* **Lấy nhân gốc**: app tự kiểm boot đã vá APatch chưa, gỡ phần vá (nơi có superkey), lưu riêng phần nhân sạch.
-* **Tạo bài hỗ trợ** trên GitHub với nội dung soạn sẵn, bạn đính kèm tệp nhân vào. Việc này giúp chúng tôi hoàn thiện Root Guard cho dòng máy của bạn mà bạn không phải liều nạp thử.
+**Máy nhẹ hơn**
+* Giám sát camera/micro không còn đọc từng dòng nhật ký hệ thống và không hỏi dồn dịch vụ âm thanh mỗi lần mở app. Có báo cáo YouTube bị đơ: **chưa chắc** do Root Guard, nên **Test toàn bộ** nay ghi app bị đơ kẹt ở đâu, máy bận vì ai.
 
-**Vá lỗ hổng cũ**
-* Nhân 5.10 (nhiều máy Android 12, 13): lớp chống giả danh APatch và mốc tự khoá sau khi máy lên không chạy.
-* Nhân không PREEMPT: lớp bảo vệ bộ nhớ app im lặng tắt.
-* Mã có root đọc được bộ nhớ app bằng cách đổi sang miền `crash_dump`, hoặc chèn lệnh vào shell root đang mở của APatch.
+**App**
+* Dưới mỗi chức năng ghi rõ **Cần: quyền root · mạng…**. Cổng đang đóng thì chạm vào dòng đó để mở.
+* **Terminal hiện cả việc bạn bấm ở trang khác**, kể cả việc vừa xong. Cổng mở ở nơi khác thì Terminal tự vào shell root.
+* Sửa lỗi app **luôn báo "chưa kết nối"** trên một số máy Android 8 – 10 dù module chạy tốt.
+* Máy không dùng cổng root (Magisk, KernelSU…) bật được tường lửa.
+* Cập nhật app: **báo trước** là app sẽ đóng, tự mở lại, báo đã lên bản mấy. Có tác dụng từ **lần cập nhật sau** bản này.
 
-**Sửa lỗi app**
-* **Văng khi mở cổng root** lần thứ hai mà chưa ghé tab Terminal.
-* Nút **Kiểm app** hiện kết quả ngay tại chỗ.
-* Quét virus, kiểm tra, diễn tập: **Terminal và trang app hiện cùng lúc**, lệnh chỉ chạy một bản nên không nặng thêm.
+**Khám nhân: bấm một lần là đủ**
+* Tự kiểm nhân, tự thử tấn công (vô hại), ghi máy root bằng gì, bản nào, và mọi chi tiết để sửa lỗi. Bài hỗ trợ tự điền tất cả.
+* Máy Magisk, KernelSU hoặc chưa nạp RootGuardK đều khám được; **Lấy nhân gốc** dùng được với Magisk.
 
 **Cập nhật theo thứ tự này**
-1. Mở `maint` › mở cổng root › nút cập nhật ở góc trên phải Trang chủ › **khởi động lại** (module chỉ có hiệu lực sau khi khởi động lại).
-2. RootGuardK › Điều khiển: `nghi` › **+** › **Tải** tệp `.kpm` (chạy ngay) › app › **Thử RootGuardK**. Bản cũ hơn 0.20.1 thì gõ `maint` › **Cài đặt** › khởi động lại.
-3. Ổn thì `maint` › **+** › **Cài đặt** để lần khởi động sau tự nạp. ⚠️ Đừng bấm **Dỡ bỏ**: nút đó xoá cả PIN cổng root.
+1. RootGuardK › Điều khiển: `maint` › mở cổng root › nút cập nhật ở Trang chủ › **khởi động lại**.
+2. RootGuardK › Điều khiển: `nghi` › **+** › **Tải** tệp `.kpm` (chạy ngay) › app › **Khám nhân**.
+3. Ổn thì `maint` › **+** › **Cài đặt**. ⚠️ Đừng bấm **Dỡ bỏ**: nút đó xoá cả PIN cổng root.
 
-**Đã thử:** RootGuardK 0.21.0 trong máy ảo với nhân thật của Red Magic 5G và nhân gốc 4.19 – 6.12, khoảng 145 phép thử mỗi nhân, cùng nhân của 17 máy khác (Red Magic, Redmi, Poco, realme, ROG); tất cả đạt. **Chưa thử trên máy thật** (bản 0.20.1 đã đạt trên Red Magic 5G). App chạy trên Android 8.0 – 17 ảo.
+**Đã thử:** RootGuardK 0.21.0 đạt trên Red Magic 5G thật. Bản 0.22.0 mới đạt **trong máy ảo**: nhân thật của Red Magic 5G, nhân gốc 4.19 – 6.12 và 44 máy khác (Redmi, Poco, OnePlus, realme, Vsmart, Pixel…); **chưa thử trên máy thật**. App và module thử trên Android ảo có root giả lập.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.
