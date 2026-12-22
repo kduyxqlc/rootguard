@@ -242,7 +242,7 @@
     <string name="a11y_msg">Các app sau đang có quyền Trợ năng (đọc màn hình, bấm thay bạn):\n%1$s\nMã độc hay mượn quyền này để lấy PIN. Nếu không nhận ra app nào, đừng nhập PIN - tắt nó trong Cài đặt > Trợ năng trước.</string>
     <string name="a11y_continue">Vẫn nhập</string>
     <string name="a11y_trust">Tin các app này</string>
-    <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm). Cần mở cổng root.</string>
+    <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm).</string>
     <string name="al_title">Giám sát và thông báo</string>
     <string name="al_hint">Chọn mức báo phù hợp. Thấy phiền thì hạ xuống; muốn chặt hơn thì chọn Nghiêm ngặt.</string>
     <string name="al_relaxed">Thoải mái</string>
@@ -273,7 +273,7 @@
     <string name="av_cv_remove">ClamAV: xoá (giải phóng ~300 MB)</string>
     <string name="av_update">Cập nhật bộ quét</string>
     <string name="av_get">Tải bộ quét virus</string>
-    <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm; cần root, không cần KPM.</string>
+    <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm. Không cần KPM.</string>
     <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
     <string name="nav_web">Web</string>
     <string name="quick_title">Công cụ</string>

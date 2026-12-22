@@ -38,7 +38,8 @@ ck("việc chạy ở trang: Terminal hiện cùng lúc", ok); time.sleep(4); sh
 print("sau:", ps("rg job|bash")[:8]); print("logcat:", adb("logcat", "-d", "-t", "60", "-s", "AndroidRuntime:E")[-1500:])
 sh("sh " + RG + " job stop"); time.sleep(6); shot("goc-terminal-dung")
 # 2. lệnh gõ trong Terminal phải hiện ở trang
-key("rguard check"); time.sleep(2); shot("goc-go-lenh")
+print("đang nhận phím:", re.findall(r"mCurrentFocus=.*|mFocusedApp=.*", sh("dumpsys window"))[:2], sh("dumpsys activity top | grep -m3 -E '\\.F\\.\\.\\.|TerminalView'"))
+sh("input tap 500 500"); time.sleep(2); key("rguard check"); time.sleep(2); shot("goc-go-lenh")
 print("gõ:", ps("rg job")[:5])
 ck("lệnh gõ ở Terminal: trang hiện thẻ việc", wait(lambda: ps(r"job attach"), 15)); tap(r"^Kiểm tra$"); time.sleep(2); shot("goc-trang-theo-terminal")
 time.sleep(20); shot("goc-cuoi")
@@ -48,7 +49,7 @@ sh("touch /data/local/tmp/su-dong"); sh(f"am force-stop {PKG}"); sh(f"am start -
 tap(r"^Terminal$"); time.sleep(6); shot("goc-khong-root"); print("shell khi đóng:", ps(r"bash|sh -i")[:4])
 tap(r"^Kiểm tra$"); sh("rm -f /data/local/tmp/su-dong"); time.sleep(1)
 tap(r"^Terminal$"); ck("cổng mở ở nơi khác: Terminal tự vào shell root", wait(lambda: ps(r"bash.*term/bashrc"), 25))
-sh("rm -rf /data/local/tmp/xem; mkdir /data/local/tmp/xem"); time.sleep(5)
+time.sleep(5)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)
 tap(r"^Terminal$"); time.sleep(6); shot("goc-viec-da-chay")
 # 4. chưa từng mở Terminal, việc ngắn đã xong mới mở

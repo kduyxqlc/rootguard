@@ -241,7 +241,7 @@
     <string name="a11y_msg">These apps have Accessibility access (can read the screen and tap for you):\n%1$s\nMalware often abuses this to steal PINs. If you do not recognise one, do not enter your PIN - turn it off in Settings > Accessibility first.</string>
     <string name="a11y_continue">Continue</string>
     <string name="a11y_trust">Trust these apps</string>
-    <string name="rules_state_nodata">Tap to download the latest scan rules (checksum-verified). Needs the root gate open.</string>
+    <string name="rules_state_nodata">Tap to download the latest scan rules (checksum-verified).</string>
     <string name="al_title">Monitoring and alerts</string>
     <string name="al_hint">Pick how much you want to be alerted. Too noisy? Go lower; want it tighter? Pick Strict.</string>
     <string name="al_relaxed">Relaxed</string>
@@ -272,7 +272,7 @@
     <string name="av_cv_remove">ClamAV: remove (frees ~300 MB)</string>
     <string name="av_update">Update the scanner</string>
     <string name="av_get">Get the virus scanner</string>
-    <string name="av_none">No scanner yet. About 1 MB from Root Guard on GitHub, checksum verified; needs root, not the KPM.</string>
+    <string name="av_none">No scanner yet. About 1 MB from Root Guard on GitHub, checksum verified. RootGuardK not required.</string>
     <string name="av_have">Scanner %1$s · %2$s rules · %3$s malicious APK hashes · built %4$s</string>
     <string name="nav_web">Web</string>
     <string name="quick_title">Tools</string>

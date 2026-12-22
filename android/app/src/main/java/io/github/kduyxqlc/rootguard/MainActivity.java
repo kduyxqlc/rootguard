@@ -2527,7 +2527,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         Button rules = Ui.secondary(this, S(R.string.rules_btn));
         rules.setOnClickListener(v -> runInTerm("rguard rules update"));
         mdc.addView(row2(file, rules, 10));
-        if (rgOk) mdc.addView(need(Need.ROOT, 6));
+        if (rgOk) mdc.addView(need(Need.ROOT | Need.NET, 6));
         if (!jobHere(moduleCol, "mod")) moduleCol.addView(mdc, Ui.cardLp(this));
 
         moduleCol.addView(Ui.section(this, S(R.string.mod_title)));
