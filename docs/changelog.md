@@ -128,6 +128,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 * **2.42.1**: **Khám nhân chạy một lần là đủ**: khám, thử tấn công, rồi ghi nạp kiểu gì, từ lúc nào, đang bảo trì không, có KPM nào khác, mã chẩn đoán của nhân. Không còn báo "mất tác dụng"
   khi chốt cũ vẫn chặn. Sau khi cập nhật app: tự mở lại app, thử tới 4 lần và kiểm app đã đứng vững. Tệp nhân đính kèm trên GitHub được bot phân tích ngay.
+  Máy dùng **Magisk, KernelSU**: Khám nhân nói rõ RootGuardK chỉ dành cho APatch, **Lấy nhân gốc** dùng `magiskboot` có sẵn.
 * **2.42.0**: hiểu `maint` nhiều lớp của RootGuardK 0.21: hỏi nhân xem chính lệnh đang chạy có được ghi không, gọi từ Termux thì nói rõ phải làm gì. Có kẻ thò tay vào vùng khoá lúc đang mở
   `maint` thì **báo ngay kèm tên**; đóng bảo trì xong tự soi lại máy một lần. Diễn tập chạy như tiến trình lạ nên đo đúng cả khi đang mở `maint`. Trong Terminal của app, lệnh lâu chạy
   thành một việc dùng chung với trang app; `rguard job xem` để xem việc đang chạy. Báo cáo văng chỉ đánh dấu lỗi thật sự liên quan. Không tắt được bảo vệ bộ nhớ của app Root Guard.

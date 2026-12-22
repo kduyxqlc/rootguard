@@ -475,7 +475,8 @@ cmd_kernel() {
   fi
   say "-- 4. Móc có chạy thật không --" "-- 4. Do the hooks really run --"
   d_=$(kpm_dump)
-  if [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
+  if [ -z "$d_" ] && [ ! -d "$ADB/ap" ]; then say "[BỎ QUA] Máy không dùng APatch: RootGuardK chỉ chạy trên APatch, nên phần trên chỉ để biết nếu sau này bạn đổi sang APatch. Phần module (quét, cách ly, cảnh báo) vẫn bảo vệ máy như thường" "[SKIP] This phone does not use APatch: RootGuardK only runs on APatch, so the above only matters if you switch to APatch later. The module (scan, quarantine, alerts) still protects the phone"
+  elif [ -z "$d_" ]; then say "[BỎ QUA] RootGuardK chưa nạp: phần trên là dự đoán. Load thử rồi chạy lại để biết chắc" "[SKIP] RootGuardK is not loaded: the above is a prediction. Load it, then run this again to be sure"
   elif ! printf '%s\n' "$d_" | grep -q '^lock4 '; then say "[BỎ QUA] Cần RootGuardK 0.21 trở lên" "[SKIP] Needs RootGuardK 0.21 or newer"
   else kh_probe; l4_=$(kpm_dump | sed -n 's/^lock4 //p'); f4_() { printf '%s\n' "$l4_" | sed -n "s/.*$1=\([0-9a-f]*\)\/\([0-9a-f]*\).*/\\$2/p"; }
     sr_=$(f4_ sel 1); ss_=$(f4_ sel 2); er_=$(f4_ sec 1); es_=$(f4_ sec 2); xr_=$(f4_ khac 1); xs_=$(f4_ khac 2); i_=0; bad_=; no_=; n4_=0; su0_=
@@ -498,11 +499,14 @@ cmd_kernel() {
 # superkey, nên không bao giờ chép nguyên boot: chỉ lấy phần nhân, gỡ phần vá, kiểm lại hai cách; còn một dấu vết của KernelPatch là bỏ. Chỉ ĐỌC phân vùng boot.
 KN_NEW="https://github.com/kduyxqlc/rootguard/issues/new?template=ho-tro-may.yml"
 kx_dirty() { # 0 = còn dấu KernelPatch/APatch (hoặc không kiểm được)
-  "$kt_" -i "$1" -l 2>/dev/null | grep -q '^patched=false' || return 0
+  [ -n "$mb_" ] || "$kt_" -i "$1" -l 2>/dev/null | grep -q '^patched=false' || return 0
   grep -qaE 'KP1158|kpimg|root_superkey' "$1" && return 0; return 1; }
 kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang dùng
   [ -n "$KH_BOOT" ] || [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
-  kt_=${KH_KPT:-$ADB/ap/bin/kptools}; [ -x "$kt_" ] || { say "Không thấy kptools của APatch nên chưa lấy nhân ra được. Trong bài GitHub hãy dán link ROM gốc đúng bản ở dòng ROM (rguard device)." "APatch's kptools was not found, so the kernel cannot be extracted. In the GitHub post, paste a link to the stock ROM matching the ROM line in rguard device."; return 1; }
+  kt_=${KH_KPT:-$ADB/ap/bin/kptools}; mb_=
+  # không dùng APatch: Magisk (và vài bản KernelSU) có sẵn magiskboot tách được nhân; boot đó không có superkey, vẫn dò dấu APatch cho chắc
+  [ -x "$kt_" ] || for f_ in "$ADB/magisk/magiskboot" "$ADB/ksu/bin/magiskboot"; do [ -z "$mb_" ] && [ -x "$f_" ] && mb_=$f_; done
+  [ -x "$kt_" ] || [ -n "$mb_" ] || { say "Không thấy công cụ tách boot (kptools của APatch, magiskboot của Magisk) nên chưa lấy nhân ra được. Trong bài GitHub hãy dán link ROM gốc đúng bản ở dòng ROM (rguard device)." "No boot tool was found (APatch's kptools, Magisk's magiskboot), so the kernel cannot be extracted. In the GitHub post, paste a link to the stock ROM matching the ROM line in rguard device."; return 1; }
   if [ -n "$1" ]; then b_=$(readlink -f "$1" 2>/dev/null); [ -f "$b_" ] || { say "Không thấy tệp: $1" "File not found: $1"; return 1; }
   else b_=$KH_BOOT; sl_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$sl_" in _a|_b) ;; *) sl_=;; esac
     for d_ in /dev/block/by-name /dev/block/bootdevice/by-name; do [ -n "$b_" ] || { [ -e "$d_/boot$sl_" ] && b_="$d_/boot$sl_"; }; done
@@ -510,14 +514,14 @@ kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang d
   fr_=$(sec0 "$(df -k "$RG_DATA" 2>/dev/null | awk 'END{print $(NF-2)}')"); [ "$fr_" = 0 ] || [ "$fr_" -gt 400000 ] || { say "Cần trống khoảng 400 MB." "About 400 MB of free space is needed."; return 1; }
   plan "Đọc boot (chỉ đọc)|Kiểm đã vá hay chưa|Gỡ phần vá, kiểm lại|Nén tệp" "Read boot (read-only)|Check whether it is patched|Remove the patch, verify|Compress"
   rm -rf "$RG_DATA"/.kx.*; w_="$RG_DATA/.kx.$$"; mkdir -m 700 "$w_" || return 1; trap 'rm -rf "$w_"' EXIT
-  prog 0 4 "đọc boot" "reading boot"; ( cd "$w_" && "$kt_" unpack "$b_" ) >/dev/null 2>&1
+  prog 0 4 "đọc boot" "reading boot"; ( cd "$w_" && if [ -n "$mb_" ]; then "$mb_" unpack "$b_"; else "$kt_" unpack "$b_"; fi ) >/dev/null 2>&1
   [ -s "$w_/kernel" ] || { say "Không đọc được nhân trong boot (kiểu boot lạ)." "Could not read the kernel from boot (unusual boot format)."; return 1; }
   prog 1 4 "kiểm đã vá hay chưa" "checking whether it is patched"; n_=0
-  while "$kt_" -i "$w_/kernel" -l 2>/dev/null | grep -q '^patched=true' && [ $n_ -lt 3 ]; do n_=$((n_+1))
+  [ -n "$mb_" ] || while "$kt_" -i "$w_/kernel" -l 2>/dev/null | grep -q '^patched=true' && [ $n_ -lt 3 ]; do n_=$((n_+1))
     [ $n_ = 1 ] && { say "[THÔNG TIN] Boot này ĐÃ vá APatch/KernelPatch (bình thường nếu bạn đang dùng APatch). Đang gỡ phần vá, vì trong đó có thể có superkey." "[INFO] This boot IS patched by APatch/KernelPatch (normal if you use APatch). Removing the patch, because it may contain your superkey."; prog 2 4 "gỡ phần vá" "removing the patch"; }
     "$kt_" -u -i "$w_/kernel" -o "$w_/k2" >/dev/null 2>&1 && [ -s "$w_/k2" ] && mv "$w_/k2" "$w_/kernel" || break; done
-  [ $n_ = 0 ] && say "[ĐẠT] Boot này chưa vá, là bản gốc" "[PASS] This boot is not patched, it is the original"
   if kx_dirty "$w_/kernel"; then say "[DỪNG] Vẫn còn dấu vết của APatch trong nhân: KHÔNG xuất, để không lộ superkey. Trong bài GitHub hãy dán link ROM gốc thay cho tệp này." "[STOP] Traces of APatch remain in the kernel: NOT exported, so your superkey cannot leak. In the GitHub post, paste a link to the stock ROM instead."; return 1; fi
+  [ $n_ = 0 ] && say "[ĐẠT] Nhân này không có phần vá của APatch" "[PASS] This kernel has no APatch patch"
   [ $n_ -gt 0 ] && say "[ĐẠT] Đã gỡ sạch, không còn superkey hay mã APatch" "[PASS] Clean, no superkey or APatch code left"
   grep -qa 'KernelSU' "$w_/kernel" && say "[THÔNG TIN] Nhân này dựng sẵn KernelSU: ghi giúp vào bài" "[INFO] This kernel has KernelSU built in: please mention it in the post"
   prog 3 4 "nén tệp" "compressing"
@@ -546,7 +550,7 @@ kn_diag() {
   o_=; for f_ in "$ADB"/ap/kpm/*/; do [ -d "$f_" ] || continue; f_=${f_%/}; f_=$(printf '%s' "${f_##*/}" | tr -cd 'A-Za-z0-9._-' | cut -c1-30); [ "$f_" = "$KPM_NAME" ] || o_="$o_ $f_"; done
   echo "· KPM $(M "khác" "others"):${o_:- -}"
   printf '%s\n' "$d_" | grep -E '^(mode|lock[0-9]?) ' | tr -cd 'A-Za-z0-9_=/ \n-' | cut -c1-200 | sed 's/^/· /'
-  printf '%s\n' "$d_" | sed -n 's/^counts //p' | tail -n 1 | tr ' ' '\n' | grep -E '^[A-Za-z_]+=[1-9][0-9]*$' | tr '\n' ' ' | sed 's/^/· /; s/ $//'; echo; }
+  printf '%s\n' "$d_" | sed -n 's/^counts //p' | tail -n 1 | tr ' ' '\n' | grep -E '^[A-Za-z_]+=[1-9][0-9]*$' | tr '\n' ' ' | sed 's/^/· /; s/ $//' | grep .; return 0; }
 kernel_save() { # một lần là đủ: khám nhân + thử thật + chi tiết cho người sửa lỗi
   plan "Khám nhân|Thử tấn công RootGuardK|Ghi chi tiết để gửi" "Check the kernel|Attack-test RootGuardK|Collect details to send"; prog 0 3 "Khám nhân" "Kernel check-up"
   cmd_kernel | tee "$RG_DATA/.kh"; rc_=0; grep -qE '^== (Kết luận|Verdict)' "$RG_DATA/.kh" && { sed -n '2,5p' "$RG_DATA/.kh"; grep -E '^\[(THIẾU|CHÚ Ý|MISSING|WARN)\] |^== (Kết luận|Verdict)' "$RG_DATA/.kh" | cut -c1-300; } > "$RG_DATA/kernel.txt" || rc_=1

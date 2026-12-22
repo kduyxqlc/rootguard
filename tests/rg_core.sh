@@ -175,6 +175,12 @@ K
   o=$(rg kernel xuat); ck "lấy nhân gốc: boot đã vá thì gỡ sạch rồi mới xuất, không in superkey" 'printf "%s\n" "$o" | grep -q "ĐÃ vá" && [ "$(gzip -dc "$W"/dl/RootGuard_kernel/*.gz)" = "Linux version 4.19.113 x" ] && ! printf "%s\n" "$o" | grep -q BiMat'
   rm -rf "$W/dl"; : > "$W/hong"; o=$(rg kernel xuat); ck "lấy nhân gốc: gỡ không sạch thì không xuất tệp nào" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && ! ls "$W"/dl/RootGuard_kernel/* >/dev/null 2>&1 && ! printf "%s\n" "$o" | grep -q BiMat && ! ls -d "$W"/data/.kx.* >/dev/null 2>&1'
   unset KH_KPT KH_BOOT RG_DL HONG
+  # không có APatch: Magisk dùng magiskboot; KernelSU không có công cụ thì chỉ dẫn; boot lạ còn dấu APatch vẫn không xuất
+  mkdir -p "$W/adb/magisk"; printf '#!/bin/sh\ncp "$2" kernel\n' > "$W/adb/magisk/magiskboot"; chmod 755 "$W/adb/magisk/magiskboot"; export RG_DL="$W/dl" KH_BOOT="$W/boot"; rm -rf "$W/dl"
+  o=$(rg kernel xuat); ck "Magisk: boot còn dấu APatch thì không xuất" 'printf "%s\n" "$o" | grep -q "^\[DỪNG\]" && [ -z "$(ls "$W/dl/RootGuard_kernel" 2>/dev/null)" ]'
+  echo 'Linux version 4.19.113 x' > "$W/boot"; o=$(rg kernel xuat); ck "Magisk: tách nhân bằng magiskboot" 'printf "%s\n" "$o" | grep -q "KERNEL_OUT RootGuard_kernel_" && zcat "$W"/dl/RootGuard_kernel/*.gz | grep -q "4.19.113"'
+  KH_SYM="$W/ks" KH_CFG="$W/kc" rg kernel > "$W/o"; ck "Magisk: khám nhân không khuyên nạp RootGuardK" 'grep -q "Máy không dùng APatch" "$W/o" && ! grep -q "Load thử rồi" "$W/o"'
+  rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'; rm -rf "$W/adb/ksu"; unset RG_DL KH_BOOT
 
   # bảo trì nhiều lớp: hỏi nhân xem chính mình ghi được không
   d1='lock MO maint_left=800 file_off=1
