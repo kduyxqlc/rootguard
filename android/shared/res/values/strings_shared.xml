@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tab Tệp (trình quản lý tệp). Bản tiếng Anh: values-en/strings_files.xml -->
+<!-- chuỗi dùng chung cho Root Guard và Root Guard Tools -->
 <resources>
+    <string name="nav_term">Terminal</string>
+    <string name="btn_close">Đóng</string>
+    <string name="btn_cancel">Huỷ</string>
+    <string name="key_stop">Dừng</string>
+    <string name="key_paste">Dán</string>
+    <string name="lang_title">Ngôn ngữ</string>
+    <string name="lang_vi">Tiếng Việt</string>
+    <string name="lang_en">English</string>
+    <string name="lang_auto">Theo máy</string>
+    <string name="term_starting">Đang khởi động terminal… lệnh sẽ chạy khi sẵn sàng.</string>
+    <string name="term_copy">Sao chép</string>
+    <string name="av_too_many">Chọn quá nhiều cho một lượt. Bớt đi, hoặc quét cả thư mục / tất cả app.</string>
+    <string name="term_bad_name">Tên tệp có ký tự điều khiển ẩn, có thể là bẫy: không đưa vào terminal. Đổi tên tệp trước.</string>
     <string name="nav_files">Tệp</string>
     <string name="fm_mode_normal">Thường</string>
     <string name="fm_internal">Bộ nhớ</string>
@@ -103,4 +116,10 @@
     <string name="fm_dirsz_off">Tắt tính dung lượng thư mục</string>
     <string name="fm_av">Quét virus</string>
     <string name="fm_av_n">Quét virus (%1$d mục)</string>
+    <string name="set_title">Cài đặt</string>
+    <string name="term_copied">Đã sao chép</string>
+    <string name="term_to_bottom">Xuống cuối</string>
+    <string name="term_select">Chọn chữ</string>
+    <string name="term_select_hint">Kéo hai đầu (hoặc dùng phím mũi tên) để bôi đen, rồi bấm Sao chép. Chạm Chọn 2 lần nhanh = chọn tất cả; chạm lại = bỏ chọn.</string>
+    <string name="key_clear">Xoá màn</string>
 </resources>

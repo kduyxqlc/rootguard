@@ -153,14 +153,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         return k;
     }
 
-    /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
-    static void secure(android.view.Window w) {
-        if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        // Android 12+: ẩn lớp phủ của app khác trên cửa sổ Root Guard (chống lừa bấm)
-        if (w != null && android.os.Build.VERSION.SDK_INT >= 31) {
-            try { w.getClass().getMethod("setHideOverlayWindows", boolean.class).invoke(w, true); } catch (Throwable ignored) { }
-        }
-    }
+    static void secure(android.view.Window w) { Ui.secure(w); }
 
     private AlertDialog secure(AlertDialog d) {
         secure(d.getWindow());
@@ -2129,7 +2122,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     @Override
     public void onJobTitle(TerminalSession s, String cmd) {
-        if (destroyed || s != session || !sessionRoot || JobRunner.busy()) return;
+        if (destroyed || s != session || !sessionRoot || JobRunner.busy() || !Job.fits(cmd)) return;
         ui.removeCallbacks(hideStrip);
         JobRunner.reattach(cmd, true);
     }

@@ -2,7 +2,6 @@
 <!-- Chuỗi gốc tiếng Việt (mặc định). Bản tiếng Anh: values-en/strings.xml -->
 <resources>
     <string name="nav_home">Trang chủ</string>
-    <string name="nav_term">Terminal</string>
     <string name="nav_module">Kiểm tra</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_drill">Diễn tập tấn công</string>
@@ -32,7 +31,6 @@
     <string name="btn_close_gate">Đóng cổng</string>
     <string name="gate_setup_hint">Bật để Termux, adb và app chỉ có root khi bạn nhập PIN: Cài đặt › Thiết lập cổng root.</string>
     <string name="report_title">Báo cáo rguard check</string>
-    <string name="btn_close">Đóng</string>
     <string name="diag_title">Báo lỗi / chẩn đoán</string>
     <string name="diag_hint">Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút), rồi gửi log cho nhà phát triển.</string>
     <string name="diag_last">Lần test gần nhất%1$s: %2$d đạt, %3$d trượt</string>
@@ -43,7 +41,6 @@
     <string name="toast_copied">Đã sao chép log (%d ký tự).</string>
     <string name="issue_warn">Issue trên GitHub là CÔNG KHAI: ai cũng đọc được. Nội dung dưới đây đã lọc tên app, đường dẫn, IP/MAC, số máy và mã; xem lại trước khi gửi. Cần tài khoản GitHub. Không bao giờ dán PIN, superkey hay mã 6 số.</string>
     <string name="issue_title_label">"Tiêu đề: "</string>
-    <string name="btn_cancel">Huỷ</string>
     <string name="btn_open_github">Mở GitHub</string>
     <string name="toast_no_browser">Không có trình duyệt để mở GitHub.</string>
     <string name="unit_min">%d phút</string>
@@ -57,8 +54,6 @@
     <string name="err_locked_boot">Cổng đã khoá tới lần khởi động sau (sai 10 lần).</string>
     <string name="err_not_set">Cổng root chưa cài: rguard sugate setup.</string>
     <string name="err_default">Không gửi được: RootGuardK chưa nạp, hoặc app chưa link (cài lại app có thể đổi uid). Mở cổng ở WebUI rồi gõ: rguard app link</string>
-    <string name="key_stop">Dừng</string>
-    <string name="key_paste">Dán</string>
     <string name="term_noroot1">Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),</string>
     <string name="term_noroot2">hoặc Root Guard chưa được cấp root trong APatch.</string>
     <string name="mod_title">Module bị cách ly / chờ duyệt</string>
@@ -68,10 +63,6 @@
     <string name="mod_hint">Duyệt cần cổng root đang mở và mở bảo trì (APatch › KPModule › RootGuardK › Control: maint).</string>
     <string name="btn_verify_log">Kiểm nhật ký</string>
     <string name="log_empty">(chưa có: mở cổng root rồi bấm Kiểm tra máy)</string>
-    <string name="lang_title">Ngôn ngữ</string>
-    <string name="lang_vi">Tiếng Việt</string>
-    <string name="lang_en">English</string>
-    <string name="lang_auto">Theo máy</string>
     <string name="lang_pushed">Đã đổi ngôn ngữ cho cả rguard.</string>
     <string name="lang_not_pushed">Đổi trong app. Muốn rguard cũng đổi: mở cổng rồi gõ rguard lang %s</string>
     <string name="pp_cancel">‹  Huỷ</string>
@@ -128,7 +119,6 @@
     <string name="err_bio_wrong">PIN đã lưu không còn đúng (đã đổi PIN?) nên đã bị xoá. Hãy nhập PIN mới.</string>
     <string name="pp_finger">Vân tay</string>
     <string name="pp_bio_ok">Đã điền PIN bằng vân tay. Nhập mã 6 số.</string>
-    <string name="term_starting">Đang khởi động terminal… lệnh sẽ chạy khi sẵn sàng.</string>
     <string name="btn_update_check">Kiểm tra cập nhật</string>
     <string name="btn_update_install">Cài cập nhật</string>
     <string name="upd_found">Có bản cập nhật mới.</string>
@@ -278,18 +268,15 @@
     <string name="q_cm">Camera &amp; mic</string>
     <string name="q_pkg">Gói terminal</string>
     <string name="btn_report_short">Báo cáo</string>
-    <string name="term_copy">Sao chép</string>
     <string name="av_pick_apps">Chọn app</string>
     <string name="av_pick_files">Chọn tệp</string>
     <string name="av_pick_files_hint">Chạm vào tệp › Quét virus. Nhiều tệp hoặc thư mục: giữ để chọn › Thêm › Quét virus</string>
     <string name="av_pick_system">Hiện cả app hệ thống</string>
     <string name="av_pick_go">Quét (%1$d)</string>
-    <string name="av_too_many">Chọn quá nhiều cho một lượt. Bớt đi, hoặc quét cả thư mục / tất cả app.</string>
     <string name="av_last">Xem kết quả lần quét gần nhất</string>
     <string name="av_stop">Dừng lượt quét đang chạy</string>
     <string name="av_test">Thử xem bộ quét có hoạt động</string>
     <string name="set_gate_how">Cách mở cổng root</string>
-    <string name="term_bad_name">Tên tệp có ký tự điều khiển ẩn, có thể là bẫy: không đưa vào terminal. Đổi tên tệp trước.</string>
     <string name="st_more">và %1$d mục nữa: bấm Báo cáo</string>
     <string name="term_busy_title">Terminal đang chạy lệnh khác</string>
     <string name="term_busy_msg">Muốn chạy: %1$s</string>

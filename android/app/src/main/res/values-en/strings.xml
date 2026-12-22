@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nav_home">Home</string>
-    <string name="nav_term">Terminal</string>
     <string name="nav_module">Check</string>
     <string name="nav_log">Log</string>
     <string name="btn_drill">Attack drill</string>
@@ -31,7 +30,6 @@
     <string name="btn_close_gate">Close gate</string>
     <string name="gate_setup_hint">Turn it on so Termux, adb and apps get root only after your PIN: Settings › Set up root gate.</string>
     <string name="report_title">rguard check report</string>
-    <string name="btn_close">Close</string>
     <string name="diag_title">Bug report / diagnostics</string>
     <string name="diag_hint">Test all runs every drill and measures performance (a few minutes), then you can send the log to the developer.</string>
     <string name="diag_last">Last test%1$s: %2$d passed, %3$d failed</string>
@@ -42,7 +40,6 @@
     <string name="toast_copied">Log copied (%d characters).</string>
     <string name="issue_warn">GitHub issues are PUBLIC: anyone can read them. The text below has app names, paths, IP/MAC, serial numbers and codes filtered out; review it before sending. Needs a GitHub account. Never paste your PIN, superkey or 6-digit code. The report itself is in Vietnamese for the developer.</string>
     <string name="issue_title_label">"Title: "</string>
-    <string name="btn_cancel">Cancel</string>
     <string name="btn_open_github">Open GitHub</string>
     <string name="toast_no_browser">No browser to open GitHub.</string>
     <string name="unit_min">%d min</string>
@@ -56,8 +53,6 @@
     <string name="err_locked_boot">The gate is locked until next boot (10 wrong tries).</string>
     <string name="err_not_set">Root gate not set up: rguard sugate setup.</string>
     <string name="err_default">Could not send: RootGuardK is not loaded, or the app is not linked (reinstalling may change its uid). Open the gate in the WebUI, then type: rguard app link</string>
-    <string name="key_stop">Stop</string>
-    <string name="key_paste">Paste</string>
     <string name="term_noroot1">No root: the root gate is closed (open it in Home › Open with PIN),</string>
     <string name="term_noroot2">or Root Guard has not been granted root in APatch.</string>
     <string name="mod_title">Quarantined / pending modules</string>
@@ -67,10 +62,6 @@
     <string name="mod_hint">Approving needs the root gate open and maintenance open (APatch › KPModule › RootGuardK › Control: maint).</string>
     <string name="btn_verify_log">Verify log</string>
     <string name="log_empty">(nothing yet: open the root gate, then tap Check device)</string>
-    <string name="lang_title">Language</string>
-    <string name="lang_vi">Tiếng Việt</string>
-    <string name="lang_en">English</string>
-    <string name="lang_auto">Follow device</string>
     <string name="lang_pushed">Language changed for rguard too.</string>
     <string name="lang_not_pushed">Changed in the app. To change rguard too: open the gate and type rguard lang %s</string>
     <string name="pp_cancel">‹  Cancel</string>
@@ -127,7 +118,6 @@
     <string name="err_bio_wrong">The saved PIN is no longer correct (PIN changed?) and was erased. Enter the new PIN.</string>
     <string name="pp_finger">Fingerprint</string>
     <string name="pp_bio_ok">PIN filled by fingerprint. Enter the 6-digit code.</string>
-    <string name="term_starting">Starting terminal… the command runs when it is ready.</string>
     <string name="btn_update_check">Check for updates</string>
     <string name="btn_update_install">Install update</string>
     <string name="upd_found">An update is available.</string>
@@ -277,18 +267,15 @@
     <string name="q_cm">Camera &amp; mic</string>
     <string name="q_pkg">Packages</string>
     <string name="btn_report_short">Report</string>
-    <string name="term_copy">Copy</string>
     <string name="av_pick_apps">Pick apps</string>
     <string name="av_pick_files">Pick files</string>
     <string name="av_pick_files_hint">Tap a file › Virus scan. Several files or folders: long-press to select › More › Virus scan</string>
     <string name="av_pick_system">Show system apps</string>
     <string name="av_pick_go">Scan (%1$d)</string>
-    <string name="av_too_many">Too many for one scan. Pick fewer, or scan a whole folder / all apps.</string>
     <string name="av_last">Show the last scan result</string>
     <string name="av_stop">Stop the running scan</string>
     <string name="av_test">Test that the scanner works</string>
     <string name="set_gate_how">How to open the root gate</string>
-    <string name="term_bad_name">The file name contains hidden control characters and may be a trap: not sent to the terminal. Rename the file first.</string>
     <string name="st_more">and %1$d more: tap Report</string>
     <string name="term_busy_title">The terminal is running another command</string>
     <string name="term_busy_msg">About to run: %1$s</string>

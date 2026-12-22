@@ -36,6 +36,9 @@ final class Job {
 
     Job(String cmd, long now) { this.cmd = cmd; this.slot = slotOf(cmd); t0 = now; }
 
+    /** tiêu đề cửa sổ terminal do rguard đặt ("rgjob <giờ> <lệnh>") -> lệnh, chỉ khi là việc biết trước */
+    static String fromTitle(String t) { String c = TermClient.jobTitle(t); return c != null && fits(c) ? c : null; }
+
     /** lệnh chạy được tại trang: một lệnh duy nhất, không ghép (dấu ; & | ngoài nháy đơn) */
     static boolean fits(String cmd) {
         if (cmd == null || !FITS.matcher(cmd).matches()) return false;

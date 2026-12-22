@@ -82,9 +82,9 @@ public class JobTest {
 
     @Test
     public void jobTitleOnlyKnownCommands() {
-        org.junit.Assert.assertEquals("rguard av scan all", TermClient.jobTitle("rgjob 1766425000 rguard av scan all"));
+        org.junit.Assert.assertEquals("rguard av scan all", Job.fromTitle("rgjob 1766425000 rguard av scan all"));
         for (String t : new String[]{null, "", "bash", "rgjob 1 rguard av scan x; id", "rgjob 1 rguard run x.sh", "rgjob 1 su -c id", "rgjob x rguard check"})
-            org.junit.Assert.assertNull(t, TermClient.jobTitle(t));
+            org.junit.Assert.assertNull(t, Job.fromTitle(t));
     }
 
     @Test

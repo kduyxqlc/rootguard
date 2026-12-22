@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- chuỗi dùng chung cho Root Guard và Root Guard Tools -->
 <resources>
+    <string name="nav_term">Terminal</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="key_stop">Stop</string>
+    <string name="key_paste">Paste</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_vi">Tiếng Việt</string>
+    <string name="lang_en">English</string>
+    <string name="lang_auto">Follow device</string>
+    <string name="term_starting">Starting terminal… the command runs when it is ready.</string>
+    <string name="term_copy">Copy</string>
+    <string name="av_too_many">Too many for one scan. Pick fewer, or scan a whole folder / all apps.</string>
+    <string name="term_bad_name">The file name contains hidden control characters and may be a trap: not sent to the terminal. Rename the file first.</string>
     <string name="nav_files">Files</string>
     <string name="fm_mode_normal">Normal</string>
     <string name="fm_internal">Storage</string>
@@ -102,4 +116,10 @@
     <string name="fm_dirsz_off">Stop folder sizes</string>
     <string name="fm_av">Virus scan</string>
     <string name="fm_av_n">Virus scan (%1$d items)</string>
+    <string name="set_title">Settings</string>
+    <string name="term_copied">Copied</string>
+    <string name="term_to_bottom">To bottom</string>
+    <string name="term_select">Select text</string>
+    <string name="term_select_hint">Drag the two ends (or use the arrow keys) to select, then tap Copy. Double-tap Select = select all; tap again = cancel.</string>
+    <string name="key_clear">Clear</string>
 </resources>

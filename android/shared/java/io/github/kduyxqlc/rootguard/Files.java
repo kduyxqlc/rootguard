@@ -107,7 +107,7 @@ final class Files {
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
     private int px(float dp) { return Ui.px(a, dp); }
     private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
-    private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
+    private AlertDialog show(AlertDialog d) { Ui.secure(d.getWindow()); d.show(); return d; }
     private AlertDialog.Builder dlg() { return new AlertDialog.Builder(a); }
 
     void destroy() { destroyed = true; sizes.stop(); io.shutdownNow(); ui.removeCallbacksAndMessages(null); }
@@ -458,7 +458,7 @@ final class Files {
             return;
         }
         io.execute(() -> {
-            boolean ok = Gate.hasRoot();
+            boolean ok = Su.hasRoot();
             ui.post(() -> {
                 if (destroyed) return;
                 if (!ok) { show(dlg().setTitle("ROOT").setMessage(S(R.string.fm_need_gate)).setPositiveButton(S(R.string.btn_close), null).create()); return; }
@@ -474,7 +474,7 @@ final class Files {
         String n = Fs.norm(p);
         if (n == null || !Fs.absOk(n)) { toast(S(R.string.fm_bad_name)); return; }
         io.execute(() -> {
-            boolean useRoot = root || (!onStorage(n) && Gate.hasRoot());
+            boolean useRoot = root || (!onStorage(n) && Su.hasRoot());
             Fs.Result st = Fs.run(useRoot, null, 4096, "stat", n);
             boolean dir = st.ok() && Fs.statIsDir(st.out);
             ui.post(() -> {
@@ -512,7 +512,7 @@ final class Files {
             if (!it[2].isEmpty() && !root) {
                 final String target = it[1];
                 io.execute(() -> {
-                    boolean ok = Gate.hasRoot();
+                    boolean ok = Su.hasRoot();
                     ui.post(() -> {
                         if (destroyed) return;
                         if (!ok) { toast(S(R.string.fm_need_gate)); return; }
@@ -1048,7 +1048,7 @@ final class Files {
     /** quét rồi mới cài: người dùng xem kết luận và gõ "cai" để cài bằng apd */
     private void installModule(String p) {
         io.execute(() -> {
-            boolean ok = Gate.hasRoot();
+            boolean ok = Su.hasRoot();
             ui.post(() -> {
                 if (destroyed) return;
                 if (!ok) { show(dlg().setMessage(S(R.string.fm_need_gate)).setPositiveButton(S(R.string.btn_close), null).create()); return; }

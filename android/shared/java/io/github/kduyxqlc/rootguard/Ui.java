@@ -29,6 +29,19 @@ final class Ui {
         MONO = Typeface.create(t.mono, Typeface.NORMAL);
     }
 
+    /** Root Guard luôn bật (có PIN, mã 6 số); app Tools tắt để chụp được màn hình terminal */
+    static boolean SECURE = true;
+
+    /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
+    static void secure(android.view.Window w) {
+        if (!SECURE) return;
+        if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        // Android 12+: ẩn lớp phủ của app khác trên cửa sổ Root Guard (chống lừa bấm)
+        if (w != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            try { w.getClass().getMethod("setHideOverlayWindows", boolean.class).invoke(w, true); } catch (Throwable ignored) { }
+        }
+    }
+
     private Ui() {}
 
     /** màu c với độ đục a (0-255) */

@@ -32,7 +32,7 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     /** rguard gõ trong terminal báo "có việc vừa chạy" bằng tiêu đề cửa sổ (chuỗi thoát chuẩn): trang app nối vào xem cùng một đầu ra */
     static String jobTitle(String t) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgjob [0-9]{1,12} (rguard [ -~]{1,200})").matcher(t == null ? "" : t);
-        return m.matches() && Job.fits(m.group(1)) ? m.group(1) : null;
+        return m.matches() ? m.group(1) : null;   // nơi nhận tự kiểm Job.fits
     }
     @Override public void onTitleChanged(TerminalSession s) { String c = jobTitle(s.getTitle()); if (c != null) host.onJobTitle(s, c); }
     @Override public void onSessionFinished(TerminalSession s) { host.onSessionEnded(s); }

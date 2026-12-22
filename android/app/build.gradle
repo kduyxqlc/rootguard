@@ -57,6 +57,8 @@ android {
     }
     sourceSets {
         main {
+            java.srcDirs += '../shared/java'      // mã dùng chung với app Tools (../tools)
+            res.srcDirs += '../shared/res'
             if (file("${toolsOut}/jniLibs").isDirectory()) jniLibs.srcDirs += "${toolsOut}/jniLibs"
             if (file("${toolsOut}/assets").isDirectory()) assets.srcDirs += "${toolsOut}/assets"
         }

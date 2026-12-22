@@ -50,8 +50,8 @@ final class Gate {
     }
 
     /** môi trường sạch cho su và lệnh bên trong: không mang PATH/HOME… của app vào tiến trình root */
-    static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
-    static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
+    static final String CLEAN = Su.CLEAN;
+    static final String RG = Su.RG;
 
     /** Có root lúc này không (cổng mở và app được cấp root). Chạy ở luồng nền. */
     static boolean hasRoot() {
@@ -158,39 +158,8 @@ final class Gate {
         return true;
     }
 
-    /** su -c <lệnh> với môi trường sạch, đường tuyệt đối. Trả đầu ra (tối đa max byte) hoặc null nếu su thất bại. */
-    static String runRoot(String cmd, int max) {
-        byte[] b = runRootRaw(cmd, null, max);
-        return b == null ? null : new String(b, java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    /** như runRoot nhưng trả mảng byte (người gọi xoá được) và có thể gửi stdin (bí mật không qua tham số lệnh) */
-    private static byte[] runRootRaw(String cmd, byte[] stdin, int max) {
-        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-        byte[] b = new byte[4096];
-        try {
-            Process p = new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", cmd)
-                    .redirectErrorStream(true).start();
-            try (java.io.OutputStream w = p.getOutputStream()) {
-                if (stdin != null) w.write(stdin);
-            }
-            java.io.InputStream in = p.getInputStream();
-            int n;
-            while ((n = in.read(b)) > 0) if (o.size() < max) o.write(b, 0, Math.min(n, max - o.size()));
-            byte[] r = o.toByteArray();
-            if (p.waitFor() == 0) return r;
-            java.util.Arrays.fill(r, (byte) 0);
-            return null;
-        } catch (Exception e) {
-            return null;
-        } finally {
-            java.util.Arrays.fill(b, (byte) 0);
-            int sz = o.size();
-            o.reset();
-            o.write(new byte[sz], 0, sz);   // ghi đè mảng nội bộ
-            if (stdin != null) java.util.Arrays.fill(stdin, (byte) 0);
-        }
-    }
+    static String runRoot(String cmd, int max) { return Su.run(cmd, max); }
+    private static byte[] runRootRaw(String cmd, byte[] stdin, int max) { return Su.raw(cmd, stdin, max); }
 
     static java.util.List<String> packagesAsRoot() {
         String out = runRoot(CLEAN + " /system/bin/cut -d' ' -f1 /data/system/packages.list", 256 * 1024);
