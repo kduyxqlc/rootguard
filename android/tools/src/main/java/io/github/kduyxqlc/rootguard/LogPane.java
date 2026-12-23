@@ -19,8 +19,6 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -199,17 +197,12 @@ final class LogPane extends LinearLayout {
     private void share() {
         if (shown.isEmpty()) return;
         String name = "RootGuard_test_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date()) + ".txt";
-        File dir = ShareProvider.logDir(a);
-        dir.mkdirs();
-        File[] old = dir.listFiles();
-        if (old != null) for (File f : old) f.delete();
-        try (FileOutputStream o = new FileOutputStream(new File(dir, name))) {
-            o.write((android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " · Android " + android.os.Build.VERSION.RELEASE + " · " + System.getProperty("os.version") + "\n\n").getBytes(StandardCharsets.UTF_8));
-            for (LogLine l : new ArrayList<>(shown)) o.write((LogLine.clean(l.raw) + "\n").getBytes(StandardCharsets.UTF_8));
-        } catch (Exception e) { Tip.makeText(a, String.valueOf(e.getMessage()), Tip.LENGTH_LONG).show(); return; }
+        StringBuilder b = new StringBuilder(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " · Android " + android.os.Build.VERSION.RELEASE + " · " + System.getProperty("os.version") + "\n\n");
+        for (LogLine l : shown) b.append(LogLine.clean(l.raw)).append('\n');
+        android.net.Uri u = ShareProvider.memUri(a, name, b.toString().getBytes(StandardCharsets.UTF_8));
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_STREAM, ShareProvider.logUri(a, name)).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.setClipData(ClipData.newRawUri("", ShareProvider.logUri(a, name)));
+                .putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("", u));
         Tip.makeText(a, S(R.string.l_share_note), Tip.LENGTH_LONG).show();
         a.startActivity(android.content.Intent.createChooser(i, S(R.string.fm_share)));
     }

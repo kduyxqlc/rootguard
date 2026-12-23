@@ -63,24 +63,42 @@ public final class ShareProvider extends ContentProvider {
         return new File(real);
     }
 
+    // ---- chữ vừa soạn để gửi: chỉ nằm trong bộ nhớ, không ghi ra đĩa; soạn cái mới thì cái cũ mất ----
+    private static volatile byte[] mem;
+    private static volatile String memName;
+    static Uri memUri(Context c, String name, byte[] data) {
+        mem = data; memName = name;
+        return new Uri.Builder().scheme("content").authority(authority(c)).appendPath("mem").appendPath(name).build();
+    }
+    private static byte[] memOf(Uri u) {
+        java.util.List<String> seg = u.getPathSegments();
+        return seg.size() == 2 && "mem".equals(seg.get(0)) && seg.get(1).equals(memName) ? mem : null;
+    }
+
     @Override public boolean onCreate() { return true; }
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (mode == null || !mode.equals("r")) throw new FileNotFoundException("read only");
+        final byte[] m = memOf(uri);
+        if (m != null) return openPipeHelper(uri, "text/plain", null, m, (out, u, t, o, d) -> {
+            try (java.io.OutputStream w = new ParcelFileDescriptor.AutoCloseOutputStream(out)) { w.write(d); } catch (java.io.IOException ignored) { }   // app nhận đóng sớm
+        });
         return ParcelFileDescriptor.open(resolve(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override
     public Cursor query(Uri uri, String[] proj, String sel, String[] args, String order) {
-        File f;
-        try { f = resolve(uri); } catch (FileNotFoundException e) { return null; }
+        byte[] m = memOf(uri);
+        String name = memName;
+        long size = m == null ? 0 : m.length;
+        if (m == null) try { File f = resolve(uri); name = f.getName(); size = f.length(); } catch (FileNotFoundException e) { return null; }
         String[] cols = proj != null ? proj : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor c = new MatrixCursor(cols);
         Object[] row = new Object[cols.length];
         for (int i = 0; i < cols.length; i++) {
-            if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
-            else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
+            if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = name;
+            else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = size;
         }
         c.addRow(row);
         return c;
