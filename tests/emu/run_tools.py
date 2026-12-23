@@ -14,6 +14,7 @@ def key(s):
     sh("input keyevent 66"); time.sleep(1)
 def fg(): return "KeepService" in sh(f"dumpsys activity services {T}")
 adb("logcat", "-c")
+sh("settings put global heads_up_notifications_enabled 0")   # thông báo nổi của Gboard từng che nút, bấm nhầm sang Cài đặt
 sh("rm -f /data/local/tmp/su-dong")
 for p in ("POST_NOTIFICATIONS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"): sh(f"pm grant {T} android.permission.{p}")
 sh(f"appops set {T} MANAGE_EXTERNAL_STORAGE allow")
