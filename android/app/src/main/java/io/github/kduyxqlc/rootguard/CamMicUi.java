@@ -59,6 +59,11 @@ final class CamMicUi {
             mr.addView(b, lp);
         }
         col.addView(mr);
+        if (!"off".equals(mode)) {
+            String raw = RgFiles.read(a, "cammic.txt");
+            boolean mic = raw != null && ("\n" + raw).contains("\nmic=on\n");
+            col.addView(Ui.toggle(a, a.getString(R.string.cm_mic_all), mic, null, null, (v, c) -> { d[0].dismiss(); run.run("rguard privacy mic " + (c ? "on" : "off")); }));
+        }
         if (g.isEmpty()) {
             TextView e = Ui.text(a, 13, Ui.DIM);
             e.setText(a.getString(R.string.cm_empty));

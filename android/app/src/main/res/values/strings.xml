@@ -234,16 +234,16 @@
     <string name="a11y_trust">Tin các app này</string>
     <string name="rules_state_nodata">Bấm để tải luật quét mới nhất (đã kiểm mã băm).</string>
     <string name="al_title">Giám sát và thông báo</string>
-    <string name="al_hint">Chọn mức báo phù hợp. Thấy phiền thì hạ xuống; muốn chặt hơn thì chọn Nghiêm ngặt.</string>
-    <string name="al_relaxed">Thoải mái</string>
+    <string name="al_hint">Mức càng cao, máy càng phải làm nhiều việc nền. Máy giật thì chọn Nhẹ. Ở mọi mức, RootGuardK vẫn chặn và bạn vẫn được báo khi có app mới được cấp root.</string>
+    <string name="al_relaxed">Nhẹ</string>
     <string name="al_balanced">Cân bằng</string>
     <string name="al_strict">Nghiêm ngặt</string>
-    <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
-    <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
-    <string name="al_strict_d">Như Cân bằng + kiểm tra khi tắt màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
-    <string name="ign_btn">Danh sách bỏ qua thông báo</string>
-    <string name="ign_title">Bỏ qua thông báo</string>
-    <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
+    <string name="al_relaxed_d">Không theo dõi liên tục. Chỉ soát máy một lần sau khi khởi động, và chỉ báo khi NGUY HIỂM.</string>
+    <string name="al_balanced_d">Thêm: báo app lần đầu mở camera, app dùng root khi cổng mở, soát lại lúc tắt màn hình (tối đa 12 giờ một lần).</string>
+    <string name="al_strict_d">Thêm: báo mọi lần dùng camera và micro, soát lại tối đa 3 giờ một lần, giữ bản cập nhật module chờ duyệt (cần bảo trì). Tốn CPU nhất.</string>
+    <string name="ign_btn">App tin tưởng</string>
+    <string name="ign_title">App tin tưởng</string>
+    <string name="ign_hint">Root Guard bỏ qua các app này: không báo khi chúng dùng root lúc cổng mở, hay bật camera/micro. App mới cài vẫn được quét virus. Trình quản lý root của máy luôn được bỏ qua. Chỉ thêm app bạn biết rõ nguồn.</string>
     <string name="ign_mgr">%1$s · trình quản lý root (tự bỏ qua)</string>
     <string name="ign_root">dùng root</string>
     <string name="ign_cam">camera/micro</string>
@@ -282,7 +282,7 @@
     <string name="term_busy_msg">Muốn chạy: %1$s</string>
     <string name="term_busy_stop">Dừng lệnh kia, chạy luôn</string>
     <string name="term_busy_wait">Chờ xong rồi chạy</string>
-    <string name="al_level">Mức báo</string>
+    <string name="al_level">Mức giám sát</string>
     <string name="adv_title">Nâng cao</string>
     <string name="adv_hint">Cho người rành. Mỗi mục có giải thích và hỏi lại trước khi chạy.</string>
     <string name="adv_btn">Mở danh sách nâng cao</string>
@@ -396,4 +396,5 @@
     <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
     <string name="adv_term">Terminal bảo trì</string>
     <string name="gate_put">Đưa vào cổng</string>
+    <string name="cm_mic_all">Theo dõi cả micro (tốn CPU hơn)</string>
 </resources>

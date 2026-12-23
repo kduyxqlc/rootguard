@@ -1023,7 +1023,9 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   rt_=$(rl_tag); [ -n "$rt_" ] && add "[THÔNG TIN] Phương thức bảo mật: $rt_ ($(rl_extra) luật thêm)" "[INFO] Security methods: $rt_ ($(rl_extra) extra rules)" || add "[THÔNG TIN] Phương thức bảo mật: luật gốc của module (cập nhật: app > Kiểm tra, hoặc rguard rules update)" "[INFO] Security methods: module's built-in rules (update: app > Check, or rguard rules update)"
   [ -f "$RG_DATA/strict" ] && add "[OK] Chế độ nghiêm ngặt: mọi bản cập nhật module phải được bạn duyệt" "[OK] Strict mode: every module update must be approved by you" || add "[THÔNG TIN] Chế độ nghiêm ngặt đang tắt (bật: rguard strict on)" "[INFO] Strict mode is off (enable: rguard strict on)"
   of_=""; for i_ in boot notify suwatch net; do pv_on "$i_" || of_="$of_${of_:+, }$(pv_name "$i_")"; done
+  if [ "$(al_level)" = relaxed ]; then add "[THÔNG TIN] Mức giám sát: Nhẹ (không theo dõi liên tục camera, micro, app dùng root). Đổi: app > Cài đặt > Mức giám sát" "[INFO] Monitoring level: Light (no continuous watching of camera, mic or root use). Change: app > Settings > Monitoring level"; else
   [ "$(cm_mode)" = off ] && of_="$of_${of_:+, }$(M "Báo camera/micro" "Camera/mic alerts")"; [ -f "$RG_DATA/gw_off" ] && of_="$of_${of_:+, }$(M "Báo dùng root khi cổng mở" "Root-use alerts while the gate is open")"
+  fi
   [ -f "$AV_D/watch_off" ] && of_="$of_${of_:+, }$(M "Tự quét app mới cài" "Auto-scan of new apps")"
   [ -n "$of_" ] && add "[THÔNG TIN] Đang tắt: $of_ (không phải bạn tắt thì bật lại: app > Cài đặt)" "[INFO] Turned off: $of_ (if you did not do this, turn it back on: app > Settings)"
   aw_check
@@ -1940,7 +1942,15 @@ cm_mode() { m_=$(cat "$RG_DATA/cammic_mode" 2>/dev/null); case "$m_" in change|o
 cm_ok() { grep -qxF -- "$1" "$RG_DATA/cammic_ok" 2>/dev/null; }
 cm_pkg_ok() { case "$1" in ''|*[!A-Za-z0-9._]*) return 1;; esac; [ ${#1} -le 200 ]; }
 cm_uid2pkg() { awk -v u="$1" '$2==u {print $1; exit}' /data/system/packages.list 2>/dev/null; }
-cm_granted() { # gói<TAB>cam|mic  (app có quyền đang được cấp)
+# "dumpsys package" giữ khoá của PackageManager cả giây (mở app lúc đó là khựng) -> nhớ kết quả, chỉ hỏi lại khi Android vừa ghi tệp quyền/danh sách app
+cm_sig() { stat -c '%Y %s' /data/system/packages.list /data/system/packages.xml /data/system/users/*/runtime-permissions.xml /data/misc_de/*/apexdata/com.android.permission/runtime-permissions.xml 2>/dev/null | cksum; }
+cm_granted() { # gói<TAB>cam|mic
+  cg_="$RG_DATA/.cm_cache"; cs_="v1 $(cm_sig)"
+  [ -s "$cg_" ] && [ "$(head -n 1 "$cg_")" = "$cs_" ] && { sed 1d "$cg_"; return 0; }
+  co_=$(cm_granted_); [ -n "$co_" ] || return 0
+  { echo "$cs_"; printf '%s\n' "$co_"; } > "$cg_.$$" 2>/dev/null && mv -f "$cg_.$$" "$cg_" 2>/dev/null
+  printf '%s\n' "$co_"; }
+cm_granted_() {
   dumpsys package 2>/dev/null | awk '/^  Package \[/ {p=$2; gsub(/[\[\]]/,"",p)}
     /android.permission.CAMERA: granted=true/ {if(p!="") c[p]=1}
     /android.permission.RECORD_AUDIO: granted=true/ {if(p!="") m[p]=1}
@@ -1968,6 +1978,16 @@ cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
     while read -r u_; do [ "$u_" -ge 10000 ] 2>/dev/null || continue; p_=$(cm_uid2pkg "$u_"); [ -n "$p_" ] && echo "$p_"; done | sort -u
 }
 CM_RE='CameraService::connect|startInput|startRecording'
+# micro: phải nghe MỌI dòng log của máy (tốn CPU liên tục) -> chỉ mức Nghiêm ngặt, hoặc người dùng tự bật (rguard privacy mic on).
+# camera: chỉ nghe tiến trình cameraserver, logd lọc sẵn theo PID nên gần như không tốn gì.
+cm_mic_on() { [ -f "$RG_DATA/cammic_mic" ]; }
+cm_listen() {
+  cm_mic_on && { logcat -T 1 -v epoch -b main,system -e "$CM_RE" 2>/dev/null; return; }
+  cp_=$(pidof cameraserver 2>/dev/null | cut -d' ' -f1); [ -n "$cp_" ] || { sleep 60; return; }
+  # cameraserver chết thì logcat chờ mãi PID cũ: 30 phút tìm lại một lần
+  set -- logcat --pid="$cp_" -T 1 -v epoch -b main -e 'CameraService::connect'
+  command -v timeout >/dev/null 2>&1 && set -- timeout 1800 "$@"
+  "$@" 2>/dev/null; }
 # Mỗi lần hỏi "dumpsys audio" trả lời cho MỌI dòng ghi trước đó: dòng cũ còn xếp hàng thì bỏ, không hỏi dồn dịch vụ âm thanh.
 # startInput của bộ gõ (đổi cửa sổ, bật bàn phím) trùng tên nhưng không phải micro.
 cm_loop() {
@@ -1990,8 +2010,8 @@ cm_watch() {
   n_=0; while [ "$(getprop sys.boot_completed)" != 1 ] && [ $n_ -lt 120 ]; do sleep 2; n_=$((n_+1)); done
   while [ "$(cm_mode)" != off ] && [ -f "$CM_D/pid" ] && [ "$(cat "$CM_D/pid")" = $$ ]; do
   # -e: để logcat (C) tự lọc. Shell đọc từng dòng nhật ký thì tốn CPU liên tục, nhất là lúc mở app nặng.
-  logcat -T 1 -v epoch -b main,system -e "$CM_RE" 2>/dev/null | cm_loop
-  sleep 10
+  tl_=$(date +%s); cm_listen | cm_loop
+  [ $(( $(date +%s) - tl_ )) -lt 30 ] && sleep 30
   done
   rm -f "$CM_D/pid"
 }
@@ -2019,6 +2039,11 @@ cmd_privacy() {
         change) say "Chỉ báo khi một app dùng camera/micro LẦN ĐẦU." "Alert only the FIRST time an app uses the camera/mic.";;
         off) say "Tắt báo ngay (rguard check vẫn báo app mới được cấp quyền)." "Instant alerts off (rguard check still reports newly granted apps).";; esac
       app_sync;;
+    mic)
+      case "$1" in on) : > "$RG_DATA/cammic_mic";; off) rm -f "$RG_DATA/cammic_mic";; *) say "Dùng: rguard privacy mic on|off" "Usage: rguard privacy mic on|off"; return 1;; esac
+      cm_stop; [ "$(cm_mode)" = off ] || nohup sh "$RG_MOD/bin/rg" privacy run >/dev/null 2>&1 &
+      log "camera/mic: theo dõi micro $1"
+      [ "$1" = on ] && say "Theo dõi cả micro: BẬT. Phần này phải nghe mọi dòng nhật ký của máy nên tốn CPU hơn." "Microphone watching: ON. It has to read every log line on the phone, so it uses more CPU." || say "Theo dõi micro: TẮT (camera vẫn theo dõi)." "Microphone watching: OFF (the camera is still watched)."; app_sync;;
     allow|unallow)
       cm_pkg_ok "$1" || { say "Dùng: rguard privacy $a_ <gói>" "Usage: rguard privacy $a_ <pkg>"; return 1; }
       grep -vxF -- "$1" "$RG_DATA/cammic_ok" > "$RG_DATA/.cmok" 2>/dev/null; [ "$a_" = allow ] && echo "$1" >> "$RG_DATA/.cmok"
@@ -2028,7 +2053,7 @@ cmd_privacy() {
       cm_pkg_ok "$1" || { say "Dùng: rguard privacy revoke <gói>" "Usage: rguard privacy revoke <pkg>"; return 1; }
       pm revoke "$1" android.permission.CAMERA 2>/dev/null; pm revoke "$1" android.permission.RECORD_AUDIO 2>/dev/null
       cmd appops set "$1" CAMERA ignore 2>/dev/null; cmd appops set "$1" RECORD_AUDIO ignore 2>/dev/null
-      am force-stop "$1" 2>/dev/null
+      am force-stop "$1" 2>/dev/null; rm -f "$RG_DATA/.cm_cache"
       log "camera/mic: thu hồi $1"; say "Đã thu hồi camera + micro của $1 (và buộc dừng). App xin lại thì Android sẽ hỏi bạn." "Revoked camera + mic for $1 (and force-stopped it). If it asks again, Android will prompt you."; app_sync;;
     run) cm_watch;;
     probe) say "Dòng log gần đây liên quan camera/micro (gửi kèm khi báo lỗi):" "Recent camera/mic log lines (attach when reporting a bug):"
@@ -2040,7 +2065,7 @@ cmd_privacy() {
 
 # ---- Báo app dùng root trong lúc cổng mở (v2.30) ----
 # App Root Guard gọi "rguard gatewatch" ngay sau khi mở cổng. Chỉ chạy khi cổng đang mở (tối đa 30 phút), rồi tự dừng.
-# Mỗi 2 giây: tiến trình root (uid 0) có cha là app (uid >= 10000) = app vừa gọi su -> báo một lần mỗi app.
+# Mỗi 10 giây (Nghiêm ngặt: 2 giây): tiến trình root (uid 0) có cha là app (uid >= 10000) = app vừa gọi su -> báo một lần mỗi app.
 GW_D="$RG_DATA/gatewatch"
 gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p' | head -n 1; }
 # app tin cậy không báo: trình quản lý root (APatch) ở mức Cân bằng/Thoải mái + app người dùng duyệt (rguard alerts root allow)
@@ -2064,7 +2089,7 @@ cmd_gatewatch() {
     rm -rf "$GW_D/lock"; mkdir "$GW_D/lock" || return 1
   fi
   echo $$ > "$GW_D/lock/pid"; : > "$GW_D/seen"
-  t0_=$(date +%s)
+  nhe; t0_=$(date +%s); [ "$(al_level)" = strict ] && gs_=2 || gs_=10
   while :; do
     now_=$(date +%s); [ $(( now_ - t0_ )) -lt 1800 ] || break
     # hỏi RootGuardK mỗi 20 giây thôi: mỗi lần hỏi in cả chục dòng vào dmesg, hỏi dày làm trôi nhật ký nhân
@@ -2080,7 +2105,7 @@ cmd_gatewatch() {
         log "cổng mở: $ap_ dùng root"
         post_note "$(M "$ap_ vừa dùng root" "$ap_ just used root")" "$(M "Cổng root đang mở và $ap_ vừa chạy lệnh bằng root. Không phải bạn? Đóng cổng ngay trong app Root Guard." "The root gate is open and $ap_ just ran a command as root. Not you? Close the gate now in the Root Guard app.")"
       done
-    sleep 2
+    sleep "$gs_"
   done
   rm -rf "$GW_D/lock"
 }
@@ -2559,20 +2584,30 @@ cmd_av() {
 }
 
 # ---- Mức giám sát (v2.32): một lựa chọn cho người không rành, chỉnh từng mục cho người rành ----
-#  relaxed  Thoải mái : camera/micro báo LẦN ĐẦU, không báo dùng root khi cổng mở, thông báo chỉ khi NGUY HIỂM
-#  balanced Cân bằng  : camera/micro báo MỖI LẦN, báo app dùng root (bỏ qua APatch), thông báo mọi thay đổi (mặc định)
-#  strict   Nghiêm ngặt: như Cân bằng + kiểm tra khi tắt màn hình, chế độ nghiêm ngặt (cần maint)
+#  Từ 2.47: mức = máy phải làm bao nhiêu việc nền, không chỉ là báo nhiều hay ít.
+#  relaxed  Nhẹ (mặc định): không nghe nhật ký, không soát định kỳ; chỉ soát một lần sau khởi động. Báo khi NGUY HIỂM.
+#  balanced Cân bằng  : + camera (app dùng LẦN ĐẦU), app dùng root khi cổng mở, soát lúc tắt màn hình tối đa mỗi 12 giờ
+#  strict   Nghiêm ngặt: + camera và micro MỖI LẦN, soát tối đa mỗi 3 giờ, giữ bản cập nhật module chờ duyệt (cần maint)
+#  Mọi mức: RootGuardK vẫn chặn, vẫn báo ngay app mới được cấp root (chờ sự kiện của nhân, gần như không tốn CPU)
 #  (Mọi mức: KHÔNG báo trình quản lý root máy đang dùng - APatch/KernelSU/Magisk; danh sách bỏ qua: rguard alerts root allow)
-al_level() { l_=$(cat "$RG_DATA/alert_level" 2>/dev/null); case "$l_" in relaxed|strict) echo "$l_";; *) echo balanced;; esac; }
-al_name() { case "$1" in relaxed) M "Thoải mái" "Relaxed";; strict) M "Nghiêm ngặt" "Strict";; *) M "Cân bằng" "Balanced";; esac; }
+al_level() { l_=$(cat "$RG_DATA/alert_level" 2>/dev/null); case "$l_" in balanced|strict) echo "$l_";; *) echo relaxed;; esac; }
+al_name() { case "$1" in relaxed) M "Nhẹ" "Light";; strict) M "Nghiêm ngặt" "Strict";; *) M "Cân bằng" "Balanced";; esac; }
+al_watch() { if [ -n "$RG_AL_MOVE" ]; then : > "$RG_DATA/watch_on"; else cmd_watch on >/dev/null 2>&1; fi; }
+# lần đầu lên 2.47: áp lại nghĩa mới của mức đang chọn; chưa từng chọn thì là Nhẹ. Chạy trong service.sh trước khi mở các phần nền.
+al_move() {
+  [ -f "$RG_DATA/al_v2" ] && return 0
+  RG_AL_MOVE=1; cmd_alerts level "$(al_level)" >/dev/null 2>&1; RG_AL_MOVE=
+  : > "$RG_DATA/al_v2"; log "mức giám sát: $(al_level) (nghĩa mới từ 2.47)"; }
 cmd_alerts() {
   a_=$1; [ $# -gt 0 ] && shift
   case "$a_" in
+    move) al_move;;
     ''|show)
       say "Mức giám sát: $(al_name "$(al_level)")" "Monitoring level: $(al_name "$(al_level)")"
       say "  Camera/micro: $(cm_mode) · báo dùng root khi cổng mở: $([ -f "$RG_DATA/gw_off" ] && M tắt off || M bật on) · thông báo: $(cat "$RG_DATA/notify_level" 2>/dev/null || echo all)" \
           "  Camera/mic: $(cm_mode) · root-use alerts while the gate is open: $([ -f "$RG_DATA/gw_off" ] && M tắt off || M bật on) · notifications: $(cat "$RG_DATA/notify_level" 2>/dev/null || echo all)"
-      say "Đổi: rguard alerts level relaxed|balanced|strict · không báo app dùng root: rguard alerts root allow <gói>" "Change: rguard alerts level relaxed|balanced|strict · stop root-use alerts for an app: rguard alerts root allow <pkg>";;
+      say "Đổi: rguard alerts level relaxed|balanced|strict · không báo app dùng root: rguard alerts root allow <gói>" "Change: rguard alerts level relaxed|balanced|strict · stop root-use alerts for an app: rguard alerts root allow <pkg>"
+      rc_=$(rg_cpu 2>/dev/null); [ -n "$rc_" ] && { say "CPU phần chạy nền đã dùng từ lúc mở máy:" "CPU used by the background parts since boot:"; printf '%s\n' "$rc_"; }; true;;
     level)
       case "$1" in relaxed|balanced|strict) ;; *) say "Dùng: rguard alerts level relaxed|balanced|strict" "Usage: rguard alerts level relaxed|balanced|strict"; return 1;; esac
       ol_=$(al_level); echo "$1" > "$RG_DATA/alert_level"
@@ -2581,12 +2616,14 @@ cmd_alerts() {
         [ ! -f "$RG_DATA/strict" ] || { need_maint >/dev/null 2>&1 && rm -f "$RG_DATA/strict"; } || say "  (Việc giữ lại bản cập nhật module vẫn bật; tắt: mở bảo trì rồi rguard strict off)" "  (Holding module updates is still on; turn it off: open maintenance, then rguard strict off)"
       fi
       case "$1" in
-        relaxed) echo change > "$RG_DATA/cammic_mode"; : > "$RG_DATA/gw_off"; echo danger > "$RG_DATA/notify_level";;
-        balanced) echo now > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level";;
-        strict) echo now > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level"; cmd_watch on >/dev/null 2>&1
+        relaxed) echo off > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/cammic_mic"; : > "$RG_DATA/gw_off"; echo danger > "$RG_DATA/notify_level"; cmd_watch off >/dev/null 2>&1;;
+        balanced) echo change > "$RG_DATA/cammic_mode"; rm -f "$RG_DATA/cammic_mic" "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level"; echo 12 > "$RG_DATA/watch_hours"; al_watch;;
+        strict) echo now > "$RG_DATA/cammic_mode"; : > "$RG_DATA/cammic_mic"; rm -f "$RG_DATA/gw_off"; echo all > "$RG_DATA/notify_level"; echo 3 > "$RG_DATA/watch_hours"; al_watch
+          [ -n "$RG_AL_MOVE" ] && return 0
           if need_maint >/dev/null 2>&1; then touch "$RG_DATA/strict" 2>/dev/null; else say "  (Chế độ nghiêm ngặt cho bản cập nhật module cần mở bảo trì: maint rồi rguard strict on)" "  (Strict module-update mode needs maintenance open: maint then rguard strict on)"; fi;;
       esac
-      cm_stop; nohup sh "$RG_MOD/bin/rg" privacy run >/dev/null 2>&1 &
+      [ -n "$RG_AL_MOVE" ] && return 0
+      cm_stop; [ "$1" = relaxed ] || nohup sh "$RG_MOD/bin/rg" privacy run >/dev/null 2>&1 &
       log "mức giám sát: $1"; say "Đã đặt mức giám sát: $(al_name "$1")" "Monitoring level set: $(al_name "$1")"; app_sync;;
     root)
       case "$1" in allow|unallow) ;; *) say "Dùng: rguard alerts root allow|unallow <gói>" "Usage: rguard alerts root allow|unallow <pkg>"; return 1;; esac
@@ -2679,7 +2716,7 @@ app_sync_() {
   { echo "level=$(al_level)"; echo "gw=$([ -f "$RG_DATA/gw_off" ] && echo off || echo on)"
     grep -E '^[A-Za-z0-9._]{1,200}$' "$RG_DATA/gw_ok" 2>/dev/null | sed 's/^/rootok=/'
     for m_ in $(gw_mgr_pkgs); do [ -d "/data/data/$m_" ] && echo "mgr=$m_"; done; } > "$at_/alerts.txt"
-  { echo "mode=$(cm_mode)"; sed 's/^/ok=/' "$RG_DATA/cammic_ok" 2>/dev/null; cm_granted 2>/dev/null | sed 's/^/g=/'; } > "$at_/cammic.txt"
+  { echo "mode=$(cm_mode)"; cm_mic_on && echo "mic=on"; sed 's/^/ok=/' "$RG_DATA/cammic_ok" 2>/dev/null; cm_granted 2>/dev/null | sed 's/^/g=/'; } > "$at_/cammic.txt"
   [ -s "$RG_DATA/selftest.txt" ] && cat "$RG_DATA/selftest.txt" > "$at_/selftest.txt"
   [ -s "$RG_DATA/kpm_result.txt" ] && cat "$RG_DATA/kpm_result.txt" > "$at_/kpmtest.txt"
   [ -s "$RG_DATA/kpm_crash.txt" ] && cat "$RG_DATA/kpm_crash.txt" > "$at_/kpmcrash.txt"
@@ -4724,6 +4761,8 @@ case "$1" in
   baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
   boot-ok) boot_ok;;
+  cho-toi) # chờ màn hình tắt rồi mới soát (tối đa $2 giây): soát lúc bạn đang dùng máy là giật
+    ct_=0; while [ $ct_ -lt "$(int0 "$2")" ]; do dumpsys power 2>/dev/null | grep -qE 'mWakefulness=(Asleep|Dozing)' && break; sleep 20; ct_=$((ct_+20)); done;;
   bt-mark) shift; bt_mark "$1";;
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;

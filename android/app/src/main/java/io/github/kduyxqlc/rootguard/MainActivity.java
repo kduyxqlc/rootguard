@@ -1635,7 +1635,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout alc = Ui.card(this);
         alc.addView(Ui.title(this, S(R.string.al_level), 16));
         alc.addView(note(S(R.string.al_hint), Ui.DIM, 4));
-        String lvl = RgFiles.kv(this, "alerts.txt").getOrDefault("level", "balanced");
+        String lvl = RgFiles.kv(this, "alerts.txt").getOrDefault("level", "relaxed");
         String[][] alv = {{"relaxed", S(R.string.al_relaxed), S(R.string.al_relaxed_d)}, {"balanced", S(R.string.al_balanced), S(R.string.al_balanced_d)},
                 {"strict", S(R.string.al_strict), S(R.string.al_strict_d)}};
         for (String[] l : alv) {

@@ -48,6 +48,23 @@ for SH in ${SHELLS:-mksh dash}; do
   rg() { $SH "$W/mod/bin/rg" "$@"; }
   lib() { $SH -c '. "$0"; '"$1" "$W/lib.sh"; }
 
+  # mức giám sát: Nhẹ là mặc định và không để lại việc nền nào; đang chọn mức khác thì giữ, áp nghĩa mới
+  D="$W/data"; rg alerts move
+  ck "mức mặc định: Nhẹ, không nghe log, không soát định kỳ" '[ "$(cat "$D/alert_level" "$D/cammic_mode" | tr "\n" " ")" = "relaxed off " ] && [ ! -e "$D/watch_on" ] && [ ! -e "$D/cammic_mic" ] && [ -f "$D/al_v2" ]'
+  rm -f "$D/al_v2"; echo balanced > "$D/alert_level"; echo now > "$D/cammic_mode"; rg alerts move
+  ck "Cân bằng: camera lần đầu, không nghe micro, soát 12 giờ" '[ "$(cat "$D/alert_level" "$D/cammic_mode" "$D/watch_hours" | tr "\n" " ")" = "balanced change 12 " ] && [ -e "$D/watch_on" ] && [ ! -e "$D/cammic_mic" ]'
+  rm -f "$D/al_v2"; echo strict > "$D/alert_level"; rg alerts move
+  ck "Nghiêm ngặt: camera + micro mọi lần, soát 3 giờ" '[ "$(cat "$D/cammic_mode" "$D/watch_hours" | tr "\n" " ")" = "now 3 " ] && [ -e "$D/cammic_mic" ] && [ ! -e "$D/strict" ]'
+  echo balanced > "$D/alert_level"; echo off > "$D/cammic_mode"; rg alerts move
+  ck "đã chuyển rồi thì không đụng lựa chọn riêng của người dùng nữa" '[ "$(cat "$D/cammic_mode")" = off ]'
+  LG='pidof() { echo 77 88; }; timeout() { shift; "$@"; }; logcat() { echo "LC $*"; }; '
+  ck "nghe camera: chỉ tiến trình cameraserver" 'rm -f "$D/cammic_mic"; lib "$LG cm_listen" | grep -q -- "^LC --pid=77 .*CameraService::connect$"'
+  ck "bật micro: mới nghe toàn bộ log" 'touch "$D/cammic_mic"; lib "$LG cm_listen" | grep -q "^LC -T 1 .*main,system"'
+  DP='dumpsys() { echo x >> "$RG_DATA/dem"; printf "  Package [com.a] (1):\n      android.permission.CAMERA: granted=true\n"; }; cm_sig() { cat "$RG_DATA/sig"; }; '
+  echo 1 > "$D/sig"; o=$(lib "$DP cm_granted; cm_granted; echo 2 > \"\$RG_DATA/sig\"; cm_granted")
+  ck "danh sách quyền camera: chỉ hỏi hệ thống lại khi có thay đổi" '[ "$(wc -l < "$D/dem")" = 2 ] && [ "$(grep -c "^com.a.cam$" <<<"$o")" = 3 ]'
+  rm -f "$D"/{al_v2,alert_level,cammic_mode,cammic_mic,watch_on,watch_hours,gw_off,notify_level,dem,sig,.cm_cache}
+
   printf 'id=x\nname=x\n' > "$W/m/module.prop"; printf '#!/bin/sh\necho ok\n' > "$W/m/service.sh"
   ck "module sạch: không báo" 'rg scan "$W/m" | grep -q "Sạch"'
   printf '%s\n' "$EVIL" > "$W/m/sub dir/a b.sh"

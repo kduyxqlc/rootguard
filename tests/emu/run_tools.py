@@ -97,7 +97,14 @@ wait(lambda: sh("cat /data/adb/root_guard/watch.pid 2>/dev/null").strip(), 20); 
 g_ = [g for g in ("system-background", "background") if sh(f"ls /dev/cpuset/{g}/tasks 2>/dev/null").strip()]
 ck("việc nền nằm ở nhóm nhân nhỏ", not g_ or sh(f"grep -cx \"$(cat /data/adb/root_guard/watch.pid)\" /dev/cpuset/{g_[0]}/tasks").strip() == "1"); print("   nhóm:", g_, sh("cat /data/adb/root_guard/watch.pid; ps -A | grep -c logcat").split())
 sh("input keyevent 223"); time.sleep(1); sh("input keyevent 224"); time.sleep(1); sh(f"rm -f {LC}; input keyevent 223")
-ck("tắt màn hình thì soát máy", wait(lambda: "Root Guard:" in sh(f"cat {LC} 2>/dev/null"), 90)); sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off"); time.sleep(1)
+ck("tắt màn hình thì soát máy", wait(lambda: "Root Guard:" in sh(f"cat {LC} 2>/dev/null"), 90)); ck("chờ màn hình tắt: nhận ra ngay", int(sh(f"a=$(date +%s); {RGS} cho-toi 60; b=$(date +%s); echo $((b-a))").strip() or 99) < 15)
+sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off")
+# giá của việc nghe log (chỉ in): toàn bộ log so với một tiến trình, khi máy ghi log dồn dập
+def gia(cmd):
+    sh("(" + cmd + " >/dev/null 2>&1 & echo $! > /data/local/tmp/lp)"); time.sleep(1); t = "cat /proc/$(cat /data/local/tmp/lp)/stat /proc/$(pidof logd)/stat"
+    f = lambda: [sum(map(int, l.rsplit(")", 1)[1].split()[11:13])) for l in sh(t).splitlines()]
+    a = f(); sh("i=0; while [ $i -lt 1500 ]; do log -t rgthu \"dong $i CameraX\"; i=$((i+1)); done"); b = f(); sh("kill $(cat /data/local/tmp/lp)"); return [y - x for x, y in zip(a, b)]
+print("   CPU (nhịp 10 ms) [logcat, logd]: nghe hết", gia("logcat -T 1 -b main,system -e 'CameraService::connect|startInput|startRecording'"), "· chỉ camera", gia("logcat --pid=$(pidof cameraserver) -T 1 -b main -e CameraService::connect")); time.sleep(1)
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-khong-trung")
 t_ = [n[0] for n in nodes()]

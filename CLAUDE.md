@@ -58,6 +58,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   chặn) → chờ CI → merge squash bằng `gh api -X PUT .../pulls/N/merge`. Người dùng đã cho phép merge không cần hỏi lại.
 * **Tăng số phiên bản trước khi gộp**, đổi phần nào tăng phần đó: module `version` + `versionCode` (`module.prop`), app `versionName` +
   `versionCode` (`android/app/build.gradle`), KPM `MYKPM_VERSION` (`kpm/rootguardk/Makefile`). Mỗi bản một dòng `docs/changelog.md`.
+* **Nhịp ra bản** (người dùng chọn 24/12/2026): tối đa MỘT bản mỗi tuần, chỉ sau khi người dùng đã chạy êm trên máy thật; gửi bản thử riêng cho họ trước, đừng đổi `.github/version`. Lỗi nguy hiểm thì sửa và ra ngay. Ưu tiên nhẹ và ổn định, chưa thêm tính năng.
 * **Phát hành tự động** (người dùng chọn 22/12/2026: lên thẳng Latest): viết `.github/release-notes.md` (thay đổi so với bản trước, nói rõ
   phần nào chưa thử trên máy thật), sửa số trong `.github/version`, gộp PR khi CI xanh. `auto-release.yml` tạo tag, gọi `release.yml` dựng và
   tạo Release. Chưa muốn phát hành thì ĐỪNG đổi `.github/version`. Xoá `auto-release.yml` là dừng.
@@ -70,7 +71,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 ## Máy thử của người dùng
 * Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID
   nên tránh mọi thứ có thể xoá `/data`. Không thích tác vụ chạy nền liên tục.
-* **Không làm máy giật** (23/12/2026): việc nền gọi `nhe` (nhân nhỏ, không hạ `nice` vì binder truyền độ ưu tiên), việc nặng chạy lúc tắt màn hình, không chạy ngay lúc người dùng mở máy. Chi phí móc nhân đo bằng QEMU `-icount shift=0` (đếm lệnh).
+* **Không làm máy giật** (23/12/2026): mức giám sát (`cmd_alerts`) quyết định việc nền, mặc định Nhẹ = không nghe `logcat`; `dumpsys package` giữ khoá PackageManager, phải nhớ kết quả (`cm_granted`); việc nền gọi `nhe` (nhân nhỏ, không hạ `nice` vì binder truyền độ ưu tiên), việc nặng chạy lúc tắt màn hình, không chạy ngay lúc người dùng mở máy. Chi phí móc nhân đo bằng QEMU `-icount shift=0` (đếm lệnh).
 * Lệnh gửi người dùng chạy trong Termux: `rguard …` (alias có sẵn) hoặc `sudo /system/bin/sh -c '…'`.
   Không viết `sudo su 2000 -c` (wrapper sudo hiểu sai). Việc cần `maint`: làm trong Terminal của app Root Guard; Termux thì phải `maint het`.
 * Diễn tập: `rguard test kpm` (8/8), `test canhbao` (16/16), `test su`, `test sugate`, `test protect`, `test redteam`.
