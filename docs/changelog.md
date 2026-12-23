@@ -59,6 +59,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard Tools
 
+* **0.3.0**: **Hỏi trợ lý** (trang Máy): gõ điều đang gặp bằng tiếng Việt, có dấu hay không, hoặc dán dòng lỗi; nhận ra lỗi trong kho 85 lỗi và 17 hướng dẫn rồi nêu nguyên nhân, cách sửa,
+  mức chắc chắn. Mô hình nhỏ chạy trong máy, không mạng, không lưu câu hỏi, không tự viết câu trả lời. Trang Log có **Giải thích lỗi**; "Vì sao app này không chạy?" tra luôn lần văng gần nhất.
 * **0.2.0**: trang Máy có nút **Vì sao app này không chạy?**: đối chiếu app đã cài (hoặc tệp APK trong tab Tệp) với máy: phiên bản Android, chip, phần cứng, thư viện, gói con,
   chữ ký, chỗ trống, dịch vụ Google, quyền, lần văng gần nhất; nêu lý do và cách sửa. Không giúp lách kiểm tra root.
 * **0.1.0**: bản đầu của app thứ hai: nhiều phiên terminal, cổng đóng thì khoá phiên chứ không giết lệnh, giữ lệnh chạy khi rời app và báo khi xong, tab Tệp, log

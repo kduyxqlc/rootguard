@@ -217,7 +217,7 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 ## Ghi công
 
 Ý tưởng và thử nghiệm: [kduyxqlc](https://github.com/kduyxqlc). Phần lớn mã được viết với sự hỗ trợ của **Claude**
-(Anthropic). Giấy phép **GPL-3.0**, dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
+(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Tools](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
 [APatch](https://github.com/bmax121/APatch). Issue và pull request đều được chào đón.
 
 ---

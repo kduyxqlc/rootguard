@@ -42,6 +42,11 @@ final class SysPane extends LinearLayout {
         LayoutParams wl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
         wl.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
         addView(why, wl);
+        Button ask = Ui.secondary(a, S(R.string.h_btn));
+        ask.setOnClickListener(v -> TroLy.mo(a));
+        LayoutParams al = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
+        al.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
+        addView(ask, al);
         LinearLayout r = new LinearLayout(a);
         r.setPadding(Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 4));
         int[] n = {R.string.s_cpu, R.string.s_ram, R.string.s_net, R.string.s_wake};

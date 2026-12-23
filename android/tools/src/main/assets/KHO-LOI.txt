@@ -1,0 +1,6 @@
+kho-loi.json, nhan-cau-hoi.bin
+© 2026 kduyxqlc. Giữ mọi quyền với phần câu chữ, cách sắp xếp và mô hình. Được dùng, phân phối lại nguyên vẹn cùng Root Guard Tools;
+không được tách ra dùng trong sản phẩm khác khi chưa có phép. Hai tệp này là dữ liệu đi kèm, KHÔNG theo giấy phép GPL-3.0 của mã nguồn.
+
+© 2026 kduyxqlc. All rights reserved for the wording, arrangement and model. You may use and redistribute them unmodified with
+Root Guard Tools; do not extract them for other products without permission. These data files are NOT covered by the GPL-3.0 licence of the code.

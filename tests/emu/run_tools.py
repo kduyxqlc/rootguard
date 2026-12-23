@@ -60,6 +60,17 @@ ck("trang Cài đặt", tap(r"^(Cài đặt|Settings)$") and find(r"^(Luôn gi�
 # đối chiếu app với máy
 ck("đối chiếu: chọn app", tap(r"^(Máy|System)$") and tap(r"^(Vì sao app này không chạy\?|Why won.t this app work\?)$", 5, scroll=4) and wait(lambda: len(nodes()) > 6, 15)); time.sleep(2); shot("tools-doi-chieu-chon")
 ck("đối chiếu: có kết luận", tap(r"\n(com|io|org|android)\.", 8) and find(r"(Máy đáp ứng mọi yêu cầu|Không thiếu gì bắt buộc|lý do chắc chắn|meets every requirement|Nothing required|definite reason)", 30)); shot("tools-doi-chieu")
+# trợ lý: hỏi (bàn phím máy ảo chỉ gõ được chữ không dấu, trợ lý vẫn phải hiểu)
+sh("input keyevent 4"); time.sleep(1)
+def hoi(cau, tl, ten):
+    ok = tap(r"^(Hỏi trợ lý|Ask the assistant)$", 8) and tap(r"(Gõ điều đang gặp|Describe the problem)", 8)
+    for w in cau.split(" "): sh(f"input text '{w}'"); sh("input keyevent 62")
+    ok = ok and tap(r"^(Hỏi|Ask)$", 8) and find(tl, 10); time.sleep(1); shot(ten)
+    ck("trợ lý: " + cau, ok); tap(r"^(Đóng|Close)$", 8); time.sleep(1)
+if not find(r"^(Hỏi trợ lý|Ask the assistant)$", 3): tap(r"^(Đóng|Close)$", 3); tap(r"^(Máy|System)$")
+hoi("mo app len la bi vang", r"^App mở lên là văng$", "tools-hoi")
+hoi("hom nay thoi tiet the nao", r"^Chưa biết$", "tools-hoi-ngoai")
+ck("trang Log: giải thích lỗi", tap(r"^Log$") and tap(r"^(Giải thích lỗi|Explain errors)$", 8) and find(r"(Không thấy lỗi đã biết|Lỗi đã biết trong|No known error|Known errors in)", 20)); shot("tools-log-giai-thich"); tap(r"^(Đóng|Close)$", 5)
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-khong-trung")
 t_ = [n[0] for n in nodes()]

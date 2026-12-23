@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="h_btn">Hỏi trợ lý</string>
+    <string name="h_hint">Gõ điều đang gặp, hoặc dán dòng lỗi</string>
+    <string name="h_ask">Hỏi</string>
+    <string name="h_note">Chạy trong máy, không cần mạng, không gửi hay lưu câu hỏi. Trợ lý chỉ tra kho lỗi đã biết, không chắc thì nói chưa biết.</string>
+    <string name="h_exact">Khớp đúng dấu hiệu trong dòng bạn dán:</string>
+    <string name="h_maybe">Tôi chưa chắc. Có phải bạn đang gặp:</string>
+    <string name="h_none">Không phải các mục này</string>
+    <string name="h_sure">Chắc chắn</string>
+    <string name="h_usual">Nguyên nhân hay gặp nhất</string>
+    <string name="h_guess">Chưa chắc, mới là phỏng đoán</string>
+    <string name="h_app">Chọn app để đọc lỗi</string>
+    <string name="h_log">Chọn app để xem log</string>
+    <string name="h_sys">Xem trang Máy</string>
+    <string name="h_explain">Giải thích lỗi</string>
+    <string name="h_reading">Đang tra kho lỗi…</string>
+    <string name="h_log_none">Không thấy lỗi đã biết nào trong các dòng đang hiện. Thử bỏ lọc, hoặc làm lại thao tác gây lỗi rồi bấm lần nữa.</string>
+    <string name="h_log_some">Lỗi đã biết trong các dòng đang hiện. Log luôn có nhiều lỗi vặt: chỉ xem lỗi trùng lúc app của bạn hỏng.</string>
+    <string name="h_crash">Lần văng gần nhất khớp với lỗi đã biết:</string>
+</resources>

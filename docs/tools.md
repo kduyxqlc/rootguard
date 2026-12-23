@@ -32,6 +32,14 @@ Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ 
 
 Các trang này chỉ đọc khi đang mở.
 
+## Trợ lý
+
+* **Máy › Hỏi trợ lý**: gõ điều đang gặp ("app mở lên là văng"), hoặc dán dòng lỗi. Chắc thì trả lời, chưa chắc thì đưa ba mục gần nhất để chọn, ngoài phạm vi thì nói chưa biết.
+* **Log › Giải thích lỗi**: tìm lỗi đã biết trong các dòng đang hiện.
+* Trợ lý là một mô hình nhỏ (dưới 1 MB) chỉ để **nhận ra câu hỏi**; câu trả lời lấy nguyên từ kho lỗi. Nó không cần mạng, không chạy lệnh, không lưu hay gửi câu hỏi. Chỉ hiểu tiếng Việt.
+* Đo trên 141 câu nó chưa học: đúng ngay 71%, đáp án nằm trong ba gợi ý 96%. Câu do người viết kho soạn, chưa phải câu của người dùng thật.
+* Kho lỗi và mô hình là dữ liệu riêng của kduyxqlc, không theo GPL-3.0 (xem `android/tools/src/main/assets/KHO-LOI.txt`).
+
 ## An toàn
 
 * Tools **không có PIN, mã 6 số hay khoá nào**. Hỏi cổng và nhờ mở cổng qua hai lối chỉ nhận app **ký cùng chìa khoá**.
