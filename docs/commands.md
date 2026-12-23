@@ -160,7 +160,7 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 
 * `rguard privacy`: app có quyền camera/micro, lần dùng gần nhất. `rguard privacy revoke <gói>`: thu hồi cả hai và buộc
   dừng. `rguard privacy allow|unallow <gói>`: tắt/bật báo cho app đó. `rguard privacy mode now|change|off`: báo mỗi
-  lần / chỉ lần đầu / tắt. `rguard privacy mic on|off`: theo dõi cả micro (tốn CPU hơn). `rguard alerts level relaxed|balanced|strict`: mức giám sát Nhẹ /
+  lần / chỉ lần đầu / tắt. `rguard alerts level relaxed|balanced|strict`: mức giám sát Nhẹ /
   Cân bằng / Nghiêm ngặt; `rguard alerts`: xem mức và CPU phần nền đã dùng. `rguard privacy probe`: dòng log liên quan (gửi kèm khi báo micro bị sót).
 
 ## Phương thức bảo mật (luật quét)

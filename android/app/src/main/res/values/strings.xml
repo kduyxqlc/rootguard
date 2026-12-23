@@ -214,7 +214,7 @@
     <string name="rules_state_base">Đang dùng luật gốc của module (%1$s luật). Bấm để tải luật mới đã kiểm mã băm.</string>
     <string name="rules_state">Phương thức bảo mật: %1$s · %2$s luật gốc + %3$s luật thêm</string>
     <string name="cm_title">Camera &amp; micro</string>
-    <string name="cm_hint">Báo khi app bật camera/micro. Không phải bạn dùng thì bấm Thu hồi. Thấy phiền: chọn \"Lần đầu\" hoặc Duyệt app đó.</string>
+    <string name="cm_hint">Báo khi app bật camera/micro. Không phải bạn dùng thì bấm Thu hồi. Thấy phiền: chọn \"Lần đầu\" hoặc Duyệt app đó. Phần này tốn CPU liên tục, máy giật thì tắt.</string>
     <string name="cm_mode_now">Mỗi lần</string>
     <string name="cm_mode_change">Lần đầu</string>
     <string name="cm_mode_off">Tắt</string>
@@ -239,8 +239,8 @@
     <string name="al_balanced">Cân bằng</string>
     <string name="al_strict">Nghiêm ngặt</string>
     <string name="al_relaxed_d">Không theo dõi liên tục. Chỉ soát máy một lần sau khi khởi động, và chỉ báo khi NGUY HIỂM.</string>
-    <string name="al_balanced_d">Thêm: báo app lần đầu mở camera, app dùng root khi cổng mở, soát lại lúc tắt màn hình (tối đa 12 giờ một lần).</string>
-    <string name="al_strict_d">Thêm: báo mọi lần dùng camera và micro, soát lại tối đa 3 giờ một lần, giữ bản cập nhật module chờ duyệt (cần bảo trì). Tốn CPU nhất.</string>
+    <string name="al_balanced_d">Thêm: báo app dùng root khi cổng mở, báo mọi thay đổi, soát lại lúc tắt màn hình (tối đa 12 giờ một lần).</string>
+    <string name="al_strict_d">Thêm: báo ngay khi app dùng camera, micro; soát lại tối đa 3 giờ một lần; giữ bản cập nhật module chờ duyệt (cần bảo trì). Tốn CPU liên tục, máy yếu có thể giật.</string>
     <string name="ign_btn">App tin tưởng</string>
     <string name="ign_title">App tin tưởng</string>
     <string name="ign_hint">Root Guard bỏ qua các app này: không báo khi chúng dùng root lúc cổng mở, hay bật camera/micro. App mới cài vẫn được quét virus. Trình quản lý root của máy luôn được bỏ qua. Chỉ thêm app bạn biết rõ nguồn.</string>
@@ -396,5 +396,4 @@
     <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
     <string name="adv_term">Terminal bảo trì</string>
     <string name="gate_put">Đưa vào cổng</string>
-    <string name="cm_mic_all">Theo dõi cả micro (tốn CPU hơn)</string>
 </resources>

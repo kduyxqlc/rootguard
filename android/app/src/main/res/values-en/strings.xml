@@ -213,7 +213,7 @@
     <string name="rules_state_base">Using the module\'s built-in rules (%1$s). Tap to download new checksum-verified rules.</string>
     <string name="rules_state">Security methods: %1$s · %2$s built-in + %3$s extra rules</string>
     <string name="cm_title">Camera &amp; mic</string>
-    <string name="cm_hint">Alerts when an app turns on the camera/mic. Not you? Tap Revoke. Too noisy: pick \"First time\" or Approve that app.</string>
+    <string name="cm_hint">Alerts when an app turns on the camera/mic. Not you? Tap Revoke. Too noisy: pick \"First time\" or Approve that app. This uses CPU all the time; turn it off if the phone stutters.</string>
     <string name="cm_mode_now">Every time</string>
     <string name="cm_mode_change">First time</string>
     <string name="cm_mode_off">Off</string>
@@ -238,8 +238,8 @@
     <string name="al_balanced">Balanced</string>
     <string name="al_strict">Strict</string>
     <string name="al_relaxed_d">No continuous watching. One check after boot, and only DANGER is reported.</string>
-    <string name="al_balanced_d">Adds: first camera use by an app, root use while the gate is open, a check on screen-off (at most every 12 hours).</string>
-    <string name="al_strict_d">Adds: every camera and mic use, a check at most every 3 hours, module updates held for approval (needs maintenance). Uses the most CPU.</string>
+    <string name="al_balanced_d">Adds: root use while the gate is open, every change reported, a check on screen-off (at most every 12 hours).</string>
+    <string name="al_strict_d">Adds: instant camera and mic alerts, a check at most every 3 hours, module updates held for approval (needs maintenance). Uses CPU all the time; weak phones may stutter.</string>
     <string name="ign_btn">Trusted apps</string>
     <string name="ign_title">Trusted apps</string>
     <string name="ign_hint">Root Guard skips these apps: no alert when they use root while the gate is open or turn on the camera/mic. Newly installed apps are still virus-scanned. The phone\'s root manager is always skipped. Only add apps whose source you know.</string>
@@ -395,5 +395,4 @@
     <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
     <string name="adv_term">Maintenance terminal</string>
     <string name="gate_put">Put behind the gate</string>
-    <string name="cm_mic_all">Also watch the microphone (uses more CPU)</string>
 </resources>

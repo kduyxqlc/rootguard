@@ -72,7 +72,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.24.0**: Cài đặt › **Mức giám sát** ghi rõ mỗi mức làm gì; **App tin tưởng** (trước là Danh sách bỏ qua thông báo); công tắc riêng cho theo dõi micro.
+* **0.24.0**: Cài đặt › **Mức giám sát** ghi rõ mỗi mức làm gì; **App tin tưởng** (trước là Danh sách bỏ qua thông báo).
 * **0.23.0**: Trang chủ báo khi app Root Guard vẫn có root lúc cổng đóng, kèm nút **Đưa vào cổng**.
 * **0.22.1**: có bản mới của Root Guard Tools thì báo ngay ở Trang chủ (trước đây chỉ thấy khi mở Cài đặt).
 * **0.22.0**: Terminal của app được RootGuardK nhận ra khi mở bảo trì (`su` của APatch chen `apd` vào giữa nên trước đây bị coi như script của module). Đã cài Root Guard Tools thì thanh
@@ -154,7 +154,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **2.47.0**: **mức giám sát = lượng việc nền**. *Nhẹ* (mặc định, trước là Thoải mái): không nghe nhật ký, không soát định kỳ. *Cân bằng*: báo app lần đầu mở camera, soát lúc tắt màn hình tối đa 12 giờ một lần. *Nghiêm ngặt*: camera + micro mọi lần, 3 giờ. Nghe camera chỉ đọc nhật ký của cameraserver; nghe micro phải đọc mọi dòng nên tách riêng (`rguard privacy mic on`). Lượt soát sau khởi động chờ lúc tắt màn hình (lâu nhất 10 phút). App đồng bộ không còn bắt hệ thống liệt kê mọi app mỗi lần. Lần đầu lên bản này: mức đang chọn được giữ, chưa chọn thì là Nhẹ.
+* **2.47.0**: **mức giám sát = lượng việc nền**. *Nhẹ* (mặc định, trước là Thoải mái): không nghe nhật ký, không soát định kỳ. *Cân bằng*: thêm báo app dùng root khi cổng mở, soát lúc tắt màn hình tối đa 12 giờ một lần. *Nghiêm ngặt*: thêm báo ngay camera/micro (phải nghe mọi dòng nhật ký, tốn CPU liên tục), soát 3 giờ. Canh lúc tắt màn hình không còn nghe nhật ký. Lượt soát sau khởi động chờ lúc tắt màn hình (lâu nhất 10 phút). App đồng bộ không còn bắt hệ thống liệt kê mọi app mỗi lần. Lần đầu lên bản này: mức đang chọn được giữ, chưa chọn thì là Nhẹ.
 * **2.46.0**: **đỡ giật máy**. Kiểm tra tự động chạy lúc bạn **tắt** màn hình (trước đây là 5 giây sau khi mở, trùng lúc bấm vào app). Mọi việc chạy nền, kể cả lượt soát sau khởi động, chỉ dùng nhân nhỏ và nhường ổ đĩa. Báo đúng khi app Root Guard chưa nằm trong cổng root (trước đây chỉ xem dòng `app=` nên bỏ sót).
 * **2.45.1**: `rguard update install` gõ trong terminal của Tools không còn đứt giữa chừng: Tools được cài sau module và RootGuardK (thay APK là Android đóng terminal đó). Chỉ có Tools mới thì báo đúng "Đã cập nhật" thay vì "không có gì".
 * **2.45.0**: **sửa lỗi mở `maint` rồi mà nút trong app vẫn báo khoá** (cập nhật module, đưa Tools vào cổng, ghi mốc…): `setsid` của Android 11 trở lên tự tách đôi rồi thoát, việc thành mồ côi nên
