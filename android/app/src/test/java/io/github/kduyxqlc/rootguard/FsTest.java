@@ -279,7 +279,9 @@ public class FsTest {
         String js = "{\"tag_name\": \"v0.35.0\",\"assets\":[{\"browser_download_url\":\"" + D + "root_guard_v2.41.0.zip\"},{\"browser_download_url\":\"" + D
                 + "RootGuardK-0.20.0.kpm\"},{\"browser_download_url\":\"" + D + "RootGuard_app_0.18.0.apk\"},{\"browser_download_url\":\"https://evil.example/RootGuard_app_9.9.9.apk\"}]}";
         String rel = UpdCheck.parse(js);
-        assertEquals("v0.35.0 v2.41.0 0.20.0 0.18.0", rel);
+        assertEquals("v0.35.0 v2.41.0 0.20.0 0.18.0 -", rel);
+        assertNull(UpdCheck.tools(rel));
+        assertEquals("0.1.0", UpdCheck.tools(UpdCheck.parse(js.replace("]}", ",{\"browser_download_url\":\"" + D + "RootGuard_tools_0.1.0.apk\"}]}"))));
         String own = UpdCheck.line(rel, "v2.40.0", "0.19.0", "0.17.1");
         assertEquals("UPDATE_AVAILABLE module=v2.41.0 kpm=0.20.0 app=0.18.0 tag=v0.35.0", own);
         assertTrue(MainActivity.updatePending(own, "v2.40.0", "0.17.1"));
@@ -304,5 +306,20 @@ public class FsTest {
         // tệp nén đã có: "newout" phải từ chối, không đụng tệp cũ
         assertEquals(17, Fs.run(false, new byte[200000], 1024, "newout", f.toString()).code);
         assertEquals("mới", new String(java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+    }
+
+    /** app Tools hỏi cổng: bên nào mới hơn (gate.txt do rguard gửi, hay lần app tự mở / đóng) thì tin bên đó */
+    @Test
+    public void gateLinkTrustsTheNewerSide() {
+        java.util.Map<String, String> g = new java.util.HashMap<>();
+        g.put("state", "open"); g.put("time", "1000"); g.put("left", "600");
+        assertEquals("open", GateLink.pick(g, null, 0, 0, 1_100_000L)[0]);
+        assertEquals(1_600_000L, GateLink.pick(g, null, 0, 0, 1_100_000L)[1]);
+        assertEquals("closed", GateLink.pick(g, null, 0, 0, 1_700_000L)[0]);
+        assertEquals("closed", GateLink.pick(g, "closed", 0, 1_050_000L, 1_100_000L)[0]);
+        assertEquals(9_000_000L, GateLink.pick(g, "open", 9_000_000L, 1_050_000L, 1_700_000L)[1]);
+        assertEquals("open", GateLink.pick(g, "closed", 0, 900_000L, 1_100_000L)[0]);
+        g.put("state", "off");
+        assertEquals("off", GateLink.pick(g, "open", 9_000_000L, 1_050_000L, 1_100_000L)[0]);
     }
 }

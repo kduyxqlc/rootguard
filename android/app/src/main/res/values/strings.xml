@@ -385,4 +385,13 @@
     <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
     <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
     <string name="unit_hour">%d giờ</string>
+    <string name="tl_install">Tải và cài Root Guard Tools</string>
+    <string name="tl_gate">Đưa Tools vào cổng</string>
+    <string name="tl_open">Mở Tools</string>
+    <string name="tl_about">App đi kèm cho người làm việc lâu: nhiều phiên terminal, tệp root, log trực tiếp, xem app nào ngốn máy và nối mạng đi đâu. Bản %1$s.</string>
+    <string name="tl_upd">Có bản mới %1$s.</string>
+    <string name="tl_out">Tools đang có root cả khi cổng đóng, PIN không chặn được nó. Đưa vào cổng để chỉ có root khi bạn mở cổng.</string>
+    <string name="tl_noroot">Đã cài, chưa có root. Muốn dùng phần root: bật Root Guard Tools trong tab Siêu người dùng của APatch.</string>
+    <string name="tl_ok">Đã cài. Chỉ có root khi cổng mở.</string>
+    <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
 </resources>

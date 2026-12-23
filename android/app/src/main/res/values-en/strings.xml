@@ -384,4 +384,13 @@
     <string name="diag_need">Test everything needs root access (gate open). Sending or copying the log, reporting and the app check do not.</string>
     <string name="need_closed_dlg">Root gate is closed: just tap, the app asks for the PIN and then continues.</string>
     <string name="unit_hour">%d h</string>
+    <string name="tl_install">Get Root Guard Tools</string>
+    <string name="tl_gate">Put Tools behind the gate</string>
+    <string name="tl_open">Open Tools</string>
+    <string name="tl_about">Companion app for long sessions: several terminals, root files, live logs, what uses CPU and network. Version %1$s.</string>
+    <string name="tl_upd">Version %1$s is available.</string>
+    <string name="tl_out">Tools has root even while the gate is closed; your PIN does not stop it. Put it behind the gate so it only gets root when you open it.</string>
+    <string name="tl_noroot">Installed, no root yet. For the root features, enable Root Guard Tools in APatch\'s Superuser tab.</string>
+    <string name="tl_ok">Installed. Root only while the gate is open.</string>
+    <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
 </resources>

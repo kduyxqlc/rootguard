@@ -437,6 +437,31 @@ public class MainActivity extends Activity implements TermClient.Host {
         return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
     }
 
+    static final String TOOLS_PKG = "io.github.kduyxqlc.rgtools";
+    private String verOf(String pkg) { try { return getPackageManager().getPackageInfo(pkg, 0).versionName; } catch (Exception e) { return null; } }
+
+    /** app thứ hai (terminal, tệp, log): cài, cập nhật, cấp root, đưa vào cổng - mỗi lúc chỉ hiện đúng một việc cần làm */
+    private void addToolsCard(LinearLayout into, Map<String, String> g) {
+        String cur = verOf(TOOLS_PKG), st = g.getOrDefault("tools", ""), neu = UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null));
+        if (cur == null && neu == null || !moduleAtLeast(2, 44)) return;
+        if (jobHere(into, "tools")) return;
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "Root Guard Tools" + (cur == null ? "" : " " + cur), 16));
+        boolean out = "out".equals(st), upd = cur != null && UpdCheck.newer(neu, cur);
+        c.addView(note(S(out ? R.string.tl_out : cur == null ? R.string.tl_about : upd ? R.string.tl_upd : "noroot".equals(st) ? R.string.tl_noroot : R.string.tl_ok, neu), out ? Ui.WARN : Ui.DIM, 4));
+        if (out || cur == null || upd) {
+            Button b = Ui.primary(this, S(out ? R.string.tl_gate : cur == null ? R.string.tl_install : R.string.btn_update_install));
+            b.setOnClickListener(v -> runInTerm(out ? "rguard sugate add tools" : "rguard update install tools"));
+            c.addView(b, fullLp(10));
+            c.addView(need(out ? Need.ROOT | Need.MAINT : Need.ROOT | Need.NET, 6));
+        } else {
+            Button b = Ui.secondary(this, S(R.string.tl_open));
+            b.setOnClickListener(v -> { android.content.Intent i = getPackageManager().getLaunchIntentForPackage(TOOLS_PKG); if (i != null) startActivity(i); });
+            c.addView(b, fullLp(10));
+        }
+        into.addView(c, Ui.cardLp(this));
+    }
+
     /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
     private void addKpmNews(String running, String own) {
         String[] k = kpmNews(RgFiles.read(this, "update.txt"), own, running);
@@ -656,6 +681,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         gc.addView(gb);
         homeCol.addView(gc, Ui.cardLp(this));
+        if ("out".equals(g.get("tools"))) addToolsCard(homeCol, g);   // có root bất cứ lúc nào: phải nói ngay ở Trang chủ
         addPartsCard(g);
         addLogCard();
 
@@ -1585,6 +1611,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         final String kpm = g.get("kpm");
         cardTarget = settingsCol;
         try { addKpmCard(g, !"closed".equals(state)); } finally { cardTarget = null; }
+
+        addToolsCard(settingsCol, g);
 
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
         settingsCol.addView(Ui.section(this, S(R.string.al_title)));
