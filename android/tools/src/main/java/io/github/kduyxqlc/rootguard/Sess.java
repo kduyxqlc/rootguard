@@ -6,6 +6,7 @@ import com.termux.terminal.TerminalSession;
 final class Sess {
     final TerminalSession term;
     final int id;
+    final long born = System.currentTimeMillis();
     String name;
     boolean root;       // shell có quyền root
     boolean busy;       // có lệnh đang chạy (không ở dấu nhắc)

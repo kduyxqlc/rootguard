@@ -27,9 +27,9 @@ final class LogLine {
     }
     static int rank(char c) { return "VDIWEF".indexOf(c); }
 
-    private static final java.util.regex.Pattern SECRET = java.util.regex.Pattern.compile("(?i).*(superkey|super_key|skey=|totp_hex|/dev/\\.rgk_su_).*");
+    private static final java.util.regex.Pattern HIDE = java.util.regex.Pattern.compile("(?i).*(superkey|super_key|skey=|totp_hex|/dev/\\.rgk_su_).*");
     /** dòng có thể chứa superkey / PIN: không bao giờ hiện, chép hay gửi */
-    static boolean secret(String l) { return SECRET.matcher(l).matches(); }
+    static boolean mustHide(String l) { return HIDE.matcher(l).matches(); }
 
     /** trước khi chép / gửi: che mật khẩu, mã, thư điện tử, số dài */
     static String clean(String l) {

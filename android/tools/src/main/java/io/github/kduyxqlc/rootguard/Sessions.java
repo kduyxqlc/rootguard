@@ -32,6 +32,8 @@ final class Sessions implements TermClient.Host {
     String gate = "", rg;  // trạng thái Root Guard trả lời
     long until;            // cổng mở tới (ms), 0 = không rõ
     private int next = 1;
+    /** số phiên liền nhau vừa mở đã chết: 1 = lần sau dùng shell có sẵn của máy, từ 3 = thôi tự mở (kẻo mở mãi không dừng) */
+    int fails;
     private Context app;
     private TermClient bg;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -52,12 +54,13 @@ final class Sessions implements TermClient.Host {
         File rc = new File(c.getFilesDir(), ".rg_norootrc");
         Tools.writeNoRootRc(rc, c.getString(R.string.t_rguard_hint), c.getString(R.string.t_motd, BuildConfigInfo.version(c)) + "\n\n");
         String bash = Tools.hasBash(c) ? new File(Tools.bin(c), "bash").getAbsolutePath() : null;
+        if (fails > 0) bash = null;
         String shell = bash != null ? Fs.sq(bash) + " --rcfile " + Fs.sq(rc.getPath()) + " -i" : "/system/bin/sh -i";
         // shell root không dùng gì trong thư mục app: rguard dựng môi trường riêng từ APK (xem cmd_term). Máy không có module: shell root tối giản.
         String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
         String lib = Fs.sq(c.getApplicationInfo().nativeLibraryDir), mod = "/data/adb/modules/root_guard/bin/rg";
-        String in = "grep -q '^TOOLS_PKG=' " + mod + " 2>/dev/null && exec " + clean + " /system/bin/sh " + mod + " term " + lib
-                + "; exec " + clean + " HOME=/ /system/bin/sh -i";
+        String in = (fails > 0 ? "" : "grep -q '^TOOLS_PKG=' " + mod + " 2>/dev/null && exec " + clean + " /system/bin/sh " + mod + " term " + lib + "; ")
+                + "exec " + clean + " HOME=/ /system/bin/sh -i";
         String script = "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then printf '\\033]0;rgroot\\007'; exec " + clean + " /system/bin/su -c " + Fs.sq(in) + "; fi\n"
                 + "export ENV=" + Fs.sq(rc.getPath()) + "\nexec " + shell;
         List<String> env = new ArrayList<>(java.util.Arrays.asList("TERM=xterm-256color", "TMPDIR=" + c.getCacheDir().getAbsolutePath(),
@@ -137,6 +140,7 @@ final class Sessions implements TermClient.Host {
     @Override public void onSessionEnded(TerminalSession t) {
         Sess s = find(t);
         if (s == null) return;
+        fails = System.currentTimeMillis() - s.born < 2500 ? fails + 1 : 0;
         setBusy(s, false);
         all.remove(s);
         settle.remove(s.id);

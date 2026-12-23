@@ -92,4 +92,7 @@
     <string name="s_ports">Cổng %1$s</string>
     <string name="s_wake_head">App đang không cho máy ngủ. Màn hình đang sáng thì có vài mục là bình thường.</string>
     <string name="s_wake_none">Không app nào giữ máy thức.</string>
+    <string name="t_dead">Không mở được shell</string>
+    <string name="t_dead_sub">Shell vừa mở đã thoát ngay, ba lần liền. Thử lại, hoặc khởi động lại máy rồi mở app.</string>
+    <string name="t_retry">Thử lại</string>
 </resources>

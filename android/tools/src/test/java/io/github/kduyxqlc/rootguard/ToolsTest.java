@@ -39,7 +39,7 @@ public class ToolsTest {
         assertEquals('E', LogLine.kernel("<3>[ 1.0] boom").level);
         assertEquals('W', LogLine.kernel("<4>[ 1.0] hmm").level);
         assertEquals("[ 1.0] hmm", LogLine.kernel("<4>[ 1.0] hmm").raw);
-        assertTrue(LogLine.secret("KP superkey: abc")); assertTrue(LogLine.secret("open /dev/.rgk_su_31323334"));
+        assertTrue(LogLine.mustHide("KP superkey: abc")); assertTrue(LogLine.mustHide("open /dev/.rgk_su_31323334"));
     }
     @Test public void hidesPrivateDataWhenSharing() {
         String c = LogLine.clean("login token=abc123 user me.x@gmail.com imei: 356938035643809 Authorization: Bearer zzTOPzz end");

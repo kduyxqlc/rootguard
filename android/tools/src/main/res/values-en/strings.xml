@@ -92,4 +92,7 @@
     <string name="s_ports">Ports %1$s</string>
     <string name="s_wake_head">Apps keeping the device awake. A few are normal while the screen is on.</string>
     <string name="s_wake_none">Nothing is keeping the device awake.</string>
+    <string name="t_dead">Could not start a shell</string>
+    <string name="t_dead_sub">The shell exited right away three times in a row. Try again, or reboot and reopen the app.</string>
+    <string name="t_retry">Try again</string>
 </resources>

@@ -43,6 +43,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
     private TextView gateText;
     private Button gateBtn;
     private boolean dead;
+    private final Runnable reopen = () -> { if (!dead && page == TERM && ss.all.isEmpty() && ss.fails < 3) ss.open(this); };
     private final Runnable clock = this::paintGate, recheck = this::checkGate;
 
     @Override protected void attachBaseContext(Context b) { super.attachBaseContext(Lang.wrap(b)); }
@@ -143,7 +144,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         if (k != SYS) sys.stop(); else if (ss.visible) sys.start();
         if (k == FILES) files.onShow();
         if (k == SET) fillSet();
-        if (k == TERM) { if (ss.all.isEmpty()) ss.open(this); changed(); term.termView.requestFocus(); }
+        if (k == TERM) { if (ss.all.isEmpty() && ss.fails < 3) ss.open(this); changed(); term.termView.requestFocus(); }
         else {
             android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
             if (im != null) im.hideSoftInputFromWindow(term.getWindowToken(), 0);
@@ -181,7 +182,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
 
     @Override public void changed() {
         if (dead || tabRow == null || page < 0) return;
-        if (page == TERM && ss.all.isEmpty()) { ss.open(this); return; }   // vừa đóng phiên cuối: luôn có một phiên sẵn
+        if (page == TERM && ss.all.isEmpty() && ss.fails < 3) { h.removeCallbacks(reopen); h.postDelayed(reopen, 300); }   // vừa đóng phiên cuối: luôn có một phiên sẵn
         tabRow.removeAllViews();
         for (Sess s : ss.all) {
             boolean lk = ss.locked(s);
@@ -195,7 +196,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         }
         Button add = Ui.chip(this, "＋");
         add.setContentDescription(S(R.string.t_new));
-        add.setOnClickListener(v -> { if (ss.open(this) == null) Tip.makeText(this, S(R.string.t_max, Sessions.MAX), Tip.LENGTH_LONG).show(); });
+        add.setOnClickListener(v -> { if (ss.fails >= 3) ss.fails = 1; if (ss.open(this) == null) Tip.makeText(this, S(R.string.t_max, Sessions.MAX), Tip.LENGTH_LONG).show(); });
         tabRow.addView(add, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 42)));
         term.show(ss.cur == null ? null : ss.cur.term);
         paintLock();
@@ -226,6 +227,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
 
     private void paintLock() {
         Sess s = ss.cur;
+        if (s == null && ss.fails >= 3) { dead(); return; }
         if (!ss.locked(s)) { lock.setVisibility(View.GONE); return; }
         lock.removeAllViews();
         TextView t = Ui.title(this, S(R.string.t_locked), 20);
@@ -247,6 +249,23 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         lock.setVisibility(View.VISIBLE);
         android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
         if (im != null) im.hideSoftInputFromWindow(term.getWindowToken(), 0);
+    }
+
+    /** shell nào mở ra cũng chết ngay: nói rõ, để người dùng bấm thử lại */
+    private void dead() {
+        lock.removeAllViews();
+        TextView t = Ui.title(this, S(R.string.t_dead), 20);
+        t.setGravity(Gravity.CENTER);
+        lock.addView(t);
+        TextView n = Ui.text(this, 15, Ui.DIM);
+        n.setGravity(Gravity.CENTER);
+        n.setPadding(0, Ui.px(this, 10), 0, Ui.px(this, 18));
+        n.setText(S(R.string.t_dead_sub));
+        lock.addView(n);
+        Button o = Ui.primary(this, S(R.string.t_retry));
+        o.setOnClickListener(v -> { ss.fails = 0; ss.open(this); });
+        lock.addView(o, new LinearLayout.LayoutParams(-1, Ui.px(this, 50)));
+        lock.setVisibility(View.VISIBLE);
     }
 
     /** bàn phím rời cũng không gõ được vào phiên đang khoá */

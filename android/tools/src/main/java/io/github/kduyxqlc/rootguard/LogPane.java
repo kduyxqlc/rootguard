@@ -242,7 +242,7 @@ final class LogPane extends LinearLayout {
                 if (!root) push(new LogLine(S(R.string.l_own_only), 'W', -1));
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8), 32768);
                 String l;
-                while (!quit && (l = r.readLine()) != null) if (!LogLine.secret(l)) push(k ? LogLine.kernel(l) : LogLine.cat(l));
+                while (!quit && (l = r.readLine()) != null) if (!LogLine.mustHide(l)) push(k ? LogLine.kernel(l) : LogLine.cat(l));
             } catch (Exception ignored) {
             } finally { if (p != null) p.destroy(); }
         }
