@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="g_btn">Why does this app stutter?</string>
+    <string name="g_cach">Tap Start and the app opens. Use it as usual where it stutters for about %1$d seconds, then come back here for the result.</string>
+    <string name="g_chay">Start</string>
+    <string name="g_dang">Measuring stutter…</string>
+    <string name="g_khong_mo">This app has no screen to open.</string>
+    <string name="g_xong">Finished measuring %1$s</string>
+    <string name="g_xong_sub">Tap to see why it stutters</string>
+    <string name="g_giat">Clear stutter: %1$d of %2$d frames were late (%3$d%%)</string>
+    <string name="g_hoi">Some stutter: %1$d of %2$d frames were late (%3$d%%)</string>
+    <string name="g_muot">Smooth: %1$d of %2$d frames were late (%3$d%%)</string>
+    <string name="g_it">The app drew too few frames to tell. Scroll and tap more while measuring.</string>
+    <string name="g_loi">Could not measure. Open the root gate and try again.</string>
+    <string name="g_top" formatted="false">CPU use while measuring (100% = one full core):</string>
+    <string name="g_rg">Root Guard (all background parts)</string>
+    <string name="g_note">Video pictures use their own layer and are not counted as late frames. To compare, force stop the heaviest app and measure again.</string>
+    <string name="g_ban">The whole phone is busy: CPU %1$d%%</string>
+    <string name="g_xung">The phone is slowed down: only %1$d%% of top speed (heat or battery saver)</string>
+    <string name="g_nong">Hot: %1$d°C (%2$s)</string>
+    <string name="g_ram">Memory is almost full: %1$d MB left</string>
+</resources>

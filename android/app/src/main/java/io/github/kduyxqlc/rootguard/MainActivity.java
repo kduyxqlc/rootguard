@@ -690,6 +690,11 @@ public class MainActivity extends Activity implements TermClient.Host {
             if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
         }
         gc.addView(gb);
+        if (!"off".equals(state) && !"1".equals(g.get("linked"))) {
+            Button in = Ui.secondary(this, S(R.string.gate_put));
+            in.setOnClickListener(v -> runInTerm("rguard app link"));
+            gc.addView(in, fullLp(10));
+        }
         homeCol.addView(gc, Ui.cardLp(this));
         // Tools có root bất cứ lúc nào, hoặc có bản mới: nói ngay ở Trang chủ
         if ("out".equals(g.get("tools")) || UpdCheck.newer(UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null)), verOf(TOOLS_PKG))) addToolsCard(homeCol, g);

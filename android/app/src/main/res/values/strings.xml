@@ -25,7 +25,7 @@
     <string name="gate_mode">Chế độ: %s</string>
     <string name="gate_maint_open">Bảo trì: ĐANG MỞ</string>
     <string name="gate_maint_closed">Bảo trì: đóng</string>
-    <string name="gate_unlinked">App chưa vào cổng: mở bảo trì (maint) rồi gõ rguard app link</string>
+    <string name="gate_unlinked">App Root Guard vẫn có root cả khi cổng đóng. Mở bảo trì (maint) rồi bấm Đưa vào cổng.</string>
     <string name="btn_reopen">Mở lại bằng PIN</string>
     <string name="btn_open">Mở bằng PIN</string>
     <string name="btn_close_gate">Đóng cổng</string>
@@ -240,7 +240,7 @@
     <string name="al_strict">Nghiêm ngặt</string>
     <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
     <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
-    <string name="al_strict_d">Như Cân bằng + kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
+    <string name="al_strict_d">Như Cân bằng + kiểm tra khi tắt màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
     <string name="ign_btn">Danh sách bỏ qua thông báo</string>
     <string name="ign_title">Bỏ qua thông báo</string>
     <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
@@ -395,4 +395,5 @@
     <string name="tl_ok">Đã cài. Chỉ có root khi cổng mở.</string>
     <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
     <string name="adv_term">Terminal bảo trì</string>
+    <string name="gate_put">Đưa vào cổng</string>
 </resources>

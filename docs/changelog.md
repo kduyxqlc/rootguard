@@ -59,6 +59,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard Tools
 
+* **0.5.0**: nút **Vì sao app này giật?** (trang Máy): dùng app 30 giây rồi xem bao nhiêu khung hình trễ, app nào ăn CPU, máy có nóng hay bị hãm xung không, và riêng Root Guard dùng bao nhiêu.
 * **0.4.1**: **xem được log của app đã văng**: lọc theo app thay vì theo tiến trình đang chạy (trước đây app vừa văng là trang trống). Tạm dừng log rồi rời app, quay lại vẫn còn nguyên. Máy vừa ngủ dậy mà cổng đã hết giờ: phiên root khoá ngay, không loé nội dung. Trang Máy tính đúng bộ nhớ trên máy dùng trang nhớ 16 KB. Lần đầu bấm Hỏi trợ lý đỡ khựng.
 * **0.4.0**: trợ lý biết thêm up ROM, treo logo, CH Play, thông báo trễ, mất sóng, quảng cáo tự hiện, app giả mạo, adb/fastboot, Termux: 105 lỗi, 45 hướng dẫn. Dạy và chấm bằng câu hỏi thật trên diễn đàn.
   Dưới câu trả lời có thêm mục gần giống để chọn; câu chưa biết thì bấm gửi cho tác giả.
@@ -71,6 +72,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.23.0**: Trang chủ báo khi app Root Guard vẫn có root lúc cổng đóng, kèm nút **Đưa vào cổng**.
 * **0.22.1**: có bản mới của Root Guard Tools thì báo ngay ở Trang chủ (trước đây chỉ thấy khi mở Cài đặt).
 * **0.22.0**: Terminal của app được RootGuardK nhận ra khi mở bảo trì (`su` của APatch chen `apd` vào giữa nên trước đây bị coi như script của module). Đã cài Root Guard Tools thì thanh
   dưới bỏ **Terminal** và **Tệp** cho khỏi trùng; Terminal còn ở Cài đặt › Nâng cao › **Terminal bảo trì**.
@@ -151,6 +153,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.46.0**: **đỡ giật máy**. Kiểm tra tự động chạy lúc bạn **tắt** màn hình (trước đây là 5 giây sau khi mở, trùng lúc bấm vào app). Mọi việc chạy nền, kể cả lượt soát sau khởi động, chỉ dùng nhân nhỏ và nhường ổ đĩa. Báo đúng khi app Root Guard chưa nằm trong cổng root (trước đây chỉ xem dòng `app=` nên bỏ sót).
 * **2.45.1**: `rguard update install` gõ trong terminal của Tools không còn đứt giữa chừng: Tools được cài sau module và RootGuardK (thay APK là Android đóng terminal đó). Chỉ có Tools mới thì báo đúng "Đã cập nhật" thay vì "không có gì".
 * **2.45.0**: **sửa lỗi mở `maint` rồi mà nút trong app vẫn báo khoá** (cập nhật module, đưa Tools vào cổng, ghi mốc…): `setsid` của Android 11 trở lên tự tách đôi rồi thoát, việc thành mồ côi nên
   RootGuardK không nhận ra app Root Guard. Báo khoá nói đúng lý do: chưa mở bảo trì, hay gõ sai chỗ. Hết báo nhầm "uid … không có trong danh sách của APatch" và "tiến trình lạ busybox" khi cập nhật bằng nút của APatch.

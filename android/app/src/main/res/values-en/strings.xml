@@ -24,7 +24,7 @@
     <string name="gate_mode">Mode: %s</string>
     <string name="gate_maint_open">Maintenance: OPEN</string>
     <string name="gate_maint_closed">Maintenance: closed</string>
-    <string name="gate_unlinked">App not in the gate: open maintenance (maint), then type rguard app link</string>
+    <string name="gate_unlinked">The Root Guard app has root even while the gate is closed. Open maintenance (maint), then tap Put behind the gate.</string>
     <string name="btn_reopen">Reopen with PIN</string>
     <string name="btn_open">Open with PIN</string>
     <string name="btn_close_gate">Close gate</string>
@@ -239,7 +239,7 @@
     <string name="al_strict">Strict</string>
     <string name="al_relaxed_d">Camera/mic: first use only · no root-use alerts · only DANGER notifications</string>
     <string name="al_balanced_d">Camera/mic: every time · root-use alerts while the gate is open · notify every change</string>
-    <string name="al_strict_d">Balanced + check on screen-on, hold module updates for approval (needs maintenance)</string>
+    <string name="al_strict_d">Balanced + check on screen-off, hold module updates for approval (needs maintenance)</string>
     <string name="ign_btn">Alert ignore list</string>
     <string name="ign_title">Ignored alerts</string>
     <string name="ign_hint">Apps here are not reported for using root while the gate is open or for turning on the camera/mic. The root manager this device uses is always skipped (impersonating it is blocked and its memory is protected).</string>
@@ -394,4 +394,5 @@
     <string name="tl_ok">Installed. Root only while the gate is open.</string>
     <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
     <string name="adv_term">Maintenance terminal</string>
+    <string name="gate_put">Put behind the gate</string>
 </resources>

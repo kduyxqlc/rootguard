@@ -37,7 +37,7 @@
     <string name="am_quar_q_fw">Quarantine: force stop, suspend (the app cannot open), revoke every granted runtime permission and block its network. Release restores everything.</string>
     <string name="am_quar_q_lite">Quarantine (reduced, no Root Guard module): force stop and suspend the app. Permissions and network are unchanged.</string>
     <string name="am_rg_title">Root Guard</string>
-    <string name="am_watch_text">Watch: every rguard check (after boot, on screen-on if enabled) reports when the app changes version, signature, permissions or newly gets root. Nothing runs in the background.</string>
+    <string name="am_watch_text">Watch: every rguard check (after boot, on screen-off if enabled) reports when the app changes version, signature, permissions or newly gets root. Nothing runs in the background.</string>
     <string name="am_prot_on">Protect memory</string>
     <string name="am_prot_off">Stop protecting</string>
     <string name="am_prot_always">Always protected</string>

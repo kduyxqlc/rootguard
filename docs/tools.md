@@ -32,6 +32,9 @@ Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ 
 
 Các trang này chỉ đọc khi đang mở.
 
+**Vì sao app này giật?** (trang Máy): chọn app, dùng như thường 30 giây rồi quay lại. Tools cho biết bao nhiêu khung hình bị trễ, app nào ăn CPU đúng lúc đó, máy có nóng, hãm xung hay thiếu bộ nhớ không, và riêng Root Guard dùng bao nhiêu.
+Hình trong video phát bằng lớp riêng nên không tính vào số khung trễ.
+
 ## Trợ lý
 
 * **Máy › Hỏi trợ lý**: gõ điều đang gặp ("app mở lên là văng"), hoặc dán dòng lỗi. Chắc thì trả lời, chưa chắc thì đưa ba mục gần nhất để chọn, ngoài phạm vi thì nói chưa biết.

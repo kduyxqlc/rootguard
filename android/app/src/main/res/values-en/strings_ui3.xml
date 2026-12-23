@@ -38,7 +38,7 @@
     <string name="pv_boot">Check after every boot</string>
     <string name="pv_notify">Notify on changes</string>
     <string name="pv_suwatch">Instant new-root-app alerts</string>
-    <string name="pv_screen">Check on screen-on (at most every 3 h)</string>
+    <string name="pv_screen">Check on screen-off (at most every 3 h)</string>
     <string name="pv_net">Network port scan (in Check)</string>
 
     <string name="set_sec_look">Appearance</string>
