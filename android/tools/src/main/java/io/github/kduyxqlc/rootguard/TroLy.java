@@ -19,6 +19,7 @@ final class TroLy {
     private TroLy() {}
 
     static void mo(Activity a) {
+        new Thread(() -> { try { KhoLoi.get(a); } catch (Exception ignored) { } }, "rg-kholoi").start();   // đọc kho sẵn trong lúc gõ, bấm Hỏi khỏi khựng
         // trang toàn màn hình: hộp thoại thường bị bàn phím và câu trả lời dài đẩy mất nút Đóng trên màn hình nhỏ
         Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         LinearLayout col = Ui.col(a);

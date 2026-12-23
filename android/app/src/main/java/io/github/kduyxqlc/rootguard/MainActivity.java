@@ -691,7 +691,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         gc.addView(gb);
         homeCol.addView(gc, Ui.cardLp(this));
-        if ("out".equals(g.get("tools"))) addToolsCard(homeCol, g);   // có root bất cứ lúc nào: phải nói ngay ở Trang chủ
+        // Tools có root bất cứ lúc nào, hoặc có bản mới: nói ngay ở Trang chủ
+        if ("out".equals(g.get("tools")) || UpdCheck.newer(UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null)), verOf(TOOLS_PKG))) addToolsCard(homeCol, g);
         addPartsCard(g);
         addLogCard();
 

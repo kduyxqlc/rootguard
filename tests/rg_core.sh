@@ -127,6 +127,17 @@ for SH in ${SHELLS:-mksh dash}; do
   o=$(up 'upd_install kpm' 0.19.9); ck "KPM đang chạy thử: chỉ cách tự lưu, không tự ghi" 'printf "%s\n" "$o" | grep -q "kpm=keep" && [ "$(sha256sum < "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm")" = "$k0" ]'
   mv "$R/latest" "$R/x"; up upd_check >/dev/null; ck "KPM mới: mất mạng không làm mất lời nhắc" 'grep -q "^UPDATE_AVAILABLE.*kpm=0.19.9" "$W/data/update/status"'; mv "$R/x" "$R/latest"
   echo xx >> "$R/RootGuardK-0.19.9.kpm"; rm -rf "$W/dl"; o=$(up 'upd_install all'); ck "KPM mới: sai mã SHA256 thì bỏ" 'printf "%s\n" "$o" | grep -q "UPDATE_ERROR checksum" && [ ! -e "$W/dl/RootGuard_update" ]'
+  # app Tools: cài sau module/RootGuardK (thay APK là đóng terminal của chính nó), chỉ có Tools mới thì không được nói "không có gì"
+  printf '\0version=0.19.9\0' > "$R/RootGuardK-0.19.9.kpm"; echo apk > "$R/RootGuard_tools_9.9.9.apk"; ( cd "$R" && sha256sum RootGuardK-0.19.9.kpm RootGuard_tools_9.9.9.apk > SHA256SUMS.txt ); cp "$R/latest" "$R/cu"
+  python3 - "$R" <<'P'
+import json,sys
+r=sys.argv[1]; j=json.load(open(r+"/latest")); j["assets"].append({"browser_download_url":f"file://{r}/RootGuard_tools_9.9.9.apk"}); json.dump(j,open(r+"/latest","w"))
+P
+  tl='dumpsys() { case "$2" in *rgtools) echo "    versionName=0.1.0";; esac; }; pm() { cat > /dev/null; echo "PM $*"; echo "PM $*" >&2; echo Success; }; '
+  o=$(up "$tl"'upd_install all' 2>&1); ck "Tools mới + KPM mới: Tools cài sau cùng, đủ cả hai" '[ "$(grep -nE "Đã tải RootGuardK 0.19.9|Đã cài Root Guard Tools 9.9.9" <<<"$o" | sed "s/.*\(RootGuardK\|Tools\) .*/\1/" | tr "\n" " ")" = "RootGuardK Tools " ] && grep -q "kpm=trial" <<<"$o"'
+  o=$(up "$tl"'upd_install all' 0.19.9 2>&1); sed -i 's/RootGuardK-0.19.9.kpm/khac.txt/' "$R/latest"; o=$(up "$tl"'upd_install all' 2>&1)
+  ck "chỉ Tools mới: báo đã cập nhật" 'grep -qx "UPDATE_DONE tools" <<<"$o" && ! grep -q "Không có gì cần" <<<"$o"'
+  echo xx >> "$R/RootGuard_tools_9.9.9.apk"; o=$(up "$tl"'upd_install all' 2>&1); ck "Tools sai mã SHA256: không cài, báo hỏng" 'grep -qx "UPDATE_DONE tools=fail" <<<"$o" && ! grep -q "^PM " <<<"$o"'; mv "$R/cu" "$R/latest"
   # tự tay Install bản mới: hỏng một lần là cất, bản cũ thì hai lần như trước
   echo 0 > "$W/data/boot_count"; lib boot_ok; lib boot_safety; ck "KPM không đổi: đếm khởi động như thường" '[ "$(cat "$W/data/boot_count")" = 1 ]'
   lib boot_ok; echo v2 >> "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"; lib boot_safety; a1=$([ -e "$ADB/ap/kpm/RootGuardK/disable" ] && echo 1 || echo 0); lib boot_safety

@@ -1632,6 +1632,10 @@ upd_tools() {
   for n_ in "$U_SUM_N" "$U_TL_N"; do u_=$(upd_url "$n_"); say "  tải $n_..." "  downloading $n_..."
     [ -n "$u_" ] && upd_get "$u_" "$UPD_DIR/dl/$n_" 600 || { say "LỖI tải $n_." "ERROR downloading $n_."; return 1; }; done
   upd_sum_ok "$U_TL_N" || { say "[NGUY HIỂM] $U_TL_N KHÔNG khớp SHA256SUMS - xoá, không cài." "[DANGER] $U_TL_N does NOT match SHA256SUMS - deleted, not installed."; rm -f "$UPD_DIR/dl/$U_TL_N"; log "Tools $U_TL_V: sai mã SHA256 - huỷ"; return 1; }
+  # gõ lệnh ngay trong terminal của Tools: Android đóng app khi thay APK -> bỏ qua tín hiệu, rời nhóm tiến trình của app để làm nốt việc còn lại
+  case "$HOME" in */term_tools/*) say "  Tools sẽ tự đóng khi cài xong (bình thường), các bước còn lại vẫn chạy tiếp." "  Tools will close when the install finishes (normal); the remaining steps keep running.";; esac
+  trap '' HUP INT TERM PIPE
+  [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
   o_=$(pm install -r -S "$(wc -c < "$UPD_DIR/dl/$U_TL_N" | tr -d ' ')" < "$UPD_DIR/dl/$U_TL_N" 2>&1); rm -f "$UPD_DIR/dl/$U_TL_N"
   case "$o_" in *Success*) log "cập nhật: Root Guard Tools -> $U_TL_V"; say "[OK] Đã cài Root Guard Tools $U_TL_V." "[OK] Installed Root Guard Tools $U_TL_V."
       [ -n "$cur_tl" ] || say "Bước tiếp: APatch > Siêu người dùng > bật Root Guard Tools, rồi bấm Đưa vào cổng trong app Root Guard." "Next: APatch > Superuser > enable Root Guard Tools, then tap Put behind the gate in the Root Guard app."
@@ -1643,16 +1647,18 @@ upd_install() {
   say "Đang hỏi GitHub..." "Asking GitHub..."
   upd_fetch || { upd_err_text; echo "UPDATE_ERROR $UERR"; return 1; }
   [ "$w_" != tools ] || { upd_tools; return $?; }
-  [ "$w_" = all ] && [ $new_tl = 1 ] && upd_tools
+  utl_=0; [ "$w_" = all ] && utl_=$new_tl
   [ "$w_" = all ] || [ "$w_" = module ] || new_mod=0
   [ "$w_" = all ] || [ "$w_" = kpm ] || new_kpm=0
   [ "$w_" = all ] || [ "$w_" = app ] || new_app=0
+  if [ "$new_mod$new_kpm$new_app" = 000 ] && [ $utl_ = 1 ]; then upd_tools && { echo "UPDATE_DONE tools"; return 0; }; echo "UPDATE_DONE tools=fail"; return 1; fi
   if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Không có gì cần cập nhật (release $U_TAG)." "Nothing to update (release $U_TAG)."; echo "UPDATE_DONE none"; return 0; fi
   if [ -t 0 ] && [ -t 1 ]; then
     say "Bản mới ($U_TAG):" "New release ($U_TAG):"
     [ $new_mod = 1 ] && say "  module $cur_mod -> $U_MOD_V" "  module $cur_mod -> $U_MOD_V"
     [ $new_kpm = 1 ] && say "  RootGuardK $cur_kpm -> $U_KPM_V" "  RootGuardK $cur_kpm -> $U_KPM_V"
     [ $new_app = 1 ] && say "  app $cur_app -> $U_APP_V" "  app $cur_app -> $U_APP_V"
+    [ $utl_ = 1 ] && say "  Tools $cur_tl -> $U_TL_V" "  Tools $cur_tl -> $U_TL_V"
     rg_yn "Cập nhật ngay?" "Update now?" || { say "Đã huỷ, chưa cài gì." "Cancelled, nothing installed."; echo "UPDATE_DONE cancelled"; return 0; }
   fi
   [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
@@ -1711,6 +1717,8 @@ upd_install() {
     if rg_yn "Module cần khởi động lại máy để có hiệu lực. Khởi động lại ngay?" "The module needs a reboot to take effect. Reboot now?"; then rb_=1
     else say "Chưa khởi động lại: khởi động lại khi bạn sẵn sàng (nhớ seal nếu đã maint)." "Not rebooting: reboot when you are ready (remember seal if you used maint)."; fi;;
   esac
+  # sau module và RootGuardK: gõ từ terminal của Tools thì terminal đóng ở bước này
+  [ $utl_ = 1 ] && upd_tools
   if [ $new_app = 1 ]; then prog $uj_ $up_ "App $U_APP_V"
     # làm sau cùng: cài đè app thì Android đóng app (cả terminal đang chạy lệnh này) -> cài trong tiến trình tách riêng,
     # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
