@@ -70,6 +70,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 ## Máy thử của người dùng
 * Red Magic 5G NX659J, Android 11, kernel 4.19.113, APatch 11307, KernelPatch 0.14.0. Không PC, không TWRP; có VNeID
   nên tránh mọi thứ có thể xoá `/data`. Không thích tác vụ chạy nền liên tục.
+* **Không làm máy giật** (23/12/2026): việc nền gọi `nhe` (nhân nhỏ, không hạ `nice` vì binder truyền độ ưu tiên), việc nặng chạy lúc tắt màn hình, không chạy ngay lúc người dùng mở máy. Chi phí móc nhân đo bằng QEMU `-icount shift=0` (đếm lệnh).
 * Lệnh gửi người dùng chạy trong Termux: `rguard …` (alias có sẵn) hoặc `sudo /system/bin/sh -c '…'`.
   Không viết `sudo su 2000 -c` (wrapper sudo hiểu sai). Việc cần `maint`: làm trong Terminal của app Root Guard; Termux thì phải `maint het`.
 * Diễn tập: `rguard test kpm` (8/8), `test canhbao` (16/16), `test su`, `test sugate`, `test protect`, `test redteam`.

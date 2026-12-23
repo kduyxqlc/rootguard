@@ -22,7 +22,7 @@ public class KeepService extends Service {
     private PowerManager.WakeLock wl;
 
     static boolean always(Context c) { return c.getSharedPreferences("rg_tools", 0).getBoolean("keep", false); }
-    private static boolean want(Context c) { Sessions s = Sessions.I; return s.away && (s.anyBusy() || always(c) && !s.all.isEmpty()); }
+    private static boolean want(Context c) { Sessions s = Sessions.I; return s.away && (Giat.dang || s.anyBusy() || always(c) && !s.all.isEmpty()); }
 
     /** gọi lúc màn hình sắp rời đi (còn được phép mở dịch vụ) */
     static void enter(Context c) {
@@ -33,7 +33,7 @@ public class KeepService extends Service {
         } catch (Exception ignored) { }
     }
     /** quay lại app. Dịch vụ vừa được gọi mà chưa kịp chạy thì KHÔNG stopService (Android coi là lỗi và đóng app): onStartCommand tự thấy hết việc rồi nghỉ */
-    static void leave(Context c) { if (me != null) me.stopSelf(); nm(c).cancel(3); }
+    static void leave(Context c) { if (me != null) me.stopSelf(); nm(c).cancel(3); nm(c).cancel(4); }
     /** phiên đổi trạng thái lúc app ở nền */
     static void sync(Context c) {
         if (me == null) return;
@@ -64,8 +64,8 @@ public class KeepService extends Service {
         for (Sess s : Sessions.I.all) if (s.busy) b.append(b.length() == 0 ? "" : ", ").append(getString(R.string.t_sess, s.name));
         boolean busy = b.length() > 0;
         return new Notification.Builder(this, WORK).setSmallIcon(R.drawable.ic_t_stat).setOngoing(true).setShowWhen(false)
-                .setContentTitle(getString(busy ? R.string.t_working : R.string.t_keeping))
-                .setContentText(busy ? b : getString(R.string.t_keeping_n, Sessions.I.all.size()))
+                .setContentTitle(getString(!busy && Giat.dang ? R.string.g_dang : busy ? R.string.t_working : R.string.t_keeping))
+                .setContentText(!busy && Giat.dang ? null : busy ? b : getString(R.string.t_keeping_n, Sessions.I.all.size()))
                 .setContentIntent(tap(this, 0, false)).build();
     }
 
@@ -73,6 +73,10 @@ public class KeepService extends Service {
         String t = c.getString(s.code < 0 ? R.string.t_done : s.code == 0 ? R.string.t_done_ok : R.string.t_done_err, c.getString(R.string.t_sess, s.name), s.code);
         nm(c).notify(100 + s.id, new Notification.Builder(c, ALERT).setSmallIcon(R.drawable.ic_t_stat).setAutoCancel(true)
                 .setContentTitle(t).setContentText(c.getString(R.string.t_took, span(ms))).setContentIntent(tap(c, s.id, false)).build());
+    }
+    static void bao(Context c, String t, String s) {
+        nm(c).notify(4, new Notification.Builder(c, ALERT).setSmallIcon(R.drawable.ic_t_stat).setAutoCancel(true)
+                .setContentTitle(t).setContentText(s).setContentIntent(tap(c, 0, false)).build());
     }
     static void closing(Context c) {
         nm(c).notify(3, new Notification.Builder(c, ALERT).setSmallIcon(R.drawable.ic_t_stat).setAutoCancel(true)

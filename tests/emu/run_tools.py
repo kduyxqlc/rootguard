@@ -84,6 +84,18 @@ hoi("mo app len la bi vang", r"^App mở lên là văng$", "tools-hoi")
 hoi("zalo khong bao tin nhan", r"^Zalo, Messenger báo trễ hoặc không báo$", "tools-hoi-zalo")
 hoi("hom nay thoi tiet the nao", r"^Chưa biết$", "tools-hoi-ngoai")
 ck("trang Log: giải thích lỗi", tap(r"^Log$") and tap(r"^(Giải thích lỗi|Explain errors)$", 8) and find(r"(Không thấy lỗi đã biết|Lỗi đã biết trong|No known error|Known errors in)", 20)); shot("tools-log-giai-thich"); tap(r"^(Đóng|Close)$", 5)
+# đo giật: chọn app, dùng 30 giây, quay lại có kết quả
+tap(r"^(Máy|System)$"); ok = tap(r"^(Vì sao app này giật\?|Why does this app stutter\?)$", 8) and tap(rf"\n{re.escape(PKG)}$", 15) and tap(r"^(Bắt đầu|Start)$", 8)
+t0 = time.time()
+while ok and time.time() - t0 < 42: sh("input swipe 500 1300 500 500 150"); sh("input swipe 500 500 500 1300 150")
+sh(f"am start -W -n {ACT}")
+ck("đo giật: có kết quả và số liệu Root Guard", ok and find(r"(khung hình|frames)", 25) and not find(r"(Đo không được|Could not measure)", 1) and find(r"Root Guard \((mọi phần|all background)", 3)); shot("tools-giat"); tap(r"^(Đóng|Close)$", 5)
+# soát máy lúc TẮT màn hình, chỉ dùng nhân nhỏ
+RGS = "sh /data/adb/modules/root_guard/bin/rg"; LC = "/data/adb/root_guard/last_check.txt"
+sh(f"rm -f {LC}; {RGS} watch on"); time.sleep(4); cs = sh("cat /proc/$(cat /data/adb/root_guard/watch.pid)/cpuset").strip()
+ck("việc nền nằm ở nhóm nhân nhỏ", cs in ("/system-background", "/background") or not sh("ls /dev/cpuset/system-background/tasks 2>/dev/null").strip()); print("   cpuset:", cs)
+sh("input keyevent 223"); time.sleep(1); sh("input keyevent 224"); time.sleep(1); sh(f"rm -f {LC}; input keyevent 223")
+ck("tắt màn hình thì soát máy", wait(lambda: "Root Guard:" in sh(f"cat {LC} 2>/dev/null"), 90)); sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off"); time.sleep(1)
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-khong-trung")
 t_ = [n[0] for n in nodes()]

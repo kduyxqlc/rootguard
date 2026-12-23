@@ -424,6 +424,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         if (page == FILES) files.onResume();
         if (page == SET) fillSet();
         changed();
+        Giat.hien(this);
     }
     @Override protected void onPause() {
         ss.away = true;

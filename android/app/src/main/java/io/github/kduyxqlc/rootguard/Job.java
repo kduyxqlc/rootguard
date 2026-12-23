@@ -19,7 +19,7 @@ final class Job {
     /** lệnh con không hỏi phím: chạy được tại trang. Còn lại (đặt PIN, run, modinstall, test sugate…) mở terminal. */
     private static final Pattern FITS = Pattern.compile("^rguard (check|baseline( -y)?|test (redteam|chucnang( -v)?|kpm|protect|su|canhbao|fw)"
             + "|av( .*)?|rules update|update( (install|install tools|on|off|reboot))?|selftest|kernel( xuat)?|status|approve .*|log verify|alerts .*|passive .*|privacy .*"
-            + "|strict (on|off)|sugate (mode (pin|pin\\+totp)|off|add tools)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
+            + "|app link|strict (on|off)|sugate (mode (pin|pin\\+totp)|off|add tools)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
     static final Pattern HIT = Pattern.compile("^\\[(NGUY HIỂM|DANGER|CHÚ Ý|WARN)\\] (.+?)(?: \\((?:nghi vấn|suspicious)\\))?: (.*)$");
 
     final String cmd;      // "rguard av scan …"

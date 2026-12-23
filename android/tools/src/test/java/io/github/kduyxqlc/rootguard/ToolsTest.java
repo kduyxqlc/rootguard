@@ -32,6 +32,18 @@ public class ToolsTest {
         assertEquals("::", c.get(2).local);
         assertTrue(SysInfo.lan("192.168.0.10")); assertTrue(SysInfo.lan("::1")); assertFalse(SysInfo.lan("172.217.23.78")); assertFalse(SysInfo.lan("2404:6800:4005::1"));
     }
+    @Test public void giat() {
+        String a = "cpu  1000 0 0 1000 0 0 0 0\nMemTotal: 8000000 kB\nMemAvailable: 3000000 kB\n@ps\n  PID   UID NAME\n    5 10100 com.nang\n    6     0 sh\n    7     0 logcat\n    8 10200 com.khac\n@st\n",
+                z = " 0 0 0 0 0 0 0 0 100";
+        String t = "5 (com.nang) S 1 0 0 0 0 0 0 0 0 0 %d 0 0 0 0 0 0 0 0 0 100\n6 (sh) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9\n7 (logcat) S 6 0 0 0 0 0 0 0 0 0 %d 0 0 0 0 0 0 0 0 0 9\n8 (com.khac) S 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 9\n@th\n";
+        String o = a + String.format(t, 0, 0) + "\n@@\n" + a.replace("cpu  1000 0 0 1000", "cpu  1600 0 0 1200") + String.format(t, 200, 8)
+                + "@rg\n  PID  PPID ARGS\n 5 1 com.nang\n 6 1 sh /data/adb/modules/root_guard/bin/rg privacy run\n 7 6 logcat -T 1\n@gfx\nTotal frames rendered: 4\nJanky frames: 4 (100.00%)\nTotal frames rendered: 500\nJanky frames: 100 (20.00%)\nJanky frames (legacy): 300 (60.00%)\n95th percentile: 28ms\n@xung\n1200000 2400000\n1800000 1800000\n";
+        Giat.Kq k = Giat.doc(o, 8);
+        assertEquals(500, k.khung); assertEquals(100, k.tre); assertEquals(28, k.p95); assertEquals(20, k.tre(), 0.01); assertEquals(50, k.xung); assertEquals(75, k.may, 0.1);
+        assertEquals(1, k.top.size()); assertEquals("com.nang", k.top.get(0).name); assertEquals(200, k.top.get(0).cpu, 0.1);   // 200/800 nhịp x 8 nhân = 2 nhân
+        assertEquals(8, k.rg, 0.1);   // logcat là con của rguard: tính cho Root Guard
+        assertNull(Giat.doc("hong", 8));
+    }
     @Test public void logLines() {
         LogLine l = LogLine.cat("12-23 06:28:01.123  1234  1250 E ActivityManager: ANR in com.x");
         assertEquals('E', l.level); assertEquals(1234, l.pid);

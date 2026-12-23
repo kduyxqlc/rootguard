@@ -39,7 +39,7 @@
     <string name="pv_boot">Kiểm tra sau mỗi lần khởi động</string>
     <string name="pv_notify">Thông báo khi có thay đổi</string>
     <string name="pv_suwatch">Báo ngay app mới có root</string>
-    <string name="pv_screen">Kiểm tra khi mở màn hình (tối đa 3 giờ/lần)</string>
+    <string name="pv_screen">Kiểm tra khi tắt màn hình (tối đa 3 giờ/lần)</string>
     <string name="pv_net">Quét cổng mạng (trong Kiểm tra)</string>
 
     <string name="set_sec_look">Giao diện</string>

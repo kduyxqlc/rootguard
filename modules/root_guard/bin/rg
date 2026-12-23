@@ -1799,20 +1799,28 @@ Full report: rguard check")"
   log "thông báo: $(echo "$nw" | grep -c .) mục mới"
 }
 
-# ---- Kiểm tra khi mở màn hình (v2.13, TẮT mặc định): chờ sự kiện bật màn hình qua logcat (không quét liên tục),
+# Việc chạy nền chỉ dùng các nhân nhỏ và nhường ổ đĩa, để 4 nhân lớn cho app bạn đang mở. Cố ý KHÔNG hạ nice: binder truyền độ ưu tiên sang dịch vụ
+# hệ thống, luồng yếu mà đang giữ khoá của dịch vụ đó thì cả máy chờ theo.
+nhe() {
+  for c_ in /dev/cpuset/system-background/tasks /dev/cpuset/background/tasks; do [ -w "$c_" ] && ( echo $$ > "$c_" ) 2>/dev/null && break; done
+  ionice -c 3 -p $$ >/dev/null 2>&1; return 0; }
+# ---- Kiểm tra khi TẮT màn hình (v2.13, TẮT mặc định; trước 2.46 là lúc mở màn hình, trùng lúc bạn mở app nên giật): chờ sự kiện qua logcat,
 #      tối đa một lần mỗi 3 giờ (đổi: rguard watch every <giờ>) ----
 watch_loop() {
+  nhe
   echo $$ > "$RG_DATA/watch.pid"
   while [ -f "$RG_DATA/watch_on" ]; do
     iv=$(cat "$RG_DATA/watch_hours" 2>/dev/null); case "$iv" in ''|*[!0-9]*) iv=3;; esac
     since=$(date '+%m-%d %H:%M:%S.000'); t0=$(date +%s)
     ev=$(logcat -b events -s screen_toggled -T "$since" -m 1 2>/dev/null)
     [ $(( $(date +%s) - t0 )) -lt 2 ] && sleep 60   # logcat lỗi: đừng quay vòng
-    case "$ev" in *": 1"*) ;; *) continue;; esac
+    case "$ev" in *": 0"*) ;; *) continue;; esac
     last=$(stat -c %Y "$RG_DATA/last_check.txt" 2>/dev/null); last=${last:-0}
     [ $(( $(date +%s) - last )) -ge $(( iv * 3600 )) ] || continue
-    sleep 5
+    echo "rg_soat 120000000000" > /sys/power/wake_lock 2>/dev/null   # giữ máy thức tới khi soát xong, tối đa 2 phút
+    sleep 3
     ( RG_NO_SPLASH=1 cmd_check ) > "$RG_DATA/last_check.txt" 2>&1
+    echo rg_soat > /sys/power/wake_unlock 2>/dev/null
     notify_new
   done
   rm -f "$RG_DATA/watch.pid"
@@ -1822,14 +1830,14 @@ cmd_watch() {
     on) touch "$RG_DATA/watch_on"
         pid_is "$(cat "$RG_DATA/watch.pid" 2>/dev/null)" "watch run" \
           || nohup sh "$RG_MOD/bin/rg" watch run >/dev/null 2>&1 &
-        say "Đã bật: kiểm tra khi bạn mở màn hình, tối đa mỗi $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ một lần. Tắt: rguard watch off" "Enabled: check when you turn on the screen, at most once every $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) hours. Turn off: rguard watch off";;
+        say "Đã bật: kiểm tra khi bạn tắt màn hình, tối đa mỗi $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ một lần. Tắt: rguard watch off" "Enabled: check when you turn off the screen, at most once every $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) hours. Turn off: rguard watch off";;
     off) rm -f "$RG_DATA/watch_on"; p_=$(cat "$RG_DATA/watch.pid" 2>/dev/null); pid_is "$p_" "watch run" && kill "$p_" 2>/dev/null
-         pkill -f "logcat -b events -s screen_toggled" 2>/dev/null; rm -f "$RG_DATA/watch.pid"; say "Đã tắt kiểm tra khi mở màn hình." "Screen-on check turned off.";;
+         pkill -f "logcat -b events -s screen_toggled" 2>/dev/null; rm -f "$RG_DATA/watch.pid"; say "Đã tắt kiểm tra khi tắt màn hình." "Screen-off check turned off.";;
     every) case "$2" in ''|*[!0-9]*|0) say "Dùng: rguard watch every <số giờ, 1-24>" "Usage: rguard watch every <hours, 1-24>"; return 1;; esac
            echo "$2" > "$RG_DATA/watch_hours"; say "Tối đa mỗi $2 giờ một lần." "At most once every $2 hours.";;
     run) watch_loop;;
-    *) if [ -f "$RG_DATA/watch_on" ]; then say "Kiểm tra khi mở màn hình: BẬT (mỗi tối đa $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ). Tắt: rguard watch off" "Screen-on check: ON (at most every $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) hours). Turn off: rguard watch off"
-       else say "Kiểm tra khi mở màn hình: TẮT (bật: rguard watch on). Bình thường chỉ kiểm tra sau mỗi lần khởi động." "Screen-on check: OFF (turn on: rguard watch on). Normally the check only runs after each boot."; fi;;
+    *) if [ -f "$RG_DATA/watch_on" ]; then say "Kiểm tra khi tắt màn hình: BẬT (mỗi tối đa $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) giờ). Tắt: rguard watch off" "Screen-off check: ON (at most every $(cat "$RG_DATA/watch_hours" 2>/dev/null || echo 3) hours). Turn off: rguard watch off"
+       else say "Kiểm tra khi tắt màn hình: TẮT (bật: rguard watch on). Bình thường chỉ kiểm tra sau mỗi lần khởi động." "Screen-off check: OFF (turn on: rguard watch on). Normally the check only runs after each boot."; fi;;
   esac
 }
 
@@ -1887,6 +1895,7 @@ mt_open() { # $1 = 1 | 2 : hẹn soi lại khi hết giờ (đóng sớm bằng 
 mt_close() { rm -f "$SU_ST/mt"; log "bảo trì: đã đóng, soi lại máy"
   sh "$RG_MOD/bin/rg" check > "$RG_DATA/last_check.txt" 2>&1; sh "$RG_MOD/bin/rg" notify >/dev/null 2>&1; app_sync; }
 su_watch() {
+  nhe
   [ -f "$RG_DATA/suwatch_off" ] && return 0
   mkdir -p "$SU_ST"; rmdir "$SU_ST/lock" 2>/dev/null; echo $$ > "$SU_ST/pid"; : > "$SU_ST/pids"
   su_kick   # các lần cấp root từ lúc máy lên tới giờ
@@ -1976,7 +1985,7 @@ cm_loop() {
 }
 cm_watch() {
   [ "$(cm_mode)" = off ] && return 0
-  mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
+  nhe; mkdir -p "$CM_D"; echo $$ > "$CM_D/pid"
   # lúc khởi động logd có thể chưa sẵn sàng: logcat thoát ngay -> chờ rồi chạy lại (không hỏi vòng khi đang chạy)
   n_=0; while [ "$(getprop sys.boot_completed)" != 1 ] && [ $n_ -lt 120 ]; do sleep 2; n_=$((n_+1)); done
   while [ "$(cm_mode)" != off ] && [ -f "$CM_D/pid" ] && [ "$(cat "$CM_D/pid")" = $$ ]; do
@@ -2393,6 +2402,7 @@ only_rgk() { if command -v awk >/dev/null 2>&1; then awk '/rgk: /{print; fflush(
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
+  nhe
   [ -f "$AV_D/watch_off" ] && return 0; av_ready || return 0
   [ -n "$BB" ] && "$BB" --list 2>/dev/null | grep -qx inotifyd || return 0
   if ! mkdir "$AV_D/watch.lock" 2>/dev/null; then
@@ -2551,7 +2561,7 @@ cmd_av() {
 # ---- Mức giám sát (v2.32): một lựa chọn cho người không rành, chỉnh từng mục cho người rành ----
 #  relaxed  Thoải mái : camera/micro báo LẦN ĐẦU, không báo dùng root khi cổng mở, thông báo chỉ khi NGUY HIỂM
 #  balanced Cân bằng  : camera/micro báo MỖI LẦN, báo app dùng root (bỏ qua APatch), thông báo mọi thay đổi (mặc định)
-#  strict   Nghiêm ngặt: như Cân bằng + kiểm tra khi mở màn hình, chế độ nghiêm ngặt (cần maint)
+#  strict   Nghiêm ngặt: như Cân bằng + kiểm tra khi tắt màn hình, chế độ nghiêm ngặt (cần maint)
 #  (Mọi mức: KHÔNG báo trình quản lý root máy đang dùng - APatch/KernelSU/Magisk; danh sách bỏ qua: rguard alerts root allow)
 al_level() { l_=$(cat "$RG_DATA/alert_level" 2>/dev/null); case "$l_" in relaxed|strict) echo "$l_";; *) echo balanced;; esac; }
 al_name() { case "$1" in relaxed) M "Thoải mái" "Relaxed";; strict) M "Nghiêm ngặt" "Strict";; *) M "Cân bằng" "Balanced";; esac; }
@@ -2591,12 +2601,12 @@ cmd_alerts() {
 #  boot    kiểm tra sau mỗi lần khởi động (service.sh)        cờ boot_check_off
 #  notify  thông báo khi có cảnh báo mới                       cờ notify_off
 #  suwatch báo ngay app mới có root (rguard suwatch)           cờ suwatch_off
-#  screen  kiểm tra khi mở màn hình (rguard watch, mặc định tắt) cờ watch_on (ngược)
+#  screen  kiểm tra khi tắt màn hình (rguard watch, mặc định tắt) cờ watch_on (ngược)
 #  net     quét cổng mạng trong check (netstat)                cờ netscan_off
 pv_on() { case "$1" in boot) [ ! -f "$RG_DATA/boot_check_off" ];; notify) [ ! -f "$RG_DATA/notify_off" ];; suwatch) [ ! -f "$RG_DATA/suwatch_off" ];;
   screen) [ -f "$RG_DATA/watch_on" ];; net) [ ! -f "$RG_DATA/netscan_off" ];; *) return 2;; esac; }
 pv_name() { case "$1" in boot) M "Kiểm tra sau khởi động" "Check after boot";; notify) M "Thông báo khi có thay đổi" "Notify on changes";;
-  suwatch) M "Báo ngay app mới có root" "Instant new-root-app alerts";; screen) M "Kiểm tra khi mở màn hình" "Check on screen-on";;
+  suwatch) M "Báo ngay app mới có root" "Instant new-root-app alerts";; screen) M "Kiểm tra khi tắt màn hình" "Check on screen-off";;
   net) M "Quét cổng mạng" "Network port scan";; esac; }
 cmd_passive() {
   case "$1" in
@@ -2649,7 +2659,8 @@ app_sync_() {
   agv_() { printf '%s\n' "$asl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
   { if [ -z "$asl_" ] || [ "$(agv_ uids)" = 0 ]; then echo "state=off"; elif [ "$(agv_ open_left)" -gt 0 ] 2>/dev/null; then echo "state=open"; else echo "state=closed"; fi
     echo "left=$(agv_ open_left)"; echo "mode=$(agv_ mode)"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
-    [ "$(agv_ app)" = "$au_" ] && echo "linked=1" || echo "linked=0"
+    # có dòng app= mà uid không nằm trong uids=: mở cổng được bằng PIN nhưng lúc cổng đóng app vẫn có root
+    [ "$(agv_ app)" = "$au_" ] && { [ ! -f "$SGF" ] || sg_has_uid "$au_"; } && echo "linked=1" || echo "linked=0"
     echo "kpm=$(printf '%s\n' "$ak_" | sed -n 's/^begin RootGuardK //p')"
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
@@ -3962,7 +3973,8 @@ test_chucnang() {
   elif [ -z "$sgl_" ] || printf '%s' "$sgl_" | grep -q ' uids=0 '; then fs_ "cổng root: chưa bật" "root gate: not enabled"
   else ka_=$(printf '%s' "$sgl_" | sed -n 's/.* app=\([0-9]*\).*/\1/p')
     fe_ "$(M "cổng root: app được link (app=$ka_, uid $au_)" "root gate: app is linked (app=$ka_, uid $au_)")" '[ "$ka_" = "$au_" ]'
-    [ "$ka_" = "$au_" ] || say "    sửa: mở bảo trì rồi rguard app link" "    fix: open maintenance, then rguard app link"; fi
+    fe_ "$(M "cổng root: app Root Guard nằm trong cổng (cổng đóng là hết root)" "root gate: the Root Guard app is behind the gate (no root while it is closed)")" 'sg_has_uid "$au_"'
+    { [ "$ka_" = "$au_" ] && sg_has_uid "$au_"; } || say "    sửa: mở bảo trì rồi rguard app link" "    fix: open maintenance, then rguard app link"; fi
   # thông báo tới app: Android tìm thấy bộ nhận NoteReceiver (không gửi thông báo thật)
   [ -n "$au_" ] && fe_ "$(M "thông báo tới app (NoteReceiver)" "notifications to the app (NoteReceiver)")" \
     "cmd package query-receivers --brief -a '$APP_PKG.NOTE' 2>/dev/null | grep -q NoteReceiver || pm query-receivers --brief -a '$APP_PKG.NOTE' 2>/dev/null | grep -q NoteReceiver"
@@ -4428,7 +4440,7 @@ Cài module
   rguard update install [all|module|kpm|app]  Tải, đối chiếu SHA256, cài (module/KPM cần maint; hỏi trước khi khởi động lại)
   rguard update off|on      Tắt/bật nút nhắc cập nhật trong APatch (không bao giờ tự cài)
   rguard notify test        Gửi một thông báo thử
-  rguard watch on|off       Kiểm tra lại khi mở màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
+  rguard watch on|off       Kiểm tra lại khi tắt màn hình (tối đa mỗi 3 giờ; mặc định TẮT)
   rguard watch every <giờ>  Đổi khoảng cách tối thiểu giữa hai lần kiểm tra
   rguard suwatch on|off     Báo NGAY app mới được cấp root (chỉ chờ sự kiện; mặc định BẬT)
   rguard passive [on|off <mục>]  Bật/tắt rà quét thụ động: boot notify suwatch screen net (máy giật/lỗi thì tắt)

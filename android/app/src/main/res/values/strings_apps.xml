@@ -37,7 +37,7 @@
     <string name="am_quar_q_fw">Cách ly: buộc dừng, tạm treo (app không mở được), thu hồi mọi quyền khi chạy đang cấp và chặn mạng của app. Bỏ cách ly sẽ trả lại như cũ.</string>
     <string name="am_quar_q_lite">Cách ly (rút gọn, chưa có module Root Guard): buộc dừng và tạm treo app. Quyền và mạng không đổi.</string>
     <string name="am_rg_title">Root Guard</string>
-    <string name="am_watch_text">Theo dõi: mỗi lần rguard check (sau khởi động, khi mở màn hình nếu bật) báo khi app đổi phiên bản, chữ ký, quyền hoặc mới được cấp root. Không chạy nền.</string>
+    <string name="am_watch_text">Theo dõi: mỗi lần rguard check (sau khởi động, khi tắt màn hình nếu bật) báo khi app đổi phiên bản, chữ ký, quyền hoặc mới được cấp root. Không chạy nền.</string>
     <string name="am_prot_on">Bảo vệ bộ nhớ</string>
     <string name="am_prot_off">Tắt bảo vệ bộ nhớ</string>
     <string name="am_prot_always">Luôn được bảo vệ</string>

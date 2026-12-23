@@ -4,6 +4,9 @@ MODDIR=${0%/*}
 sh "$MODDIR/bin/rg" bt-mark svc_start
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 5; done
 sh "$MODDIR/bin/rg" bt-mark svc_ready
+# mọi việc từ đây (soát máy, chờ sự kiện) chỉ dùng nhân nhỏ, nhường ổ đĩa: không tranh với app bạn đang mở. Xem nhe() trong bin/rg
+for c in /dev/cpuset/system-background/tasks /dev/cpuset/background/tasks; do [ -w "$c" ] && ( echo $$ > "$c" ) 2>/dev/null && break; done
+ionice -c 3 -p $$ >/dev/null 2>&1
 # tường lửa theo app: nạp danh sách chặn một lần (không chạy nền)
 sh "$MODDIR/bin/rg" fw restore >/dev/null 2>&1
 sleep 30
@@ -33,7 +36,7 @@ sh "$MODDIR/bin/rg" bt-mark svc_done
 [ "$(cat "$R/cammic_mode" 2>/dev/null)" = off ] || nohup sh "$MODDIR/bin/rg" privacy run >/dev/null 2>&1 &
 # tự quét app mới cài (chỉ khi đã tải bộ quét; chờ sự kiện)
 { [ -x "$R/av/yara" ] || [ -d "$R/av/base" ]; } && [ ! -f "$R/av/watch_off" ] && nohup sh "$MODDIR/bin/rg" av watch run >/dev/null 2>&1 &
-# kiểm tra lại khi mở màn hình (nếu người dùng bật: rguard watch on)
+# kiểm tra lại khi tắt màn hình (nếu người dùng bật: rguard watch on)
 [ -f "$R/watch_on" ] && nohup sh "$MODDIR/bin/rg" watch run >/dev/null 2>&1 &
 # giữ lựa chọn tắt nhắc cập nhật (bản cập nhật mới mang lại dòng updateJson)
 [ -f "$R/update_off" ] && grep -q '^updateJson=' "$MODDIR/module.prop" && { np=$(grep -v '^updateJson=' "$MODDIR/module.prop") && printf '%s\n' "$np" > "$MODDIR/module.prop"; }
