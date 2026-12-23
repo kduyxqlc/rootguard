@@ -1,24 +1,19 @@
-**app 0.22.0 · Root Guard Tools 0.2.0 · module v2.45.0 · RootGuardK 0.22.0 (không đổi, không cần nạp lại)** (thay đổi so với v0.38.0)
+**Root Guard Tools 0.3.0** · app 0.22.0, module v2.45.0, RootGuardK 0.22.0 (không đổi) (thay đổi so với v0.39.0)
 
-**Sửa lỗi: đã mở `maint` mà app vẫn báo khoá**
-* Nút **Cập nhật**, **Đưa Tools vào cổng**, ghi mốc… bấm trong app đều bị từ chối trên máy thật dù đã mở bảo trì. Lỗi nằm ở Root Guard: việc chạy nền và Terminal của app bị RootGuardK coi là tiến trình lạ. Khoá chỉ từ chối nhầm, không mở nhầm cho ai.
-* Khi bị khoá, app nói rõ lý do: chưa mở bảo trì, hay lệnh gõ sai chỗ.
-* Hết hai cảnh báo nhầm lúc cài bản mới và lúc vừa cấp root cho app.
+**Tools có trợ lý**
+* **Máy › Hỏi trợ lý**: gõ điều đang gặp bằng tiếng Việt, có dấu hay không ("mo app len la bi vang"), hoặc dán dòng lỗi. Trợ lý nêu nguyên nhân, cách sửa và mức chắc chắn.
+* Biết 85 lỗi Android hay gặp và 17 hướng dẫn (quên PIN, máy treo logo, mở bảo trì…).
+* Không cần mạng, không lưu hay gửi câu hỏi, không tự chạy lệnh. Không chắc thì hỏi lại; ngoài phạm vi thì nói chưa biết.
+* **Log › Giải thích lỗi**: tìm lỗi đã biết trong các dòng đang hiện.
+* **Vì sao app này không chạy?** nay tra luôn lần văng gần nhất của app.
 
-**Hai app hết trùng nhau**
-* Đã cài Root Guard Tools thì app Root Guard chỉ còn **Trang chủ, Kiểm tra, Cài đặt**. Terminal và Tệp dùng ở Tools. Gỡ Tools thì hai mục hiện lại.
-* Lệnh cần bảo trì: app Root Guard › Cài đặt › Nâng cao › **Terminal bảo trì**.
+**Nên biết:** trợ lý đúng ngay 71%, có đáp án trong ba gợi ý 96%, đo trên 141 câu nó chưa học nhưng do người viết kho soạn. Người dùng thật hỏi khác thì có thể thấp hơn. Miễn phí.
 
-**Root Guard Tools 0.2.0**
-* Nút **Vì sao app này không chạy?** (trang Máy): so app với máy, chỉ ra app đòi gì mà máy thiếu, kèm cách sửa. Mở được cả tệp APK chưa cài.
+**Cập nhật**
+* Đang ở v0.39.0: app Root Guard › Cài đặt › cập nhật Tools. Không cần khởi động lại.
+* Cũ hơn: làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước, nhớ dùng nút Cập nhật của **APatch**.
 
-**Cập nhật từ v0.38.0: lần này dùng nút của APatch** (nút trong app bị đúng lỗi trên)
-1. RootGuardK › Điều khiển: `maint`.
-2. APatch › APModule › Root Guard › **Cập nhật** › **khởi động lại**.
-3. Mở app Root Guard › nút cập nhật ở Trang chủ (app), rồi Cài đặt › cập nhật Tools.
-4. `maint` › app Root Guard › **Đưa Tools vào cổng** › `seal`.
-
-**Đã thử:** dựng lại được lỗi của việc chạy nền trên máy dựng rồi sửa; hai app thử trên Android ảo. **Chưa thử trên máy thật**, nhất là Terminal bảo trì.
+**Đã thử** trên Android ảo 8.0 – 17. **Chưa thử trên máy thật.**
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

@@ -54,17 +54,19 @@ final class AppCheck2 {
         new Thread(() -> {
             String err = null;
             List<AppRules.Hit> hits = null;
+            AppRules.State st = new AppRules.State();
+            List<KhoLoi.Loi> biet = new ArrayList<>();
             boolean root = Su.hasRoot();
-            try { hits = work(a, pkg, apk, root); } catch (Exception e) { err = e.getClass().getSimpleName() + ": " + e.getMessage(); }
+            try { hits = work(a, pkg, apk, root, st); biet = KhoLoi.get(a).tim(st.crash, 2); } catch (Exception e) { err = e.getClass().getSimpleName() + ": " + e.getMessage(); }
             final List<AppRules.Hit> h = hits;
             final String x = err;
-            a.runOnUiThread(() -> { if (!a.isFinishing() && !a.isDestroyed()) show(a, name, pkg, h, x, root); });
+            final List<KhoLoi.Loi> bk = biet;
+            a.runOnUiThread(() -> { if (!a.isFinishing() && !a.isDestroyed()) show(a, name, pkg, h, x, root, bk); });
         }, "rg-doichieu").start();
     }
 
-    private static List<AppRules.Hit> work(Context c, String pkg, File apk, boolean root) throws Exception {
+    private static List<AppRules.Hit> work(Context c, String pkg, File apk, boolean root, AppRules.State s) throws Exception {
         PackageManager pm = c.getPackageManager();
-        AppRules.State s = new AppRules.State();
         ApkInfo i;
         List<File> more = new ArrayList<>();
         if (apk != null) {
@@ -116,7 +118,7 @@ final class AppCheck2 {
         return b.toString();
     }
 
-    private static void show(Activity a, String name, String pkg, List<AppRules.Hit> hits, String err, boolean root) {
+    private static void show(Activity a, String name, String pkg, List<AppRules.Hit> hits, String err, boolean root, List<KhoLoi.Loi> biet) {
         LinearLayout col = Ui.col(a);
         int p = Ui.px(a, 20);
         col.setPadding(p, Ui.px(a, 8), p, 0);
@@ -135,6 +137,13 @@ final class AppCheck2 {
             TextView f = Ui.text(a, 14, Ui.DIM);
             f.setText(a.getString(h.fix));
             col.addView(f);
+        }
+        if (!biet.isEmpty()) {   // lần văng gần nhất có dấu hiệu trong kho lỗi
+            TextView k = Ui.text(a, 13, Ui.DIM);
+            k.setText(R.string.h_crash);
+            k.setPadding(0, Ui.px(a, 18), 0, 0);
+            col.addView(k);
+            for (KhoLoi.Loi l : biet) TroLy.the(a, null, col, l);
         }
         TextView n = Ui.text(a, 12, Ui.DIM);
         n.setPadding(0, Ui.px(a, 16), 0, 0);

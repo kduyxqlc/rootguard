@@ -68,6 +68,11 @@ final class LogPane extends LinearLayout {
         r.setPadding(Ui.px(a, 8), 0, Ui.px(a, 8), Ui.px(a, 6));
         hs.addView(r);
         src = chip(r, "", v -> { kernel = !kernel; appPkg = null; pids = Collections.emptySet(); restart(); });
+        chip(r, S(R.string.h_explain), v -> {
+            StringBuilder b = new StringBuilder();
+            for (LogLine l : shown) b.append(l.raw).append('\n');
+            TroLy.docLog(a, b.toString());
+        });
         lvl = chip(r, "", v -> pickLevel());
         app = chip(r, "", v -> pickApp());
         pause = chip(r, "", v -> { paused = !paused; paint(); if (!paused) refilter(); });
