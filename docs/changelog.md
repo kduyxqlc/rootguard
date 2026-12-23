@@ -141,7 +141,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **v2.44.0**: `rguard sugate add <gói>` đưa một app root vào sau cổng PIN; `rguard update install tools`; môi trường shell root riêng cho Root Guard Tools. Hết
+* **2.44.0**: `rguard sugate add <gói>` đưa một app root vào sau cổng PIN; `rguard update install tools`; môi trường shell root riêng cho Root Guard Tools. Hết
   báo động nhầm "tiến trình lạ busybox" khi chính Root Guard đang tự cập nhật.
 * **2.43.0**: giám sát **camera/micro nhẹ hơn**: không còn đọc từng dòng nhật ký hệ thống bằng shell, không nhầm bàn phím là micro, không hỏi dồn dịch vụ âm thanh. Test toàn bộ ghi thêm **app bị đơ kẹt ở đâu**,
   lúc đó máy bận vì ai, và Root Guard đã dùng bao nhiêu CPU. **App luôn báo "chưa kết nối"** trên một số máy Android 8 – 10: máy mã hoá `/data`
