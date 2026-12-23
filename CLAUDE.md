@@ -29,8 +29,10 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Hai app** (người dùng chốt 23/12/2026): `android/app` = Root Guard (phòng thủ, giữ PIN; đã bỏ trình duyệt), `android/tools` = Root Guard Tools (`io.github.kduyxqlc.rgtools`: `Sessions`, `KeepService`,
   `LogPane`, `SysPane`), `android/shared` = mã và chuỗi dùng chung (cùng gói Java, cùng namespace). Tools không bao giờ chứa PIN/TOTP. App chính chỉ bỏ Terminal + tab Tệp khi Tools đã chạy ổn trên máy người
   dùng. Định hướng: root có hạn cho từng app + dòng thời gian root + Trang chủ 3 câu hỏi; Tools thêm so trước/sau, mổ APK, SQLite/hex, xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
-* **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): app thứ ba tách hẳn, tải khi cần, xoá một chạm; không root, không mạng, chỉ giải thích. Máy quét bằng mã thường (miễn phí, chạy cả khi không có trợ
-  lý) tìm sự thật, vd app thiếu gì so với máy; trợ lý nói lại cho dễ hiểu, không tự chạy lệnh. Miễn phí lúc thử, ổn rồi mới thu một lần; phần an toàn và máy quét luôn miễn phí. Không dùng chung mã GPL của người khác.
+* **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): **bộ nạp cài sẵn trong Tools** (tiến trình `isolatedProcess`: không root, không mạng, không tệp), **mô hình tải khi cần**, xoá một chạm; chỉ giải thích,
+  không tự chạy lệnh, không biết thì nói không biết. Máy quét bằng mã thường tìm sự thật; làm trước: "Vì sao app này không chạy?" (app thiếu gì so với máy; không lách kiểm tra root/Integrity). **Kho lỗi** riêng của
+  kduyxqlc: kho riêng tư `rootguard-loi`, giấy phép riêng, không để trong kho GPL này; không chép nội dung người khác gửi khi chưa được phép. Lỗ hổng bảo mật và cách tránh hỏng máy luôn công bố miễn phí.
+* **Thu phí trợ lý**: miễn phí lúc thử; ổn (đúng ≥ 80% trên ~100 lỗi thật) mới thu một lần: VietQR + SePay trước, Polar sau; giấy phép có chữ ký, gắn khoá trong Keystore, 3 máy mỗi đơn. Máy quét và phần an toàn luôn miễn phí.
 * `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +
   `out/assets`; workflow `tools.yml`. App nhúng làm `lib<tên>.so`; shell root do `rguard term` dựng.
 * App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,

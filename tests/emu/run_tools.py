@@ -50,7 +50,7 @@ if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); tim
 ck("trang Log có dòng", tap(r"^Log$") and wait(lambda: any(re.match(r"\d{2}:\d{2}:\d{2}\.\d{3} ", n[0]) for n in nodes()), 20)); shot("tools-log")
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
 ck("trang Máy: có % CPU", tap(r"^(Máy|System)$") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
-ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(chờ kết nối|Listening ports)", 15)); time.sleep(2); shot("tools-mang")
+ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")
 ck("trang Giữ thức", tap(r"^(Giữ thức|Awake)$") and find(r"(không cho máy ngủ|keeping the device awake)", 15)); shot("tools-giu-thuc")
 ck("trang Tệp", tap(r"^(Tệp|Files)$") and find(r"^(Download|Tải xuống)", 15)); shot("tools-tep")
 sh(f"am start -n {ACT} -a {PKG}.FILES --es rg_fm_path /system/etc/hosts"); time.sleep(3)
