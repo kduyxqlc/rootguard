@@ -43,6 +43,7 @@ android {
         unitTests {
             includeAndroidResources = true
             all { t ->
+                t.systemProperty 'rg.apk', "${rootDir}/app/build/outputs/apk/debug/app-debug.apk"
                 t.systemProperty 'rg.shots', "${rootDir}/../ui-shots"
                 // ảnh Android của Robolectric tải qua Gradle (có bộ đệm) thay vì bộ tải riêng của Robolectric
                 t.systemProperty 'robolectric.offline', 'true'

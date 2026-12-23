@@ -122,4 +122,5 @@
     <string name="term_select">Select text</string>
     <string name="term_select_hint">Drag the two ends (or use the arrow keys) to select, then tap Copy. Double-tap Select = select all; tap again = cancel.</string>
     <string name="key_clear">Clear</string>
+    <string name="fm_check_apk">Will this app run here?</string>
 </resources>
