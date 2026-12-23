@@ -161,7 +161,10 @@ final class Sessions implements TermClient.Host {
 
     // ---- cổng root ----
     private final Runnable warn = () -> { if (app != null && !visible && anyRoot() && until > System.currentTimeMillis()) KeepService.closing(app); changed(); };
-    private final Runnable expire = () -> { if (until > 0 && System.currentTimeMillis() >= until && anyRoot()) rootNow = false; changed(); };
+    private final Runnable expire = () -> { lockIfExpired(); changed(); };
+
+    /** quay lại app: đồng hồ hẹn giờ đứng yên lúc máy ngủ sâu, nên tự xem giờ thật trước khi hiện phiên root */
+    void lockIfExpired() { if (until > 0 && System.currentTimeMillis() >= until && anyRoot()) rootNow = false; }
 
     void setGate(String g, long u, String rgv, Boolean root) {
         gate = g; until = u; rg = rgv;

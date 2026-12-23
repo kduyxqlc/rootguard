@@ -17,6 +17,9 @@ final class SysInfo {
     static final String WAKE = "/system/bin/dumpsys power 2>/dev/null | /system/bin/sed -n '/^Wake Locks:/,/^$/p'; true";
     static final String NET = "for f in tcp tcp6 udp udp6; do echo \"@$f\"; /system/bin/cat /proc/net/$f; done 2>/dev/null; true";
 
+    /** cỡ trang bộ nhớ (KB): máy đời mới có thể là 16 */
+    static int pageKb = 4;
+
     static final class Proc { int pid, uid; String name = "?"; long ticks, rss; double cpu; }
     static final class Sample {
         long total, idle, memTotal, memFree, swapTotal, swapFree;
@@ -50,7 +53,7 @@ final class SysInfo {
                     if (p == null || b < 0) continue;
                     String[] f = l.substring(b + 2).split(" ");       // f[0] = cột 3 (trạng thái)
                     p.ticks = Long.parseLong(f[11]) + Long.parseLong(f[12]);
-                    p.rss = Long.parseLong(f[21]) * 4;                // KB (trang 4 KB)
+                    p.rss = Long.parseLong(f[21]) * pageKb;
                 } else {
                     int k = l.lastIndexOf(' ');
                     double v = Double.parseDouble(l.substring(k + 1));

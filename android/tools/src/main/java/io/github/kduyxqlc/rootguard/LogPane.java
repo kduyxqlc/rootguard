@@ -41,7 +41,6 @@ final class LogPane extends LinearLayout {
     private boolean kernel, paused, on, follow = true;
     private int min = 2;                    // I trở lên
     private String q = "", appPkg;
-    private Set<Integer> pids = Collections.emptySet();
     private Reader reader;
 
     LogPane(Activity a) {
@@ -67,7 +66,7 @@ final class LogPane extends LinearLayout {
         LinearLayout r = new LinearLayout(a);
         r.setPadding(Ui.px(a, 8), 0, Ui.px(a, 8), Ui.px(a, 6));
         hs.addView(r);
-        src = chip(r, "", v -> { kernel = !kernel; appPkg = null; pids = Collections.emptySet(); restart(); });
+        src = chip(r, "", v -> { kernel = !kernel; appPkg = null; restart(); });
         chip(r, S(R.string.h_explain), v -> {
             StringBuilder b = new StringBuilder();
             for (LogLine l : shown) b.append(l.raw).append('\n');
@@ -75,7 +74,7 @@ final class LogPane extends LinearLayout {
         });
         lvl = chip(r, "", v -> pickLevel());
         app = chip(r, "", v -> pickApp());
-        pause = chip(r, "", v -> { paused = !paused; paint(); if (!paused) refilter(); });
+        pause = chip(r, "", v -> { paused = !paused; if (!paused && on && reader == null) restart(); else if (!paused) refilter(); paint(); });
         chip(r, S(R.string.l_prev_err), v -> jump(-1));
         chip(r, S(R.string.l_next_err), v -> jump(1));
         chip(r, S(R.string.l_clear), v -> { all.clear(); refilter(); });
@@ -108,7 +107,8 @@ final class LogPane extends LinearLayout {
         return b;
     }
 
-    void start() { on = true; if (reader == null) restart(); }
+    /** đang tạm dừng để xem thì quay lại vẫn còn nguyên các dòng đó; bấm Chạy tiếp mới đọc lại */
+    void start() { on = true; if (reader == null && !(paused && !all.isEmpty())) restart(); }
     void stop() { on = false; if (reader != null) { reader.quit(); reader = null; } }
 
     /** xem log của một app (từ trang Máy) */
@@ -117,6 +117,7 @@ final class LogPane extends LinearLayout {
     private void restart() {
         if (reader != null) reader.quit();
         all.clear();
+        paused = false;
         follow = true;
         refilter();
         reader = null;
@@ -134,11 +135,11 @@ final class LogPane extends LinearLayout {
         pause.setTextColor(paused ? Ui.WARN : Ui.TEXT);
         int e = 0;
         for (LogLine l : shown) if (LogLine.rank(l.level) >= 4) e++;
-        info.setText(all.isEmpty() ? S(R.string.l_wait) : S(R.string.l_count, shown.size(), e));
+        info.setText(all.isEmpty() ? S(appPkg == null ? R.string.l_wait : R.string.l_app_wait) : S(R.string.l_count, shown.size(), e));
     }
 
     private boolean fits(LogLine l) {
-        return LogLine.rank(l.level) >= min && (appPkg == null || pids.contains(l.pid)) && (q.isEmpty() || l.raw.toLowerCase(Locale.ROOT).contains(q));
+        return LogLine.rank(l.level) >= min && (q.isEmpty() || l.raw.toLowerCase(Locale.ROOT).contains(q));
     }
     private void refilter() {
         shown.clear();
@@ -175,7 +176,7 @@ final class LogPane extends LinearLayout {
     }
 
     private void pickApp() {
-        if (appPkg != null) { appPkg = null; pids = Collections.emptySet(); restart(); return; }
+        if (appPkg != null) { appPkg = null; restart(); return; }
         Apps2.pick(a, p -> { appPkg = p; restart(); });
     }
 
@@ -223,24 +224,32 @@ final class LogPane extends LinearLayout {
         Reader(boolean k, String pkg) { super("rg-log"); this.k = k; this.pkg = pkg; setDaemon(true); }
         void quit() { quit = true; Process x = p; if (x != null) x.destroy(); }
         @Override public void run() {
-            if (pkg != null) {
+            int uid = -1;
+            Set<Integer> pids = Collections.emptySet();
+            if (pkg != null) try { uid = a.getPackageManager().getApplicationInfo(pkg, 0).uid; } catch (Exception ignored) { }
+            if (pkg != null && uid < 10000) {   // app hệ thống dùng chung uid với cả hệ thống: lọc theo tiến trình đang chạy
+                pids = new HashSet<>();
                 String o = Su.run(Su.CLEAN + " /system/bin/pidof " + Fs.sq(pkg) + "; true", 2048);
-                Set<Integer> s = new HashSet<>();
-                if (o != null) for (String x : o.trim().split("\\s+")) if (x.matches("[0-9]{1,9}")) s.add(Integer.parseInt(x));
-                h.post(() -> { if (!quit) { pids = s; if (s.isEmpty()) Tip.makeText(a, S(R.string.l_not_running), Tip.LENGTH_LONG).show(); } });
+                if (o != null) for (String x : o.trim().split("\\s+")) if (x.matches("[0-9]{1,9}")) pids.add(Integer.parseInt(x));
             }
             boolean root = Su.hasRoot();
             if (quit) return;
             if (k && !root) { push(new LogLine(S(R.string.l_need_root), 'W', -1)); return; }
-            String cmd = k ? "/system/bin/dmesg -r -w 2>/dev/null || /system/bin/dmesg -w 2>/dev/null || /system/bin/dmesg" : "exec /system/bin/logcat -v threadtime -T 1500";
+            // xem một app: đọc lùi xa hơn (1500 dòng của cả máy chỉ là vài giây), chỉ giữ dòng của app đó
+            String n = pkg == null ? "1500" : "20000";
+            String cmd = k ? "/system/bin/dmesg -r -w 2>/dev/null || /system/bin/dmesg -w 2>/dev/null || /system/bin/dmesg" : "exec /system/bin/logcat -v threadtime -v uid -T " + n;
             try {
                 ProcessBuilder pb = root ? new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", cmd)
-                        : new ProcessBuilder("/system/bin/logcat", "-v", "threadtime", "-T", "1500");
+                        : new ProcessBuilder("/system/bin/logcat", "-v", "threadtime", "-v", "uid", "-T", n);
                 p = pb.redirectErrorStream(true).start();
                 if (!root) push(new LogLine(S(R.string.l_own_only), 'W', -1));
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8), 32768);
                 String l;
-                while (!quit && (l = r.readLine()) != null) if (!LogLine.mustHide(l)) push(k ? LogLine.kernel(l) : LogLine.cat(l));
+                while (!quit && (l = r.readLine()) != null) {
+                    if (LogLine.mustHide(l)) continue;
+                    LogLine x = k ? LogLine.kernel(l) : LogLine.cat(l);
+                    if (pkg == null || x.of(pkg, uid, pids)) push(x);
+                }
             } catch (Exception ignored) {
             } finally { if (p != null) p.destroy(); }
         }

@@ -59,6 +59,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard Tools
 
+* **0.4.1**: **xem được log của app đã văng**: lọc theo app thay vì theo tiến trình đang chạy (trước đây app vừa văng là trang trống). Tạm dừng log rồi rời app, quay lại vẫn còn nguyên. Máy vừa ngủ dậy mà cổng đã hết giờ: phiên root khoá ngay, không loé nội dung. Trang Máy tính đúng bộ nhớ trên máy dùng trang nhớ 16 KB. Lần đầu bấm Hỏi trợ lý đỡ khựng.
 * **0.4.0**: trợ lý biết thêm up ROM, treo logo, CH Play, thông báo trễ, mất sóng, quảng cáo tự hiện, app giả mạo, adb/fastboot, Termux: 105 lỗi, 45 hướng dẫn. Dạy và chấm bằng câu hỏi thật trên diễn đàn.
   Dưới câu trả lời có thêm mục gần giống để chọn; câu chưa biết thì bấm gửi cho tác giả.
 * **0.3.0**: **Hỏi trợ lý** (trang Máy): gõ điều đang gặp bằng tiếng Việt, có dấu hay không, hoặc dán dòng lỗi; nhận ra lỗi trong kho 85 lỗi và 17 hướng dẫn rồi nêu nguyên nhân, cách sửa,
@@ -70,6 +71,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.22.1**: có bản mới của Root Guard Tools thì báo ngay ở Trang chủ (trước đây chỉ thấy khi mở Cài đặt).
 * **0.22.0**: Terminal của app được RootGuardK nhận ra khi mở bảo trì (`su` của APatch chen `apd` vào giữa nên trước đây bị coi như script của module). Đã cài Root Guard Tools thì thanh
   dưới bỏ **Terminal** và **Tệp** cho khỏi trùng; Terminal còn ở Cài đặt › Nâng cao › **Terminal bảo trì**.
 * **0.21.0**: **bỏ trình duyệt trong app** (nơi giữ PIN không nên mở trang web lạ); dấu trang cũ xuất ra `Download/RootGuard`. Thẻ **Root Guard Tools**: cài, cập nhật,
@@ -149,6 +151,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.45.1**: `rguard update install` gõ trong terminal của Tools không còn đứt giữa chừng: Tools được cài sau module và RootGuardK (thay APK là Android đóng terminal đó). Chỉ có Tools mới thì báo đúng "Đã cập nhật" thay vì "không có gì".
 * **2.45.0**: **sửa lỗi mở `maint` rồi mà nút trong app vẫn báo khoá** (cập nhật module, đưa Tools vào cổng, ghi mốc…): `setsid` của Android 11 trở lên tự tách đôi rồi thoát, việc thành mồ côi nên
   RootGuardK không nhận ra app Root Guard. Báo khoá nói đúng lý do: chưa mở bảo trì, hay gõ sai chỗ. Hết báo nhầm "uid … không có trong danh sách của APatch" và "tiến trình lạ busybox" khi cập nhật bằng nút của APatch.
 * **2.44.0**: `rguard sugate add <gói>` đưa một app root vào sau cổng PIN; `rguard update install tools`; môi trường shell root riêng cho Root Guard Tools. Hết

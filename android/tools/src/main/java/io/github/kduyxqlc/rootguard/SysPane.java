@@ -36,6 +36,8 @@ final class SysPane extends LinearLayout {
         super(a);
         this.a = a;
         setOrientation(VERTICAL);
+        long pg = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE);
+        if (pg >= 4096) SysInfo.pageKb = (int) (pg / 1024);
         body = Ui.col(a);
         Button why = Ui.primary(a, S(R.string.c_btn));
         why.setOnClickListener(v -> Apps2.pick(a, p -> AppCheck2.app(a, p)));

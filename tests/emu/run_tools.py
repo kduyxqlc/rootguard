@@ -14,6 +14,7 @@ def key(s):
     sh("input keyevent 66"); time.sleep(1)
 def fg(): return "KeepService" in sh(f"dumpsys activity services {T}")
 adb("logcat", "-c")
+sh("settings put global heads_up_notifications_enabled 0")   # thông báo nổi của Gboard từng che nút, bấm nhầm sang Cài đặt
 sh("rm -f /data/local/tmp/su-dong")
 for p in ("POST_NOTIFICATIONS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"): sh(f"pm grant {T} android.permission.{p}")
 sh(f"appops set {T} MANAGE_EXTERNAL_STORAGE allow")
@@ -48,6 +49,17 @@ ck("cổng mở lại: phiên hiện lại nguyên vẹn", not find(r"^(Phiên r
 # log, máy, mạng, tệp (bàn phím đang hiện thì thanh dưới ẩn: đóng bàn phím trước)
 if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(2)
 ck("trang Log có dòng", tap(r"^Log$") and wait(lambda: any(re.match(r"\d{2}:\d{2}:\d{2}\.\d{3} ", n[0]) for n in nodes()), 20)); shot("tools-log")
+def dong(): return [n[0] for n in nodes() if re.match(r"\d{2}:\d{2}:\d{2}\.\d{3} ", n[0])]
+sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {ACT}"); time.sleep(2)
+tap(r"^(Chọn app|Pick app)$", 5) and tap(rf"\n{re.escape(PKG)}$", 15); wait(dong, 20); d_ = dong(); shot("tools-log-mot-app")
+ck("log của một app đã tắt: vẫn thấy dòng của nó", len(d_) >= 1); print("  ", d_[:3])
+def hang(trai):   # kéo hàng nút của trang Log
+    y = (lambda b: (b[1] + b[3]) // 2)(find(r"^(Giải thích lỗi|Explain errors|rootguard|Chạy tiếp|Resume)$", 5)[2]); sh(f"input swipe {'900' if trai else '200'} {y} {'200' if trai else '900'} {y} 300"); time.sleep(1)
+hang(True)
+ck("tạm dừng, rời app rồi quay lại: log còn nguyên", tap(r"^(Tạm dừng|Pause)$", 8) and not sh("input keyevent 3") and not time.sleep(3) and "Starting" in sh(f"am start -W -n {ACT}") and wait(dong, 5) and find(r"^(Chạy tiếp|Tiếp tục|Resume)$", 5)); shot("tools-log-tam-dung")
+for _ in range(4):   # kéo về đầu hàng: một lần có thể chưa tới
+    if find(r"^(Log Android|Android log)$", 1): break
+    hang(False)
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
 ck("trang Máy: có % CPU", tap(r"^(Máy|System)$") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
 ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")

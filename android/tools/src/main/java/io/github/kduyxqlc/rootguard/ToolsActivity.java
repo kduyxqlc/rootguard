@@ -415,6 +415,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         ss.ui = this;
         ss.visible = true;
         ss.away = false;
+        ss.lockIfExpired();
         KeepService.leave(this);
         screen();
         checkGate();

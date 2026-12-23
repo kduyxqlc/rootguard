@@ -64,7 +64,7 @@
     <string name="l_wait">Reading log…</string>
     <string name="l_count">%1$d lines · %2$d errors</string>
     <string name="l_no_err">No more errors.</string>
-    <string name="l_not_running">That app is not running. Open it, then pick it again.</string>
+    <string name="l_app_wait">No lines from this app yet. Open it, repeat the problem, then come back here.</string>
     <string name="l_need_root">The kernel log needs root: tap Open with PIN above, then come back.</string>
     <string name="l_own_only">No root: only this app\'s own log is visible.</string>
     <string name="l_share_note">Passwords, tokens, emails and long numbers are masked. Still review it before sending.</string>

@@ -4,16 +4,28 @@ package io.github.kduyxqlc.rootguard;
 final class LogLine {
     final String raw;
     final char level;      // V D I W E F
-    final int pid;
-    LogLine(String raw, char level, int pid) { this.raw = raw; this.level = level; this.pid = pid; }
+    final int pid, uid;    // -1 = không rõ
+    LogLine(String raw, char level, int pid) { this(raw, level, pid, -1); }
+    LogLine(String raw, char level, int pid, int uid) { this.raw = raw; this.level = level; this.pid = pid; this.uid = uid; }
 
-    /** "12-23 06:28:01.123  1234  1250 E Tag: chữ" */
+    private static final java.util.regex.Pattern CAT = java.util.regex.Pattern.compile("^(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d{3,9}) +(?:([A-Za-z0-9_]{1,16})[: ] *)?(\\d{1,9}) +\\d{1,9} ([VDIWEF]) ");
+    /** "12-23 06:28:01.123 [uid] 1234  1250 E Tag: chữ". Cột uid (logcat -v uid) chỉ dùng để lọc theo app, bỏ khỏi dòng hiện ra */
     static LogLine cat(String l) {
-        String[] f = l.length() > 30 ? l.substring(0, Math.min(60, l.length())).trim().split("\\s+", 6) : new String[0];
-        if (f.length >= 5 && f[2].matches("[0-9]+") && f[4].length() == 1 && "VDIWEF".indexOf(f[4].charAt(0)) >= 0) {
-            try { return new LogLine(l, f[4].charAt(0), Integer.parseInt(f[2])); } catch (NumberFormatException ignored) { }
+        java.util.regex.Matcher m = CAT.matcher(l);
+        if (!m.lookingAt()) return new LogLine(l, 'I', -1);
+        String u = m.group(2), p = m.group(3);
+        return new LogLine(u == null ? l : m.group(1) + " " + "     ".substring(Math.min(5, p.length())) + p + l.substring(m.end(3)),
+                m.group(4).charAt(0), Integer.parseInt(p), u != null && u.matches("[0-9]{1,9}") ? Integer.parseInt(u) : -1);
+    }
+    /** dòng của app này: do chính app ghi (kể cả lần chạy trước đã văng, đổi PID), hoặc hệ thống nhắc tên gói (mở, đóng, treo, văng) */
+    boolean of(String pkg, int appUid, java.util.Set<Integer> pids) {
+        if (appUid >= 10000 && uid >= 0 && uid % 100000 == appUid % 100000 || pids.contains(pid)) return true;
+        for (int i = raw.indexOf(pkg); i >= 0; i = raw.indexOf(pkg, i + 1)) {   // com.a không được khớp com.ab hay com.a.b
+            int e = i + pkg.length();
+            char c = e < raw.length() ? raw.charAt(e) : ' ', d = e + 1 < raw.length() ? raw.charAt(e + 1) : ' ', b = i > 0 ? raw.charAt(i - 1) : ' ';
+            if (!Character.isLetterOrDigit(c) && c != '_' && !(c == '.' && Character.isLetterOrDigit(d)) && !Character.isLetterOrDigit(b) && b != '.' && b != '_') return true;
         }
-        return new LogLine(l, 'I', -1);
+        return false;
     }
     /** dmesg: "<3>[  12.3] chữ" (mức 0-3 = lỗi, 4 = cảnh báo) hoặc không có mức */
     static LogLine kernel(String l) {

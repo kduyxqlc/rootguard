@@ -64,7 +64,7 @@
     <string name="l_wait">Đang đọc log…</string>
     <string name="l_count">%1$d dòng · %2$d lỗi</string>
     <string name="l_no_err">Không còn lỗi nào.</string>
-    <string name="l_not_running">App này đang không chạy. Mở app rồi chọn lại.</string>
+    <string name="l_app_wait">Chưa có dòng nào của app này. Mở app đó, làm lại lỗi rồi quay về đây.</string>
     <string name="l_need_root">Log nhân cần quyền root: bấm Mở bằng PIN ở trên rồi quay lại.</string>
     <string name="l_own_only">Chưa có root: chỉ thấy log của chính app này.</string>
     <string name="l_share_note">Đã che mật khẩu, mã, email và số dài. Vẫn nên xem lại trước khi gửi.</string>

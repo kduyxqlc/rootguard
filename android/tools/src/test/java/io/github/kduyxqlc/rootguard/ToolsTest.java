@@ -36,6 +36,20 @@ public class ToolsTest {
         LogLine l = LogLine.cat("12-23 06:28:01.123  1234  1250 E ActivityManager: ANR in com.x");
         assertEquals('E', l.level); assertEquals(1234, l.pid);
         assertEquals(-1, LogLine.cat("--------- beginning of main").pid);
+        String plain = "12-23 06:28:01.123  1234  1250 E AndroidRuntime: boom";
+        for (String u : new String[]{" 10234  1234  1250", " 10234: 1234  1250", " root   1234  1250", "  1234  1250"}) {   // mọi kiểu cột uid: dòng hiện ra như nhau
+            LogLine x = LogLine.cat("12-23 06:28:01.123" + u + " E AndroidRuntime: boom");
+            assertEquals(plain, x.raw); assertEquals(1234, x.pid); assertEquals('E', x.level); assertEquals(u.contains("10234") ? 10234 : -1, x.uid);
+        }
+        assertEquals(12345, LogLine.cat("12-23 06:28:01.123 10234 12345 12350 I T: x").pid);
+        java.util.Set<Integer> no = java.util.Collections.emptySet();
+        // app đã văng (không còn tiến trình) vẫn phải thấy log của nó
+        assertTrue(LogLine.cat("12-23 06:28:01.123 10234  1234  1250 E AndroidRuntime: boom").of("com.a", 10234, no));
+        assertTrue(LogLine.cat("12-23 06:28:01.123  1000   900   950 I ActivityManager: Process com.a (pid 1234) has died").of("com.a", 10234, no));
+        assertFalse(LogLine.cat("12-23 06:28:01.123  1000   900   950 I ActivityManager: Start proc 77:com.ab/u0a9").of("com.a", 10234, no));
+        assertFalse(LogLine.cat("12-23 06:28:01.123  1000   900   950 I ActivityManager: Start proc 77:com.a.b/u0a9").of("com.a", 10234, no));
+        assertFalse(LogLine.cat("12-23 06:28:01.123 10235  1234  1250 E T: x").of("com.a", 10234, no));
+        assertFalse(LogLine.cat("12-23 06:28:01.123  1000  1234  1250 E T: x").of("android.x", 1000, no));
         assertEquals('E', LogLine.kernel("<3>[ 1.0] boom").level);
         assertEquals('W', LogLine.kernel("<4>[ 1.0] hmm").level);
         assertEquals("[ 1.0] hmm", LogLine.kernel("<4>[ 1.0] hmm").raw);
