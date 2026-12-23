@@ -26,16 +26,17 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
 * `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
+* **Hai app** (người dùng chốt 23/12/2026): `android/app` = Root Guard (phòng thủ, giữ PIN; đã bỏ trình duyệt), `android/tools` = Root Guard Tools (`io.github.kduyxqlc.rgtools`: `Sessions`, `KeepService`,
+  `LogPane`, `SysPane`), `android/shared` = mã và chuỗi dùng chung (cùng gói Java, cùng namespace). Tools không bao giờ chứa PIN/TOTP. App chính chỉ bỏ Terminal + tab Tệp khi Tools đã chạy ổn trên máy người
+  dùng. Định hướng: root có hạn cho từng app + dòng thời gian root + Trang chủ 3 câu hỏi; Tools thêm so trước/sau, mổ APK, SQLite/hex, xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
 * `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +
   `out/assets`; workflow `tools.yml`. App nhúng làm `lib<tên>.so`; shell root do `rguard term` dựng.
-* App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), trình duyệt (`WebActivity`,
-  tiến trình `:web`, tiến trình chính tắt WebView), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
+* App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
 * `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
-* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình,
-  `server.py` là trang https thử ghi lại mọi yêu cầu (trọng tài của phần chặn quảng cáo). Ảnh + kết quả ở artifact `emu-<api>`. Không có
-  APatch nên không thử cổng root/KPM. Đổi giao diện trình duyệt thì sửa `run.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
+* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình, `run_tools.py` thử app Tools. Ảnh + kết quả ở artifact `emu-<api>`. Không có
+  APatch nên không thử cổng root/KPM. Đổi chữ trên nút thì sửa `run.py`/`run_tools.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
   `api=["34-1","34-2",…]` để lặp, xem `am_kill` trong `logcat.txt` trước khi đổ cho app. `codeql.yml` soi Java, Python, workflow (tab Security).
 * `tests/kvm/` + `kvm.yml` — nạp RootGuardK vào **nhân thật** trong QEMU rồi tấn công thử (`ci.sh <đời nhân> <kpm>`; `init.c` là bộ phép thử, `kcheck.py` soi
   boot.img gốc, `btf.py` đo bố cục). **Sửa KPM là phải chạy.** Nhân hãng (Qualcomm): thêm `MACH=,dtb-randomness=off,virtualization=on`, `semi=1` + semihosting.
@@ -69,6 +70,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Thông báo phải gửi bằng uid 2000 (ROM Nubia bỏ thông báo của uid 0) — xem `post_note` trong `rg`.
 
 ## Bẫy đã gặp
+* Dịch vụ nền: vừa `startForegroundService` thì đừng `stopService` (Android đóng app); để `onStartCommand` gọi `startForeground` rồi tự nghỉ.
+* App có root mà không nằm trong `uids=` của `sugate` thì cổng PIN không chặn: `rguard sugate add <gói>`.
 * **Hướng dẫn cài/cập nhật luôn theo thứ tự** (người dùng chốt 23/12/2026): app + module → khởi động lại (module chỉ có hiệu lực sau đó) → KPM Load (chạy ngay) → thử → Install.
 * `tests/emu/run_root.py` (workflow chạy kèm; chỉ phần này: `goc=1`): app + module + `su` giả trên máy ảo, thử Terminal, việc chạy tại trang. Chức năng mới trong app phải có dòng `need(…)`.
 * Shell đọc từng dòng `logcat`/`dmesg` là tốn CPU liên tục: để `logcat -e`, awk lọc trước (`cm_loop`, `only_rgk`).

@@ -89,7 +89,11 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
             int full = root.getRootView().getHeight();
             boolean kb = page == TERM && full > 0 && full - r.bottom > full / 5;
             int v = kb ? View.GONE : View.VISIBLE;
-            if (navBar.getVisibility() != v) { navBar.setVisibility(v); gateBar.setVisibility(v); }
+            // cổng sắp đóng thì vẫn hiện dải cổng để kịp gia hạn
+            long left = ss.until - System.currentTimeMillis();
+            int g = left > 0 && left < Sessions.WARN_MS ? View.VISIBLE : v;
+            if (navBar.getVisibility() != v) navBar.setVisibility(v);
+            if (gateBar.getVisibility() != g) gateBar.setVisibility(g);
         });
         ss.ui = this;
         show(b != null ? b.getInt("page", TERM) : TERM);

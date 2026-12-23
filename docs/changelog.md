@@ -57,8 +57,15 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 * **0.8.0**: PIN lưu bằng PBKDF2-SHA256 có salt (trước đây là `cksum`), khoá sau 5 và 10 lần sai.
 * **0.7.3**: sửa lỗi cổng root mở sau khi khởi động lại (cấu hình chưa được nạp).
 
+## Root Guard Tools
+
+* **0.1.0**: bản đầu của app thứ hai: nhiều phiên terminal, cổng đóng thì khoá phiên chứ không giết lệnh, giữ lệnh chạy khi rời app và báo khi xong, tab Tệp, log
+  Android và log nhân trực tiếp, xem app nào ngốn CPU/bộ nhớ, nối mạng đi đâu, giữ máy thức ([hướng dẫn](tools.md)).
+
 ## App Root Guard
 
+* **0.21.0**: **bỏ trình duyệt trong app** (nơi giữ PIN không nên mở trang web lạ); dấu trang cũ xuất ra `Download/RootGuard`. Thẻ **Root Guard Tools**: cài, cập nhật,
+  đưa vào cổng. Mở cổng giúp Tools, chọn được 1, 2, 4 giờ.
 * **0.20.0**: dưới mỗi chức năng có dòng **"Cần: quyền root · mạng…"**, cổng đang đóng thì chạm vào là mở. **Terminal hiện cả việc bạn bấm ở trang khác**, kể cả việc vừa xong trước khi mở Terminal; cổng được
   mở ở nơi khác thì Terminal tự vào shell root. Máy không dùng cổng root (Magisk, KernelSU…) bật được tường lửa, trước đây công tắc luôn mờ.
   Cập nhật app thì **báo trước là app sẽ tự đóng rồi mở lại**, mở lại xong báo đã lên bản mấy (Android luôn đóng app khi thay APK của nó). **Khám nhân** kèm luôn bài thử
@@ -134,6 +141,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **v2.44.0**: `rguard sugate add <gói>` đưa một app root vào sau cổng PIN; `rguard update install tools`; môi trường shell root riêng cho Root Guard Tools. Hết
+  báo động nhầm "tiến trình lạ busybox" khi chính Root Guard đang tự cập nhật.
 * **2.43.0**: giám sát **camera/micro nhẹ hơn**: không còn đọc từng dòng nhật ký hệ thống bằng shell, không nhầm bàn phím là micro, không hỏi dồn dịch vụ âm thanh. Test toàn bộ ghi thêm **app bị đơ kẹt ở đâu**,
   lúc đó máy bận vì ai, và Root Guard đã dùng bao nhiêu CPU. **App luôn báo "chưa kết nối"** trên một số máy Android 8 – 10: máy mã hoá `/data`
   không cho chuyển thẳng tệp trạng thái sang thư mục app, hoặc thiếu lệnh `awk`; nay chép qua vùng cùng khoá mã và mượn busybox của trình root.

@@ -80,7 +80,8 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 
 🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
-🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md) · 🦠 [Quét virus](docs/virus-scan.md)
+🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md) · 🦠 [Quét virus](docs/virus-scan.md) ·
+🧰 [Root Guard Tools](docs/tools.md)
 
 ## Làm được gì
 
@@ -99,6 +100,8 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
   khởi động lại).
 * 📦 **Gói thêm cho terminal root** (tree, zstd, xz, sqlite3, tmux): chỉ từ Release `pkgs-v*` do CI của kho dựng,
   kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
+* 🧰 **[Root Guard Tools](docs/tools.md)** (app thứ hai, tuỳ chọn): nhiều phiên terminal không mất việc khi cổng đóng, tệp root, log trực tiếp, xem app nào ngốn máy và
+  nối mạng đi đâu.
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động

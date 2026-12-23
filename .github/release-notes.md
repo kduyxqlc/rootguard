@@ -1,31 +1,32 @@
-**app 0.20.0 · module v2.43.0 · RootGuardK 0.22.0** (thay đổi so với v0.36.0)
+**app 0.21.0 · Root Guard Tools 0.1.0 (mới) · module v2.44.0 · RootGuardK 0.22.0 (không đổi, không cần nạp lại)** (thay đổi so với v0.37.0)
 
-**RootGuardK 0.22.0: vá nhiều đường vòng (nên cập nhật)**
-* Tự tấn công bản 0.21 trong máy ảo thì thấy app có root vẫn lách được khoá qua lối bên cạnh: thư mục cha, lớp phủ, lệnh su của KernelPatch, mượn tên dịch vụ của hãng, nhờ nhân chạy hộ, gửi hàng loạt PIN cùng lúc, đọc superkey trong boot rồi tự ra lệnh tắt RootGuardK… Tất cả đã vá, mỗi lối có một bài thử riêng.
-* Nhân **4.4, 4.9**: PIN cổng root trước đây không có tác dụng, nay chạy đủ.
-* Lệnh `kpatch … kpm ctl0` gõ trong Termux không còn điều khiển được RootGuardK; dùng app APatch.
-* Dữ liệu hiệu chuẩn cảm biến, sóng (`persist`, `efs`) được khoá cả khi đang gắn.
+**Tách thành hai app**
+* **Root Guard**: giữ PIN, canh cổng root, cảnh báo.
+* **Root Guard Tools** (mới, tuỳ chọn): để làm việc. Nơi nhập PIN không còn chung chỗ với nơi chạy lệnh lạ.
 
-**Máy nhẹ hơn**
-* Giám sát camera/micro không còn đọc từng dòng nhật ký hệ thống và không hỏi dồn dịch vụ âm thanh mỗi lần mở app. Có báo cáo YouTube bị đơ: **chưa chắc** do Root Guard, nên **Test toàn bộ** nay ghi app bị đơ kẹt ở đâu, máy bận vì ai.
+**Root Guard Tools 0.1.0**
+* Tối đa 12 phiên terminal, đặt tên được. **Cổng root đóng thì phiên bị khoá, lệnh vẫn chạy**; nhập PIN là làm tiếp đúng chỗ cũ.
+* Rời app: lệnh đang chạy không bị Android tắt, xong thì báo được hay lỗi. Lúc rảnh không chạy nền.
+* Xem **log Android và log nhân** trực tiếp, lọc theo app, nhảy tới lỗi.
+* Xem app nào **ngốn CPU, bộ nhớ**, app nào **đang nối tới đâu**, app nào giữ máy thức.
+* Quản lý tệp, kể cả bằng root.
 
-**App**
-* Dưới mỗi chức năng ghi rõ **Cần: quyền root · mạng…**. Cổng đang đóng thì chạm vào dòng đó để mở.
-* **Terminal hiện cả việc bạn bấm ở trang khác**, kể cả việc vừa xong. Cổng mở ở nơi khác thì Terminal tự vào shell root.
-* Sửa lỗi app **luôn báo "chưa kết nối"** trên một số máy Android 8 – 10 dù module chạy tốt.
-* Máy không dùng cổng root (Magisk, KernelSU…) bật được tường lửa.
-* Cập nhật app: **báo trước** là app sẽ đóng, tự mở lại, báo đã lên bản mấy. Có tác dụng từ **lần cập nhật sau** bản này.
+**App Root Guard 0.21.0**
+* **Bỏ trình duyệt trong app.** Dấu trang cũ được lưu ra `Download/RootGuard/dau-trang.html`.
+* Cài đặt có thẻ Tools: tải, cập nhật, đưa vào cổng. Trang chủ nhắc nếu Tools có root mà chưa nằm sau cổng.
+* Terminal và tab Tệp **vẫn còn** ở bản này.
 
-**Khám nhân: bấm một lần là đủ**
-* Tự kiểm nhân, tự thử tấn công (vô hại), ghi máy root bằng gì, bản nào, và mọi chi tiết để sửa lỗi. Bài hỗ trợ tự điền tất cả.
-* Máy Magisk, KernelSU hoặc chưa nạp RootGuardK đều khám được; **Lấy nhân gốc** dùng được với Magisk.
+**Module v2.44.0**
+* `rguard sugate add <gói>`: đưa bất kỳ app root nào vào sau cổng PIN.
+* Hết báo động nhầm "tiến trình lạ busybox" khi Root Guard tự cập nhật.
 
 **Cập nhật theo thứ tự này**
 1. RootGuardK › Điều khiển: `maint` › mở cổng root › nút cập nhật ở Trang chủ › **khởi động lại**.
-2. RootGuardK › Điều khiển: `nghi` › **+** › **Tải** tệp `.kpm` (chạy ngay) › app › **Khám nhân**.
-3. Ổn thì `maint` › **+** › **Cài đặt**. ⚠️ Đừng bấm **Dỡ bỏ**: nút đó xoá cả PIN cổng root.
+2. App Root Guard › Cài đặt › **Tải và cài Root Guard Tools**.
+3. APatch › Siêu người dùng › bật Root Guard Tools.
+4. `maint` lần nữa › app Root Guard › **Đưa Tools vào cổng**.
 
-**Đã thử:** RootGuardK 0.21.0 đạt trên Red Magic 5G thật. Bản 0.22.0 mới đạt **trong máy ảo**: nhân thật của Red Magic 5G, nhân gốc 4.19 – 6.12 và 44 máy khác (Redmi, Poco, OnePlus, realme, Vsmart, Pixel…); **chưa thử trên máy thật**. App và module thử trên Android ảo có root giả lập.
+**Đã thử:** trên Android ảo có root giả lập. **Chưa thử trên máy thật**, và phần cổng PIN thật với Tools chưa thử được trong máy ảo.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
 
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.

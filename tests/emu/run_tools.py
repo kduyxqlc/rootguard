@@ -43,7 +43,8 @@ sh("input keyevent 4"); time.sleep(2)
 ck("huỷ nhập PIN: quay về Tools", wait(lambda: T in " ".join(re.findall(r"mCurrentFocus=.*", sh("dumpsys window"))), 10))
 sh("rm -f /data/local/tmp/su-dong"); sh("input keyevent 3"); time.sleep(1); sh(f"am start -W -n {ACT}"); time.sleep(4)
 ck("cổng mở lại: phiên hiện lại nguyên vẹn", not find(r"^(Phiên root đang khoá|Root session locked)$", 2) and ps(r"sleep 777")); shot("tools-mo-lai")
-# log, máy, mạng, tệp
+# log, máy, mạng, tệp (bàn phím đang hiện thì thanh dưới ẩn: đóng bàn phím trước)
+if "mInputShown=true" in sh("dumpsys input_method"): sh("input keyevent 4"); time.sleep(2)
 ck("trang Log có dòng", tap(r"^Log$") and wait(lambda: any(re.match(r"\d{2}:\d{2}:\d{2}\.\d{3} ", n[0]) for n in nodes()), 20)); shot("tools-log")
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
 ck("trang Máy: có % CPU", tap(r"^(Máy|System)$") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
@@ -53,7 +54,7 @@ ck("trang Tệp", tap(r"^(Tệp|Files)$") and find(r"^(Download|Tải xuống)",
 sh(f"am start -n {ACT} -a {PKG}.FILES --es rg_fm_path /system/etc/hosts"); time.sleep(3)
 ck("lệnh fm mở tệp trong Tools", find(r"hosts", 10)); shot("tools-fm")
 sh("input keyevent 4"); time.sleep(1)
-ck("trang Cài đặt", tap(r"^(Cài đặt|Settings)$") and find(r"^(Luôn giữ phiên khi rời app|Always keep sessions)$", 10)); shot("tools-cai-dat")
+ck("trang Cài đặt", tap(r"^(Cài đặt|Settings)$") and find(r"^(Luôn giữ phiên khi rời app|Always keep sessions)", 10)); shot("tools-cai-dat")
 cr = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if T in l]
 ck("không văng", not cr); print("\n".join(cr[:20]))
 with open(OUT + "/logcat-tools.txt", "w") as f: f.write(adb("logcat", "-d"))
