@@ -14,4 +14,10 @@
 * Mở cổng hay bấm nút trong app không còn bắt hệ thống liệt kê mọi app mỗi lần.
 
 **Lưu ý:** mức Nhẹ và Cân bằng không báo ngay khi app dùng camera/micro. Cần thì chọn Nghiêm ngặt, hoặc bật riêng ở Camera & mic.
+
+**Cập nhật:** mở `maint` nếu đang dùng RootGuardK, rồi app Root Guard › Cài đặt › Cập nhật, xong khởi động lại máy. Mức giám sát bạn đã chọn được giữ; chưa từng chọn thì là Nhẹ. Đang ở bản cũ hơn v0.39.0 thì làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước.
+
+**Đã thử** trên Android ảo 8.0 – 17. **Chưa thử trên máy thật**, nên chưa biết đỡ giật bao nhiêu.
+**Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
+
 Tệp do GitHub Actions dựng từ mã nguồn; kiểm tra bằng `SHA256SUMS.txt` hoặc `gh attestation verify <tệp> -R kduyxqlc/rootguard`.
