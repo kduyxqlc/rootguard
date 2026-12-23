@@ -96,8 +96,9 @@ sh(f"rm -f {LC}; {RGS} watch on")
 wait(lambda: sh("cat /data/adb/root_guard/watch.pid 2>/dev/null").strip(), 20); time.sleep(2)
 g_ = [g for g in ("system-background", "background") if sh(f"ls /dev/cpuset/{g}/tasks 2>/dev/null").strip()]
 ck("việc nền nằm ở nhóm nhân nhỏ", not g_ or sh(f"grep -cx \"$(cat /data/adb/root_guard/watch.pid)\" /dev/cpuset/{g_[0]}/tasks").strip() == "1"); print("   nhóm:", g_, sh("cat /data/adb/root_guard/watch.pid; ps -A | grep -c logcat").split())
-sh("input keyevent 223"); time.sleep(1); sh("input keyevent 224"); time.sleep(1); sh(f"rm -f {LC}; input keyevent 223")
-ck("tắt màn hình thì soát máy", wait(lambda: "Root Guard:" in sh(f"cat {LC} 2>/dev/null"), 90)); sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off"); time.sleep(1)
+sh(f"rm -f {LC}; input keyevent 223")
+ck("tắt màn hình thì soát máy", wait(lambda: "Root Guard:" in sh(f"cat {LC} 2>/dev/null"), 90)); ck("chờ màn hình tắt: nhận ra ngay", int(sh(f"a=$(date +%s); {RGS} cho-toi 60; b=$(date +%s); echo $((b-a))").strip() or 99) < 15)
+sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off")
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-khong-trung")
 t_ = [n[0] for n in nodes()]
