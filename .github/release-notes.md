@@ -1,14 +1,16 @@
-**Root Guard Tools 0.4.0** · app 0.22.0, module v2.45.0, RootGuardK 0.22.0 (không đổi) (thay đổi so với v0.40.0)
+**Bản sửa lỗi** · app 0.22.1, Root Guard Tools 0.4.1, module v2.45.1, RootGuardK 0.22.0 (không đổi) (thay đổi so với v0.41.0)
 
-**Trợ lý biết nhiều hơn**
-* Thêm 28 hướng dẫn và 20 mã lỗi: treo logo sau khi up ROM, máy tính không nhận máy, mở/khoá bootloader, hạ cấp, mất sóng, CH Play báo đang chờ, Zalo báo trễ, quảng cáo tự hiện, lỡ cài app giả mạo, lỗi fastboot, Odin, adb, Termux.
-* Mỗi hướng dẫn nói rõ lúc nào phải **dừng** để khỏi hỏng máy hay mất dữ liệu.
-* Dạy bằng câu hỏi thật của người dùng trên diễn đàn, hiểu viết tắt và không dấu.
-* Dưới câu trả lời có thêm mục gần giống để chọn. Câu chưa biết thì bấm **Gửi câu này cho tác giả** (bạn tự gửi, app không tự gửi gì).
+**Root Guard Tools**
+* **Xem được log của app đã văng.** Trước đây chọn đúng app vừa văng thì trang log trống trơn.
+* Tạm dừng log rồi rời app hoặc bấm chia sẻ: quay lại các dòng vẫn còn nguyên.
+* Cổng root hết giờ lúc máy đang ngủ: mở lại là phiên root khoá ngay.
+* Trang Máy tính đúng bộ nhớ trên máy đời mới dùng trang nhớ 16 KB.
 
-**Nên biết:** trên 64 câu hỏi thật cất riêng, trợ lý đoán đúng nhất 81%, có đáp án trong ba gợi ý 95%. Vẫn có lúc sai, hãy đọc kỹ tên mục trước khi làm theo.
+**App và module Root Guard**
+* Có bản Tools mới thì báo ngay ở Trang chủ.
+* Gõ `rguard update install` trong terminal của Tools: cập nhật đủ mọi thứ, không còn đứt giữa chừng.
 
-**Cập nhật:** app Root Guard › Cài đặt › cập nhật Tools. Không cần khởi động lại. Đang ở bản cũ hơn v0.39.0 thì làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước.
+**Cập nhật:** mở `maint` nếu đang dùng RootGuardK, rồi app Root Guard › Cài đặt › Cập nhật, xong khởi động lại máy. Đang ở bản cũ hơn v0.39.0 thì làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước.
 
 **Đã thử** trên Android ảo 8.0 – 17. **Chưa thử trên máy thật.**
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
