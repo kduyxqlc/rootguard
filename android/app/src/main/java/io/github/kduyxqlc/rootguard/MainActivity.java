@@ -248,6 +248,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     @Override
     protected void onResume() {
         super.onResume();
+        navSync();
         refreshAll();
         askUpdate();
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
@@ -312,6 +313,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         super.onDestroy();
     }
 
+    /** đã có Root Guard Tools: Terminal và Tệp nằm ở đó, thanh dưới của app này chỉ còn phần phòng thủ. Gỡ Tools thì hai mục tự hiện lại. */
+    private void navSync() {
+        int v = verOf(TOOLS_PKG) != null ? View.GONE : View.VISIBLE;
+        navItems[1].setVisibility(v);
+        navItems[PAGE_FILES].setVisibility(v);
+    }
+
     private void show(int idx) {
         if (pad != null) closePad();   // bấm thanh dưới khi đang nhập PIN: huỷ màn PIN, không để nó che trang mới
         current = idx;
@@ -319,7 +327,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         for (int i = 0; i < navItems.length; i++) {
             if (navItems[i] == null) continue;
             // trang Nhật ký (mở từ Trang chủ/Cài đặt): thanh dưới sáng mục Cài đặt
-            boolean on = i == idx || (idx == 3 && i == PAGE_SETTINGS);
+            boolean on = i == idx || (idx == 3 || idx == 1 && navItems[1].getVisibility() == View.GONE) && i == PAGE_SETTINGS;
             int c = on ? Ui.RED : Ui.DIM;
             ImageView ic = (ImageView) navItems[i].getChildAt(0);
             ic.setImageTintList(ColorStateList.valueOf(c));
@@ -2111,7 +2119,10 @@ public class MainActivity extends Activity implements TermClient.Host {
                 : sq("exec " + clean + " HOME=/ /system/bin/sh -i"));
         // Nội dung bắt đầu ở ĐẦU màn hình như Termux (hàng phím vẫn ở dưới). Có root (cổng mở) thì vào shell root.
         // Lời chào (đã nói rõ "không root") thay hai dòng báo; ẩn lời chào thì vẫn in hai dòng đó.
+        // --no-pty: su của APatch mặc định đẻ thêm một "apd" đứng giữa để bơm chữ, RootGuardK coi mọi thứ dưới apd là script module nên
+        // không cho đổi gì lúc bảo trì. Bản su không có lựa chọn này thì dùng như cũ.
         String script =
+                "if " + clean + " /system/bin/su --no-pty -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd.replace("/system/bin/su -c ", "/system/bin/su --no-pty -c ") + "; fi\n" +
                 "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
                 "if [ -n \"$RG_NOMOTD\" ] || [ -e \"$HOME/.hushlogin\" ] || [ ! -f \"$HOME/.rg_motd\" ]; then\n" +
                 "echo " + sq(S(R.string.term_noroot1)) + "\n" +
@@ -2688,6 +2699,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             Tip.makeText(this, S(ask ? R.string.adv_ask_off : R.string.adv_ask_on), Tip.LENGTH_LONG).show();
         });
         avItem(labels, acts, R.string.adv_tests, this::testMenu);
+        if (verOf(TOOLS_PKG) != null) avItem(labels, acts, R.string.adv_term, () -> show(1));   // chưa có Tools thì Terminal nằm ở thanh dưới
         return listDialog(S(R.string.adv_title), labels, acts);
     }
 

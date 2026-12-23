@@ -766,6 +766,8 @@ $(echo "$nw" | head -n 8 | sed 's/^/  + /')
 
 su_allowed() { grep -v '^pkg,' "$ADB/ap/package_config" 2>/dev/null | while IFS=, read -r pk ex al rest; do [ "$al" = 1 ] && echo "$pk"; done | sort -u; }
 
+su_uid_ok() { grep -v '^pkg,' "$ADB/ap/package_config" 2>/dev/null | awk -F, -v u="$1" '$3==1 && $4==u{f=1} END{exit !f}'; }   # uid này có trong danh sách cấp root của APatch
+
 # Từ RootGuardK 0.12.0: mốc, danh sách đã duyệt, chế độ nghiêm ngặt chỉ ghi được khi mở bảo trì (sau khi máy lên)
 # RootGuardK 0.21: mở bảo trì (maint) chỉ nhận tiến trình do app APatch / app Root Guard mở ra. Hỏi nhân xem CHÍNH tiến trình này ghi được không.
 # 0 = đang bị khoá (KL_=khoa: chưa mở bảo trì; KL_=ai: đang mở nhưng không nhận nguồn này, vd Termux). $1 = kết xuất có sẵn
@@ -773,8 +775,11 @@ kl_shut() { kl_=${1:-$(kpm_dump)}; KL_=
   case "$kl_" in *"lock KHOA "*) KL_=khoa; return 0;; esac
   printf '%s\n' "$kl_" | grep -q '^lock3 lv=1 me=0 .* lin=1' && ! printf '%s\n' "$kl_" | grep -q '^sugate .* app=0$' && { KL_=ai; return 0; }
   return 1; }
-kl_ai() { say "Bảo trì đang mở, nhưng RootGuardK chỉ nhận thay đổi từ app Root Guard: chạy lại lệnh này trong Terminal của app." "Maintenance is open, but RootGuardK only accepts changes coming from the Root Guard app: run this again in the app's Terminal."
+kl_ai() { say "Bảo trì đang mở, nhưng RootGuardK chỉ nhận thay đổi từ app Root Guard: dùng nút trong app đó, hoặc app Root Guard > Cài đặt > Nâng cao > Terminal bảo trì (không phải Root Guard Tools hay Termux)." "Maintenance is open, but RootGuardK only accepts changes coming from the Root Guard app: use the button in that app, or Root Guard app > Settings > Advanced > Maintenance terminal (not Root Guard Tools or Termux)."
   say "(Để mã độc có root không lợi dụng được lúc bạn mở bảo trì. Bắt buộc dùng Termux/adb: gõ maint het, mở hết 5 phút, xong gõ seal.)" "(So malware with root cannot abuse the moment you open maintenance. If you must use Termux/adb: type maint het, everything opens for 5 minutes, then seal.)"; }
+# ghi bị từ chối: nói đúng lý do. Chưa mở bảo trì, hay đã mở mà lệnh không đến từ app Root Guard
+kl_no() { kl_shut && [ "$KL_" = ai ] && { kl_ai; return 0; }
+  say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Điều khiển: maint), rồi chạy lại." "Locked. Open maintenance first (APatch > KPModule > RootGuardK > Control: maint), then run again."; }
 need_maint() {
   kl_shut || return 0
   [ "$KL_" = ai ] && { kl_ai; return 1; }
@@ -977,7 +982,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   prog 8 10 "App có root" "Apps with root"
   sucur=$(su_allowed)
   echo "$sucur" > "$RG_DATA/.su_cur" 2>/dev/null; cat "$RG_DATA/su_allowed" >> "$RG_DATA/.su_cur" 2>/dev/null
-  sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && uid_name "$u_"; done | tr ',' '\n' | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
+  sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && ! su_uid_ok "$u_" && uid_name "$u_"; done | tr ',' '\n' | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
   [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của APatch: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT" "[WARN] RootGuardK: uid granted root after boot that is not in APatch's list: $(echo $sukp) - see: rguard kpm log | grep SU_GRANT"; }
   if [ -f "$RG_DATA/su_allowed" ]; then
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
@@ -1199,7 +1204,7 @@ cmd_sugate() {
       pk_=$(grep -E '^(totp|mode|protect|app)=' "$SGF" 2>/dev/null)
       au_=$(sed -n 's/^app=//p' "$SGF" 2>/dev/null); case ",$uids," in *",$au_,"*) ;; *) [ -n "$au_" ] && uids="$uids,$au_";; esac
       if ! ( printf '%s\nuids=%s\n%s\n' "$line" "$uids" "$pk_" | grep . > "$SGF" ) 2>/dev/null; then
-        say "Bị khoá. Mở bảo trì trước: APatch > KPModule > RootGuardK > Control: maint, rồi chạy lại." "Locked. Open maintenance first: APatch > KPModule > RootGuardK > Control: maint, then run again."; return 1; fi
+        kl_no; return 1; fi
       chmod 600 "$SGF"; cat /dev/.rgk_sgreload >/dev/null 2>&1
       say "Đã bật cổng root cho UID: $uids (Termux${tu:+=$tu}, adb shell=2000)." "Root gate enabled for UID: $uids (Termux${tu:+=$tu}, adb shell=2000)."
       say "PIN được lưu dạng PBKDF2-SHA256 có salt. Sai 5 lần: khoá 5 phút; sai 10 lần: khoá tới lần khởi động sau." "The PIN is stored as salted PBKDF2-SHA256. 5 wrong tries: locked 5 minutes; 10 wrong tries: locked until next boot."
@@ -1218,7 +1223,7 @@ cmd_sugate() {
       keep=$(grep -E '^(pin2?|uids|protect|app)=' "$SGF" 2>/dev/null); echo "$keep" | grep -q '^uids=' || keep="$keep
 uids=${tu:+$tu,}2000"
       if ! ( printf '%s\ntotp=%s\nmode=%s\n' "$keep" "$th" "$mode" | grep . > "$SGF" ) 2>/dev/null; then
-        say "Bị khoá. Mở bảo trì trước: Control: maint, rồi chạy lại." "Locked. Open maintenance first: Control: maint, then run again."; return 1; fi
+        kl_no; return 1; fi
       chmod 600 "$SGF"; ( : < /dev/.rgk_sgreload ) 2>/dev/null
       say "Đã bật mã dùng một lần (TOTP), chế độ: $mode" "One-time codes (TOTP) enabled, mode: $mode"
       say ""
@@ -1241,7 +1246,7 @@ uids=${tu:+$tu,}2000"
       [ "$2" != totp ] && ! grep -qE '^pin2?=' "$SGF" 2>/dev/null && { say "Chưa có PIN: rguard sugate setup" "No PIN yet: rguard sugate setup"; return 1; }
       body=$(grep -v '^mode=' "$SGF")
       if ( printf '%s\nmode=%s\n' "$body" "$2" > "$SGF" ) 2>/dev/null; then ( : < /dev/.rgk_sgreload ) 2>/dev/null; say "Chế độ mở cổng: $2" "Gate opening mode: $2"
-      else say "Bị khoá. Mở bảo trì trước (Control: maint)." "Locked. Open maintenance first (Control: maint)."; return 1; fi;;
+      else kl_no; return 1; fi;;
     unlock)
       # Dùng cho WebUI (chạy dưới quyền root). Bí mật lấy từ biến môi trường RG_SECRET hoặc stdin,
       # không bao giờ từ tham số dòng lệnh. Gửi tới RootGuardK qua đường /dev/.rgk_su_<hex>.
@@ -1336,10 +1341,10 @@ uids=${tu:+$tu,}2000"
       nf_=$(grep -v '^uids=' "$SGF"; ou_=$(sed -n 's/^uids=//p' "$SGF"); echo "uids=${ou_:+$ou_,}$au_")
       if ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã đưa $ap_ (uid $au_) vào cổng: chỉ có root khi cổng mở." "Put $ap_ (uid $au_) behind the gate: root only while the gate is open."; app_sync
-      else say "Bị khoá. Mở bảo trì trước (Control: maint), rồi chạy lại." "Locked. Open maintenance first (Control: maint), then run again."; return 1; fi;;
+      else kl_no; return 1; fi;;
     off) pk_=$(grep '^protect=' "$SGF" 2>/dev/null)   # tắt cổng không được làm mất luôn bảo vệ bộ nhớ app
       if { if [ -n "$pk_" ]; then ( printf '%s\n' "$pk_" > "$SGF" ) 2>/dev/null; else ( rm -f "$SGF" ) 2>/dev/null; fi; } && ! sg_set; then cat /dev/.rgk_sgreload >/dev/null 2>&1
-        say "Đã tắt cổng root.${pk_:+ Bảo vệ bộ nhớ app vẫn giữ.}" "Root gate turned off.${pk_:+ App memory protection is kept.}"; app_sync; else say "Bị khoá. Mở bảo trì trước (Control: maint)." "Locked. Open maintenance first (Control: maint)."; fi;;
+        say "Đã tắt cổng root.${pk_:+ Bảo vệ bộ nhớ app vẫn giữ.}" "Root gate turned off.${pk_:+ App memory protection is kept.}"; app_sync; else kl_no; fi;;
     *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}" "Root gate: ${l:-RootGuardK not loaded}"; sg_set && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")" "UIDs that need the password: $(sed -n 's/^uids=//p' "$SGF")"
        grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup" "[WARN] The PIN is stored in the old format (cksum, weak). Upgrade: Control maint -> rguard sugate setup";;
   esac
@@ -1862,7 +1867,7 @@ mt_alert() { # $1 = dòng "rgk: MAINT_BLOCKED pid=.. comm=.. uid=.. extra=.. <ch
   [ -f "$RG_DATA/baseline/.drill" ] && [ $(( $(date +%s) - $(sec0 "$(cat "$RG_DATA/baseline/.drill" 2>/dev/null)") )) -lt 60 ] && return 0   # diễn tập (tệp này do nhân khoá, root lạ không tạo được)
   c_=${1#* comm=}; c_=${c_%% uid=*}; w_=${1#* extra=}; w_=${w_#* }; now_=$(date +%s)
   # vừa tự cập nhật module qua apd: busybox của apd đánh dấu "update" cho chính root_guard (nhân vẫn chặn, chỉ không báo động)
-  case "$w_" in */modules/root_guard/update) [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_own" 2>/dev/null)"))) -lt 60 ] && { log "bảo trì: apd ($c_) đánh dấu cập nhật Root Guard"; return 0; };; esac
+  case "$w_" in */modules/root_guard/update) [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_own" 2>/dev/null)"))) -lt 60 ] || { [ "$c_" = busybox ] && [ -n "$(find "$MODS_UPD/root_guard/module.prop" -mmin -3 2>/dev/null)" ]; } && { log "bảo trì: apd ($c_) đánh dấu cập nhật Root Guard"; return 0; };; esac
   mkdir -p "$SU_ST"; [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_note" 2>/dev/null)"))) -lt 20 ] && return 0; echo "$now_" > "$SU_ST/mt_note"
   log "bảo trì: chặn tiến trình lạ $c_ đụng $w_"
   post_note "$(M "Root Guard: có kẻ lợi dụng lúc bảo trì" "Root Guard: something tried to abuse maintenance")" "$(M "Đã chặn tiến trình \"$c_\" đụng vào $w_ khi bạn đang mở maint. Không phải bạn làm: gõ seal ngay, rồi vào app › Kiểm tra. Là bạn (dùng Termux, module có script): gõ maint het." "Blocked the process \"$c_\" touching $w_ while maint was open. Not you: type seal now, then open the app › Check. It was you (Termux, a module with scripts): type maint het.")"
@@ -2829,7 +2834,7 @@ cmd_app() {
       nu_=$(sed -n 's/^uids=//p' "$SGF" | tr ',' '\n' | grep -vx "$ou_" | tr '\n' ',' | sed 's/,$//')
       nf_=$(grep -vE '^(uids|app)=' "$SGF"; echo "uids=$nu_")
       if ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then cat /dev/.rgk_sgreload >/dev/null 2>&1; say "Đã bỏ app (uid $ou_) khỏi cổng root." "Removed the app (uid $ou_) from the root gate."
-      else say "Bị khoá. Mở bảo trì trước (Control: maint), rồi chạy lại." "Locked. Open maintenance first (Control: maint), then run again."; return 1; fi;;
+      else kl_no; return 1; fi;;
     link)
       [ -d "$d_" ] || { say "Chưa cài app Root Guard ($APP_PKG)." "The Root Guard app is not installed ($APP_PKG)."; return 1; }
       u_=$(stat -c %u "$d_")
@@ -2840,7 +2845,7 @@ cmd_app() {
         np_=$( { echo "$u_"; pr_ids; } | grep . | awk '!s[$0]++' | head -n 16 | tr '\n' ',' | sed 's/,$//')
         nf_=$(grep -vE '^(uids|app|protect)=' "$SGF"; echo "uids=$nu_"; echo "app=$u_"; echo "protect=$np_")
         if ! ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then
-          say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Control: maint), rồi chạy lại." "Locked. Open maintenance first (APatch > KPModule > RootGuardK > Control: maint), then run again."; return 1; fi
+          kl_no; return 1; fi
         cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã thêm app Root Guard (uid $u_) vào cổng root: app chỉ có root khi bạn mở cổng, và mở cổng được bằng PIN ngay trong app (RootGuardK 0.15+)." "Added the Root Guard app (uid $u_) to the root gate: the app has root only while you open the gate, and you can open it with your PIN right in the app (RootGuardK 0.15+)."
         say "Đã bật bảo vệ bộ nhớ cho app Root Guard: không tiến trình nào khác đọc được PIN bạn gõ trong app (kiểm: rguard test protect)." "Turned on memory protection for the Root Guard app: no other process can read the PIN you type in it (check: rguard test protect)."
@@ -4652,10 +4657,13 @@ job_wants() { [ -n "$RG_APPTERM" ] && [ -z "$JOB_" ] && [ -t 0 ] && [ -t 1 ] && 
   case "$1 $2" in check\ *|selftest\ *|kernel\ *|nhan\ *|scan\ ?*|"rules update"|"av scan"|"av update") ;; "test "*) case "$2" in redteam|chucnang|kpm|protect|su|canhbao|fw) ;; *) return 1;; esac;; *) return 1;; esac
   for x_; do case "$x_" in *[!A-Za-z0-9._/~:@=,+-]*) return 1;; esac; done   # tên lạ (dấu cách…): chạy như thường
   ! job_on; }
+# setsid của Android (toybox 0.8.3+) luôn đẻ con rồi thoát: việc thành mồ côi, RootGuardK không còn thấy nó do app Root Guard gọi và từ chối
+# mọi thay đổi dù đã mở bảo trì (gặp trên máy thật 23/12/2026). -w giữ tiến trình giữa lại; bản cũ không có -w thì không tách.
+job_sid() { setsid -w true </dev/null >/dev/null 2>&1 && echo "setsid -w" || echo setsid; }
 job_start() {
   [ -L "$JOB_D" ] && rm -f "$JOB_D"; mkdir -p "$JOB_D" && chmod 700 "$JOB_D" || return 1
   printf '%s\n' "$*" > "$JOB_D/cmd"; : > "$JOB_D/out"; rm -f "$JOB_D/pid"
-  if command -v setsid >/dev/null 2>&1; then setsid sh "$RG_MOD/bin/rg" job _run "$@" </dev/null >> "$JOB_D/out" 2>&1 &
+  if command -v setsid >/dev/null 2>&1; then $(job_sid) sh "$RG_MOD/bin/rg" job _run "$@" </dev/null >> "$JOB_D/out" 2>&1 &
   else nohup sh "$RG_MOD/bin/rg" job _run "$@" </dev/null >> "$JOB_D/out" 2>&1 & fi
   i_=0; while [ ! -s "$JOB_D/pid" ] && [ ! -s "$JOB_D/out" ] && [ $i_ -lt 20 ]; do sleep 0.05; i_=$((i_+1)); done; return 0; }
 job_term() {

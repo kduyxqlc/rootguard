@@ -393,4 +393,5 @@
     <string name="tl_noroot">Installed, no root yet. For the root features, enable Root Guard Tools in APatch\'s Superuser tab.</string>
     <string name="tl_ok">Installed. Root only while the gate is open.</string>
     <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
+    <string name="adv_term">Maintenance terminal</string>
 </resources>
