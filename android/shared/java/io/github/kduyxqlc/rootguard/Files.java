@@ -53,6 +53,8 @@ final class Files {
         void runInTerm(String cmd);
         /** dán chữ vào chỗ con trỏ terminal (không Enter) và chuyển sang tab Terminal */
         void typeInTerm(String text);
+        /** đối chiếu một tệp APK với máy (chỉ app Tools có); null = không có chức năng này */
+        default Runnable checkApk(String path) { return null; }
     }
 
     static final String SDCARD = "/storage/emulated/0";
@@ -573,6 +575,8 @@ final class Files {
             item(labels, acts, S(R.string.fm_arc_list), () -> archiveList(p, kind));
             item(labels, acts, S(R.string.fm_extract), () -> extract(p, kind));
         }
+        final Runnable ck = !root && p.toLowerCase(Locale.ROOT).matches(".*\\.(apk|apks|xapk|apkm)") ? host.checkApk(p) : null;
+        if (ck != null) item(labels, acts, S(R.string.fm_check_apk), ck);
         if (sh || zip) item(labels, acts, S(R.string.fm_scan), () -> host.runInTerm("rguard scan " + Fs.sq(p)));
         if (e.type != 'o') item(labels, acts, S(R.string.fm_av), () -> avScan(Collections.singletonList(p)));
         if (zip) item(labels, acts, S(R.string.fm_install_mod), () -> installModule(p));

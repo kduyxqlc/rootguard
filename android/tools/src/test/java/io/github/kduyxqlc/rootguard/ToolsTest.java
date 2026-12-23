@@ -53,4 +53,54 @@ public class ToolsTest {
         assertFalse(TermClient.hasPrompt(""));
         assertEquals("3m 5s", KeepService.span(185000));
     }
+
+    private static AppRules.Phone phone() {
+        AppRules.Phone p = new AppRules.Phone();
+        p.sdk = 30; p.release = "11"; p.abis = java.util.Arrays.asList("arm64-v8a", "armeabi-v7a"); p.gl = 0x30002; p.gms = p.gmsOn = true;
+        p.features.add("android.hardware.camera");
+        return p;
+    }
+    private static boolean has(java.util.List<AppRules.Hit> l, int title, int level) { for (AppRules.Hit h : l) if (h.title == title && h.level == level) return true; return false; }
+    @Test public void saysExactlyWhatIsMissing() {
+        ApkInfo a = new ApkInfo();
+        a.min = 33; a.target = 34; a.abis.add("x86_64"); a.libs.add("com.sec.android.app.multiwindow"); a.features.put("android.hardware.nfc", true); a.features.put("android.hardware.gps", false); a.gms = true;
+        AppRules.Phone p = phone();
+        java.util.List<AppRules.Hit> r = AppRules.check(a, p, null, 0);
+        assertTrue(has(r, R.string.c_min, 2)); assertTrue(has(r, R.string.c_abi, 2)); assertTrue(has(r, R.string.c_lib, 2)); assertTrue(has(r, R.string.c_feat, 1));
+        assertEquals(4, r.size());                                     // GPS không bắt buộc, Google có sẵn: không báo
+        assertEquals(2, r.get(0).level);
+        ApkInfo ok = new ApkInfo(); ok.min = 24; ok.target = 33; ok.abis.add("arm64-v8a"); ok.features.put("android.hardware.camera", true);
+        assertTrue(AppRules.check(ok, p, new AppRules.State(), 0).isEmpty());
+        ok.gms = true; p.gms = p.gmsOn = false;
+        assertTrue(has(AppRules.check(ok, p, null, 0), R.string.c_gms, 1));
+    }
+    @Test public void apkFileAgainstInstalledVersion() {
+        ApkInfo a = new ApkInfo(); a.min = 21; a.target = 22; a.code = 5;
+        AppRules.State s = new AppRules.State(); s.apk = true; s.code = 9; s.sameSign = false;
+        AppRules.Phone p = phone(); p.sdk = 34; p.release = "14"; p.free = 1 << 20;
+        java.util.List<AppRules.Hit> r = AppRules.check(a, p, s, 5 << 20);
+        for (int t : new int[]{R.string.c_low, R.string.c_sign, R.string.c_down}) assertTrue(has(r, t, 2));
+        assertTrue(has(r, R.string.c_space, 1));
+    }
+    @Test public void crashCauseIsTheDeepestOneAndNeverInvented() {
+        String log = "E/AndroidRuntime: FATAL EXCEPTION: main\nE/AndroidRuntime: Process: com.a, PID: 1\nE/AndroidRuntime: java.lang.RuntimeException: Unable to start\n"
+                + "E/AndroidRuntime: \tat android.app.X.y(X.java:1)\nE/AndroidRuntime: Caused by: java.lang.UnsatisfiedLinkError: dlopen failed: library \"libx.so\" not found\n";
+        java.util.List<AppRules.Hit> r = AppRules.crash(AppCheck2.lastCrash(log, "com.a"));
+        assertEquals(1, r.size()); assertEquals(R.string.c_x_lib, r.get(0).fix); assertTrue(String.valueOf(r.get(0).args[0]).startsWith("java.lang.UnsatisfiedLinkError: dlopen"));
+        assertEquals("", AppCheck2.lastCrash(log, "com.b"));
+        assertEquals(R.string.c_x_other, AppRules.crash("E/x: com.foo.WeirdException: hm").get(0).fix);
+        assertTrue(AppRules.crash("").isEmpty());
+    }
+    @Test public void readsARealApk() throws Exception {
+        String f = System.getProperty("rg.apk", "");
+        org.junit.Assume.assumeTrue(new java.io.File(f).isFile());
+        ApkInfo i = ApkInfo.read(new java.io.File(f), new java.util.ArrayList<>());
+        System.out.println("APK " + i.pkg + " " + i.version + " " + i.code + " min " + i.min + " target " + i.target + " abi " + i.abis + " feat " + i.features + " perm " + i.perms.size());
+        assertEquals("io.github.kduyxqlc.rootguard", i.pkg); assertEquals(26, i.min); assertTrue(i.target >= 34); assertTrue(i.perms.contains("android.permission.INTERNET") || i.perms.size() > 0);
+        assertFalse(i.integrity);
+    }
+    @Test public void brokenManifestIsRejectedNotRead() {
+        for (byte[] b : new byte[][]{new byte[0], new byte[7], "not an xml at all".getBytes(), new byte[]{3, 0, 8, 0, 8, 0, 0, 0, 1, 0, 28, 0, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x7f}})
+            try { Axml.parse(b); fail(); } catch (IllegalArgumentException | IndexOutOfBoundsException e) { assertNotNull(e); }
+    }
 }
