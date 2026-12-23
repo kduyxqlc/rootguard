@@ -8,6 +8,8 @@ public class ToolsApp extends Application {
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(Lang.wrap(base)); }
     @Override public void onCreate() {
         super.onCreate();
+        CrashLog.install(this);
+        if (android.os.Build.VERSION.SDK_INT >= 28) try { android.webkit.WebView.disableWebView(); } catch (Throwable ignored) { }
         Ui.SECURE = false;   // người dùng cần chụp màn hình terminal, log để gửi
         Ui.apply(ThemeSpec.TOOLS);
         Tools.fmTarget = getPackageName() + "/" + ToolsActivity.class.getName();

@@ -3162,7 +3162,8 @@ st_perf() {
   th_=$(timeout 10 dumpsys thermalservice 2>/dev/null | sed -n 's/.*[Ss]tatus[: ]*\([0-9]\).*/\1/p' | head -n 1); pv_ thermal "${th_:-?}"
   ma_=$(sed -n 's/^MemAvailable: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null); mt_=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null)
   echo "MemAvailable: $((${ma_:-0}/1024)) MB / $((${mt_:-0}/1024)) MB"; pv_ memavail_mb "$((${ma_:-0}/1024))"
-  echo "top 5 CPU:"; timeout 10 top -b -n 1 -m 5 2>/dev/null | grep -v '^$' | head -n 12 | cut -c1-120
+  tp_=$(timeout 10 top -b -n 1 -m 5 2>/dev/null | grep -v '^$' | head -n 12 | cut -c1-120); echo "top 5 CPU:"; printf '%s\n' "$tp_"
+  for x_ in $(printf '%s\n' "$tp_" | grep -oE 'u0_a[0-9]+' | sort -u); do echo "  $x_ = $(fw_uid_pkg $((10000+$(int0 "${x_#u0_a}"))))"; done
   mv -f "$P_" "$RG_DATA/.perf.last" 2>/dev/null
 }
 # "### thành phần" (v2.26, kiểu đuôi thằn lằn): mỗi phần (module, KPM, app, apd, cổng root) thiếu thì phần còn lại vẫn
@@ -3178,6 +3179,15 @@ st_parts_() {
     say "[ĐẠT] App Root Guard đã cài (uid $au_)" "[PASS] Root Guard app installed (uid $au_)"
     su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, tab Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
   else say "[BỎ QUA] App Root Guard chưa cài - TẮT: thông báo qua app, giao diện nút bấm, terminal, mở cổng bằng PIN/vân tay (dùng KPM › Điều khiển hoặc lệnh rguard)" "[SKIP] Root Guard app not installed - OFF: notifications via app, button UI, terminal, PIN/fingerprint gate (use KPM › Control or rguard commands)"; fi
+  if [ -d "/data/user/0/$TOOLS_PKG" ]; then   # app thứ hai: bản, quyền root, đã nằm sau cổng chưa, có lần văng nào không
+    tu_=$(stat -c %u "/data/user/0/$TOOLS_PKG" 2>/dev/null); tv_=$(dumpsys package "$TOOLS_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
+    say "[ĐẠT] Root Guard Tools $tv_ đã cài (uid $tu_)" "[PASS] Root Guard Tools $tv_ installed (uid $tu_)"
+    if ! su_allowed | grep -qx "$TOOLS_PKG"; then say "[BỎ QUA] Tools chưa được cấp root trong APatch" "[SKIP] Tools has no root grant in APatch"
+    elif sg_set && ! sg_has_uid "$tu_"; then say "[CHÚ Ý] Tools có root cả khi cổng đóng: bấm Đưa Tools vào cổng (rguard sugate add tools)" "[WARN] Tools has root while the gate is closed: tap Put Tools behind the gate (rguard sugate add tools)"
+    elif sg_set; then say "[ĐẠT] Tools nằm sau cổng PIN" "[PASS] Tools is behind the PIN gate"; fi
+    [ -d "$RG_DATA/term_tools" ] && echo "term_tools: $(cat "$RG_DATA/term_tools/stamp" 2>/dev/null | wc -c) byte dấu, bash $([ -e "$RG_DATA/term_tools/bin/bash" ] && echo có || echo THIẾU)"
+    tc_="/data/user/0/$TOOLS_PKG/files/crash.txt"; [ -f "$tc_" ] && [ ! -L "$tc_" ] && { echo "Tools văng gần nhất:"; head -c 3000 "$tc_" | tr -d '\000-\010\013-\037' | cut -c1-200 | sed 's/^/    /'; }
+  fi
   if [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then say "[ĐẠT] apd (APatch) có mặt" "[PASS] apd (APatch) present"
   elif [ -d /data/adb/ksu ] || [ -d /data/adb/magisk ]; then say "[BỎ QUA] Không phải APatch (KernelSU/Magisk) - TẮT: KPM, cổng root, khoá bảo trì; quét module và check vẫn chạy" "[SKIP] Not APatch (KernelSU/Magisk) - OFF: KPM, root gate, maintenance lock; module scan and check still run"
   else say "[BỎ QUA] Không thấy apd - danh sách app có root và cổng root có thể không đọc được" "[SKIP] apd not found - the root app list and root gate may be unreadable"; fi

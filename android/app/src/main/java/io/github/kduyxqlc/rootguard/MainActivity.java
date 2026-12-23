@@ -399,7 +399,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void askUpdate() {
         final android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
         long now = System.currentTimeMillis(), next = sp.getLong("upd_next", 0);
-        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= UpdCheck.OK_GAP) return;
+        // số phiên bản lưu bởi app đời trước thiếu cột Tools: hỏi lại ngay
+        boolean old = sp.getString("upd_rel", "").split(" ").length != 5;
+        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= (old ? UpdCheck.FAIL_GAP : UpdCheck.OK_GAP)) return;
         sp.edit().putLong("upd_next", now + UpdCheck.FAIL_GAP).apply();
         new Thread(() -> {
             final String rel = UpdCheck.fetch();
