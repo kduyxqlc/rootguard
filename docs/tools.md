@@ -36,8 +36,9 @@ Các trang này chỉ đọc khi đang mở.
 
 * **Máy › Hỏi trợ lý**: gõ điều đang gặp ("app mở lên là văng"), hoặc dán dòng lỗi. Chắc thì trả lời, chưa chắc thì đưa ba mục gần nhất để chọn, ngoài phạm vi thì nói chưa biết.
 * **Log › Giải thích lỗi**: tìm lỗi đã biết trong các dòng đang hiện.
-* Trợ lý là một mô hình nhỏ (dưới 1 MB) chỉ để **nhận ra câu hỏi**; câu trả lời lấy nguyên từ kho lỗi. Nó không cần mạng, không chạy lệnh, không lưu hay gửi câu hỏi. Chỉ hiểu tiếng Việt.
-* Đo trên 141 câu nó chưa học: đúng ngay 71%, đáp án nằm trong ba gợi ý 96%. Câu do người viết kho soạn, chưa phải câu của người dùng thật.
+* Trợ lý là một mô hình nhỏ (khoảng 1 MB) chỉ để **nhận ra câu hỏi**; câu trả lời lấy nguyên từ kho lỗi. Nó không cần mạng, không chạy lệnh, không lưu hay gửi câu hỏi. Chỉ hiểu tiếng Việt.
+* Đo trên 64 câu hỏi thật lấy từ diễn đàn, cất riêng không cho học: đoán đúng nhất 81%, đáp án nằm trong ba gợi ý 95%. Người viết câu dạy đã đọc các câu này nên con số có thể hơi cao.
+* Câu nó chưa biết: bấm **Gửi câu này cho tác giả**, bạn tự chọn app để gửi. Tools không tự gửi gì.
 * Kho lỗi và mô hình là dữ liệu riêng của kduyxqlc, không theo GPL-3.0 (xem `android/tools/src/main/assets/KHO-LOI.txt`).
 
 ## An toàn

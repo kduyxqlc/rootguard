@@ -69,6 +69,7 @@ def hoi(cau, tl, ten):
     ck("trợ lý: " + cau, ok); tap(r"^(Đóng|Close)$", 8); time.sleep(1)
 if not find(r"^(Hỏi trợ lý|Ask the assistant)$", 3): tap(r"^(Đóng|Close)$", 3); tap(r"^(Máy|System)$")
 hoi("mo app len la bi vang", r"^App mở lên là văng$", "tools-hoi")
+hoi("zalo khong bao tin nhan", r"^Zalo, Messenger báo trễ hoặc không báo$", "tools-hoi-zalo")
 hoi("hom nay thoi tiet the nao", r"^Chưa biết$", "tools-hoi-ngoai")
 ck("trang Log: giải thích lỗi", tap(r"^Log$") and tap(r"^(Giải thích lỗi|Explain errors)$", 8) and find(r"(Không thấy lỗi đã biết|Lỗi đã biết trong|No known error|Known errors in)", 20)); shot("tools-log-giai-thich"); tap(r"^(Đóng|Close)$", 5)
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
