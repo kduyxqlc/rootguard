@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Nút/hộp "Gói thêm" (PkgUi). Bản tiếng Anh: values-en/strings_pkg.xml -->
 <resources>
-    <string name="pkg_btn">Gói thêm cho terminal</string>
     <string name="pkg_title">Gói thêm (terminal root)</string>
     <string name="pkg_hint">Gói do CI của kho Root Guard dựng từ mã nguồn công khai; Root Guard kiểm SHA256 trước khi cài. Chỉ dùng được trong terminal khi cổng root mở.</string>
     <string name="pkg_empty">Chưa có danh sách. Mở cổng root rồi bấm Làm mới: terminal sẽ chạy rguard pkg list.</string>

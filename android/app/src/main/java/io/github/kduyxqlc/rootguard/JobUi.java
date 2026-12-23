@@ -100,6 +100,8 @@ final class JobUi {
         if (c.startsWith("rguard av clamav remove")) return R.string.job_t_any;
         if (c.startsWith("rguard av clamav")) return R.string.job_t_clam;
         if (c.startsWith("rguard rules")) return R.string.job_t_rules;
+        if (c.equals("rguard update install tools")) return R.string.tl_install;
+        if (c.equals("rguard sugate add tools")) return R.string.tl_gate;
         if (c.startsWith("rguard update install")) return R.string.job_t_install;
         if (c.startsWith("rguard update reboot")) return R.string.job_t_reboot;
         if (c.equals("rguard update")) return R.string.job_t_update;
@@ -113,7 +115,7 @@ final class JobUi {
         return R.string.job_t_any;
     }
 
-    static boolean canStop(Job j) { return !j.cmd.matches("rguard (update( install| reboot)?|baseline.*|splash .*|sugate .*|kpm .*|app .*)"); }
+    static boolean canStop(Job j) { return !j.cmd.matches("rguard (update( install( tools)?| reboot)?|baseline.*|splash .*|sugate .*|kpm .*|app .*)"); }
 
     // ---------- thẻ ----------
     LinearLayout card(Job j) {
@@ -157,7 +159,7 @@ final class JobUi {
         addRow(c, stop, more(c, j));
         if (j.detail) addDetailTools(c, j);
         TextView n = Ui.text(a, 13, Ui.DIM);
-        n.setText(S(j.cmd.startsWith("rguard update install") ? R.string.job_note_install : R.string.job_note));
+        n.setText(S(j.cmd.equals("rguard update install") ? R.string.job_note_install : R.string.job_note));
         c.addView(n, lp(0, 10));
         update(j);
     }

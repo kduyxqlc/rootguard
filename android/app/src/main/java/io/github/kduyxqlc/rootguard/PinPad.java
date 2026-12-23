@@ -35,15 +35,20 @@ final class PinPad extends FrameLayout {
     private char[] pin;
     private boolean codeStep, textMode, busy, fromBio, autoCode;
     private final LinearLayout top;
-    private int minutes = 15;
+    private int minutes;
+    private final int[] opts;   // các lựa chọn số phút (app Tools nhờ mở thì dài hơn: làm việc lâu)
     private final TextView step, disp, msg;
     private final EditText txt;
     private final GridLayout keys;
     private Button go, abc;
     private final Button[] minBtn = new Button[4];
 
-    PinPad(Context c, String mode, Listener l) {
+    PinPad(Context c, String mode, Listener l) { this(c, mode, new int[]{5, 15, 30, 60}, 15, l); }
+
+    PinPad(Context c, String mode, int[] opts, int def, Listener l) {
         super(c);
+        this.opts = opts;
+        minutes = def;
         setFilterTouchesWhenObscured(true);
         this.l = l;
         needPin = !"totp".equals(mode);
@@ -97,10 +102,9 @@ final class PinPad extends FrameLayout {
         LinearLayout mins = new LinearLayout(c);
         mins.setGravity(Gravity.CENTER);
         mins.setPadding(0, Ui.px(c, 14), 0, Ui.px(c, 4));
-        int[] opts = {5, 15, 30, 60};
         for (int i = 0; i < 4; i++) {
             final int m = opts[i];
-            Button b = Ui.chip(c, c.getString(R.string.unit_min, m));
+            Button b = Ui.chip(c, m < 120 ? c.getString(R.string.unit_min, m) : c.getString(R.string.unit_hour, m / 60));
             minBtn[i] = b;
             b.setOnClickListener(v -> { minutes = m; paintMins(); });
             // 44dp: vùng chạm đủ lớn (chip 30dp trước đây khó bấm)
@@ -217,7 +221,6 @@ final class PinPad extends FrameLayout {
     }
 
     private void paintMins() {
-        int[] opts = {5, 15, 30, 60};
         for (int i = 0; i < 4; i++) minBtn[i].setTextColor(opts[i] == minutes ? Ui.RED : Ui.TEXT);
     }
 

@@ -39,6 +39,7 @@ jobs:
           sudo apt-get install -y -q bash-static busybox-static > /dev/null
           d=android/app/src/debug/jniLibs/x86_64; mkdir -p "$d"; cp /usr/bin/bash-static "$d/libbashthat.so"; cp "$(command -v busybox)" "$d/libbusybox.so"
           "$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang | head -n 1)" -static -O1 -o "$d/libbash.so" tests/emu/bash.c
+          mkdir -p android/tools/src/debug/jniLibs && cp -r "$d" android/tools/src/debug/jniLibs/
           (cd android && ./gradlew -q --no-daemon assembleDebug)
           (cd modules/root_guard && zip -qr "$RUNNER_TEMP/module.zip" .)
           # busybox đóng vai busybox của trình root: phải là bản dựng cho Android (bản glibc của Ubuntu tự sập ở awk trên Android 8, 9)
@@ -56,7 +57,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q --no-deps --require-hashes -r "$RUNNER_TEMP/u2.txt"
           "$RUNNER_TEMP/v/bin/pip" install -q requests lxml adbutils retry2 Pillow click
           export PATH="$RUNNER_TEMP/v/bin:$PATH"
-          export RG_BUSYBOX="$RUNNER_TEMP/busybox" RG_MODULE="$RUNNER_TEMP/module.zip" RG_ONLY_ROOT="${{ inputs.goc }}"
+          export RG_BUSYBOX="$RUNNER_TEMP/busybox" RG_MODULE="$RUNNER_TEMP/module.zip" RG_ONLY_ROOT="${{ inputs.goc }}" RG_TOOLS_APK="$PWD/android/tools/build/outputs/apk/debug/tools-debug.apk"
           bash tests/emu/run.sh android/app/build/outputs/apk/debug/app-debug.apk "${API%%-*}" emu-out
       - name: Tóm tắt
         if: always()

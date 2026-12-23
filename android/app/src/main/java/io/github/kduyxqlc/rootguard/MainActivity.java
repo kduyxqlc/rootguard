@@ -63,8 +63,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     static final int PAGE_FILES = 4;
     // Cài đặt: trang số 5, mở bằng nút bánh răng ở Trang chủ (không nằm trên thanh dưới)
     static final int PAGE_SETTINGS = 5;
-    // mục Web trên thanh dưới: mở trình duyệt (tiến trình riêng), không phải một trang
-    static final int NAV_WEB = 6;
     // thẻ thông tin dựng chung cho Trang chủ (khi chưa có dữ liệu) và Cài đặt
     private LinearLayout cardTarget;
     private LinearLayout cardInto() { return cardTarget != null ? cardTarget : homeCol; }
@@ -117,6 +115,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                     if (!r) {
                         // cổng đã đóng (hết giờ / đóng ở nơi khác): bỏ shell root, mở lại shell thường
                         localGate = "closed";
+                        GateLink.save(MainActivity.this, "closed", 0);
                         localGateAt = System.currentTimeMillis();
                         newSession();
                         refreshAll();
@@ -155,14 +154,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         return k;
     }
 
-    /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
-    static void secure(android.view.Window w) {
-        if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        // Android 12+: ẩn lớp phủ của app khác trên cửa sổ Root Guard (chống lừa bấm)
-        if (w != null && android.os.Build.VERSION.SDK_INT >= 31) {
-            try { w.getClass().getMethod("setHideOverlayWindows", boolean.class).invoke(w, true); } catch (Throwable ignored) { }
-        }
-    }
+    static void secure(android.view.Window w) { Ui.secure(w); }
 
     private AlertDialog secure(AlertDialog d) {
         secure(d.getWindow());
@@ -202,11 +194,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(Ui.px(this, 4), Ui.px(this, 2), Ui.px(this, 4), Ui.px(this, 2));
         // kiểu APatch (0.10): Cài đặt ở thanh dưới; Nhật ký mở từ thẻ trên Trang chủ hoặc Cài đặt
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title), S(R.string.nav_web)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings, R.drawable.ic_nav_web};
+        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings};
         navItems = new LinearLayout[names.length];
         // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Kiểm tra, Tệp, Cài đặt
-        for (int i : new int[]{0, 1, 2, PAGE_FILES, NAV_WEB, PAGE_SETTINGS}) {
+        for (int i : new int[]{0, 1, 2, PAGE_FILES, PAGE_SETTINGS}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -222,7 +214,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             t.setText(names[i]);
             t.setGravity(Gravity.CENTER);
             it.addView(t);
-            it.setOnClickListener(v -> { if (idx == NAV_WEB) WebBridge.openUrl(this, null); else show(idx); });
+            it.setOnClickListener(v -> show(idx));
             nav.addView(it, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             navItems[i] = it;
         }
@@ -259,6 +251,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         refreshAll();
         askUpdate();
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
+        if (askedUnlock) {
+            askedUnlock = false;
+            show(0);
+            unlockBack = true;
+            pinDialog(RgFiles.kv(this, "gate.txt").getOrDefault("mode", "pin"));
+            if (pad == null) unlockBack = false;   // còn hỏi về trợ năng: mở xong ở lại Root Guard
+        }
         if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
     }
 
@@ -266,9 +265,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     protected void onNewIntent(android.content.Intent it) {
         super.onNewIntent(it);
         setIntent(it);
-        // thanh dưới trong trình duyệt: mở trang idx
-        int pg = it != null ? it.getIntExtra(AppNav.EXTRA_PAGE, -1) : -1;
-        if (pg >= 0 && pg < pages.length) { show(pg); return; }
         handleIntent(it);
     }
 
@@ -285,11 +281,6 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void handleIntent(android.content.Intent it) {
         if (it == null || files == null) return;
         String act = it.getAction();
-        // trình duyệt (tiến trình :web) gửi việc: quét / cài module / dán lệnh (có mã bí mật, xem WebBridge)
-        if (WebBridge.handle(this, it, new Files.Host() {
-            @Override public void runInTerm(String cmd) { MainActivity.this.runInTerm(cmd); }
-            @Override public void typeInTerm(String text) { MainActivity.this.typeInTerm(text); }
-        })) { setIntent(new android.content.Intent(this, MainActivity.class)); return; }
         if ("io.github.kduyxqlc.rootguard.FILES".equals(act)) {
             String p = it.getStringExtra("rg_fm_path");
             show(PAGE_FILES);
@@ -408,7 +399,9 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void askUpdate() {
         final android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
         long now = System.currentTimeMillis(), next = sp.getLong("upd_next", 0);
-        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= UpdCheck.OK_GAP) return;
+        // số phiên bản lưu bởi app đời trước thiếu cột Tools: hỏi lại ngay
+        boolean old = sp.getString("upd_rel", "").split(" ").length != 5;
+        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= (old ? UpdCheck.FAIL_GAP : UpdCheck.OK_GAP)) return;
         sp.edit().putLong("upd_next", now + UpdCheck.FAIL_GAP).apply();
         new Thread(() -> {
             final String rel = UpdCheck.fetch();
@@ -444,6 +437,31 @@ public class MainActivity extends Activity implements TermClient.Host {
         if (running == null || running.trim().isEmpty()) return R.string.kpm_got_first;
         String d = RgFiles.read(this, "kpm.txt");
         return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
+    }
+
+    static final String TOOLS_PKG = "io.github.kduyxqlc.rgtools";
+    private String verOf(String pkg) { try { return getPackageManager().getPackageInfo(pkg, 0).versionName; } catch (Exception e) { return null; } }
+
+    /** app thứ hai (terminal, tệp, log): cài, cập nhật, cấp root, đưa vào cổng - mỗi lúc chỉ hiện đúng một việc cần làm */
+    private void addToolsCard(LinearLayout into, Map<String, String> g) {
+        String cur = verOf(TOOLS_PKG), st = g.getOrDefault("tools", ""), neu = UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null));
+        if (cur == null && neu == null || !moduleAtLeast(2, 44)) return;
+        if (jobHere(into, "tools")) return;
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, "Root Guard Tools" + (cur == null ? "" : " " + cur), 16));
+        boolean out = "out".equals(st), upd = cur != null && UpdCheck.newer(neu, cur);
+        c.addView(note(S(out ? R.string.tl_out : cur == null ? R.string.tl_about : upd ? R.string.tl_upd : "noroot".equals(st) ? R.string.tl_noroot : R.string.tl_ok, neu), out ? Ui.WARN : Ui.DIM, 4));
+        if (out || cur == null || upd) {
+            Button b = Ui.primary(this, S(out ? R.string.tl_gate : cur == null ? R.string.tl_install : R.string.btn_update_install));
+            b.setOnClickListener(v -> runInTerm(out ? "rguard sugate add tools" : "rguard update install tools"));
+            c.addView(b, fullLp(10));
+            c.addView(need(out ? Need.ROOT | Need.MAINT : Need.ROOT | Need.NET, 6));
+        } else {
+            Button b = Ui.secondary(this, S(R.string.tl_open));
+            b.setOnClickListener(v -> { android.content.Intent i = getPackageManager().getLaunchIntentForPackage(TOOLS_PKG); if (i != null) startActivity(i); });
+            c.addView(b, fullLp(10));
+        }
+        into.addView(c, Ui.cardLp(this));
     }
 
     /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
@@ -653,6 +671,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 ui.post(() -> {
                     if (destroyed) return;
                     localGate = "closed";
+                    GateLink.save(MainActivity.this, "closed", 0);
                     localGateAt = System.currentTimeMillis();
                     if (session != null) newSession();
                     refreshAll();
@@ -664,6 +683,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         gc.addView(gb);
         homeCol.addView(gc, Ui.cardLp(this));
+        if ("out".equals(g.get("tools"))) addToolsCard(homeCol, g);   // có root bất cứ lúc nào: phải nói ngay ở Trang chủ
         addPartsCard(g);
         addLogCard();
 
@@ -973,8 +993,8 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** selftest của module + phần "### app" của lần tự kiểm app gần nhất */
     private String fullLog(String selftest) {
         String a = AppCheck.last(this);
-        // phần tự kiểm đã có phiên bản, lần khởi động, lần văng: chỉ thêm dòng webview + tường lửa
-        String x = a == null ? appSection() : a.trim() + "\n" + appSection().replaceFirst("(?s)^.*\n(webview: [^\n]*\n).*$", "$1");
+        // phần tự kiểm đã có phiên bản, lần khởi động, lần văng: chỉ thêm dòng tường lửa
+        String x = a == null ? appSection() : a.trim() + "\n" + appSection().replaceFirst("(?s)^.*\n(tường lửa: [^\n]*\n).*$", "$1");
         if (a != null) x = "\n" + x;
         if (selftest == null || selftest.isEmpty()) return x;
         return selftest + x;
@@ -1037,9 +1057,8 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private String appSection() {
         String st = App.lastStartup(this), cr = App.crash(this);
-        String wv = WebBridge.webViewVersion(this);
         return "\n### app\nphiên bản: " + BuildConfigInfo.version(this) + "\nkhởi động: " + (st != null ? st : "?")
-                + "\nwebview: " + (wv != null ? wv : "không thấy") + " · tường lửa: " + Fw.state(this)
+                + "\ntường lửa: " + Fw.state(this)
                 + "\nvăng gần nhất: " + (cr != null && !cr.trim().isEmpty() ? "\n" + cr.trim() : "không có") + "\n" + App.exits(this);
     }
 
@@ -1191,7 +1210,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         col.addView(sv, sl);
         AlertDialog.Builder db = new AlertDialog.Builder(this).setTitle(head).setView(col)
                 .setNegativeButton(S(R.string.btn_cancel), null)
-                // mở bằng app GitHub (nếu có), trình duyệt ngoài, hoặc trình duyệt trong app
+                // mở bằng app GitHub (nếu có) hoặc trình duyệt của máy
                 .setPositiveButton(S(R.string.btn_open_github), (x, y) -> openUrl(Report.url(title, body)));
         // không có tài khoản GitHub: chép nội dung rồi nhắn cho tác giả
         if (fb) db.setNeutralButton(S(R.string.kn_fb), (x, y) -> {
@@ -1256,6 +1275,10 @@ public class MainActivity extends Activity implements TermClient.Host {
     // ---------- màn nhập PIN (giống WebUI; cửa sổ FLAG_SECURE: không chụp/quay được) ----------
     private PinPad pad;
 
+    /** UnlockActivity (Tools nhờ) đặt; onResume đọc một lần. unlockBack: xong thì quay về app kia */
+    static boolean askedUnlock;
+    private boolean unlockBack;
+
     /** Trợ năng đang bật (app đọc/bấm thay người dùng được) -> hỏi trước khi cho nhập PIN */
     private boolean a11yOk;
     private void pinDialog(String mode) {
@@ -1278,7 +1301,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         padMode = mode == null ? "pin" : mode;
         autoTried = false;
-        pad = new PinPad(this, mode, new PinPad.Listener() {
+        pad = new PinPad(this, mode, unlockBack ? new int[]{15, 60, 120, 240} : new int[]{5, 15, 30, 60}, unlockBack ? 60 : 15, new PinPad.Listener() {
             @Override public void onCodeStep(PinPad p) { if (!autoTried) ui.post(() -> bioFill(false)); }
             @Override public void onSubmit(char[] pin, String code, int minutes, PinPad p) {
                 final char[] pc = pin == null ? null : pin.clone();
@@ -1304,9 +1327,12 @@ public class MainActivity extends Activity implements TermClient.Host {
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
+                            GateLink.save(MainActivity.this, "open", localOpenUntil);
+                            final boolean back = unlockBack;
                             final String next = afterGate;
                             closePad(); newSession(); refreshAll();
                             if (next != null) runInTerm(next);
+                            if (back) moveTaskToBack(true);   // Tools nhờ mở: trả người dùng về chỗ đang làm
                             if (keep != null) {
                                 bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
                                     bioCancel = null;
@@ -1345,7 +1371,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                     });
                 });
             }
-            @Override public void onCancel() { closePad(); }
+            @Override public void onCancel() { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); }
         });
         content.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         boolean pinBio = !"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this);
@@ -1358,6 +1384,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private void closePad() {
         afterGate = null;
+        unlockBack = false;
         if (bioCancel != null) { bioCancel.cancel(); bioCancel = null; }
         if (pad == null) return;
         pad.wipe();
@@ -1367,11 +1394,11 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     @Override
     public void onBackPressed() {
-        if (pad != null) { closePad(); return; }
+        if (pad != null) { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); return; }
         if (current == PAGE_FILES && files.back()) return;
         if (current == PAGE_SETTINGS) { show(0); return; }
         if (current != 0) { show(0); return; }
-        // không đóng app chính (phiên terminal, trình duyệt nằm dưới): đưa cả thẻ về sau như nút Home
+        // không đóng app chính (phiên terminal): đưa cả thẻ về sau như nút Home
         moveTaskToBack(true);
     }
 
@@ -1493,8 +1520,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         cardInto().addView(c, Ui.cardLp(this));
     }
 
-    // ---------- mở liên kết: app GitHub / trình duyệt ngoài / trình duyệt trong app ----------
-    static final String GH_PKG = "com.github.android", WEB_ACTION = "io.github.kduyxqlc.rootguard.WEB";
+    // ---------- mở liên kết: app GitHub / trình duyệt của máy ----------
+    static final String GH_PKG = "com.github.android";
 
     /** các cách mở url có trên máy: {tên, Intent} */
     java.util.List<Object[]> openers(String url) {
@@ -1503,8 +1530,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         android.content.pm.PackageManager pm = getPackageManager();
         android.content.Intent gh = new android.content.Intent(android.content.Intent.ACTION_VIEW, u).setPackage(GH_PKG);
         if (url.contains("github.com") && gh.resolveActivity(pm) != null) l.add(new Object[]{S(R.string.open_gh_app), gh});
-        android.content.Intent web = new android.content.Intent(WEB_ACTION).setPackage(getPackageName()).putExtra("url", url);
-        if (web.resolveActivity(pm) != null) l.add(new Object[]{S(R.string.open_inapp), web});
         android.content.Intent ext = new android.content.Intent(android.content.Intent.ACTION_VIEW, u)
                 .addCategory(android.content.Intent.CATEGORY_BROWSABLE);
         l.add(new Object[]{S(R.string.open_browser), android.content.Intent.createChooser(ext, S(R.string.open_browser))});
@@ -1588,6 +1613,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         final String kpm = g.get("kpm");
         cardTarget = settingsCol;
         try { addKpmCard(g, !"closed".equals(state)); } finally { cardTarget = null; }
+
+        addToolsCard(settingsCol, g);
 
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
         settingsCol.addView(Ui.section(this, S(R.string.al_title)));
@@ -2142,7 +2169,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     @Override
     public void onJobTitle(TerminalSession s, String cmd) {
-        if (destroyed || s != session || !sessionRoot || JobRunner.busy()) return;
+        if (destroyed || s != session || !sessionRoot || JobRunner.busy() || !Job.fits(cmd)) return;
         ui.removeCallbacks(hideStrip);
         JobRunner.reattach(cmd, true);
     }

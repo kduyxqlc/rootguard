@@ -18,12 +18,12 @@ final class Job {
     private static final Pattern MACHINE = Pattern.compile("^[A-Z]{2,}(_[A-Z]+)+( .*)?$");
     /** lệnh con không hỏi phím: chạy được tại trang. Còn lại (đặt PIN, run, modinstall, test sugate…) mở terminal. */
     private static final Pattern FITS = Pattern.compile("^rguard (check|baseline( -y)?|test (redteam|chucnang( -v)?|kpm|protect|su|canhbao|fw)"
-            + "|av( .*)?|rules update|update( (install|on|off|reboot))?|selftest|kernel( xuat)?|status|approve .*|log verify|alerts .*|passive .*|privacy .*"
-            + "|strict (on|off)|sugate (mode (pin|pin\\+totp)|off)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
+            + "|av( .*)?|rules update|update( (install|install tools|on|off|reboot))?|selftest|kernel( xuat)?|status|approve .*|log verify|alerts .*|passive .*|privacy .*"
+            + "|strict (on|off)|sugate (mode (pin|pin\\+totp)|off|add tools)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
     static final Pattern HIT = Pattern.compile("^\\[(NGUY HIỂM|DANGER|CHÚ Ý|WARN)\\] (.+?)(?: \\((?:nghi vấn|suspicious)\\))?: (.*)$");
 
     final String cmd;      // "rguard av scan …"
-    final String slot;     // thẻ hiện việc này: dev, av, mod, upd, diag, misc
+    final String slot;     // thẻ hiện việc này: dev, av, mod, upd, tools, diag, misc
     State state = State.RUN;
     boolean started;
     int done = -1, total, rc = -1;
@@ -35,6 +35,9 @@ final class Job {
     boolean inTerm;        // terminal của app đang hiện cùng đầu ra này
 
     Job(String cmd, long now) { this.cmd = cmd; this.slot = slotOf(cmd); t0 = now; }
+
+    /** tiêu đề cửa sổ terminal do rguard đặt ("rgjob <giờ> <lệnh>") -> lệnh, chỉ khi là việc biết trước */
+    static String fromTitle(String t) { String c = TermClient.jobTitle(t); return c != null && fits(c) ? c : null; }
 
     /** lệnh chạy được tại trang: một lệnh duy nhất, không ghép (dấu ; & | ngoài nháy đơn) */
     static boolean fits(String cmd) {
@@ -54,6 +57,7 @@ final class Job {
         if (c.startsWith("rguard av")) return "av";
         if (c.matches("rguard (rules|scan|status|approve)( .*)?")) return "mod";
         if (c.matches("rguard update( install| reboot)?")) return "upd";
+        if (c.matches("rguard (update install|sugate add) tools")) return "tools";
         if (c.startsWith("rguard kernel")) return "kpm";      // hiện ngay trong thẻ RootGuardK, nơi có nút
         if (c.matches("rguard (selftest|test .*)")) return "diag";
         return "misc";
@@ -133,26 +137,6 @@ final class Job {
         }
         r.sort((a, b) -> b[0].compareTo(a[0]));
         return r;
-    }
-
-    /** mức của lượt soát / quét một tệp: 0 sạch, 1 cần xem, 2 nguy hiểm; -1 = không đọc được kết quả (không coi là sạch) */
-    int scanLevel() {
-        if (cmd.startsWith("rguard av scan")) {
-            // đang bám theo lượt quét khác thì tệp này CHƯA được quét
-            for (String l : lines) if (l.contains("CHƯA được quét") || l.startsWith("A scan is already running")) return -1;
-            int[] r = avResult();
-            return r == null || r[0] == 0 ? -1 : r[1] > 0 ? 2 : r[2] > 0 ? 1 : 0;
-        }
-        for (int i = lines.size() - 1; i >= 0; i--) {
-            String l = lines.get(i);
-            if (!l.startsWith("Kết luận: ") && !l.startsWith("Verdict: ")) continue;
-            String v = l.substring(l.indexOf(' ', 4) + 1);
-            if (v.contains("NGUY HIỂM") || v.contains("DANGER")) return 2;
-            if (v.contains("CẦN XEM KỸ") || v.contains("REVIEW")) return 1;
-            if (v.matches(".*(Ít rủi ro|Sạch|Low risk|Clean).*")) return 0;
-            return -1;
-        }
-        return -1;
     }
 
     /** một dòng lý do nặng nhất, bỏ nhãn */

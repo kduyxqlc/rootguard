@@ -5,7 +5,7 @@ import android.widget.TextView;
 
 /** Dòng "Cần: …" dưới mỗi chức năng: cần gì mới chạy được, và lúc này đã đủ chưa. */
 final class Need {
-    static final int ROOT = 1, NET = 2, NO_KPM = 4, KPM = 8;
+    static final int ROOT = 1, NET = 2, NO_KPM = 4, KPM = 8, MAINT = 16;
 
     private Need() {}
 
@@ -16,6 +16,7 @@ final class Need {
         if ((what & ROOT) != 0) b.append(c.getString(R.string.need_root));
         if ((what & KPM) != 0) b.append(b.length() > 0 ? " · " : "").append("RootGuardK");
         if ((what & NET) != 0) b.append(b.length() > 0 ? " · " : "").append(c.getString(R.string.need_net));
+        if ((what & MAINT) != 0) b.append(b.length() > 0 ? " · " : "").append(c.getString(R.string.need_maint));
         String s = c.getString(R.string.need_line, b);
         if ((what & NO_KPM) != 0) s += " " + c.getString(R.string.need_no_kpm);
         if ((what & ROOT) != 0) {

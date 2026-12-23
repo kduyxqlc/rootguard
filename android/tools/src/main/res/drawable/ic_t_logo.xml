@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- khiên của Root Guard, bên trong là dấu nhắc terminal -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.66" android:scaleY="0.66" android:pivotX="256" android:pivotY="256">
+        <path android:pathData="M256,34 L438,100 V246 C438,362 356,438 256,480 C156,438 74,362 74,246 V100 Z"
+            android:strokeWidth="16" android:strokeLineJoin="round" android:fillColor="#FF14181F">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="34" android:endX="0" android:endY="480"
+                    android:startColor="#FF5C9BFF" android:endColor="#FF1F5FD6"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M172,186 L244,250 L172,314" android:strokeColor="#FF5C9BFF" android:strokeWidth="30"
+            android:strokeLineCap="round" android:strokeLineJoin="round"/>
+        <path android:pathData="M268,322 H342" android:strokeColor="#FFF1F3F6" android:strokeWidth="30" android:strokeLineCap="round"/>
+    </group>
+</vector>

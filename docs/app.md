@@ -5,6 +5,8 @@
 App Android đi kèm module Root Guard: xem trạng thái, nhận thông báo, duyệt module và **terminal riêng** thay cho
 Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
 
+> 🧰 Làm việc lâu với terminal, tệp, log? Xem app đi kèm **[Root Guard Tools](tools.md)**. Khi Tools ổn định, Terminal và tab Tệp sẽ chuyển hẳn sang đó.
+
 ## Cài lần đầu
 
 1. Nạp RootGuardK, cài module Root Guard trong APatch, khởi động lại, cài APK.
@@ -44,7 +46,6 @@ chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có m�
   * **Máy**: kiểm tra máy, ghi mốc mới, diễn tập tấn công.
   * **Virus**: chọn app, chọn tệp, quét mọi app, **Thêm…** ([hướng dẫn](virus-scan.md)).
   * **Module và script lạ**: soát tệp trước khi cài, cập nhật luật soát, duyệt module đang bị cách ly (cần `maint`).
-* **Web**: trình duyệt trong app.
 * **Cài đặt** (mọi chức năng):
   * **Công cụ**: Quản lý app, Tường lửa, Camera & mic, Gói terminal.
   * **Cổng root và RootGuardK**: thiết lập cổng, vân tay, mã 6 số tự động, bảo trì, bảo vệ bộ nhớ app.
@@ -90,7 +91,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 * **Shell root** (cổng mở): `rguard` dựng môi trường riêng trong `/data/adb/root_guard/term`, lấy công cụ thẳng từ APK
   đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
   để chờ bạn mở cổng.
-* **Mạng**: shell thường của app nay có mạng (app có quyền Internet từ 0.9, xem *Trình duyệt*); `curl`/`git` dùng được ở cả hai shell.
+* **Mạng**: shell thường của app nay có mạng (app có quyền Internet); `curl`/`git` dùng được ở cả hai shell.
 
 ## Tab Tệp
 
@@ -109,36 +110,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
 `sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
 
-## Trình duyệt và tường lửa
-
-**Trình duyệt** trong app, để tải tệp/module và chép lệnh từ GitHub mà không rời app:
-
-* Thanh địa chỉ (gõ địa chỉ hoặc từ khoá để tìm), nhiều thẻ (tối đa 8), dấu trang, tìm trong trang, cỡ chữ, bản máy tính.
-* **Chạm ổ khoá** mở bảng **Trang này**: chứng chỉ, đã chặn gì, và công tắc **riêng cho trang đó** (chặn quảng cáo, JavaScript,
-  cookie bên thứ ba), xoá cookie của trang. Lựa chọn chung nằm trong Menu.
-* **Chặn quảng cáo, theo dõi** (công tắc, bật sẵn): chặn phần tải kèm từ bên thứ ba theo danh sách tự soạn đi kèm app
-  (`WebShield`), không tải danh sách ngoài, không gửi địa chỉ bạn xem đi đâu. Không chặn được quảng cáo do chính trang đó phục vụ.
-* **Chế độ riêng tư** (công tắc, cần Android 9+): cửa sổ viền tím ở tiến trình và thư mục dữ liệu riêng; đóng cửa sổ hoặc tắt công
-  tắc là xoá cookie, lịch sử, bộ nhớ đệm. Bị hệ thống dừng giữa chừng thì lần mở app sau xoá nốt. Tệp đã tải và dấu trang vẫn còn;
-  nhà mạng và trang web vẫn thấy kết nối của bạn.
-* **Tự mở lại thẻ**: Android đóng trình duyệt giữa chừng thì lần mở sau các thẻ được dựng lại (chỉ tải thẻ đang xem). Tự đóng trình duyệt
-  hoặc xoá dữ liệu duyệt web thì danh sách này bị xoá; chế độ riêng tư không ghi. Trang làm trình duyệt chết hai lần liền sẽ không tự mở nữa.
-* **Cảnh báo tên miền giả**: địa chỉ bắt chước vài trang quen thuộc (sai một chữ, thay chữ bằng số, trộn bảng chữ cái, tên thật đứng
-  trước tên miền lạ) thì dừng và hỏi trước khi tải. Danh sách ngắn nên không cảnh báo không có nghĩa là trang thật.
-* **Tải về**: lưu vào `Download/RootGuard/`. Module, script, app được **tự quét ngay khi tải xong** (công tắc; cần cổng root đang
-  mở và trình duyệt còn mở); kết quả nằm ngay dưới tên tệp. Cổng đóng thì ghi "Chưa quét" và có nút mở cổng. Quét lỗi không bao giờ
-  được báo là sạch. Trình duyệt không tự gọi root: nó nhờ tiến trình chính (`ScanService`, chỉ nhận tệp trong Download).
-* Giữ lâu liên kết: sao chép, mở thẻ mới, tải. Bôi đen chữ → **Gửi vào Terminal**; hoặc bấm Copy trên GitHub rồi Menu ›
-  **Dán lệnh từ bộ nhớ tạm**. Lệnh được hiện trước, gộp thành **một dòng** (bỏ dòng trống, chú thích, ký tự ẩn) và chỉ
-  **dán**, không bao giờ tự chạy: bạn đọc rồi tự bấm Enter.
-* An toàn: chạy ở **tiến trình riêng** (`:web`), tiến trình chính (PIN, khoá TOTP) tắt hẳn WebView. Chỉ https (http tự
-  thử bản https, không có thì báo và gợi ý trình duyệt ngoài); chứng chỉ lỗi là dừng, không có nút "vẫn vào"; không tin
-  CA người dùng cài; Safe Browsing; cookie bên thứ ba tắt (bật được, chung hoặc từng trang); không camera/micro/vị trí; không tự điền; chặn chụp
-  màn hình; không cầu nối JavaScript ↔ app; không đọc `file:`/`content:`. Trang muốn mở app khác (`intent://`,
-  `market://`, `mailto:`…) phải hỏi bạn, và không bao giờ được mở chính Root Guard. Menu: **Xoá dữ liệu duyệt web**.
-* Tương thích trang mới: dùng **WebView của hệ thống** (Chromium, tự cập nhật qua Play "Android System WebView"). Log
-  chẩn đoán hiện phiên bản; WebView cũ thì nhắc cập nhật. Đăng nhập Google trong WebView có thể bị Google từ
-  chối (chính sách của Google, Root Guard không lách).
+## Tường lửa
 
 **Tường lửa theo app** (cần module Root Guard v2.26+, đổi cần cổng root mở; cổng đóng thì chỉ xem): danh sách app có
 quyền Internet kèm biểu tượng và tên, công tắc **Chặn** từng app (Wi-Fi + di động, IPv4 + IPv6), công tắc bật/tắt cả
@@ -175,6 +147,6 @@ gửi được: bộ nhận đòi một quyền mà app thường không có.
 
 ## Riêng tư
 
-Quyền Internet (từ 0.9) chỉ dùng cho trình duyệt (tiến trình riêng) và trình tải xuống của hệ thống; app không gửi
-dữ liệu đi đâu. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
+Quyền Internet chỉ dùng để hỏi số phiên bản mới và cho lệnh bạn gõ trong terminal; app không gửi dữ liệu đi đâu. Trình duyệt trong app đã bỏ từ
+0.21 (WebView bị tắt hẳn); dấu trang cũ được xuất ra `Download/RootGuard/dau-trang.html`. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
 `/data/adb` (trừ tab Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).

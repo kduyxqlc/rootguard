@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="set_title">Settings</string>
     <string name="btn_back">Back</string>
 
     <string name="part_title">Components</string>
@@ -24,7 +23,6 @@
 
     <string name="open_with">Open with</string>
     <string name="open_gh_app">GitHub app</string>
-    <string name="open_inapp">In-app browser (safe)</string>
     <string name="open_browser">External browser</string>
 
     <string name="set_sec_protect">Root gate and RootGuardK</string>
@@ -55,11 +53,6 @@
     <string name="set_about">Protection and warnings for rooted phones (APatch). Idea and testing: kduyxqlc; code written with Claude; not independently audited. License GPL-3.0.</string>
     <string name="set_open_site">Project page on GitHub</string>
 
-    <string name="term_copied">Copied</string>
-    <string name="term_to_bottom">To bottom</string>
-    <string name="term_select">Select text</string>
-    <string name="term_select_hint">Drag the two ends (or use the arrow keys) to select, then tap Copy. Double-tap Select = select all; tap again = cancel.</string>
-    <string name="key_clear">Clear</string>
 
     <string name="scan_title">Safety check</string>
     <string name="scan_sub">Checks the device, apps and files. An extra layer, not a replacement for a dedicated antivirus.</string>

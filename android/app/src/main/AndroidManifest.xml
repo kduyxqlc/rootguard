@@ -12,8 +12,7 @@
     <!-- Quản lý ứng dụng / chọn app bảo vệ: thấy tên + biểu tượng mọi app (Android 11+ ẩn app khác nếu thiếu) -->
     <!-- quản lý app / chọn app bảo vệ / tường lửa cần thấy mọi gói (không phát hành trên Play) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
-    <!-- Internet (từ 0.9): CHỈ cho trình duyệt trong app (tiến trình riêng :web) và trình tải xuống của hệ thống.
-         Tiến trình chính (PIN, khoá TOTP) tắt WebView hẳn và không mở kết nối mạng. Chỉ https (network_security_config). -->
+    <!-- Internet: chỉ để hỏi số phiên bản mới (UpdCheck, https). App không có trình duyệt, WebView bị tắt hẳn. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- tường lửa: hiện tên + biểu tượng của app có biểu tượng ngoài màn hình chính (Android 11+ ẩn app khác) -->
@@ -69,28 +68,7 @@
                 <data android:mimeType="application/gzip" />
             </intent-filter>
         </activity>
-        <!-- Trình duyệt: tiến trình riêng, không export (chỉ app này mở, bằng intent nội bộ ...WEB + url) -->
-        <activity android:name=".WebActivity"
-            android:process=":web"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode">
-            <intent-filter>
-                <action android:name="io.github.kduyxqlc.rootguard.WEB" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-        <!-- Chế độ riêng tư: tiến trình và thư mục dữ liệu WebView riêng, xoá sạch khi đóng -->
-        <activity android:name=".PrivateWebActivity"
-            android:process=":webp"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
-        <!-- Trình duyệt nhờ tiến trình chính quét tệp vừa tải (không export, sống theo kết nối của trình duyệt) -->
-        <service android:name=".ScanService" android:exported="false" />
-        <!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
+<!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
              còn uid 0 luôn qua kiểm tra, nên app khác không giả được thông báo. -->
         <receiver android:name=".NoteReceiver"
             android:exported="true"
@@ -99,6 +77,14 @@
                 <action android:name="io.github.kduyxqlc.rootguard.NOTE" />
             </intent-filter>
         </receiver>
+        <!-- app Root Guard Tools (cùng chữ ký) hỏi cổng còn mở bao lâu và nhờ mở cổng; hai lớp này tự kiểm chữ ký người gọi -->
+        <provider android:name=".GateLink"
+            android:authorities="io.github.kduyxqlc.rootguard.gate"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+        <activity android:name=".UnlockActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- Mở bằng / Chia sẻ từ tab Tệp: chỉ đọc, chỉ URI được cấp quyền tạm -->
         <provider android:name=".ShareProvider"
             android:authorities="io.github.kduyxqlc.rootguard.share"

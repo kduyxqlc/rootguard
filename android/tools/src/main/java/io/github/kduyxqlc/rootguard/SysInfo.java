@@ -1,0 +1,119 @@
+package io.github.kduyxqlc.rootguard;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Đọc /proc: tiến trình, CPU, bộ nhớ, nhiệt độ, kết nối mạng. Thuần Java để thử được bằng test. */
+final class SysInfo {
+    private SysInfo() {}
+
+    /** một lần đọc; dùng lệnh dựng sẵn của shell để không sinh hàng trăm tiến trình con */
+    static final String SCRIPT = "/system/bin/head -n 1 /proc/stat; /system/bin/grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo\n"
+            + "echo @ps; /system/bin/ps -A -o PID,UID,NAME 2>/dev/null\n"
+            + "echo @st; /system/bin/cat /proc/[0-9]*/stat 2>/dev/null\n"
+            + "echo @th; for z in /sys/class/thermal/thermal_zone*; do t=; v=; read -r t < $z/type; read -r v < $z/temp; echo \"$t $v\"; done 2>/dev/null; true";
+    static final String WAKE = "/system/bin/dumpsys power 2>/dev/null | /system/bin/sed -n '/^Wake Locks:/,/^$/p'; true";
+    static final String NET = "for f in tcp tcp6 udp udp6; do echo \"@$f\"; /system/bin/cat /proc/net/$f; done 2>/dev/null; true";
+
+    static final class Proc { int pid, uid; String name = "?"; long ticks, rss; double cpu; }
+    static final class Sample {
+        long total, idle, memTotal, memFree, swapTotal, swapFree;
+        double cpu = -1;                      // % cả máy, -1 = chưa có lần đo trước
+        double hot = -1; String hotName = ""; // điểm nóng nhất (°C)
+        final Map<Integer, Proc> procs = new HashMap<>();
+    }
+
+    static Sample parse(String out, Sample before) {
+        Sample s = new Sample();
+        String sec = "";
+        for (String l : out.split("\n")) {
+            if (l.startsWith("@")) { sec = l; continue; }
+            try {
+                if (sec.isEmpty()) {
+                    String[] f = l.trim().split("\\s+");
+                    if ("cpu".equals(f[0])) { for (int i = 1; i < f.length && i <= 8; i++) s.total += Long.parseLong(f[i]); s.idle = Long.parseLong(f[4]) + Long.parseLong(f[5]); }
+                    else if (f[0].equals("MemTotal:")) s.memTotal = Long.parseLong(f[1]);
+                    else if (f[0].equals("MemAvailable:")) s.memFree = Long.parseLong(f[1]);
+                    else if (f[0].equals("SwapTotal:")) s.swapTotal = Long.parseLong(f[1]);
+                    else if (f[0].equals("SwapFree:")) s.swapFree = Long.parseLong(f[1]);
+                } else if (sec.equals("@ps")) {
+                    String[] f = l.trim().split("\\s+", 3);
+                    if (f.length < 3 || !f[0].matches("[0-9]+")) continue;
+                    Proc p = new Proc();
+                    p.pid = Integer.parseInt(f[0]); p.uid = Integer.parseInt(f[1]); p.name = f[2];
+                    s.procs.put(p.pid, p);
+                } else if (sec.equals("@st")) {
+                    int a = l.indexOf(' '), b = l.lastIndexOf(')');   // tên tiến trình có thể chứa dấu cách, dấu ngoặc
+                    Proc p = s.procs.get(Integer.parseInt(l.substring(0, a)));
+                    if (p == null || b < 0) continue;
+                    String[] f = l.substring(b + 2).split(" ");       // f[0] = cột 3 (trạng thái)
+                    p.ticks = Long.parseLong(f[11]) + Long.parseLong(f[12]);
+                    p.rss = Long.parseLong(f[21]) * 4;                // KB (trang 4 KB)
+                } else {
+                    int k = l.lastIndexOf(' ');
+                    double v = Double.parseDouble(l.substring(k + 1));
+                    if (v > 1000) v /= 1000;
+                    String n = l.substring(0, k);
+                    // nhiều cảm biến trả số giả (dòng, điện áp, ngưỡng): chỉ lấy khoảng có thật
+                    if (v >= 15 && v <= 115 && v > s.hot && !n.matches(".*(vbat|ibat|bcl|soc|step|lvl|cdev|trip).*")) { s.hot = v; s.hotName = n; }
+                }
+            } catch (RuntimeException ignored) { }
+        }
+        if (before != null && s.total > before.total) {
+            double d = s.total - before.total;
+            s.cpu = Math.max(0, Math.min(100, 100 * (1 - (s.idle - before.idle) / d)));
+            for (Proc p : s.procs.values()) {
+                Proc o = before.procs.get(p.pid);
+                if (o != null && o.name.equals(p.name) && p.ticks >= o.ticks) p.cpu = 100 * (p.ticks - o.ticks) / d;
+            }
+        }
+        return s;
+    }
+
+    static List<Proc> top(Sample s, boolean byRam, String q, int n) {
+        List<Proc> l = new ArrayList<>();
+        for (Proc p : s.procs.values()) if (q.isEmpty() || p.name.toLowerCase(java.util.Locale.ROOT).contains(q) || String.valueOf(p.pid).equals(q)) l.add(p);
+        l.sort((x, y) -> { int c = byRam ? 0 : Double.compare(y.cpu, x.cpu); return c != 0 ? c : Long.compare(y.rss, x.rss); });
+        return l.size() > n ? l.subList(0, n) : l;
+    }
+
+    // ---------- mạng ----------
+    static final class Conn { String proto, local, remote, state; int lport, rport, uid; }
+    private static final String[] ST = {"", "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING"};
+
+    static List<Conn> conns(String out) {
+        List<Conn> r = new ArrayList<>();
+        String proto = "";
+        for (String l : out.split("\n")) {
+            if (l.startsWith("@")) { proto = l.substring(1); continue; }
+            String[] f = l.trim().split("\\s+");
+            if (f.length < 8 || !f[0].matches("[0-9]+:")) continue;
+            try {
+                Conn c = new Conn();
+                c.proto = proto.startsWith("tcp") ? "TCP" : "UDP";
+                int a = f[1].indexOf(':'), b = f[2].indexOf(':');
+                c.local = ip(f[1].substring(0, a)); c.lport = Integer.parseInt(f[1].substring(a + 1), 16);
+                c.remote = ip(f[2].substring(0, b)); c.rport = Integer.parseInt(f[2].substring(b + 1), 16);
+                int st = Integer.parseInt(f[3], 16);
+                c.state = c.proto.equals("UDP") ? c.rport == 0 ? "LISTEN" : "ESTABLISHED" : st < ST.length ? ST[st] : "?";
+                c.uid = Integer.parseInt(f[7]);
+                r.add(c);
+            } catch (RuntimeException ignored) { }
+        }
+        return r;
+    }
+
+    /** địa chỉ trong /proc/net: từng từ 32 bit đảo byte (máy little-endian) */
+    static String ip(String hex) {
+        byte[] b = new byte[hex.length() / 2];
+        for (int w = 0; w + 8 <= hex.length(); w += 8)
+            for (int i = 0; i < 4; i++) b[w / 2 + 3 - i] = (byte) Integer.parseInt(hex.substring(w + i * 2, w + i * 2 + 2), 16);
+        try { return java.net.InetAddress.getByAddress(b).getHostAddress().replaceFirst("(^|:)0(:0)+(:|$)", "::"); } catch (java.net.UnknownHostException e) { return hex; }
+    }
+    /** địa chỉ chỉ trong máy / trong nhà (không ra Internet) */
+    static boolean lan(String ip) {
+        return ip.matches("(127|10|0)\\..*|192\\.168\\..*|172\\.(1[6-9]|2[0-9]|3[01])\\..*|169\\.254\\..*|::1?|fe80:.*|f[cd][0-9a-f]{2}:.*|22[4-9]\\..*|23[0-9]\\..*|ff[0-9a-f]{2}:.*");
+    }
+}

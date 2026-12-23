@@ -65,42 +65,12 @@ public class JobTest {
         assertNull(Report.logName("x"));
     }
 
-    private static int lv(String cmd, String... ls) { Job j = new Job(cmd, 0); for (String l : ls) j.feed(l); return j.scanLevel(); }
 
-    /** kết quả quét tệp tải về: không đọc được thì KHÔNG coi là sạch */
-    /** đang xoá mà trình duyệt vẫn ghi tệp mới vào: vẫn phải sạch, không đụng thư mục của cửa sổ thường */
-    @Test
-    public void privateDirWipedWhileWriting() throws Exception {
-        final java.io.File root = java.nio.file.Files.createTempDirectory("rgpriv").toFile(), d = new java.io.File(root, "app_webview_priv"), keep = new java.io.File(root, "app_webview");
-        assertTrue(new java.io.File(d, "Default/Cache").mkdirs() && keep.mkdirs() && new java.io.File(keep, "a").createNewFile());
-        for (int i = 0; i < 400; i++) assertTrue(new java.io.File(d, "Default/Cache/f" + i).createNewFile());
-        final boolean[] stop = {false};
-        Thread w = new Thread(() -> { for (int i = 0; !stop[0]; i++) try { new java.io.File(d, "Default/Cache/n" + i).createNewFile(); } catch (java.io.IOException ignored) { } });
-        w.start();
-        boolean ok = WebBridge.wipeDirs(root);
-        stop[0] = true;
-        w.join();
-        assertTrue(ok && !d.exists() && root.list().length == 1 && new java.io.File(keep, "a").exists());
-    }
-
-    @Test public void scanLevel() {
-        String z = "/storage/emulated/0/Download/RootGuard/a b'c.zip";
-        for (String c : ScanService.commands(z, true)) assertTrue(c, Job.fits(c));
-        assertEquals(2, ScanService.commands(z, true).size());
-        assertEquals(1, ScanService.commands("/sdcard/Download/x.apk", true).size());
-        assertEquals(0, ScanService.commands("/sdcard/Download/x.apk", false).size());
-        assertEquals(0, lv("rguard scan 'x'", "Kết luận: Sạch (0 dấu hiệu)"));
-        assertEquals(0, lv("rguard scan 'x'", "Verdict: Low risk (1 signs)"));
-        assertEquals(1, lv("rguard scan 'x'", "Kết luận: CẦN XEM KỸ (2 dấu hiệu)"));
-        assertEquals(2, lv("rguard scan 'x'", "Kết luận: Sạch (0 dấu hiệu)", "Verdict: DANGER - do not run (3 signs)"));
-        assertEquals(-1, lv("rguard scan 'x'", "Không giải nén được x"));
-        assertEquals(0, lv("rguard av scan 'x'", "AV_SCAN 1 0 0"));
-        assertEquals(2, lv("rguard av scan 'x'", "AV_SCAN 1 1 0"));
-        assertEquals(1, lv("rguard av scan 'x'", "AV_SCAN 1 0 1"));
-        assertEquals(-1, lv("rguard av scan 'x'", "AV_SCAN 0 0 0"));
-        assertEquals(-1, lv("rguard av scan 'x'"));
-        assertEquals(-1, lv("rguard av scan 'x'", "Đang có một lượt quét chạy (dừng: rguard av stop). Theo dõi lượt đó, các mục bạn vừa chọn CHƯA được quét:", "AV_SCAN 47 0 0"));
-        assertTrue(WebBridge.isPrivateDir("app_webview_priv") && WebBridge.isPrivateDir("WebView_priv") && !WebBridge.isPrivateDir("app_webview") && !WebBridge.isPrivateDir("app_webview_web"));
+    /** bỏ trình duyệt: dấu trang của người dùng phải xuất ra được, tên có ký tự lạ không phá tệp */
+    @Test public void oldBookmarks() {
+        String h = OldWeb.html("Tin <b>\thttps://a.vn/?x=1&y=\"2\"\nxấu\tjavascript:alert(1)\n\nB\thttps://b.vn/");
+        assertTrue(h.contains("HREF=\"https://a.vn/?x=1&amp;y=&quot;2&quot;\">Tin &lt;b&gt;</A>") && h.contains("https://b.vn/") && !h.contains("javascript"));
+        org.junit.Assert.assertNull(OldWeb.html(""));
     }
 
     /** kill(0, SIGKILL) = tự giết app: phiên terminal chưa hiện ra màn hình có PID 0 */
@@ -112,9 +82,9 @@ public class JobTest {
 
     @Test
     public void jobTitleOnlyKnownCommands() {
-        org.junit.Assert.assertEquals("rguard av scan all", TermClient.jobTitle("rgjob 1766425000 rguard av scan all"));
+        org.junit.Assert.assertEquals("rguard av scan all", Job.fromTitle("rgjob 1766425000 rguard av scan all"));
         for (String t : new String[]{null, "", "bash", "rgjob 1 rguard av scan x; id", "rgjob 1 rguard run x.sh", "rgjob 1 su -c id", "rgjob x rguard check"})
-            org.junit.Assert.assertNull(t, TermClient.jobTitle(t));
+            org.junit.Assert.assertNull(t, Job.fromTitle(t));
     }
 
     @Test

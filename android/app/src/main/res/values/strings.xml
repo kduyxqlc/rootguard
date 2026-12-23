@@ -2,7 +2,6 @@
 <!-- Chuỗi gốc tiếng Việt (mặc định). Bản tiếng Anh: values-en/strings.xml -->
 <resources>
     <string name="nav_home">Trang chủ</string>
-    <string name="nav_term">Terminal</string>
     <string name="nav_module">Kiểm tra</string>
     <string name="nav_log">Nhật ký</string>
     <string name="btn_drill">Diễn tập tấn công</string>
@@ -32,7 +31,6 @@
     <string name="btn_close_gate">Đóng cổng</string>
     <string name="gate_setup_hint">Bật để Termux, adb và app chỉ có root khi bạn nhập PIN: Cài đặt › Thiết lập cổng root.</string>
     <string name="report_title">Báo cáo rguard check</string>
-    <string name="btn_close">Đóng</string>
     <string name="diag_title">Báo lỗi / chẩn đoán</string>
     <string name="diag_hint">Test toàn bộ chạy mọi bài diễn tập và đo hiệu năng (vài phút), rồi gửi log cho nhà phát triển.</string>
     <string name="diag_last">Lần test gần nhất%1$s: %2$d đạt, %3$d trượt</string>
@@ -43,7 +41,6 @@
     <string name="toast_copied">Đã sao chép log (%d ký tự).</string>
     <string name="issue_warn">Issue trên GitHub là CÔNG KHAI: ai cũng đọc được. Nội dung dưới đây đã lọc tên app, đường dẫn, IP/MAC, số máy và mã; xem lại trước khi gửi. Cần tài khoản GitHub. Không bao giờ dán PIN, superkey hay mã 6 số.</string>
     <string name="issue_title_label">"Tiêu đề: "</string>
-    <string name="btn_cancel">Huỷ</string>
     <string name="btn_open_github">Mở GitHub</string>
     <string name="toast_no_browser">Không có trình duyệt để mở GitHub.</string>
     <string name="unit_min">%d phút</string>
@@ -57,8 +54,6 @@
     <string name="err_locked_boot">Cổng đã khoá tới lần khởi động sau (sai 10 lần).</string>
     <string name="err_not_set">Cổng root chưa cài: rguard sugate setup.</string>
     <string name="err_default">Không gửi được: RootGuardK chưa nạp, hoặc app chưa link (cài lại app có thể đổi uid). Mở cổng ở WebUI rồi gõ: rguard app link</string>
-    <string name="key_stop">Dừng</string>
-    <string name="key_paste">Dán</string>
     <string name="term_noroot1">Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),</string>
     <string name="term_noroot2">hoặc Root Guard chưa được cấp root trong APatch.</string>
     <string name="mod_title">Module bị cách ly / chờ duyệt</string>
@@ -68,10 +63,6 @@
     <string name="mod_hint">Duyệt cần cổng root đang mở và mở bảo trì (APatch › KPModule › RootGuardK › Control: maint).</string>
     <string name="btn_verify_log">Kiểm nhật ký</string>
     <string name="log_empty">(chưa có: mở cổng root rồi bấm Kiểm tra máy)</string>
-    <string name="lang_title">Ngôn ngữ</string>
-    <string name="lang_vi">Tiếng Việt</string>
-    <string name="lang_en">English</string>
-    <string name="lang_auto">Theo máy</string>
     <string name="lang_pushed">Đã đổi ngôn ngữ cho cả rguard.</string>
     <string name="lang_not_pushed">Đổi trong app. Muốn rguard cũng đổi: mở cổng rồi gõ rguard lang %s</string>
     <string name="pp_cancel">‹  Huỷ</string>
@@ -128,7 +119,6 @@
     <string name="err_bio_wrong">PIN đã lưu không còn đúng (đã đổi PIN?) nên đã bị xoá. Hãy nhập PIN mới.</string>
     <string name="pp_finger">Vân tay</string>
     <string name="pp_bio_ok">Đã điền PIN bằng vân tay. Nhập mã 6 số.</string>
-    <string name="term_starting">Đang khởi động terminal… lệnh sẽ chạy khi sẵn sàng.</string>
     <string name="btn_update_check">Kiểm tra cập nhật</string>
     <string name="btn_update_install">Cài cập nhật</string>
     <string name="upd_found">Có bản cập nhật mới.</string>
@@ -251,8 +241,6 @@
     <string name="al_relaxed_d">Camera/micro báo lần đầu · không báo app dùng root · chỉ báo khi NGUY HIỂM</string>
     <string name="al_balanced_d">Camera/micro báo mỗi lần · báo app dùng root khi cổng mở · báo mọi thay đổi</string>
     <string name="al_strict_d">Như Cân bằng + kiểm tra khi mở màn hình, giữ bản cập nhật module chờ duyệt (cần bảo trì)</string>
-    <string name="web_home">Trang chủ &amp; tìm kiếm</string>
-    <string name="web_guide">Hướng dẫn trình duyệt</string>
     <string name="ign_btn">Danh sách bỏ qua thông báo</string>
     <string name="ign_title">Bỏ qua thông báo</string>
     <string name="ign_hint">App trong danh sách này không bị báo khi dùng root lúc cổng mở hay khi bật camera/micro. Trình quản lý root máy đang dùng luôn được bỏ qua (giả danh nó đã bị chặn, bộ nhớ của nó được bảo vệ).</string>
@@ -275,24 +263,20 @@
     <string name="av_get">Tải bộ quét virus</string>
     <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm. Không cần KPM.</string>
     <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
-    <string name="nav_web">Web</string>
     <string name="quick_title">Công cụ</string>
     <string name="q_apps">Quản lý app</string>
     <string name="q_cm">Camera &amp; mic</string>
     <string name="q_pkg">Gói terminal</string>
     <string name="btn_report_short">Báo cáo</string>
-    <string name="term_copy">Sao chép</string>
     <string name="av_pick_apps">Chọn app</string>
     <string name="av_pick_files">Chọn tệp</string>
     <string name="av_pick_files_hint">Chạm vào tệp › Quét virus. Nhiều tệp hoặc thư mục: giữ để chọn › Thêm › Quét virus</string>
     <string name="av_pick_system">Hiện cả app hệ thống</string>
     <string name="av_pick_go">Quét (%1$d)</string>
-    <string name="av_too_many">Chọn quá nhiều cho một lượt. Bớt đi, hoặc quét cả thư mục / tất cả app.</string>
     <string name="av_last">Xem kết quả lần quét gần nhất</string>
     <string name="av_stop">Dừng lượt quét đang chạy</string>
     <string name="av_test">Thử xem bộ quét có hoạt động</string>
     <string name="set_gate_how">Cách mở cổng root</string>
-    <string name="term_bad_name">Tên tệp có ký tự điều khiển ẩn, có thể là bẫy: không đưa vào terminal. Đổi tên tệp trước.</string>
     <string name="st_more">và %1$d mục nữa: bấm Báo cáo</string>
     <string name="term_busy_title">Terminal đang chạy lệnh khác</string>
     <string name="term_busy_msg">Muốn chạy: %1$s</string>
@@ -344,8 +328,6 @@
     <string name="chk_mod_title">Module và script lạ</string>
     <string name="av_more">Thêm…</string>
     <string name="pp_ascii">PIN chỉ dùng chữ không dấu, số và ký hiệu.</string>
-    <string name="web_dl_cookie">Trang phải đăng nhập mới tải được (gửi kèm cookie)</string>
-    <string name="web_old">WebView đã cũ (bản %1$d): cập nhật \"Android System WebView\" trong Play để an toàn và hiện đúng trang.</string>
     <string name="btn_send_log">Gửi tệp log</string>
     <string name="send_log_msg">Chọn Messenger, Zalo, email… rồi gửi RIÊNG cho tác giả, đừng đăng công khai: log không chứa PIN hay khoá, nhưng có tên app và đường dẫn trên máy bạn.\n\nChưa kết nối với tác giả? Bấm Mở Facebook trước.</string>
     <string name="send_log_go">Chọn nơi gửi</string>
@@ -402,4 +384,14 @@
     <string name="need_closed">Cổng root đang đóng: chạm để mở ›</string>
     <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
     <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
+    <string name="unit_hour">%d giờ</string>
+    <string name="tl_install">Tải và cài Root Guard Tools</string>
+    <string name="tl_gate">Đưa Tools vào cổng</string>
+    <string name="tl_open">Mở Tools</string>
+    <string name="tl_about">App đi kèm cho người làm việc lâu: nhiều phiên terminal, tệp root, log trực tiếp, xem app nào ngốn máy và nối mạng đi đâu. Bản %1$s.</string>
+    <string name="tl_upd">Có bản mới %1$s.</string>
+    <string name="tl_out">Tools đang có root cả khi cổng đóng, PIN không chặn được nó. Đưa vào cổng để chỉ có root khi bạn mở cổng.</string>
+    <string name="tl_noroot">Đã cài, chưa có root. Muốn dùng phần root: bật Root Guard Tools trong tab Siêu người dùng của APatch.</string>
+    <string name="tl_ok">Đã cài. Chỉ có root khi cổng mở.</string>
+    <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
 </resources>

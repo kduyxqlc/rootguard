@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- giống Root Guard nhưng nhấn xanh: nhìn là biết đang ở app nào -->
+    <style name="ToolsDialog" parent="RgDialog"><item name="android:colorAccent">#4c8dff</item></style>
+    <style name="ToolsTheme" parent="RgTheme">
+        <item name="android:alertDialogTheme">@style/ToolsDialog</item>
+        <item name="android:colorAccent">#4c8dff</item>
+    </style>
+</resources>
