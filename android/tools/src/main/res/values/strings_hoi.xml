@@ -18,4 +18,8 @@
     <string name="h_log_none">Không thấy lỗi đã biết nào trong các dòng đang hiện. Thử bỏ lọc, hoặc làm lại thao tác gây lỗi rồi bấm lần nữa.</string>
     <string name="h_log_some">Lỗi đã biết trong các dòng đang hiện. Log luôn có nhiều lỗi vặt: chỉ xem lỗi trùng lúc app của bạn hỏng.</string>
     <string name="h_crash">Lần văng gần nhất khớp với lỗi đã biết:</string>
+    <string name="h_other">Không phải? Có thể là:</string>
+    <string name="h_send">Gửi câu này cho tác giả</string>
+    <string name="h_send_text">Câu trợ lý Root Guard Tools chưa trả lời được: %1$s</string>
+    <string name="h_send_note">Bạn tự chọn app để gửi, Tools không tự gửi gì. Xoá tên, số điện thoại, mã và khoá trước khi gửi.</string>
 </resources>

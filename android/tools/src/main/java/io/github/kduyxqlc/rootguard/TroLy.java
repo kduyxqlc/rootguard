@@ -79,26 +79,45 @@ final class TroLy {
         List<KhoLoi.Loi> l = k.tim(q, 3);
         if (!l.isEmpty()) { ghi(out, a.getString(R.string.h_exact), 13); for (KhoLoi.Loi x : l) the(a, d, out, x); return; }
         List<Hoi.Goi> g = k.hoi.hoi(q);
-        KhoLoi.Loi biet = k.loi.get(Hoi.KHONG_BIET);
-        if (Hoi.gon(q).isEmpty() || Hoi.KHONG_BIET.equals(g.get(0).ma) || g.get(0).diem < 0.08f) { the(a, d, out, biet); return; }
-        if (g.get(0).diem >= k.hoi.nguong) { the(a, d, out, k.loi.get(g.get(0).ma)); return; }
+        if (Hoi.gon(q).isEmpty() || Hoi.KHONG_BIET.equals(g.get(0).ma) || g.get(0).diem < 0.08f) { chuaBiet(a, d, out, k, q); return; }
+        if (g.get(0).diem >= k.hoi.nguong) {
+            the(a, d, out, k.loi.get(g.get(0).ma));
+            ghi(out, a.getString(R.string.h_other), 13);
+            chon(a, d, out, k, g, g.get(0).ma, 2, q);
+            return;
+        }
         ghi(out, a.getString(R.string.h_maybe), 14);
+        chon(a, d, out, k, g, null, 3, q);
+    }
+
+    /** vài mục gần nhất để người dùng tự chọn; bo = mục đã hiện sẵn ở trên */
+    private static void chon(Activity a, Dialog d, LinearLayout out, KhoLoi k, List<Hoi.Goi> g, String bo, int max, String q) {
         int n = 0;
         for (Hoi.Goi x : g) {
-            if (Hoi.KHONG_BIET.equals(x.ma)) continue;
+            if (Hoi.KHONG_BIET.equals(x.ma) || x.ma.equals(bo)) continue;
             KhoLoi.Loi y = k.loi.get(x.ma);
-            Button b = Ui.secondary(a, y.ten);
-            b.setOnClickListener(v -> { out.removeAllViews(); the(a, d, out, y); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, Ui.px(a, 8), 0, 0);
-            out.addView(b, lp);
-            if (++n == 3) break;
+            nut(a, out, y.ten).setOnClickListener(v -> { out.removeAllViews(); the(a, d, out, y); });
+            if (++n == max) break;
         }
-        Button none = Ui.secondary(a, a.getString(R.string.h_none));
-        none.setOnClickListener(v -> { out.removeAllViews(); the(a, d, out, biet); });
+        nut(a, out, a.getString(R.string.h_none)).setOnClickListener(v -> { out.removeAllViews(); chuaBiet(a, d, out, k, q); });
+    }
+    private static Button nut(Activity a, LinearLayout out, String s) {
+        Button b = Ui.secondary(a, s);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, Ui.px(a, 8), 0, 0);
-        out.addView(none, lp);
+        out.addView(b, lp);
+        return b;
+    }
+    /** chưa biết: người dùng muốn thì tự gửi câu đó cho tác giả qua app họ chọn; Tools không tự gửi gì */
+    private static void chuaBiet(Activity a, Dialog d, LinearLayout out, KhoLoi k, String q) {
+        the(a, d, out, k.loi.get(Hoi.KHONG_BIET));
+        nut(a, out, a.getString(R.string.h_send)).setOnClickListener(v -> {
+            try {
+                a.startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, a.getString(R.string.h_send_text, q.length() > 1000 ? q.substring(0, 1000) : q)), null));
+            } catch (Exception x) { Tip.makeText(a, a.getString(R.string.c_err, String.valueOf(x.getMessage())), Tip.LENGTH_SHORT).show(); }
+        });
+        ghi(out, a.getString(R.string.h_send_note), 12);
     }
 
     private static TextView ghi(LinearLayout to, String s, float sp) {

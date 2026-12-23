@@ -18,4 +18,8 @@
     <string name="h_log_none">No known error in the lines shown. Clear the filter, or repeat what fails and try again.</string>
     <string name="h_log_some">Known errors in the lines shown (in Vietnamese). Logs always hold many harmless errors: only look at those matching the moment your app failed.</string>
     <string name="h_crash">The latest crash matches a known error (in Vietnamese):</string>
+    <string name="h_other">Not it? It may be:</string>
+    <string name="h_send">Send this question to the author</string>
+    <string name="h_send_text">Question the Root Guard Tools assistant could not answer: %1$s</string>
+    <string name="h_send_note">You choose the app to send with; Tools sends nothing by itself. Remove names, phone numbers, codes and keys first.</string>
 </resources>

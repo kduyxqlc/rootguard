@@ -1,17 +1,14 @@
-**Root Guard Tools 0.3.0** · app 0.22.0, module v2.45.0, RootGuardK 0.22.0 (không đổi) (thay đổi so với v0.39.0)
+**Root Guard Tools 0.4.0** · app 0.22.0, module v2.45.0, RootGuardK 0.22.0 (không đổi) (thay đổi so với v0.40.0)
 
-**Tools có trợ lý**
-* **Máy › Hỏi trợ lý**: gõ điều đang gặp bằng tiếng Việt, có dấu hay không ("mo app len la bi vang"), hoặc dán dòng lỗi. Trợ lý nêu nguyên nhân, cách sửa và mức chắc chắn.
-* Biết 85 lỗi Android hay gặp và 17 hướng dẫn (quên PIN, máy treo logo, mở bảo trì…).
-* Không cần mạng, không lưu hay gửi câu hỏi, không tự chạy lệnh. Không chắc thì hỏi lại; ngoài phạm vi thì nói chưa biết.
-* **Log › Giải thích lỗi**: tìm lỗi đã biết trong các dòng đang hiện.
-* **Vì sao app này không chạy?** nay tra luôn lần văng gần nhất của app.
+**Trợ lý biết nhiều hơn**
+* Thêm 28 hướng dẫn và 20 mã lỗi: treo logo sau khi up ROM, máy tính không nhận máy, mở/khoá bootloader, hạ cấp, mất sóng, CH Play báo đang chờ, Zalo báo trễ, quảng cáo tự hiện, lỡ cài app giả mạo, lỗi fastboot, Odin, adb, Termux.
+* Mỗi hướng dẫn nói rõ lúc nào phải **dừng** để khỏi hỏng máy hay mất dữ liệu.
+* Dạy bằng câu hỏi thật của người dùng trên diễn đàn, hiểu viết tắt và không dấu.
+* Dưới câu trả lời có thêm mục gần giống để chọn. Câu chưa biết thì bấm **Gửi câu này cho tác giả** (bạn tự gửi, app không tự gửi gì).
 
-**Nên biết:** trợ lý đúng ngay 71%, có đáp án trong ba gợi ý 96%, đo trên 141 câu nó chưa học nhưng do người viết kho soạn. Người dùng thật hỏi khác thì có thể thấp hơn. Miễn phí.
+**Nên biết:** trên 64 câu hỏi thật cất riêng, trợ lý đoán đúng nhất 81%, có đáp án trong ba gợi ý 95%. Vẫn có lúc sai, hãy đọc kỹ tên mục trước khi làm theo.
 
-**Cập nhật**
-* Đang ở v0.39.0: app Root Guard › Cài đặt › cập nhật Tools. Không cần khởi động lại.
-* Cũ hơn: làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước, nhớ dùng nút Cập nhật của **APatch**.
+**Cập nhật:** app Root Guard › Cài đặt › cập nhật Tools. Không cần khởi động lại. Đang ở bản cũ hơn v0.39.0 thì làm theo [v0.39.0](https://github.com/kduyxqlc/rootguard/releases/tag/v0.39.0) trước.
 
 **Đã thử** trên Android ảo 8.0 – 17. **Chưa thử trên máy thật.**
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
