@@ -306,7 +306,7 @@
     <string name="adv_logo_on">Turn on</string>
     <string name="adv_logo_off">Restore logo</string>
     <string name="adv_bl">Keep brightness at power off/on</string>
-    <string name="adv_bl_d">The shutdown and boot animations use your own brightness, without a white flash. Runs only at power off/on. It reads the log all day, so it uses CPU.</string>
+    <string name="adv_bl_d">The shutdown and boot animations use your own brightness, without a white flash. It reads the log all day, so it uses CPU.</string>
     <string name="adv_ask_on">Check for updates when the app opens: on</string>
     <string name="adv_ask_off">Check for updates when the app opens: off</string>
     <string name="adv_upd">Update button in APatch</string>
