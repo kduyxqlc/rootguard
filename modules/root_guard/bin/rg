@@ -3186,7 +3186,8 @@ st_parts_() {
     elif sg_set && ! sg_has_uid "$tu_"; then say "[CHÚ Ý] Tools có root cả khi cổng đóng: bấm Đưa Tools vào cổng (rguard sugate add tools)" "[WARN] Tools has root while the gate is closed: tap Put Tools behind the gate (rguard sugate add tools)"
     elif sg_set; then say "[ĐẠT] Tools nằm sau cổng PIN" "[PASS] Tools is behind the PIN gate"; fi
     [ -d "$RG_DATA/term_tools" ] && echo "term_tools: $(cat "$RG_DATA/term_tools/stamp" 2>/dev/null | wc -c) byte dấu, bash $([ -e "$RG_DATA/term_tools/bin/bash" ] && echo có || echo THIẾU)"
-    tc_="/data/user/0/$TOOLS_PKG/files/crash.txt"; [ -f "$tc_" ] && [ ! -L "$tc_" ] && { echo "Tools văng gần nhất:"; head -c 3000 "$tc_" | tr -d '\000-\010\013-\037' | cut -c1-200 | sed 's/^/    /'; }
+    # đọc bằng chính uid của Tools, không bằng root: tệp nằm trong thư mục app, có thể là liên kết trỏ sang chỗ bí mật
+    tc_=$([ "$(int0 "$tu_")" -ge 10000 ] && su "$tu_" -c "head -c 3000 /data/user/0/$TOOLS_PKG/files/crash.txt" 2>/dev/null | tr -d '\000-\010\013-\037' | cut -c1-200); [ -n "$tc_" ] && { echo "Tools văng gần nhất:"; printf '%s\n' "$tc_" | sed 's/^/    /'; }
   fi
   if [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then say "[ĐẠT] apd (APatch) có mặt" "[PASS] apd (APatch) present"
   elif [ -d /data/adb/ksu ] || [ -d /data/adb/magisk ]; then say "[BỎ QUA] Không phải APatch (KernelSU/Magisk) - TẮT: KPM, cổng root, khoá bảo trì; quét module và check vẫn chạy" "[SKIP] Not APatch (KernelSU/Magisk) - OFF: KPM, root gate, maintenance lock; module scan and check still run"
