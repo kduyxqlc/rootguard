@@ -22,7 +22,7 @@ public class KeepService extends Service {
     private PowerManager.WakeLock wl;
 
     static boolean always(Context c) { return c.getSharedPreferences("rg_tools", 0).getBoolean("keep", false); }
-    private static boolean want(Context c) { Sessions s = Sessions.I; return s.anyBusy() || always(c) && !s.all.isEmpty(); }
+    private static boolean want(Context c) { Sessions s = Sessions.I; return s.away && (s.anyBusy() || always(c) && !s.all.isEmpty()); }
 
     /** gọi lúc màn hình sắp rời đi (còn được phép mở dịch vụ) */
     static void enter(Context c) {
@@ -32,7 +32,8 @@ public class KeepService extends Service {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Exception ignored) { }
     }
-    static void leave(Context c) { c.stopService(new Intent(c, KeepService.class)); nm(c).cancel(3); }
+    /** quay lại app. Dịch vụ vừa được gọi mà chưa kịp chạy thì KHÔNG stopService (Android coi là lỗi và đóng app): onStartCommand tự thấy hết việc rồi nghỉ */
+    static void leave(Context c) { if (me != null) me.stopSelf(); nm(c).cancel(3); }
     /** phiên đổi trạng thái lúc app ở nền */
     static void sync(Context c) {
         if (me == null) return;

@@ -26,6 +26,7 @@ final class Sessions implements TermClient.Host {
     Sess cur;
     Ui ui;                 // màn hình đang mở (null = app ở nền)
     boolean visible;
+    boolean away;          // đã rời màn hình (từ onPause tới onResume)
     /** null = chưa biết; false = cổng đóng (phiên root phải khoá) */
     Boolean rootNow;
     String gate = "", rg;  // trạng thái Root Guard trả lời

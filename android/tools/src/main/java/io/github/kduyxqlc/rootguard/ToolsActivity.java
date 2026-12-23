@@ -79,8 +79,18 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         FrameLayout content = new FrameLayout(this);
         for (View p : pages) content.addView(p);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        root.addView(buildNav());
+        View navBar = buildNav();
+        root.addView(navBar);
         setContentView(root);
+        // bàn phím đang hiện: ẩn thanh dưới và dải cổng, nhường chỗ cho terminal
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(r);
+            int full = root.getRootView().getHeight();
+            boolean kb = page == TERM && full > 0 && full - r.bottom > full / 5;
+            int v = kb ? View.GONE : View.VISIBLE;
+            if (navBar.getVisibility() != v) { navBar.setVisibility(v); gateBar.setVisibility(v); }
+        });
         ss.ui = this;
         show(b != null ? b.getInt("page", TERM) : TERM);
         take(getIntent());
@@ -380,6 +390,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         super.onResume();
         ss.ui = this;
         ss.visible = true;
+        ss.away = false;
         KeepService.leave(this);
         screen();
         checkGate();
@@ -390,6 +401,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         changed();
     }
     @Override protected void onPause() {
+        ss.away = true;
         KeepService.enter(this);   // gọi khi màn hình còn hiện: Android 12+ không cho mở dịch vụ từ nền
         super.onPause();
     }
@@ -400,7 +412,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         sys.stop();
         h.removeCallbacks(recheck);
         h.removeCallbacks(clock);
-        KeepService.enter(this);
+        KeepService.sync(this);
     }
     @Override protected void onDestroy() {
         dead = true;

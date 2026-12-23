@@ -1694,6 +1694,7 @@ upd_install() {
     elif [ $lk_ = 1 ]; then r_mod=maint; say "  [--] Module: cần mở bảo trì (maint) rồi chạy lại - RootGuardK khoá thư mục module ngoài giờ bảo trì" "  [--] Module: needs maintenance (maint), then run again - RootGuardK locks the module folder outside maintenance"
     elif [ -x "$ADB/apd" ]; then
       say "  Cài module qua APatch (apd)..." "  Installing the module via APatch (apd)..."
+      date +%s > "$SU_ST/mt_own" 2>/dev/null   # apd (busybox của nó) ghi vào thư mục module: việc của chính mình, đừng báo là kẻ lạ
       "$ADB/apd" module install "$f_" </dev/null 2>&1 | tail -n 8 | sed 's/^/    | /'
       if [ -d "$MODS_UPD/root_guard" ] && [ "$(sed -n 's/^version=//p' "$MODS_UPD/root_guard/module.prop" 2>/dev/null)" = "$U_MOD_V" ]; then
         r_mod=ok; say "  [OK] Module $U_MOD_V đã cài - có hiệu lực từ lần khởi động sau" "  [OK] Module $U_MOD_V installed - takes effect from the next boot"; log "cập nhật: module -> $U_MOD_V qua apd (lần khởi động sau)"
@@ -1860,6 +1861,8 @@ su_kick() { [ -f "$RG_DATA/suwatch_off" ] && return 0
 mt_alert() { # $1 = dòng "rgk: MAINT_BLOCKED pid=.. comm=.. uid=.. extra=.. <chỗ bị đụng>"
   [ -f "$RG_DATA/baseline/.drill" ] && [ $(( $(date +%s) - $(sec0 "$(cat "$RG_DATA/baseline/.drill" 2>/dev/null)") )) -lt 60 ] && return 0   # diễn tập (tệp này do nhân khoá, root lạ không tạo được)
   c_=${1#* comm=}; c_=${c_%% uid=*}; w_=${1#* extra=}; w_=${w_#* }; now_=$(date +%s)
+  # vừa tự cập nhật module qua apd: busybox của apd đánh dấu "update" cho chính root_guard (nhân vẫn chặn, chỉ không báo động)
+  case "$w_" in */modules/root_guard/update) [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_own" 2>/dev/null)"))) -lt 60 ] && { log "bảo trì: apd ($c_) đánh dấu cập nhật Root Guard"; return 0; };; esac
   mkdir -p "$SU_ST"; [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_note" 2>/dev/null)"))) -lt 20 ] && return 0; echo "$now_" > "$SU_ST/mt_note"
   log "bảo trì: chặn tiến trình lạ $c_ đụng $w_"
   post_note "$(M "Root Guard: có kẻ lợi dụng lúc bảo trì" "Root Guard: something tried to abuse maintenance")" "$(M "Đã chặn tiến trình \"$c_\" đụng vào $w_ khi bạn đang mở maint. Không phải bạn làm: gõ seal ngay, rồi vào app › Kiểm tra. Là bạn (dùng Termux, module có script): gõ maint het." "Blocked the process \"$c_\" touching $w_ while maint was open. Not you: type seal now, then open the app › Check. It was you (Termux, a module with scripts): type maint het.")"
