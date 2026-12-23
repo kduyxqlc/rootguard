@@ -37,6 +37,11 @@ final class SysPane extends LinearLayout {
         this.a = a;
         setOrientation(VERTICAL);
         body = Ui.col(a);
+        Button why = Ui.primary(a, S(R.string.c_btn));
+        why.setOnClickListener(v -> Apps2.pick(a, p -> AppCheck2.app(a, p)));
+        LayoutParams wl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
+        wl.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
+        addView(why, wl);
         LinearLayout r = new LinearLayout(a);
         r.setPadding(Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 4));
         int[] n = {R.string.s_cpu, R.string.s_ram, R.string.s_net, R.string.s_wake};

@@ -5,7 +5,7 @@
 App Android đi kèm module Root Guard: xem trạng thái, nhận thông báo, duyệt module và **terminal riêng** thay cho
 Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
 
-> 🧰 Làm việc lâu với terminal, tệp, log? Xem app đi kèm **[Root Guard Tools](tools.md)**. Khi Tools ổn định, Terminal và tab Tệp sẽ chuyển hẳn sang đó.
+> 🧰 Làm việc lâu với terminal, tệp, log? Xem app đi kèm **[Root Guard Tools](tools.md)**. Đã cài Tools thì thanh dưới của app này bỏ Terminal và Tệp (gỡ Tools là hiện lại); lệnh cần bảo trì: Cài đặt › Nâng cao › **Terminal bảo trì**.
 
 ## Cài lần đầu
 

@@ -73,6 +73,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         files = new Files(this, new Files.Host() {
             @Override public void runInTerm(String cmd) { run(cmd, true); }
             @Override public void typeInTerm(String text) { run(text, false); }
+            @Override public Runnable checkApk(String path) { return () -> AppCheck2.file(ToolsActivity.this, new java.io.File(path)); }
         });
         log = new LogPane(this);
         sys = new SysPane(this);

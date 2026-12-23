@@ -59,11 +59,15 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard Tools
 
+* **0.2.0**: trang Máy có nút **Vì sao app này không chạy?**: đối chiếu app đã cài (hoặc tệp APK trong tab Tệp) với máy: phiên bản Android, chip, phần cứng, thư viện, gói con,
+  chữ ký, chỗ trống, dịch vụ Google, quyền, lần văng gần nhất; nêu lý do và cách sửa. Không giúp lách kiểm tra root.
 * **0.1.0**: bản đầu của app thứ hai: nhiều phiên terminal, cổng đóng thì khoá phiên chứ không giết lệnh, giữ lệnh chạy khi rời app và báo khi xong, tab Tệp, log
   Android và log nhân trực tiếp, xem app nào ngốn CPU/bộ nhớ, nối mạng đi đâu, giữ máy thức ([hướng dẫn](tools.md)).
 
 ## App Root Guard
 
+* **0.22.0**: Terminal của app được RootGuardK nhận ra khi mở bảo trì (`su` của APatch chen `apd` vào giữa nên trước đây bị coi như script của module). Đã cài Root Guard Tools thì thanh
+  dưới bỏ **Terminal** và **Tệp** cho khỏi trùng; Terminal còn ở Cài đặt › Nâng cao › **Terminal bảo trì**.
 * **0.21.0**: **bỏ trình duyệt trong app** (nơi giữ PIN không nên mở trang web lạ); dấu trang cũ xuất ra `Download/RootGuard`. Thẻ **Root Guard Tools**: cài, cập nhật,
   đưa vào cổng. Mở cổng giúp Tools, chọn được 1, 2, 4 giờ.
 * **0.20.0**: dưới mỗi chức năng có dòng **"Cần: quyền root · mạng…"**, cổng đang đóng thì chạm vào là mở. **Terminal hiện cả việc bạn bấm ở trang khác**, kể cả việc vừa xong trước khi mở Terminal; cổng được
@@ -141,6 +145,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.45.0**: **sửa lỗi mở `maint` rồi mà nút trong app vẫn báo khoá** (cập nhật module, đưa Tools vào cổng, ghi mốc…): `setsid` của Android 11 trở lên tự tách đôi rồi thoát, việc thành mồ côi nên
+  RootGuardK không nhận ra app Root Guard. Báo khoá nói đúng lý do: chưa mở bảo trì, hay gõ sai chỗ. Hết báo nhầm "uid … không có trong danh sách của APatch" và "tiến trình lạ busybox" khi cập nhật bằng nút của APatch.
 * **2.44.0**: `rguard sugate add <gói>` đưa một app root vào sau cổng PIN; `rguard update install tools`; môi trường shell root riêng cho Root Guard Tools. Hết
   báo động nhầm "tiến trình lạ busybox" khi chính Root Guard đang tự cập nhật.
 * **2.43.0**: giám sát **camera/micro nhẹ hơn**: không còn đọc từng dòng nhật ký hệ thống bằng shell, không nhầm bàn phím là micro, không hỏi dồn dịch vụ âm thanh. Test toàn bộ ghi thêm **app bị đơ kẹt ở đâu**,
