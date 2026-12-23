@@ -384,4 +384,5 @@
     <string name="need_closed">Cổng root đang đóng: chạm để mở ›</string>
     <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
     <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
+    <string name="unit_hour">%d giờ</string>
 </resources>

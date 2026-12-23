@@ -77,6 +77,14 @@
                 <action android:name="io.github.kduyxqlc.rootguard.NOTE" />
             </intent-filter>
         </receiver>
+        <!-- app Root Guard Tools (cùng chữ ký) hỏi cổng còn mở bao lâu và nhờ mở cổng; hai lớp này tự kiểm chữ ký người gọi -->
+        <provider android:name=".GateLink"
+            android:authorities="io.github.kduyxqlc.rootguard.gate"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+        <activity android:name=".UnlockActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- Mở bằng / Chia sẻ từ tab Tệp: chỉ đọc, chỉ URI được cấp quyền tạm -->
         <provider android:name=".ShareProvider"
             android:authorities="io.github.kduyxqlc.rootguard.share"

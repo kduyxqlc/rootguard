@@ -115,6 +115,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                     if (!r) {
                         // cổng đã đóng (hết giờ / đóng ở nơi khác): bỏ shell root, mở lại shell thường
                         localGate = "closed";
+                        GateLink.save(MainActivity.this, "closed", 0);
                         localGateAt = System.currentTimeMillis();
                         newSession();
                         refreshAll();
@@ -250,6 +251,13 @@ public class MainActivity extends Activity implements TermClient.Host {
         refreshAll();
         askUpdate();
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
+        if (askedUnlock) {
+            askedUnlock = false;
+            show(0);
+            unlockBack = true;
+            pinDialog(RgFiles.kv(this, "gate.txt").getOrDefault("mode", "pin"));
+            if (pad == null) unlockBack = false;   // còn hỏi về trợ năng: mở xong ở lại Root Guard
+        }
         if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
     }
 
@@ -636,6 +644,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 ui.post(() -> {
                     if (destroyed) return;
                     localGate = "closed";
+                    GateLink.save(MainActivity.this, "closed", 0);
                     localGateAt = System.currentTimeMillis();
                     if (session != null) newSession();
                     refreshAll();
@@ -1238,6 +1247,10 @@ public class MainActivity extends Activity implements TermClient.Host {
     // ---------- màn nhập PIN (giống WebUI; cửa sổ FLAG_SECURE: không chụp/quay được) ----------
     private PinPad pad;
 
+    /** UnlockActivity (Tools nhờ) đặt; onResume đọc một lần. unlockBack: xong thì quay về app kia */
+    static boolean askedUnlock;
+    private boolean unlockBack;
+
     /** Trợ năng đang bật (app đọc/bấm thay người dùng được) -> hỏi trước khi cho nhập PIN */
     private boolean a11yOk;
     private void pinDialog(String mode) {
@@ -1260,7 +1273,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         padMode = mode == null ? "pin" : mode;
         autoTried = false;
-        pad = new PinPad(this, mode, new PinPad.Listener() {
+        pad = new PinPad(this, mode, unlockBack ? new int[]{15, 60, 120, 240} : new int[]{5, 15, 30, 60}, unlockBack ? 60 : 15, new PinPad.Listener() {
             @Override public void onCodeStep(PinPad p) { if (!autoTried) ui.post(() -> bioFill(false)); }
             @Override public void onSubmit(char[] pin, String code, int minutes, PinPad p) {
                 final char[] pc = pin == null ? null : pin.clone();
@@ -1286,9 +1299,12 @@ public class MainActivity extends Activity implements TermClient.Host {
                             localGate = "open";
                             localGateAt = System.currentTimeMillis();
                             localOpenUntil = localGateAt + minutes * 60000L;
+                            GateLink.save(MainActivity.this, "open", localOpenUntil);
+                            final boolean back = unlockBack;
                             final String next = afterGate;
                             closePad(); newSession(); refreshAll();
                             if (next != null) runInTerm(next);
+                            if (back) moveTaskToBack(true);   // Tools nhờ mở: trả người dùng về chỗ đang làm
                             if (keep != null) {
                                 bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
                                     bioCancel = null;
@@ -1327,7 +1343,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                     });
                 });
             }
-            @Override public void onCancel() { closePad(); }
+            @Override public void onCancel() { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); }
         });
         content.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         boolean pinBio = !"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this);
@@ -1340,6 +1356,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private void closePad() {
         afterGate = null;
+        unlockBack = false;
         if (bioCancel != null) { bioCancel.cancel(); bioCancel = null; }
         if (pad == null) return;
         pad.wipe();
@@ -1349,7 +1366,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     @Override
     public void onBackPressed() {
-        if (pad != null) { closePad(); return; }
+        if (pad != null) { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); return; }
         if (current == PAGE_FILES && files.back()) return;
         if (current == PAGE_SETTINGS) { show(0); return; }
         if (current != 0) { show(0); return; }

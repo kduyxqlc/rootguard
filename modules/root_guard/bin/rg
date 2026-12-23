@@ -1327,6 +1327,16 @@ uids=${tu:+$tu,}2000"
           ( : < /dev/.rgk_sgreload ) 2>/dev/null; echo "OK $m"
         else echo KHOA; return 1; fi
       else echo SAI; return 1; fi;;
+    # đưa một app có root vào sau cổng (chỉ siết thêm): app không có trong uids= thì có root bất cứ lúc nào, cổng không chặn
+    add|them) sg_set || { say "Chưa bật cổng root (rguard sugate setup)." "The root gate is not enabled (rguard sugate setup)."; return 1; }
+      ap_=$2; [ "$ap_" = tools ] && ap_=$TOOLS_PKG
+      case "$ap_" in ''|*[!A-Za-z0-9._]*) say "Dùng: rguard sugate add <gói>" "Usage: rguard sugate add <package>"; return 1;; esac
+      au_=$(fw_pkg_uid "$ap_"); [ "$(int0 "$au_")" -ge 10000 ] || { say "Không thấy app $ap_." "App $ap_ not found."; return 1; }
+      sg_has_uid "$au_" && { say "$ap_ (uid $au_) đã nằm trong cổng." "$ap_ (uid $au_) is already behind the gate."; app_sync; return 0; }
+      nf_=$(grep -v '^uids=' "$SGF"; ou_=$(sed -n 's/^uids=//p' "$SGF"); echo "uids=${ou_:+$ou_,}$au_")
+      if ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then cat /dev/.rgk_sgreload >/dev/null 2>&1
+        say "Đã đưa $ap_ (uid $au_) vào cổng: chỉ có root khi cổng mở." "Put $ap_ (uid $au_) behind the gate: root only while the gate is open."; app_sync
+      else say "Bị khoá. Mở bảo trì trước (Control: maint), rồi chạy lại." "Locked. Open maintenance first (Control: maint), then run again."; return 1; fi;;
     off) pk_=$(grep '^protect=' "$SGF" 2>/dev/null)   # tắt cổng không được làm mất luôn bảo vệ bộ nhớ app
       if { if [ -n "$pk_" ]; then ( printf '%s\n' "$pk_" > "$SGF" ) 2>/dev/null; else ( rm -f "$SGF" ) 2>/dev/null; fi; } && ! sg_set; then cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã tắt cổng root.${pk_:+ Bảo vệ bộ nhớ app vẫn giữ.}" "Root gate turned off.${pk_:+ App memory protection is kept.}"; app_sync; else say "Bị khoá. Mở bảo trì trước (Control: maint)." "Locked. Open maintenance first (Control: maint)."; fi;;
@@ -2575,6 +2585,7 @@ cmd_passive() {
 
 # ---- App Root Guard (v2.17): đẩy trạng thái vào thư mục riêng của app (app không cần root để đọc) ----
 APP_PKG=io.github.kduyxqlc.rootguard
+TOOLS_PKG=io.github.kduyxqlc.rgtools   # app Root Guard Tools (terminal, tệp, log…): có root như app thường, chỉ khi cổng mở
 sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx "$1"; }
 # Root ghi vào thư mục của app (app ghi được) -> chống symlink: dựng và đặt quyền xong trong thư mục chỉ root chạm được,
 # rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
@@ -2606,6 +2617,7 @@ app_sync_() {
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
+    tu_=$(fw_pkg_uid "$TOOLS_PKG"); if [ -z "$tu_" ]; then :; elif ! su_allowed | grep -qx "$TOOLS_PKG"; then echo "tools=noroot"; elif sg_set && ! sg_has_uid "$tu_"; then echo "tools=out"; else echo "tools=ok"; fi
     echo "time=$(date +%s)"
     echo "lang=$RG_LANG"; echo "langset=$(cat "$RG_DATA/lang" 2>/dev/null || echo auto)"
     echo "langat=$(stat -c %Y "$RG_DATA/lang" 2>/dev/null || echo 0)"
@@ -2799,6 +2811,7 @@ cmd_app() {
       u_=$(stat -c %u "$d_")
       if sg_set && { ! sg_has_uid "$u_" || ! grep -qx "app=$u_" "$SGF" || ! pr_ids | grep -qx "$u_"; }; then
         nu_=$(sed -n 's/^uids=//p' "$SGF"); sg_has_uid "$u_" || nu_="${nu_:+$nu_,}$u_"
+        tu_=$(fw_pkg_uid "$TOOLS_PKG"); [ -n "$tu_" ] && ! sg_has_uid "$tu_" && nu_="$nu_,$tu_"
         # bảo vệ luôn bộ nhớ của chính app (PIN được gõ trong app) - cùng một lần ghi, cùng cửa sổ bảo trì
         np_=$( { echo "$u_"; pr_ids; } | grep . | awk '!s[$0]++' | head -n 16 | tr '\n' ',' | sed 's/,$//')
         nf_=$(grep -vE '^(uids|app|protect)=' "$SGF"; echo "uids=$nu_"; echo "app=$u_"; echo "protect=$np_")
@@ -2872,10 +2885,12 @@ cmd_term() {
     esac
     return 0
   fi
-  L_="$1"; R_="$RG_DATA/term"
+  # hai app dùng chung lệnh này, mỗi app một thư mục (công cụ lấy từ APK của chính app đó)
+  L_="$1"; R_="$RG_DATA/term"; TP_=$APP_PKG; FA_=$APP_PKG/.EntryActivity
+  case "$L_" in */"$TOOLS_PKG"-*) TP_=$TOOLS_PKG; R_="$RG_DATA/term_tools"; FA_=$TOOLS_PKG/$APP_PKG.ToolsActivity;; esac
   fb_() { [ -z "$TB_" ] || exit 1; say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
       PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ap/bin /system/bin/sh -i; }
-  case "$L_" in /data/app/*/"$APP_PKG"-*/lib/arm64|/data/app/"$APP_PKG"-*/lib/arm64) ;; *) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
+  case "$L_" in /data/app/*/"$TP_"-*/lib/arm64|/data/app/"$TP_"-*/lib/arm64) ;; *) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   case "$L_" in *..*) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   [ "$(cd "$L_" 2>/dev/null && pwd -P)" = "$L_" ] || fb_ "$(M "đường thư viện lạ" "unexpected library path")"
   A_="${L_%/lib/*}/base.apk"
@@ -2952,6 +2967,10 @@ fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
     || echo 'fm: không mở được app / could not open the app' >&2;; esac; }
 # rg-helpers-end
 RC
+  if [ "$TP_" = "$TOOLS_PKG" ]; then   # fm mở app Tools; mỗi lần in dấu nhắc thì báo mã thoát qua tiêu đề (app biết việc dài đã xong, được hay lỗi)
+    sed "s#$APP_PKG/\.EntryActivity#$FA_#; s#$APP_PKG/\.MainActivity#$FA_#" "$R_/bashrc" > "$R_/bashrc.n" && mv "$R_/bashrc.n" "$R_/bashrc"
+    printf '%s\n' "PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"\$?\" \"\$RANDOM\"'" >> "$R_/bashrc"
+  fi
   # lời chào: một lần mỗi phiên (shell con không in lại); tắt bằng rguard term motd off hoặc RG_NOMOTD=1
   term_motd > "$R_/motd" 2>/dev/null
   printf '[ -z "$RG_NOMOTD" ] && [ -z "$RG_MOTD_SHOWN" ] && [ ! -e %s ] && cat %s 2>/dev/null\nexport RG_MOTD_SHOWN=1\n' "'$R_/.hush'" "'$R_/motd'" >> "$R_/bashrc"

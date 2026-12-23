@@ -213,6 +213,9 @@ final class Tools {
      */
     static void writeNoRootRc(File f, String hint) { writeNoRootRc(f, hint, null); }
 
+    /** app Tools đặt lại: hàm fm mở đúng app đang dùng, và báo mã thoát của lệnh qua tiêu đề cửa sổ */
+    static String fmTarget;
+
     /** motd != null: ghi ~/.rg_motd và in một lần mỗi phiên (RG_NOMOTD=1 hoặc ~/.hushlogin để ẩn) */
     static void writeNoRootRc(File f, String hint, String motd) {
         String q = "'" + hint.replace("'", "'\\''") + "'";
@@ -225,7 +228,8 @@ final class Tools {
         write(f, "# Root Guard: tạo tự động mỗi phiên (shell không root). Sửa ~/.bashrc thay vì tệp này.\n"
                 + "[ -n \"$BASH_VERSION\" ] && [ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
                 + "rguard() { echo " + q + " >&2; return 1; }\n"
-                + HELPERS + m);
+                + (fmTarget == null ? HELPERS : HELPERS.replaceAll("io\\.github\\.kduyxqlc\\.rootguard/\\.(EntryActivity|MainActivity)", fmTarget)
+                + "[ -n \"$BASH_VERSION\" ] && PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"$?\" \"$RANDOM\"'\n") + m);
     }
 
     /**

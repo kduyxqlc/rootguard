@@ -13,7 +13,11 @@ import com.termux.view.TerminalViewClient;
 
 /** Nối TerminalView/TerminalSession của Termux với màn hình của app. */
 final class TermClient implements TerminalSessionClient, TerminalViewClient {
-    interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); default void onJobTitle(TerminalSession s, String cmd) { } }
+    interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); default void onJobTitle(TerminalSession s, String cmd) { }
+        /** shell (app Tools) vừa in dấu nhắc, lệnh trước thoát với mã code */
+        default void onPrompt(TerminalSession s, int code) { }
+        /** phiên này vào shell root */
+        default void onRootShell(TerminalSession s) { } }
 
     private final Context ctx;
     private final Host host;
@@ -34,7 +38,12 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgjob [0-9]{1,12} (rguard [ -~]{1,200})").matcher(t == null ? "" : t);
         return m.matches() ? m.group(1) : null;   // nơi nhận tự kiểm Job.fits
     }
-    @Override public void onTitleChanged(TerminalSession s) { String c = jobTitle(s.getTitle()); if (c != null) host.onJobTitle(s, c); }
+    @Override public void onTitleChanged(TerminalSession s) {
+        String t = s.getTitle(), c = jobTitle(t);
+        if (c != null) host.onJobTitle(s, c);
+        else if ("rgroot".equals(t)) host.onRootShell(s);
+        else if (t != null && t.matches("rgrc [0-9]{1,3} [0-9]{1,6}")) host.onPrompt(s, Integer.parseInt(t.split(" ")[1]));   // số sau là ngẫu nhiên: Termux chỉ báo khi tiêu đề đổi
+    }
     @Override public void onSessionFinished(TerminalSession s) { host.onSessionEnded(s); }
     @Override public void onCopyTextToClipboard(TerminalSession s, String text) {
         ClipboardManager cm = ctx.getSystemService(ClipboardManager.class);

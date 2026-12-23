@@ -383,4 +383,5 @@
     <string name="need_closed">Root gate is closed: tap to open ›</string>
     <string name="diag_need">Test everything needs root access (gate open). Sending or copying the log, reporting and the app check do not.</string>
     <string name="need_closed_dlg">Root gate is closed: just tap, the app asks for the PIN and then continues.</string>
+    <string name="unit_hour">%d h</string>
 </resources>

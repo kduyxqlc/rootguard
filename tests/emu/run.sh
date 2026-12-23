@@ -49,7 +49,10 @@ goc() {
   cc=$(ls -d "${ANDROID_NDK_LATEST_HOME:-/khong}"/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang "${ANDROID_HOME:-/khong}"/ndk/*/toolchains/llvm/prebuilt/*/bin/x86_64-linux-android26-clang 2>/dev/null | head -n 1)
   "${cc:?không thấy NDK}" -static -O1 -o "$w/su" "$here/su.c" || return 1; adb push "$w/su" /data/local/tmp/su > /dev/null; adb push "$RG_MODULE" /data/local/tmp/module.zip > /dev/null; adb push "${RG_BUSYBOX:-$(command -v busybox)}" /data/local/tmp/busybox > /dev/null; adb push "$here/guest_root.sh" /data/local/tmp/ > /dev/null
   adb shell sh /data/local/tmp/guest_root.sh || return 1
-  adb shell am force-stop io.github.kduyxqlc.rootguard; python3 "$here/run_root.py" "$out"
+  adb shell am force-stop io.github.kduyxqlc.rootguard; r=0; python3 "$here/run_root.py" "$out" || r=1
+  # app thứ hai: Root Guard Tools
+  [ -z "${RG_TOOLS_APK:-}" ] || { adb install -r "$RG_TOOLS_APK" && python3 "$here/run_tools.py" "$out"; } || r=1
+  return $r
 }
 [ -z "${RG_ONLY_ROOT:-}" ] || { goc; exit; }
 python3 "$here/run.py" "$out" && { goc; exit; }
