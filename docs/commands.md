@@ -183,7 +183,7 @@ Không cần KPM: chỉ cần module + root. Hướng dẫn đầy đủ: [virus
 * `rguard splash tao` *(v2.8, beta)*: tạo nền từ splash gốc của máy và bật.
 * `rguard splash restore`: trả logo gốc và tắt tự cập nhật. `rguard splash off|on`: tắt/bật.
 * `rguard splash`: vẽ lại ngay. `rguard splash show`: xem trước. `rguard splash why`: kết quả kiểm tra đã tạo ra logo.
-* `rguard bl`: trạng thái đồng bộ độ sáng hoạt ảnh tắt máy/khởi động. `rguard bl off|on`: tắt/bật.
+* `rguard bl`: trạng thái đồng bộ độ sáng hoạt ảnh tắt máy/khởi động. `rguard bl off|on`: tắt/bật (tắt mặc định, vì tốn CPU).
 * Không vẽ lại logo khi đang mở bảo trì *(v2.10)*.
 
 ## KPM trong Termux

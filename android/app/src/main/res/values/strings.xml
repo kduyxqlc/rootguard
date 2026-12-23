@@ -307,7 +307,7 @@
     <string name="adv_logo_on">Bật</string>
     <string name="adv_logo_off">Trả logo gốc</string>
     <string name="adv_bl">Giữ độ sáng khi tắt/mở máy</string>
-    <string name="adv_bl_d">Màn chờ lúc tắt và mở máy dùng đúng mức sáng của bạn, không loé trắng. Chỉ chạy lúc tắt/mở máy.</string>
+    <string name="adv_bl_d">Màn chờ lúc tắt và mở máy dùng đúng mức sáng của bạn, không loé trắng. Chỉ chạy lúc tắt/mở máy. Phải nghe nhật ký suốt ngày nên tốn CPU.</string>
     <string name="adv_ask_on">Tự hỏi bản mới khi mở app: đang bật</string>
     <string name="adv_ask_off">Tự hỏi bản mới khi mở app: đang tắt</string>
     <string name="adv_upd">Nút Cập nhật trong APatch</string>

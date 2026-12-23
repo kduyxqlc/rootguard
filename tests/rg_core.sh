@@ -59,6 +59,8 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "đã chuyển rồi thì không đụng lựa chọn riêng của người dùng nữa" '[ "$(cat "$D/cammic_mode")" = change ]'
   WL='dumpsys() { cat "$RG_DATA/man"; }; sleep() { echo "mWakefulness=Asleep" > "$RG_DATA/man"; }; logcat() { echo nghe-log; }; '
   echo mWakefulness=Awake > "$D/man"; ck "đợi màn hình tắt mà không nghe log; quá giờ thì thôi" 'lib "$WL scr_cho 60 && echo toi" | grep -qx toi && echo mWakefulness=Awake > "$D/man" && ! lib "$WL sleep() { :; }; scr_cho 40"'
+  mkdir -p "$W/bl"; echo 50 > "$W/bl/brightness"
+  ck "độ sáng: mặc định không nghe log, bật mới nghe" '! BL="$W/bl" lib "$WL logcat() { echo nghe >> \"\$RG_DATA/nghe\"; return 1; }; bl_watch" | grep . ; [ ! -e "$D/nghe" ] && touch "$D/bl_on" && BL="$W/bl" lib "logcat() { : > \"\$RG_DATA/nghe\"; return 1; }; bl_watch"; [ -e "$D/nghe" ]'; rm -f "$D/nghe" "$D/bl_on"
   DP='dumpsys() { echo x >> "$RG_DATA/dem"; printf "  Package [com.a] (1):\n      android.permission.CAMERA: granted=true\n"; }; cm_sig() { cat "$RG_DATA/sig"; }; '
   echo 1 > "$D/sig"; o=$(lib "$DP cm_granted; cm_granted; echo 2 > \"\$RG_DATA/sig\"; cm_granted")
   ck "danh sách quyền camera: chỉ hỏi hệ thống lại khi có thay đổi" '[ "$(wc -l < "$D/dem")" = 2 ] && [ "$(grep -c "^com.a.cam$" <<<"$o")" = 3 ]'

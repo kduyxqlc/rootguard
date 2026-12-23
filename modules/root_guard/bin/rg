@@ -1104,12 +1104,13 @@ splash_update() {
   log "splash: ghi không khớp mã, đã trả lại ảnh cũ"; say "Ghi logo không khớp mã - đã trả lại ảnh cũ" "Logo write did not match the hash - restored the old image"; return 1
 }
 # ---------- độ sáng: giữ đúng mức sáng của bạn trong animation tắt máy và khởi động ----------
+# TẮT mặc định từ 2.47: chờ lúc tắt máy phải để logcat nghe suốt ngày, logd tốn CPU cho mọi dòng log của máy
 BL=${BL:-/sys/class/backlight/panel0-backlight}
 bl_log() { echo "$(cut -d' ' -f1 /proc/uptime) $1 $(cat $BL/brightness 2>/dev/null)" >> "$RG_DATA/bl.log"; }
 # chạy nền sau khi máy lên: CHỜ (không kiểm tra liên tục) dòng nhật ký Android bắt đầu tắt máy
 bl_watch() {
   [ -w "$BL/brightness" ] || return 0
-  [ -f "$RG_DATA/bl_off" ] && return 0
+  [ -f "$RG_DATA/bl_on" ] || return 0
   since=$(date '+%m-%d %H:%M:%S.000')
   logcat -b system,main -s ShutdownThread:D -T "$since" -e 'start shutdown' -m 1 >/dev/null 2>&1 || return 0
   b=$(int0 "$(cat "$BL/brightness")"); [ "$b" -gt 0 ] || return 0
@@ -1137,7 +1138,7 @@ bl_watch() {
 # lúc khởi động: đặt lại mức sáng đã lưu, giữ tới khi màn hình khoá hiện ra
 bl_boot() {
   [ -w "$BL/brightness" ] || return 0
-  [ -f "$RG_DATA/bl_off" ] && return 0
+  [ -f "$RG_DATA/bl_on" ] || return 0
   b=$(int0 "$(cat "$RG_DATA/bl_user" 2>/dev/null)"); [ "$b" -gt 0 ] || return 0
   : > "$RG_DATA/bl_boot.log"
   i=0
@@ -1149,11 +1150,11 @@ bl_boot() {
 }
 cmd_bl() {
   case "$1" in
-    off) touch "$RG_DATA/bl_off"; say "Đã tắt đồng bộ độ sáng (có hiệu lực từ lần khởi động sau)." "Brightness sync turned off (takes effect from next boot).";;
-    on) rm -f "$RG_DATA/bl_off"; say "Đã bật đồng bộ độ sáng (có hiệu lực từ lần khởi động sau)." "Brightness sync turned on (takes effect from next boot).";;
+    off) rm -f "$RG_DATA/bl_on"; pkill -f "logcat -b system,main -s ShutdownThread" 2>/dev/null; say "Đã tắt đồng bộ độ sáng." "Brightness sync turned off.";;
+    on) : > "$RG_DATA/bl_on"; say "Đã bật đồng bộ độ sáng (có hiệu lực từ lần khởi động sau). Phần này nghe nhật ký suốt ngày nên tốn CPU." "Brightness sync turned on (takes effect from next boot). It reads the log all day, so it uses CPU.";;
     watch) bl_watch;;
     boot) bl_boot;;
-    *) say "Đồng bộ độ sáng: $([ -f "$RG_DATA/bl_off" ] && echo TẮT || echo BẬT) - mức đã lưu: $(cat "$RG_DATA/bl_user" 2>/dev/null || echo chưa có) / $(cat $BL/max_brightness 2>/dev/null)" "Brightness sync: $([ -f "$RG_DATA/bl_off" ] && echo OFF || echo ON) - saved level: $(cat "$RG_DATA/bl_user" 2>/dev/null || echo none) / $(cat $BL/max_brightness 2>/dev/null)"
+    *) say "Đồng bộ độ sáng: $([ -f "$RG_DATA/bl_on" ] && echo BẬT || echo TẮT) - mức đã lưu: $(cat "$RG_DATA/bl_user" 2>/dev/null || echo chưa có) / $(cat $BL/max_brightness 2>/dev/null)" "Brightness sync: $([ -f "$RG_DATA/bl_on" ] && echo ON || echo OFF) - saved level: $(cat "$RG_DATA/bl_user" 2>/dev/null || echo none) / $(cat $BL/max_brightness 2>/dev/null)"
        [ -s "$RG_DATA/bl.log" ] && { say "-- lần tắt máy gần nhất (giây, việc, độ sáng đọc được):" "-- last shutdown (seconds, step, brightness read):"; head -n 6 "$RG_DATA/bl.log"; say "..."; tail -n 6 "$RG_DATA/bl.log"; }
        [ -s "$RG_DATA/bl_boot.log" ] && { say "-- lần khởi động gần nhất:" "-- last boot:"; head -n 4 "$RG_DATA/bl_boot.log"; say "..."; tail -n 3 "$RG_DATA/bl_boot.log"; };;
   esac
@@ -3120,7 +3121,7 @@ anr_detail() {
 }
 # Root Guard tự ăn bao nhiêu CPU từ lúc mở máy (mọi vòng chờ của nó, cả tiến trình con)
 rg_cpu() {
-  ps -A -o PID,PPID,TIME,ARGS 2>/dev/null | awk 'NR == 1 { next } { p[$1]=$2; t[$1]=$3; s=$0; sub(/^ *[0-9]+ +[0-9]+ +[^ ]+ +/, "", s); a[$1]=s; if (s ~ /root_guard\/bin\/rg (privacy run|suwatch|av watch|watch)/) w[$1]=1 }
+  ps -A -o PID,PPID,TIME,ARGS 2>/dev/null | awk 'NR == 1 { next } { p[$1]=$2; t[$1]=$3; s=$0; sub(/^ *[0-9]+ +[0-9]+ +[^ ]+ +/, "", s); a[$1]=s; if (s ~ /root_guard\/bin\/rg (privacy run|suwatch|av watch|watch|bl watch|gatewatch)/) w[$1]=1 }
     END { for (i in p) { j=i; g=0; while (j in p && ++g < 6) { if (j in w) { print "  " t[i] "  " substr(a[i], 1, 90); break } j=p[j] } } }' | sort -r | head -n 12
 }
 st_perf() {

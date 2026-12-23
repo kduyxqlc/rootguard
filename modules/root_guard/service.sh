@@ -31,8 +31,8 @@ if [ -d /data/adb/ap/bin ]; then
   printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n' > /data/adb/ap/bin/rguard
   chmod 755 /data/adb/ap/bin/rguard
 fi
-# độ sáng: chờ lúc tắt máy để giữ đúng mức sáng (chỉ chờ, không kiểm tra liên tục)
-nohup sh "$MODDIR/bin/rg" bl watch >/dev/null 2>&1 &
+# độ sáng: chờ lúc tắt máy để giữ đúng mức sáng (tắt mặc định: phải nghe nhật ký; bật: rguard bl on)
+[ -f "$R/bl_on" ] && nohup sh "$MODDIR/bin/rg" bl watch >/dev/null 2>&1 &
 # soát máy: chờ tới khi bạn tắt màn hình, lâu nhất 10 phút (giữ máy thức để không ngủ giữa chừng)
 if [ ! -f "$R/boot_check_off" ]; then echo "rg_boot 780000000000" > /sys/power/wake_lock 2>/dev/null; sh "$MODDIR/bin/rg" cho-toi 600; fi
 sh "$MODDIR/bin/rg" bt-mark svc_check_start

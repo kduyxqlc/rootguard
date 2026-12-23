@@ -10,6 +10,7 @@
 
 **Bớt giật**
 * Lượt soát sau khởi động đợi lúc bạn tắt màn hình, lâu nhất 10 phút.
+* Giữ độ sáng lúc tắt máy và khởi động giờ tắt mặc định, vì nó phải nghe nhật ký suốt ngày. Cần thì bật lại trong Nâng cao.
 * Mở cổng hay bấm nút trong app không còn bắt hệ thống liệt kê mọi app mỗi lần.
 
 **Lưu ý:** mức Nhẹ và Cân bằng không báo ngay khi app dùng camera/micro. Cần thì chọn Nghiêm ngặt, hoặc bật riêng ở Camera & mic.
