@@ -59,7 +59,7 @@ sh("input keyevent 4"); time.sleep(1)
 ck("trang Cài đặt", tap(r"^(Cài đặt|Settings)$") and find(r"^(Luôn giữ phiên khi rời app|Always keep sessions)", 10)); shot("tools-cai-dat")
 # đối chiếu app với máy
 ck("đối chiếu: chọn app", tap(r"^(Máy|System)$") and tap(r"^(Vì sao app này không chạy\?|Why won.t this app work\?)$", 5, scroll=4) and wait(lambda: len(nodes()) > 6, 15)); time.sleep(2); shot("tools-doi-chieu-chon")
-ck("đối chiếu: có kết luận", tap(r"^Root Guard$", 5, scroll=12) and find(r"(Máy đáp ứng mọi yêu cầu|Không thiếu gì bắt buộc|lý do chắc chắn|meets every requirement|Nothing required|definite reason)", 30)); shot("tools-doi-chieu")
+ck("đối chiếu: có kết luận", tap(r"\n(com|io|org|android)\.", 8) and find(r"(Máy đáp ứng mọi yêu cầu|Không thiếu gì bắt buộc|lý do chắc chắn|meets every requirement|Nothing required|definite reason)", 30)); shot("tools-doi-chieu")
 # app Root Guard: đã có Tools thì thanh dưới không còn Terminal, Tệp
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("goc-khong-trung")
 t_ = [n[0] for n in nodes()]
