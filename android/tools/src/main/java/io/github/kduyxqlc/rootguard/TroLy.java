@@ -2,6 +2,7 @@ package io.github.kduyxqlc.rootguard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.os.Build;
 import android.text.InputType;
 import android.view.ViewGroup;
@@ -18,9 +19,19 @@ final class TroLy {
     private TroLy() {}
 
     static void mo(Activity a) {
+        // trang toàn màn hình: hộp thoại thường bị bàn phím và câu trả lời dài đẩy mất nút Đóng trên màn hình nhỏ
+        Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         LinearLayout col = Ui.col(a);
         int p = Ui.px(a, 18);
-        col.setPadding(p, Ui.px(a, 8), p, Ui.px(a, 8));
+        col.setBackgroundColor(Ui.BG);
+        col.setPadding(p, Ui.px(a, 8), p, 0);
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(Ui.title(a, a.getString(R.string.h_btn), 20), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button x = Ui.chip(a, a.getString(R.string.btn_close));
+        x.setOnClickListener(v -> d.dismiss());
+        head.addView(x, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(a, 44)));
+        col.addView(head);
         EditText e = new EditText(a);
         e.setHint(R.string.h_hint);
         e.setTextColor(Ui.TEXT);
@@ -28,29 +39,39 @@ final class TroLy {
         e.setTextSize(16);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         e.setMaxLines(5);
+        e.setSelectAllOnFocus(true);   // chạm lại để hỏi câu mới: gõ là thay câu cũ
         e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(20000)});
         if (Build.VERSION.SDK_INT >= 26) e.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        col.setFocusableInTouchMode(true);   // clearFocus không nhảy ngược lại ô chữ
         col.addView(e);
         Button go = Ui.primary(a, a.getString(R.string.h_ask));
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
         gl.setMargins(0, Ui.px(a, 8), 0, Ui.px(a, 4));
         col.addView(go, gl);
         LinearLayout out = Ui.col(a);
-        col.addView(out);
+        out.setPadding(0, 0, 0, Ui.px(a, 24));
         ghi(out, a.getString(R.string.h_note), 12);
         ScrollView sv = new ScrollView(a);
-        sv.addView(col);
-        AlertDialog d = new AlertDialog.Builder(a).setTitle(R.string.h_btn).setView(sv).setNegativeButton(R.string.btn_close, null).create();
+        sv.addView(out);
+        col.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        android.widget.FrameLayout all = new android.widget.FrameLayout(a);
+        all.setBackgroundColor(Ui.BG);
+        all.setFitsSystemWindows(true);
+        all.addView(col);
+        d.setContentView(all);
+        d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         go.setOnClickListener(v -> {
             String q = e.getText().toString().trim();
             if (q.isEmpty()) return;
             a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(e.getWindowToken(), 0);
+            e.clearFocus();
+            sv.scrollTo(0, 0);
             dap(a, d, out, q);
         });
         d.show();
     }
 
-    private static void dap(Activity a, AlertDialog d, LinearLayout out, String q) {
+    private static void dap(Activity a, Dialog d, LinearLayout out, String q) {
         out.removeAllViews();
         KhoLoi k;
         try { k = KhoLoi.get(a); } catch (Exception x) { ghi(out, a.getString(R.string.c_err, x.getMessage()), 14); return; }
@@ -89,7 +110,7 @@ final class TroLy {
     }
 
     /** một mục trong kho: tên, mức chắc chắn, nguyên nhân, cách sửa, nút đi tới chỗ làm */
-    static void the(Activity a, AlertDialog d, LinearLayout to, KhoLoi.Loi l) {
+    static void the(Activity a, Dialog d, LinearLayout to, KhoLoi.Loi l) {
         TextView t = Ui.text(a, 16, Ui.TEXT);
         t.setTypeface(Ui.MEDIUM);
         t.setText(l.ten);
