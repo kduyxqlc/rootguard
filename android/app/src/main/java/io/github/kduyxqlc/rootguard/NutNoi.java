@@ -410,7 +410,7 @@ final class NutNoi extends View {
 
     private void veVanh(Canvas c) {
         VongNut h = hinh;
-        int nen = Ui.alpha(Ui.CARD, (int) (0xF2 * mo)), vien = Ui.alpha(Ui.LINE, (int) (0xFF * mo));
+        int nen = Ui.alpha(Ui.CARD, (int) (0xFF * mo)), vien = Ui.alpha(Ui.LINE, (int) (0xFF * mo));   // vành đục hẳn: chữ của trang bên dưới không lẫn vào hình
         c.save();
         c.translate(h.cx, h.cy);
         c.scale(h.s * mo, mo);
@@ -434,7 +434,7 @@ final class NutNoi extends View {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeWidth(76 * d); p.setColor(vien); c.drawArc(o, a, g, false, p);
-            p.setStrokeWidth(74 * d); p.setColor(Ui.alpha(Ui.CARD, (int) (0xFF * mo))); c.drawArc(o, a, g, false, p);
+            p.setStrokeWidth(74 * d); p.setColor(nen); c.drawArc(o, a, g, false, p);
         }
         c.restore();
     }
@@ -707,7 +707,8 @@ final class NutNoi extends View {
 
     // ---- trợ năng ----
 
-    boolean chamDoc() { return am != null && am.isEnabled() && am.isTouchExplorationEnabled(); }
+    boolean troNang() { return am != null && am.isEnabled(); }
+    boolean chamDoc() { return troNang() && am.isTouchExplorationEnabled(); }
     private boolean danhSach() { return hinh.hep || chamDoc(); }
 
     /** danh sách nút thường, cho trình đọc màn hình và cửa sổ quá nhỏ */
@@ -720,7 +721,7 @@ final class NutNoi extends View {
         AlertDialog[] g = new AlertDialog[1];
         for (Muc m : muc) {
             Button b = Ui.secondary(c, m.ten);
-            b.setOnClickListener(x -> { b.setEnabled(false); g[0].dismiss(); if (isAttachedToWindow()) m.lam.run(); });
+            b.setOnClickListener(x -> { if (!g[0].isShowing()) return; g[0].dismiss(); if (isAttachedToWindow()) m.lam.run(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = k / 2;
             l.addView(b, lp);
@@ -735,10 +736,10 @@ final class NutNoi extends View {
     AlertDialog bang() { return bang; }
 
     @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return tro; }
-    @Override public boolean dispatchHoverEvent(MotionEvent e) { return tro.re(e, am != null && am.isTouchExplorationEnabled()); }
+    @Override public boolean dispatchHoverEvent(MotionEvent e) { return tro.re(e, chamDoc()); }
 
     private void baoDoi() {
-        if (am == null || !am.isEnabled() || getParent() == null) return;
+        if (!troNang() || getParent() == null) return;
         AccessibilityEvent e = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
         e.setContentChangeTypes(AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE);
         sendAccessibilityEventUnchecked(e);
