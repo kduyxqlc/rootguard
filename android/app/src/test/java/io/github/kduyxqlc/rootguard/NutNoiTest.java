@@ -106,9 +106,9 @@ public class NutNoiTest {
         assertEquals("chạy khi bánh xe đã bắt đầu đóng", Collections.singletonList(false), moLucChay);
         assertEquals(0, lot);
     }
-    @Test public void chamHoiRungVanMo() {     // tay lệch 14dp trong lúc chạm: vẫn là chạm, không phải mở rồi đóng ngay
+    @Test public void chamHoiRungVanMo() {     // tay lệch 22dp trong lúc chạm (slop của Robolectric là 16dp): vẫn là chạm, không phải mở rồi đóng ngay
         dung(12);
-        xuong(n.cx(), n.cy()); toi(n.cx() + 14 * d, n.cy() - 3 * d); len(); cho(300);
+        xuong(n.cx(), n.cy()); toi(n.cx() + 22 * d, n.cy() - 3 * d); len(); cho(300);
         assertTrue(n.dangMo());
         assertTrue(chay.isEmpty());
     }
