@@ -19,6 +19,6 @@
     <string name="h_crash">Lần văng gần nhất khớp với lỗi đã biết:</string>
     <string name="h_other">Các lỗi khác có thể khớp:</string>
     <string name="h_send">Gửi nội dung này cho tác giả</string>
-    <string name="h_send_text">Lỗi mục Sửa lỗi của Root Guard chưa trả lời được: %1$s</string>
+    <string name="h_send_text">Lỗi mục Tra lỗi của Root Guard chưa trả lời được: %1$s</string>
     <string name="h_send_note">Bạn tự chọn app để gửi, Root Guard không tự gửi gì. Xoá tên, số điện thoại, mã và khoá trước khi gửi.</string>
 </resources>

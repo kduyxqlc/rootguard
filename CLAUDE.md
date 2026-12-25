@@ -31,7 +31,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   App Root Guard Tools (`io.github.kduyxqlc.rgtools`) không ra bản mới; máy còn cài thì `rg` vẫn phục vụ (`term_tools`, `sugate`, khoá `tools=` trong gate.txt), gỡ rồi thì `sg_prune`/`tl_sync` dọn.
   Hệ quả: terminal và PIN chung uid, xem mục "Một app" trong `THREAT_MODEL.md` trước khi thêm gì chạy dưới uid app. Định hướng: root có hạn cho từng app, dòng thời gian root, so trước/sau, SQLite/hex,
   xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
-* **Trợ lý** (mục Sửa lỗi): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
+* **Trợ lý** (mục Tra lỗi, trước 0.26 tên là Sửa lỗi): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
   (câu của người dùng thật thì vào `cau-that.txt`, tự chia phần học/phần đo) → `python3 dung.py && python3 huan-luyen.py` → chép `goi/kho-loi.json`, `goi/nhan-cau-hoi.bin` vào `android/app/src/main/assets/`, `goi/mau-diem.json` vào `src/test/resources/`. Người dùng cho đưa cả kho vào APK, miễn phí (23/12/2026).
 * **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): **bộ nạp cài sẵn trong app** (tiến trình `isolatedProcess`: không root, không mạng, không tệp), **mô hình tải khi cần**, xoá một chạm; chỉ giải thích,
   không tự chạy lệnh, không biết thì nói không biết. Máy quét bằng mã thường tìm sự thật; làm trước: "Vì sao app này không chạy?" (app thiếu gì so với máy; không lách kiểm tra root/Integrity). **Kho lỗi** riêng của

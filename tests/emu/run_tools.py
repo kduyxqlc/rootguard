@@ -81,10 +81,10 @@ if khac:
     tap(r"(?i)^(Đóng|Close)$", 5)
 # trợ lý: hỏi (bàn phím máy ảo chỉ gõ được chữ không dấu, trợ lý vẫn phải hiểu)
 def hoi(cau, tl, ten):
-    ok = nut("Sửa lỗi") and tap(r"(Gõ điều đang gặp|Describe the problem)", 8)
+    ok = nut("Tra lỗi") and tap(r"(Gõ điều đang gặp|Describe the problem)", 8)
     for w in cau.split(" "): sh(f"input text '{w}'"); sh("input keyevent 62")
     ok = ok and tap(r"^(Tìm cách sửa|Find a fix)$", 8) and find(tl, 10); time.sleep(1); shot(ten)
-    ck("Sửa lỗi: " + cau, ok); tap(r"(?i)^(Đóng|Close)$", 8); time.sleep(1)
+    ck("Tra lỗi: " + cau, ok); tap(r"(?i)^(Đóng|Close)$", 8); time.sleep(1)
 hoi("mo app len la bi vang", r"^App mở lên là văng$", "tools-hoi")
 hoi("zalo khong bao tin nhan", r"^Zalo, Messenger báo trễ hoặc không báo$", "tools-hoi-zalo")
 hoi("hom nay thoi tiet the nao", r"^Chưa biết$", "tools-hoi-ngoai")

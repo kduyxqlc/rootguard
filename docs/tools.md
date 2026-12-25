@@ -23,7 +23,7 @@ mục hiện thành nút trong Cài đặt).
 * **Terminal**, **Tệp**, **Nhật ký máy**
 * **Quản lý app**, **Tường lửa**, **Gói lệnh**
 * **Thông tin máy**, **Tiến trình nền**, **Đo giật**, **Phân vùng**
-* **Kiểm tra app**, **Kiểm tra APK**, **Sửa lỗi**
+* **Kiểm tra app**, **Kiểm tra APK**, **Tra lỗi**
 
 Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ máy, log của chính app.
 
@@ -67,7 +67,7 @@ gần nhất. Nêu lý do app không chạy và cách sửa. Không giúp lách 
 
 ## Trợ lý
 
-* **Sửa lỗi**: gõ điều đang gặp ("app mở lên là văng"), hoặc dán dòng lỗi. Chắc thì trả lời, chưa chắc thì đưa ba mục gần nhất để chọn, ngoài phạm vi thì
+* **Tra lỗi**: gõ điều đang gặp ("app mở lên là văng"), hoặc dán dòng lỗi. Chắc thì trả lời, chưa chắc thì đưa ba mục gần nhất để chọn, ngoài phạm vi thì
   nói chưa biết.
 * Trợ lý là một mô hình nhỏ (khoảng 1 MB) chỉ để **nhận ra câu hỏi**; câu trả lời lấy nguyên từ kho lỗi. Nó không cần mạng, không chạy lệnh, không lưu
   hay gửi câu hỏi. Chỉ hiểu tiếng Việt.
