@@ -111,6 +111,9 @@ for SH in ${SHELLS:-mksh dash}; do
   printf 'pid: 9, tid: 10, name: FastMixer  >>> /system/bin/audioserver <<<\nsignal 11 (SIGSEGV), code 1\n      #00 pc 0000000000012340  /vendor/lib64/soundfx/libv4a.so (foo+12) (BuildId: aa)\n12-25 18:34:59.100   900   910 I AudioFlinger: closeOutput() 29\n12-25 18:34:59.101   900   910 I Khac: rieng\n' > "$W/tomb/tombstone_03"; printf 'pid: 1, tid: 1, name: x  >>> com.app.x <<<\n' > "$W/tomb/tombstone_04"
   o=$(RG_TOMB="$W/tomb" lib aud_diag 2>&1); ck "audioserver văng: chỉ ra thư viện và module đụng tới âm thanh" 'grep -q "tombstone_03, luồng FastMixer" <<<"$o" && grep -q "libv4a.so (foo+12)$" <<<"$o" && grep -q "module đụng tới âm thanh: nhac" <<<"$o" && grep -q "closeOutput() 29" <<<"$o" && ! grep -qE "tombstone_04|rieng" <<<"$o"'
   rm -rf "$W/tomb" "$MODS/nhac"
+  printf '#!/bin/sh\ncase "$1" in sys.boot.reason) echo reboot,userrequested;; persist.sys.boot.reason.history) printf "kernel_panic,oops,1766704303\\nshutdown,battery,x[1]\\n";; esac\n' > "$W/bin/getprop"
+  o=$(lib boot_why 2>&1); ck "lý do khởi động lại: máy tự báo gì, lần trước ra sao" 'grep -q "^sys.boot.reason=reboot,userrequested$" <<<"$o" && grep -qE "^  [0-9]+/12 [0-9:]+ kernel_panic,oops$" <<<"$o" && grep -q "^  shutdown,battery$" <<<"$o" && grep -qi "nhân" <<<"$o"'
+  printf '#!/bin/sh\nexit 0\n' > "$W/bin/getprop"
   # gói lệnh: một gói hỏng không chặn các gói sau, gói cần nó thì bỏ qua; bảng cho app đủ cột
   h_=$(printf '%064d' 0); printf 'a 1 %s 2048 - Gói a / Package a\nb 2 %s 10 - Gói b\nc 3 %s 10 b Gói c\nd 4 %s 5000 a Gói d / Package d\n' $h_ $h_ $h_ $h_ > "$W/data/pkgs/index.txt"
   o=$(lib 'app_sync() { :; }; pk_install1() { n_=x; [ "$1" != b ]; }; pk_order a b c d && pk_batch; echo "ma=$? bo=$PK_BAD"' 2>&1)
