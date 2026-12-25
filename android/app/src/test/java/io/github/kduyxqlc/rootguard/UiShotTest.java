@@ -37,11 +37,13 @@ public class UiShotTest {
     private final StringBuilder problems = new StringBuilder();
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         File files = RuntimeEnvironment.getApplication().getFilesDir();
         rg = new File(files, "rg.0001.test");
         rg.mkdirs();
         for (File f : rg.listFiles()) f.delete();
+        RuntimeEnvironment.getApplication().getApplicationInfo().nativeLibraryDir = "/data/app/~~aB==/io.github.kduyxqlc.rootguard-cD==/lib/arm64";   // đường thật có dấu =
+        set(Sessions.I, "app", RuntimeEnvironment.getApplication());   // Sessions sống theo tiến trình, mỗi bài thử là một Application khác
         Sessions.I.all.clear();
         Sessions.I.cur = null;
         Sessions.I.fails = 0;
@@ -724,6 +726,116 @@ public class UiShotTest {
         // lệnh có phím ẩn không bao giờ được gõ vào terminal
         org.junit.Assert.assertEquals(a.getString(R.string.term_bad_name), Sessions.I.run(a, "rguard scan 'a\rreboot\r.zip'", true));
         assertTrue(Sessions.I.all.isEmpty());
+    }
+
+    private static void set(Object o, String f, Object v) throws Exception {
+        Field x = o.getClass().getDeclaredField(f);
+        x.setAccessible(true);
+        x.set(o, v);
+    }
+    /** phiên giả có sẵn màn hình chữ, không chạy tiến trình nào; chữ app gõ vào nằm trong hàng đợi */
+    private Sess fake(String screen) throws Exception {
+        Sess s = Sessions.I.open(RuntimeEnvironment.getApplication());
+        com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(s.term, 80, 24, 200, new TermClient(RuntimeEnvironment.getApplication(), Sessions.I, 12));
+        set(s.term, "mEmulator", em);
+        set(s.term, "mShellPid", 1);
+        byte[] b = screen.getBytes(StandardCharsets.UTF_8);
+        em.append(b, b.length);
+        return s;
+    }
+    private static String typed(Sess s) throws Exception {
+        Object q = field(s.term, "mTerminalToProcessIOQueue");
+        byte[] b = new byte[4096];
+        java.lang.reflect.Method m = q.getClass().getDeclaredMethod("read", byte[].class, boolean.class);
+        m.setAccessible(true);
+        int n = (int) m.invoke(q, b, false);
+        return n <= 0 ? "" : new String(b, 0, n, StandardCharsets.UTF_8);
+    }
+
+    /** shell root không dùng gì trong thư mục app; thử su --no-pty trước (su có tty của APatch làm hỏng dòng dõi lúc bảo trì) */
+    @Test
+    public void rootShellIsIsolated() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        MainActivity a = start();
+        Sess s = Sessions.I.open(a);
+        String sc = ((String[]) field(s.term, "mArgs"))[2], home = a.getFilesDir().getAbsolutePath();
+        String[] ln = sc.split("\n");
+        assertTrue(ln[0], ln[0].contains("/system/bin/su --no-pty -c true") && ln[1].contains("/system/bin/su -c true"));
+        for (int i = 0; i < 2; i++) {
+            assertTrue(ln[i], ln[i].startsWith("if /system/bin/env -i PATH=/data/adb/ap/bin:/system/bin") && ln[i].contains(" /system/bin/sh /data/adb/modules/root_guard/bin/rg term ") && !ln[i].contains(home));
+            assertTrue(ln[i], ln[i].contains(String.valueOf(a.getApplicationInfo().nativeLibraryDir)));
+        }
+        Process p = new ProcessBuilder("sh", "-n").redirectErrorStream(true).start();
+        p.getOutputStream().write(sc.getBytes(StandardCharsets.UTF_8));
+        p.getOutputStream().close();
+        String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        org.junit.Assert.assertEquals(o, 0, p.waitFor());
+    }
+
+    /** lệnh chờ dấu nhắc rồi mới gõ; phiên bận thì mở phiên khác; cổng đóng giữa chừng thì lệnh đang chờ bị bỏ */
+    @Test
+    public void commandsWaitForThePrompt() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        MainActivity a = start();
+        Sessions ss = Sessions.I;
+        ss.rootNow = true;
+        Sess s = fake("dang khoi dong\r\n");
+        s.root = true;
+        org.junit.Assert.assertNull(ss.run(a, "rguard sugate setup", true));
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("", typed(s));
+        s.term.getEmulator().append("root:~# ".getBytes(), 8);
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("\u0015rguard sugate setup\r", typed(s));
+        org.junit.Assert.assertEquals(0, s.cho);
+        // đang chạy lệnh: không gõ chồng
+        s.busy = true;
+        org.junit.Assert.assertNull(ss.run(a, "nano x", true));
+        assertTrue(ss.cur != s && ss.all.size() == 2);
+        org.junit.Assert.assertEquals("", typed(s));
+        // cổng đóng: lệnh đang chờ trong phiên root không được chạy
+        Sess t = fake("...\r\n");
+        t.root = true;
+        ss.cur = t;
+        ss.run(a, "rguard off", true);
+        ss.setGate("closed", 0, null, false);
+        t.term.getEmulator().append("root:~# ".getBytes(), 8);
+        ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("", typed(t));
+        ss.rootNow = null;
+    }
+
+    /** việc bấm ở trang hiện trong Terminal một lần; việc gõ trong Terminal thì trang nối vào */
+    @Test
+    public void jobsAreMirrored() throws Exception {
+        put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.47.0"));
+        MainActivity a = start();
+        Sessions ss = Sessions.I;
+        ss.rootNow = true;
+        Sess s = fake("root:~# ");
+        s.root = s.ready = true;
+        Job j = new Job("rguard check", System.currentTimeMillis());
+        j.feed("@S");
+        JobRunner.job = j;
+        ss.mirror();
+        ss.mirror();
+        org.junit.Assert.assertEquals(" rguard job xem\r", typed(s));
+        assertTrue(j.inTerm);
+        j.inTerm = false;
+        ss.rootNow = false;      // phiên đang khoá: không gõ gì vào
+        ss.mirror();
+        org.junit.Assert.assertEquals("", typed(s));
+        ss.rootNow = true;
+        JobRunner.job = null;
+        s.root = false;          // shell thường không giả được "có việc"
+        ss.onJobTitle(s.term, "rguard check");
+        assertTrue(JobRunner.job == null);
+        s.root = true;
+        ss.onJobTitle(s.term, "rguard check; reboot");
+        assertTrue(JobRunner.job == null);
+        ss.onJobTitle(s.term, "rguard check");
+        assertTrue(JobRunner.job != null && JobRunner.job.inTerm);
+        ss.rootNow = null;
     }
 
     private static void buttons(View v, java.util.List<String> out) {

@@ -228,14 +228,14 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
             b.setTextColor(s == ss.cur ? Ui.RED : s.busy ? Ui.OK : Ui.TEXT);
             b.setOnClickListener(v -> { if (ss.cur == s) menu(s); else { ss.cur = s; changed(); } });
             b.setOnLongClickListener(v -> { menu(s); return true; });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 42));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
             tabRow.addView(b, lp);
         }
         Button add = Ui.chip(this, "＋");
         add.setContentDescription(S(R.string.t_new));
         add.setOnClickListener(v -> { if (ss.fails >= 3) ss.fails = 1; if (ss.open(this) == null) Tip.makeText(this, S(R.string.t_max, Sessions.MAX), Tip.LENGTH_LONG).show(); });
-        tabRow.addView(add, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 42)));
+        tabRow.addView(add, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
         term.show(ss.cur == null ? null : ss.cur.term);
         starting.setVisibility(ss.cur != null && ss.cur.cho > 0 && !ss.cur.ready ? View.VISIBLE : View.GONE);
         paintLock();

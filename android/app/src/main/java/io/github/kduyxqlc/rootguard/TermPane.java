@@ -145,10 +145,10 @@ final class TermPane extends LinearLayout {
     private Button sym(LinearLayout q, String label, OnClickListener l) {
         Button b = Ui.chip(a, label);
         if (label.length() < 5) b.setTypeface(Ui.MONO);
-        b.setMinWidth(Ui.px(a, 40));
-        b.setMinimumWidth(Ui.px(a, 40));
+        b.setMinWidth(Ui.px(a, 44));
+        b.setMinimumWidth(Ui.px(a, 44));
         b.setOnClickListener(v -> { if (session != null && session.getEmulator() != null) l.onClick(v); });
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(a, 42));
+        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(a, 44));
         lp.setMargins(Ui.px(a, 2), 0, Ui.px(a, 2), 0);
         q.addView(b, lp);
         return b;
