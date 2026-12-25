@@ -165,7 +165,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **2.50.1**: **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, và chạy thử từng gói lệnh đã cài.
+* **2.50.1**: **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại (máy tự báo + dấu sập của nhân), và chạy thử từng gói lệnh đã cài.
 * **2.50.0**: `rguard pkg install` nhiều gói: một gói lỗi không làm dừng các gói sau. Kho gói thêm 17 gói (ssh, rsync, 7zip, strace, tcpdump…, xem [danh sách](packages.md)). **Test toàn bộ** ghi thêm vì sao `audioserver` văng (thư viện nào, hiệu ứng và module âm thanh nào đang chen vào); hết dòng `.drill: Permission denied` thừa.
 * **2.49.0**: lệnh mới **`rguard part`**: xem mọi phân vùng (cỡ, công dụng, mức nguy hiểm), sao lưu, xuất, nạp tệp. Cho biết bootloader khoá hay mở, cờ vbmeta, vbmeta ký bằng khoá thử công khai hay không, và
   kết luận máy này nạp tệp tuỳ biến thì ra sao dựa trên bằng chứng (vd báo khoá mà vẫn chạy boot APatch). Nạp tệp: kiểm kiểu tệp và chữ ký, tự sao lưu, đọc lại so từng byte; phân vùng mức đỏ chỉ nhận bản

@@ -3158,6 +3158,17 @@ dropbox_sum() { # $1 mốc giờ "YYYY-MM-DD HH:MM:SS" (bỏ trống = mọi m�
     /Kernel panic|Unable to handle kernel|Internal error: Oops/ && h ~ /LAST_KMSG/ { f=1; if (x == "") x=substr($0, 1, 120) }
     END { flush() }' | tail -n 40
 }
+# Máy khởi động lại vì sao: lý do máy tự báo (lần này + vài lần trước) và nhân có kịp để lại dấu sập không
+boot_why() {
+  for bp_ in ro.boot.bootreason sys.boot.reason sys.boot.reason.last; do bv_=$(getprop "$bp_" 2>/dev/null | cut -c1-80); [ -n "$bv_" ] && echo "$bp_=$bv_"; done
+  getprop persist.sys.boot.reason.history 2>/dev/null | head -n 6 | while IFS= read -r bv_; do
+    bt_=$(sec0 "${bv_##*,}"); [ "$bt_" -gt 1000000000 ] && bt_=$(date -d "@$bt_" '+%d/%m %H:%M' 2>/dev/null) || bt_=""
+    [ -n "$bv_" ] && echo "  ${bt_:+$bt_ }${bv_%,*}" | cut -c1-120; done
+  if bv_=$(crash_tail); then say "Nhân có để lại dấu sập ở lần chạy trước:" "The kernel left crash traces in the previous run:"; printf '%s\n' "$bv_" | tail -n 25
+  elif ls /sys/fs/pstore/console-ramoops* /sys/fs/pstore/dmesg-ramoops* >/dev/null 2>&1; then
+    say "Nhật ký nhân lần trước không có dấu sập (tắt nguồn đột ngột thì cũng không có)." "No crash traces in the previous kernel log (a sudden power loss leaves none either)."
+  else say "Máy không giữ nhật ký nhân của lần chạy trước." "The phone keeps no kernel log of the previous run."; fi
+}
 # App bị đơ (ANR): luồng chính đang kẹt ở đâu, lúc đó máy bận vì ai. Lấy 3 lần gần nhất.
 anr_detail() {
   for tg_ in data_app_anr system_app_anr; do timeout 15 dumpsys dropbox --print "$tg_" 2>/dev/null; done | awk '
@@ -3209,6 +3220,8 @@ st_perf() {
   pv_ anr48h "$(printf '%s\n' "$db_" | grep -c '_anr')"
   pv_ flagged "$(printf '%s\n' "$db_" | grep -c '<== !!')"
   pv_ rg_crash "$(printf '%s\n' "$db_" | grep -c 'kduyxqlc\.rootguard')"
+
+  echo; say "-- vì sao máy khởi động lại" "-- why the phone restarted"; boot_why
 
   ad_=$(anr_detail); [ -n "$ad_" ] && { say "-- app bị đơ: kẹt ở đâu, máy bận vì ai" "-- frozen apps: where they were stuck, what used the CPU"; printf '%s\n' "$ad_"; }
   rc_=$(rg_cpu); [ -n "$rc_" ] && { say "-- CPU mà phần chạy nền của Root Guard đã dùng từ lúc mở máy" "-- CPU used by Root Guard's background parts since boot"; printf '%s\n' "$rc_"; }
