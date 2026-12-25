@@ -46,6 +46,8 @@ public class UiShotTest {
         set(Sessions.I, "app", RuntimeEnvironment.getApplication());   // Sessions sống theo tiến trình, mỗi bài thử là một Application khác
         Sessions.I.all.clear();
         Sessions.I.cur = null;
+        Sessions.I.ui = null;
+        Sessions.I.term = false;
         Sessions.I.fails = 0;
         JobRunner.job = null;
         lang("vi");
@@ -691,6 +693,31 @@ public class UiShotTest {
         for (android.app.AlertDialog x : new android.app.AlertDialog[]{a.advMenu(), a.avMenu(true, 1), a.langDialog(), a.issueDialog(), CongCu.xep(a, () -> { })}) { assertTrue(secure(x.getWindow())); x.dismiss(); }
     }
     private static boolean secure(android.view.Window w) { return (w.getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0; }
+
+    /** còn app Tools cũ: một thẻ nhắc gỡ, mở hộp gỡ của Android; không còn mời cài hay cập nhật Tools */
+    @Test
+    public void oldToolsCard() throws Exception {
+        put("gate.txt", gate("open", "pin") + "tools=out\n");
+        MainActivity a = start();
+        StringBuilder b = new StringBuilder();
+        texts((View) field(a, "homeCol"), b);
+        assertTrue(b.indexOf("Tools") < 0);
+        android.content.pm.PackageInfo p = new android.content.pm.PackageInfo();
+        p.packageName = MainActivity.OLD_TOOLS;
+        p.versionName = "0.5.0";
+        org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(p);
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            a = start();
+            shot(a, l + "-old-tools");
+            java.util.ArrayList<View> f = new java.util.ArrayList<>();
+            a.getWindow().getDecorView().findViewsWithText(f, a.getString(R.string.old_tools_del), View.FIND_VIEWS_WITH_TEXT);
+            f.get(f.size() - 1).performClick();
+            android.content.Intent i = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+            assertTrue(String.valueOf(i), android.content.Intent.ACTION_DELETE.equals(i.getAction()) && ("package:" + MainActivity.OLD_TOOLS).equals(i.getDataString()));
+        }
+        assertTrue(problems.toString(), !problems.toString().contains("old-tools"));
+    }
 
     /** app khác gửi tệp / đường dẫn: chỉ chuyển tiếp đúng phần của trang Tệp, không mang theo khoá lạ */
     @Test

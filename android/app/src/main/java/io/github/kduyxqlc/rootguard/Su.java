@@ -1,6 +1,6 @@
 package io.github.kduyxqlc.rootguard;
 
-/** Chạy lệnh bằng root qua su với môi trường sạch (dùng chung cho Root Guard và Root Guard Tools). Mọi hàm chạy ở luồng nền. */
+/** Chạy lệnh bằng root qua su với môi trường sạch. Mọi hàm chạy ở luồng nền. */
 final class Su {
     private Su() {}
 

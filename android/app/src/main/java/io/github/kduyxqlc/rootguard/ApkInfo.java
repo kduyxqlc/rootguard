@@ -64,12 +64,15 @@ final class ApkInfo {
     /** bản Android thử nghiệm ghi chữ (vd "Baklava") thay cho số: coi như đòi bản mới hơn mọi bản */
     private static int sdk(Axml.Tag t, String k, int def) { String v = t.get(k, ""); return v.isEmpty() ? def : v.matches("-?[0-9]{1,9}") ? Integer.parseInt(v) : 10000; }
 
+    /** ghép lúc chạy: để nguyên chuỗi thì chính app này cũng chứa nó và tự nhận nhầm mình */
+    private static final String INTEG = "L" + "com.google.android.play.core.integrity.".replace('.', '/');
+
     private void scan(ZipFile z, boolean dex) throws IOException {
         for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
             ZipEntry x = e.nextElement();
             String n = x.getName();
             if (n.startsWith("lib/") && n.endsWith(".so")) { String[] f = n.split("/"); if (f.length == 3) abis.add(f[1]); }
-            else if (dex && !integrity && n.matches("classes[0-9]*\\.dex")) integrity = has(z, x, "Lcom/google/android/play/core/integrity/");
+            else if (dex && !integrity && n.matches("classes[0-9]*\\.dex")) integrity = has(z, x, INTEG);
         }
     }
 

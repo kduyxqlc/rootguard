@@ -36,7 +36,7 @@ final class PinPad extends FrameLayout {
     private boolean codeStep, textMode, busy, fromBio, autoCode;
     private final LinearLayout top;
     private int minutes;
-    private final int[] opts;   // các lựa chọn số phút (app Tools nhờ mở thì dài hơn: làm việc lâu)
+    private final int[] opts;   // các lựa chọn số phút (mở từ màn công cụ thì dài hơn: làm việc lâu)
     private final TextView step, disp, msg;
     private final EditText txt;
     private final GridLayout keys;

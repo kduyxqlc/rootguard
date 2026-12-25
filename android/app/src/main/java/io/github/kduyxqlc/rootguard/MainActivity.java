@@ -247,6 +247,9 @@ public class MainActivity extends Activity {
         paintNut();
     }
 
+    private final Runnable atClose = this::closedByTime;
+    private void closedByTime() { if (!destroyed && pad == null) refreshAll(); }
+
     private void refreshAll() {
         fillHome();
         fillModules();
@@ -545,6 +548,9 @@ public class MainActivity extends Activity {
         final Object[] now = GateLink.now(this, g);
         String state = gateState(g);
         String left = (Long) now[1] > 0 ? String.valueOf(((Long) now[1] - System.currentTimeMillis()) / 1000) : g.getOrDefault("left", "0");
+        // cổng tự đóng khi hết giờ: vẽ lại đúng lúc đó
+        ui.removeCallbacks(atClose);
+        if ("open".equals(state) && (Long) now[1] > 0) ui.postDelayed(atClose, (Long) now[1] - System.currentTimeMillis() + 1000);
         TextView gt = Ui.title(this, S("open".equals(state) ? R.string.gate_open : "closed".equals(state) ? R.string.gate_closed : R.string.gate_off), 18);
         gt.setTextColor("open".equals(state) ? Ui.WARN : Ui.TEXT);
         gc.addView(gt);
@@ -1946,9 +1952,8 @@ public class MainActivity extends Activity {
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setTextIsSelectable(true);
         int p = Ui.px(this, 12);
-        logText.setPadding(p, p, p, p);
+        logText.setPadding(p, p, p, Ui.px(this, 96));   // dòng cuối không nằm khuất dưới nút nổi
         logScroll.addView(logText);
-        col.addView(logScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout row = new LinearLayout(this);
         row.setPadding(p, Ui.px(this, 8), p, Ui.px(this, 8));
         Button a = Ui.secondary(this, "Root Guard");
@@ -1963,11 +1968,12 @@ public class MainActivity extends Activity {
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
             row.addView(btn, lp);
         }
-        col.addView(row);
+        col.addView(row);   // hàng nút ở trên cùng: dưới đáy là chỗ của nút nổi
+        col.addView(logScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return col;
     }
 
-    /** sang tab Tệp kèm lời nhắc phải làm gì ở đó */
+    /** sang trang Tệp kèm lời nhắc phải làm gì ở đó */
     private void toFiles(int hint) {
         App.go(this, ToolsActivity.class, CongCu.FILES);
         Tip.makeText(this, S(hint), Tip.LENGTH_LONG).show();
