@@ -34,16 +34,11 @@
 
 ## Máy nào chạy được
 
-* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307 (RootGuardK 0.22.0).
-* 🧪 **Mới đạt trong máy ảo** (nhân thật của máy, chưa ai thử trên điện thoại):
-  * Red Magic 6, 6R, 7, 8 Pro, 9 Pro, 10 Pro
-  * Redmi Note 7, 8, 10, 11, 12 4G, 12 Turbo, 13 4G, 13 Pro 5G · Redmi 10C, 12, 12 5G, 13C
-  * Poco F3, F4, F5, X6, X6 Pro · Xiaomi Mi 9T, Mi 10 Lite 5G, Mi 11 Lite
-  * OnePlus 7 Pro, 8, Nord · realme 7 Pro, 8 Pro · Pixel 6
-  * Vsmart Joy 3, Active 1 · Xperia 5 II · ROG Phone 3, 7, 8 · ZTE Axon 10 Pro
-* ❔ **Chưa biết:** Samsung, vivo, Huawei, MediaTek đời cũ (Redmi 12C, Note 8 Pro, Note 10S…) và máy không có ở trên.
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307.
+* 🧪 **Đạt trong máy ảo:** toàn bộ Red Magic từ Mars đến 12 Pro và nhiều máy Redmi, Poco, OnePlus, realme, Legion, ROG → [xem danh sách](docs/compat.md#đã-đạt-trong-máy-ảo)
+* ❔ **Chưa thử được:** Samsung, vivo, một số máy MediaTek, nubia Neo 2, Neo 5… → [xem máy nào, vì sao](docs/compat.md#chưa-thử-được-và-vì-sao)
 
-Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅. Chi tiết theo đời nhân: [docs/compat.md](docs/compat.md).
+Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅.
 
 <a name="gui-nhan"></a>
 
