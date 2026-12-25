@@ -357,8 +357,19 @@ public class MainActivity extends Activity {
 
     /** còn app Tools cũ: nhắc gỡ. Không tự gỡ, vì tệp trong thư mục riêng của nó mất theo */
     private void addOldTools() {
-        try { getPackageManager().getPackageInfo(OLD_TOOLS, 0); } catch (Exception e) { return; }
+        boolean con = true;
+        try { getPackageManager().getPackageInfo(OLD_TOOLS, 0); } catch (Exception e) { con = false; }
+        if (!con && !"left".equals(RgFiles.kv(this, "gate.txt").get("tools"))) return;
         LinearLayout c = Ui.card(this);
+        if (!con) {   // đã gỡ nhưng cổng còn giữ chỗ của nó (chỉ bỏ được lúc mở bảo trì)
+            c.addView(Ui.title(this, S(R.string.old_left), 16));
+            c.addView(note(S(R.string.old_left_d), Ui.DIM, 4));
+            Button b = Ui.secondary(this, S(R.string.old_left_go));
+            b.setOnClickListener(v -> runInTerm("rguard sugate clean"));
+            c.addView(b, fullLp(10));
+            homeCol.addView(c, Ui.cardLp(this));
+            return;
+        }
         c.addView(Ui.title(this, S(R.string.old_tools), 16));
         c.addView(note(S(R.string.old_tools_d), Ui.DIM, 4));
         Button see = Ui.secondary(this, S(R.string.old_tools_files));

@@ -382,4 +382,7 @@
     <string name="old_tools_d">The terminal, files and system log of Root Guard Tools now live in the floating button here. You can remove the old Tools app. Files kept in its private folder are deleted with it: copy out what you need first.</string>
     <string name="old_tools_files">See its files</string>
     <string name="old_tools_del">Remove Tools</string>
+    <string name="old_left">The gate still holds a slot for the removed Tools app</string>
+    <string name="old_left_d">Drop it so a later app is not blocked by mistake. Needs maintenance (maint).</string>
+    <string name="old_left_go">Remove from gate</string>
 </resources>

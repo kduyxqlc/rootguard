@@ -958,7 +958,7 @@ public class UiShotTest {
                 Report.Parsed p = Report.parse(ReportTest.LOG + out);
                 Report.Sum app = null;
                 for (Report.Sum s : p.sums) if (s.name.equals("app")) app = s;
-                assertTrue(app != null && app.ok + app.bad + app.other == 14);   // +1: bảo vệ bộ nhớ của chính app
+                assertTrue(app != null && app.ok + app.bad + app.other == 15);   // +2: bảo vệ bộ nhớ của chính app, shell thường đọc bộ nhớ
                 assertTrue(app.bad >= 1);   // vân tay đang bật mà chưa đăng ký
                 boolean failShown = false;
                 for (String f : p.fails) if (f.contains(l.equals("en") ? "Fingerprint" : "Vân tay")) failShown = true;

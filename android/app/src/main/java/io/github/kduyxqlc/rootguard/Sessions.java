@@ -96,9 +96,34 @@ final class Sessions implements TermClient.Host {
         if (TermClient.killable(s.term.getPid()) && s.term.isRunning()) {
             byte[] b = "\u0003\u0003\r exit\r exit\r".getBytes(StandardCharsets.UTF_8);
             try { s.term.write(b, 0, b.length); } catch (Exception ignored) { }
+            final int pid = s.term.getPid();
             h.postDelayed(() -> { if (TermClient.killable(s.term.getPid())) s.term.finishIfRunning(); }, 400);
+            // Lệnh còn chạy ngầm sau khi đóng phiên thường vẫn mang uid của app, tức có root ngay lúc cổng mở: dừng hết những gì phiên này để lại
+            if (!s.root) {
+                h.postDelayed(() -> don(pid, 1), 500);
+                h.postDelayed(() -> don(pid, 9), 1500);
+            }
         }
         changed();
+    }
+
+    /** gửi tín hiệu cho mọi tiến trình còn lại của phiên (session id = pid của shell). Không bao giờ đụng chính app hay nhóm của app. */
+    static void don(int phien, int tin) {
+        if (!TermClient.killable(phien) || phien == android.os.Process.myPid()) return;
+        String[] l = new File("/proc").list();
+        if (l != null) for (String p : l) {
+            if (!p.matches("[1-9][0-9]{0,8}")) continue;
+            int n = Integer.parseInt(p);
+            if (n <= 1 || n == android.os.Process.myPid() || phienCua(CrashLog.read(new File("/proc/" + p + "/stat"))) != phien) continue;
+            try { android.os.Process.sendSignal(n, tin); } catch (Exception ignored) { }
+        }
+    }
+    /** session id trong /proc/pid/stat (trường thứ 6; tên lệnh có thể chứa dấu cách và ngoặc nên đếm từ dấu ngoặc đóng cuối cùng); -1 = không đọc được */
+    static int phienCua(String stat) {
+        int i = stat == null ? -1 : stat.lastIndexOf(')');
+        if (i < 0) return -1;
+        String[] f = stat.substring(i + 1).trim().split(" +");
+        try { return f.length > 3 ? Integer.parseInt(f[3]) : -1; } catch (NumberFormatException e) { return -1; }
     }
 
     /**
@@ -196,7 +221,18 @@ final class Sessions implements TermClient.Host {
     }
     @Override public void onPrompt(TerminalSession t, int code) { Sess s = find(t); if (s != null) { s.code = code; ready(s); setBusy(s, false); } }
     private void ready(Sess s) { if (s.ready) return; s.ready = true; h.postDelayed(mirrorTry, 300); }
-    @Override public void onRootShell(TerminalSession t) { Sess s = find(t); if (s != null) { s.root = true; rootNow = true; changed(); } }
+    static final long MO_ROOT_MS = 20000;
+    /**
+     * Tiêu đề "rgroot" do kịch bản mở phiên in ra trước khi vào su. Bất cứ thứ gì hiện trong terminal cũng đặt được tiêu đề (cat một tệp lạ), nên chỉ tin
+     * lúc phiên vừa mở, chưa có dấu nhắc, và không coi đó là bằng chứng cổng đang mở: nếu không, tệp độc làm lộ phiên root đang khoá. Hỏi su thật.
+     */
+    @Override public void onRootShell(TerminalSession t) {
+        Sess s = find(t);
+        if (s == null || s.root || s.ready || System.currentTimeMillis() - s.born > MO_ROOT_MS) return;
+        s.root = true;
+        if (!Boolean.TRUE.equals(rootNow)) new Thread(() -> { boolean r = Su.hasRoot(); h.post(() -> { rootNow = r; changed(); }); }, "rg-hoi").start();
+        changed();
+    }
     @Override public void onSessionEnded(TerminalSession t) {
         Sess s = find(t);
         if (s == null) return;

@@ -383,4 +383,7 @@
     <string name="old_tools_d">Terminal, tệp, nhật ký máy của app Root Guard Tools nay nằm trong nút nổi của app này. Gỡ app Tools cũ được rồi. Tệp bạn để trong thư mục riêng của Tools sẽ mất khi gỡ: cần tệp nào thì chép ra trước.</string>
     <string name="old_tools_files">Xem tệp của Tools</string>
     <string name="old_tools_del">Gỡ app Tools</string>
+    <string name="old_left">Cổng còn giữ chỗ của app Tools đã gỡ</string>
+    <string name="old_left_d">Bỏ đi để app cài sau không bị cổng chặn nhầm. Cần mở bảo trì (maint).</string>
+    <string name="old_left_go">Bỏ khỏi cổng</string>
 </resources>

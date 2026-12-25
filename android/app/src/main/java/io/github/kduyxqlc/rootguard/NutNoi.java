@@ -398,7 +398,7 @@ final class NutNoi extends View {
     @Override protected void onDraw(Canvas c) {
         chuanBi();
         if (mo > 0 && muc.length > 0) {
-            c.drawColor(Ui.alpha(0, (int) (0xC4 * mo)));
+            c.drawColor(Ui.alpha(0, (int) (0xDC * mo)));
             veVanh(c);
             veSan();
             boolean nghi = !vaXoay.isRunning() && !vaMo.isRunning() && ngon < 0;
