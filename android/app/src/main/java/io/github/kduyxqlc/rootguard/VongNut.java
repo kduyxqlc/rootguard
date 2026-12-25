@@ -38,7 +38,7 @@ final class VongNut {
 
     /** mục nằm ở ô chọn lúc mới mở. Dải dài: mở sao cho mục số 1 là mục thấp nhất còn thấy trọn, lần nào cũng vậy */
     int dau() { return vong ? 0 : dai() ? 2 : n / 2; }
-    /** dải có hai đầu nhưng không hiện hết một lúc: đánh số để người dùng biết còn bao nhiêu mục */
+    /** nhiều mục, không hiện hết một lúc, nhưng xoay có điểm dừng: vẫn vẽ cả vành như bánh xe vô tận */
     boolean dai() { return !vong && n * buoc >= 2 * HET; }
 
     float lech(int i, float xoay) {

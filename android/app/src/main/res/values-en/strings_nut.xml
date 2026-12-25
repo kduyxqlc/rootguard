@@ -18,7 +18,7 @@
     <string name="n_dong">Close functions</string>
     <string name="n_ten">Functions</string>
     <string name="nut_title">Floating button</string>
-    <string name="nut_cach">Tap to open the wheel and pick an item; or hold, slide around to the item and let go. Items are numbered from the bottom up and never move; the wheel stops at the first and last one.</string>
+    <string name="nut_cach">Tap to open the wheel and pick an item; or hold, slide around to the item and let go. Items always stay in the same place; the wheel stops at the first and last one.</string>
     <string name="nut_vo_tan">Endless rotation</string>
     <string name="nut_bat">Show the floating button</string>
     <string name="nut_trai">Put it on the left</string>

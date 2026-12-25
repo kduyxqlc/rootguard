@@ -52,7 +52,7 @@ final class NutNoi extends View {
     private static final int NHO = 22, TO = 30;                  // dp: cỡ hình
 
     boolean trai;            // nút ở góc trái (thuận tay trái)
-    boolean voTan = true;    // xoay vòng không điểm dừng; false = có đầu, có cuối, đánh số thứ tự
+    boolean voTan = true;    // xoay vòng không điểm dừng; false = dừng ở mục đầu và mục cuối
     int cachDay;             // khoảng chừa dưới đáy (thanh điều hướng)
     Runnable khiDoi;         // báo cho app chủ mỗi khi bánh xe mở hoặc đóng
 
@@ -450,7 +450,7 @@ final class NutNoi extends View {
         c.save();
         c.translate(h.cx, h.cy);
         c.scale(h.s * to, to);
-        if (h.vong) {
+        if (h.vong || h.dai()) {
             p.setStyle(Paint.Style.FILL);
             p.setColor(nen);
             c.drawCircle(0, 0, h.R + 36 * d, p);
@@ -470,8 +470,7 @@ final class NutNoi extends View {
             p.setColor(Ui.alpha(Ui.DIM, (int) (0xB0 * dam)));
             c.drawLines(vachTo, p);
         } else {   // ít mục: một dải cong ôm đúng các mục, không phải cả vòng trống
-            // chỉ vẽ phần nhìn thấy: dải nhiều mục dài hơn cả vòng tròn, vẽ hết thì hai đầu chồng lên nhau
-            float tu = Math.max(h.lech(0, xoay), -115), den = Math.min(h.lech(h.n - 1, xoay), 115), a = tu - VongNut.TAM, g = Math.max(0.1f, den - tu);
+            float a = h.lech(0, xoay) - VongNut.TAM, g = Math.max(0.1f, (h.n - 1) * h.buoc);
             o.set(-h.R, -h.R, h.R, h.R);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
@@ -479,15 +478,6 @@ final class NutNoi extends View {
             p.setStrokeWidth(74 * d); p.setColor(nen); c.drawArc(o, a, g, false, p);
         }
         c.restore();
-        if (h.dai() && chon >= 0) {                               // đang ở mục mấy trên tổng số, giữa nút và dải
-            double q = Math.toRadians(VongNut.TAM);
-            float r = 73 * d * to;
-            kieuChu(true);
-            chu.setTextSize(15 * d);
-            chu.setTextAlign(Paint.Align.CENTER);
-            chu.setColor(Ui.alpha(Ui.TEXT, (int) (0xE0 * dam)));
-            c.drawText((chon + 1) + "/" + h.n, h.cx + (float) Math.cos(q) * h.s * r, h.cy - (float) Math.sin(q) * r + 5 * d, chu);
-        }
     }
 
     private void veNut(Canvas c) {
@@ -544,16 +534,6 @@ final class NutNoi extends View {
         chep.set(0, 0, b.getWidth(), b.getHeight());
         anh.setAlpha((int) (255 * ro * (chinh ? 1 : Math.max(0.5f, 1.05f - 0.18f * cach))));
         c.drawBitmap(b, chep, o, anh);
-        if (h.dai()) {                                            // số thứ tự ở góc hình, để quen chỗ
-            float r2 = (22 + 9 * h.gan) * d, sx = h.ix - h.s * r2 * 0.74f, sy = h.iy - r2 * 0.74f;
-            p.setColor(Ui.alpha(Ui.BG, (int) (255 * ro)));
-            c.drawCircle(sx, sy, 9.5f * d, p);
-            kieuChu(true);
-            chu.setTextSize(11 * d);
-            chu.setTextAlign(Paint.Align.CENTER);
-            chu.setColor(Ui.alpha(chinh ? Ui.TEXT : Ui.DIM, (int) (255 * ro)));
-            c.drawText(String.valueOf(i + 1), sx, sy + 4 * d, chu);
-        }
         nhan(m, i == chon);
         if (h.roTen <= 0) return;
         kieuChu(i == chon);
