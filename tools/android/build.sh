@@ -67,7 +67,8 @@ fetch() {   # fetch <tên> -> giải nén vào $WORK/<tên>-<ver>, in đường 
     if [ ! -d "$d" ]; then
         mkdir -p "$WORK/src/.x" && rm -rf "$WORK/src/.x/"*
         tar -xf "$f" -C "$WORK/src/.x"
-        mv "$WORK/src/.x/"* "$d"
+        # có gói (7zip) để tệp ngay ở gốc, không bọc trong một thư mục
+        if [ "$(ls -A "$WORK/src/.x" | wc -l)" = 1 ]; then mv "$WORK/src/.x/"* "$d"; else mv "$WORK/src/.x" "$d"; fi
     fi
     echo "$d"
 }

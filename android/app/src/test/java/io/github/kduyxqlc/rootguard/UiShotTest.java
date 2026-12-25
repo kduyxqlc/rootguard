@@ -1,6 +1,7 @@
 package io.github.kduyxqlc.rootguard;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertEquals;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -666,6 +667,37 @@ public class UiShotTest {
     }
 
     /** trang Thông tin máy và Phân vùng: có dữ liệu, chưa có root, từng hộp thoại */
+    @Test
+    public void packages() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            ToolsActivity a = tools(CongCu.PV);
+            put("pkgs.txt", "tree\t2.2.1\t2.2.1\tCây thư mục\t42\ntmux\t3.5a\t3.4\tNhiều phiên trong một terminal\t900\nrsync\t3.4.1\t\tChép và đồng bộ tệp\t380\nnnn\t5.0\t\tDuyệt tệp bằng phím\t140\ncu\t-\t1.0\t-\t0\n");
+            org.robolectric.shadows.ShadowDialog.reset();
+            PkgUi.show(a);
+            View v = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            Thread.sleep(300);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            android.widget.Button all = nut(v, a.getString(R.string.pkg_chon_tat)), go = nut(v, a.getString(R.string.pkg_install));
+            assertTrue(all.isEnabled() && !go.isEnabled());
+            all.performClick();   // 1 gói có bản mới + 2 gói chưa cài
+            String want = a.getString(R.string.pkg_nut_cai, 3, Chip.co(1420));
+            assertEquals(want, go.getText().toString());
+            assertTrue(go.isEnabled());
+            shotView(v, l + "-goi-lenh");
+            all.performClick();
+            assertTrue(!go.isEnabled());
+            org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+        }
+    }
+    private static android.widget.Button nut(View v, String chu) {
+        java.util.ArrayList<View> n = new java.util.ArrayList<>();
+        v.findViewsWithText(n, chu, View.FIND_VIEWS_WITH_TEXT);
+        for (View x : n) if (x instanceof android.widget.Button && ((android.widget.Button) x).getText().toString().equals(chu)) return (android.widget.Button) x;
+        throw new AssertionError("không thấy nút " + chu);
+    }
+
     @Test
     public void deviceAndPartitions() throws Exception {
         put("gate.txt", gate("open", "pin"));

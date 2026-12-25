@@ -79,4 +79,13 @@
     <string name="pv_ghi">Ghi</string>
     <string name="pv_thu_lai">Thử lại</string>
     <string name="pv_mo_apatch">Mở APatch</string>
+    <string name="pv_cg_ten">Chấm màu nghĩa là gì</string>
+    <string name="pv_cg_1">Nạp sai thường chỉ hỏng ảnh lúc bật máy. Máy vẫn lên, nạp lại là hết.</string>
+    <string name="pv_cg_2_mo">Phần khởi động. Nạp sai là máy không lên hoặc tự khởi động lại mãi (bootloop). Bootloader đang mở nên vẫn cứu được bằng fastboot trên máy tính.</string>
+    <string name="pv_cg_2">Phần khởi động của khe không dùng. Chưa hỏng ngay, nhưng khi máy chuyển sang khe đó thì có thể không lên.</string>
+    <string name="pv_cg_3_mo">Hệ điều hành, dữ liệu, sóng. Nạp sai là treo ở logo, mất sóng, mất tiếng hoặc mất hết dữ liệu, thường phải nạp lại cả ROM.</string>
+    <string name="pv_cg_3">Phần khởi động, hệ điều hành, dữ liệu, sóng. Nạp sai dễ bootloop, treo ở logo, mất sóng hoặc mất hết dữ liệu. Bootloader không mở nên fastboot thường không cho nạp lại: rất khó cứu.</string>
+    <string name="pv_cg_4">Bootloader, IMEI, khoá bảo mật. Nạp sai máy có thể chết hẳn (không lên hình, không vào được fastboot) hoặc mất IMEI vĩnh viễn. Chỉ nhận bản sao của chính máy này.</string>
+    <string name="pv_cg_4_chan">Phần khởi động (máy này chặn tệp lạ), bootloader, IMEI, khoá bảo mật. Nạp sai máy có thể chết hẳn hoặc mất IMEI vĩnh viễn. Chỉ nhận bản sao của chính máy này.</string>
+    <string name="pv_cg_ghi">Màu tính riêng cho máy này: bootloader khoá hay mở, đang dùng khe nào. Cùng một tên nhưng máy khác có thể khác màu. Đây là mức ước lượng, không phải lời bảo đảm. Chạm một dòng để chỉ xem mức đó.</string>
 </resources>

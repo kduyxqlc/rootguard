@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.23.0**: chạy đủ trên **nhân 6.18** (Android 17: Red Magic 12 Pro, OnePlus 16). Bản cũ nạp lên nhân này thì khoá tệp tự tắt, cổng root không có tác dụng, chốt chặn lệnh su của KernelPatch đọc lệch thanh ghi.
+  **Vá lỗi bộ nhớ:** từ nhân 6.14 hàm hỏi nhãn SELinux nhận tham số khác, gọi kiểu cũ là nhân ghi lố 8 byte vào ngăn xếp. Nhân từ 6.12 trở xuống không đổi gì. Thử lại trên hơn 40 máy, có toàn bộ Red Magic ([danh sách](compat.md)).
 * **0.22.0**: **vá các đường vòng** mà tiến trình có root lách được khoá của bản trước, đều dựng lại được trong máy ảo rồi mới vá:
   đổi tên hoặc gắn đè **thư mục cha** của chỗ khoá; ghi qua **lớp phủ overlay**, qua thẻ tệp (`open_by_handle_at`), qua **io_uring** trên nhân 5.10 đời đầu; **mượn miền SELinux** của
   dịch vụ hãng; nhờ chính **lệnh su của KernelPatch** đổi sang uid APatch hoặc miền zygote/init, tự thêm mình vào danh sách su; sửa `packages.list` để app lạ được nhận là APatch; bắt nhân
@@ -74,6 +76,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.27.0**: **Gói lệnh** cài nhiều gói một lượt ngay tại chỗ: đánh dấu hoặc Chọn tất cả, tiến độ hiện từng gói, không bị đưa sang Terminal. **Phân vùng** giải thích từng chấm màu: nạp sai thì máy ra sao, theo đúng trạng thái khoá của máy. **Nhật ký** (nút con bọ) có nút Sao chép.
 * **0.26.0**: trang **Thông tin máy** mới: chip, từng cụm nhân, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin, camera, cảm biến, bootloader và vbmeta. Trang **Phân vùng** mới: tô màu theo mức nguy hiểm, sao lưu, nạp tệp.
   Trang Thông tin máy cũ đổi tên thành **Tiến trình nền**, mục Sửa lỗi thành **Tra lỗi**, cho đúng việc chúng làm. **Nút nổi** dừng ở mục đầu và mục cuối nên mỗi mục luôn ở một chỗ (Cài đặt › Nút nổi › Xoay vòng không điểm dừng để về kiểu cũ).
   Cần module 2.49.
@@ -162,6 +165,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.50.0**: `rguard pkg install` nhiều gói: một gói lỗi không làm dừng các gói sau. Kho gói thêm 17 gói (ssh, rsync, 7zip, strace, tcpdump…, xem [danh sách](packages.md)). **Test toàn bộ** ghi thêm vì sao `audioserver` văng (thư viện nào, hiệu ứng và module âm thanh nào đang chen vào); hết dòng `.drill: Permission denied` thừa.
 * **2.49.0**: lệnh mới **`rguard part`**: xem mọi phân vùng (cỡ, công dụng, mức nguy hiểm), sao lưu, xuất, nạp tệp. Cho biết bootloader khoá hay mở, cờ vbmeta, vbmeta ký bằng khoá thử công khai hay không, và
   kết luận máy này nạp tệp tuỳ biến thì ra sao dựa trên bằng chứng (vd báo khoá mà vẫn chạy boot APatch). Nạp tệp: kiểm kiểu tệp và chữ ký, tự sao lưu, đọc lại so từng byte; phân vùng mức đỏ chỉ nhận bản
   sao của chính máy. Chưa thử ghi trên máy thật.

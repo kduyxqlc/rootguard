@@ -181,14 +181,42 @@ static int starts(const char* s, const char* p) {
 
 /* ---------- hàm kernel lấy qua kallsyms ---------- */
 static void (*task_getsecid_fn)(void* task, uint32_t* secid);
-static int (*secid_to_secctx_fn)(uint32_t secid, char** ctx, uint32_t* len);
-static void (*release_secctx_fn)(char* ctx, uint32_t len);
+static void* secid_to_secctx_fn;
+static void* release_secctx_fn;
 static void (*abort_creds_fn)(void* cred);
 static void (*cred_getsecid_fn)(const void* cred, uint32_t* sid);
 static void* (*find_task_fn)(int pid);
 static void (*rcu_lock_fn)(void);
 static void (*rcu_unlock_fn)(void);
 static int (*task_pid_nr_ns_fn)(void* task, int type, void* ns);
+
+/* sid -> chữ. Từ nhân 6.14 hai hàm này nhận struct lsm_context (16 byte) thay cho cặp (ctx, len), và trả về ĐỘ DÀI khi thành công;
+ * gọi kiểu cũ là nhân ghi lố 8 byte vào ngăn xếp. Mọi chỗ cần chữ phải đi qua hai hàm dưới, không gọi thẳng. */
+struct rg_lsmctx { char* s; uint32_t len; int id; };
+#define RG_LSM_SELINUX 101 /* LSM_ID_SELINUX, nhân chỉ trả bộ nhớ khi đúng số này */
+static int sid_ctx(uint32_t sid, char** ctx, uint32_t* len) {
+  if (!secid_to_secctx_fn) return -1;
+  if (kver < VERSION(6, 14, 0)) return ((int (*)(uint32_t, char**, uint32_t*))secid_to_secctx_fn)(sid, ctx, len);
+  struct rg_lsmctx c = { 0, 0, 0 };
+  if (((int (*)(uint32_t, struct rg_lsmctx*))secid_to_secctx_fn)(sid, &c) < 0 || !c.s || c.id != RG_LSM_SELINUX) return -1;
+  *ctx = c.s;
+  *len = c.len;
+  return 0;
+}
+static void ctx_free(char* ctx, uint32_t len) {
+  if (!release_secctx_fn) return;
+  if (kver < VERSION(6, 14, 0)) { ((void (*)(char*, uint32_t))release_secctx_fn)(ctx, len); return; }
+  struct rg_lsmctx c = { ctx, len, RG_LSM_SELINUX };
+  ((void (*)(struct rg_lsmctx*))release_secctx_fn)(&c);
+}
+/* từ nhân 6.13 hàm hỏi nhãn trả struct lsm_prop (sid của SELinux nằm đầu; phần sau tuỳ cấu hình) thay cho một số */
+static void (*task_getprop_fn)(void* task, void* prop);
+static void task_getprop_sid(void* t, uint32_t* sid) {
+  uint64_t p[4]; /* đủ cho nhân bật cả SELinux, Smack, AppArmor, BPF. Gán từng ô: "= {0}" làm trình dịch gọi memset, KernelPatch không có -> không nạp được */
+  p[0] = p[1] = p[2] = p[3] = 0;
+  task_getprop_fn(t, p);
+  *sid = (uint32_t)p[0];
+}
 
 /* miền được phép chuyển sang UID APatch: zygote (mở app) và installd (dexopt chạy dưới UID của app).
  * Đây cũng là các miền được bảo vệ: không ai được tự đổi sang, ptrace, hay ghi bộ nhớ của chúng. */
@@ -209,14 +237,14 @@ static int cur_is_zygote_domain(char* out, int cap) {
   uint32_t sid = 0, len = 0;
   char* ctx = 0;
   task_getsecid_fn(current, &sid);
-  if (!sid || secid_to_secctx_fn(sid, &ctx, &len) || !ctx) return -1;
+  if (!sid || sid_ctx(sid, &ctx, &len) || !ctx) return -1;
   int i = 0;
   if (out)
     for (; i < cap - 1 && i < (int)len && ctx[i]; i++) out[i] = ctx[i];
   if (out) out[i] = 0;
   /* miền được phép: zygote (mở app) và installd (dexopt/profman chạy dưới UID của app) */
   int z = is_guarded_ctx(ctx, len);
-  if (release_secctx_fn) release_secctx_fn(ctx, len);
+  ctx_free(ctx, len);
   return z;
 }
 
@@ -300,9 +328,9 @@ static int ident_guard(uint32_t sid, uint32_t tuid) {
   if (tuid != (uint32_t)-1 && tuid >= 10000)
     for (int i = 0; i < pa_n; i++)
       if (pa_app[i] == tuid % 100000) return 3;
-  if (!sid || !secid_to_secctx_fn || secid_to_secctx_fn(sid, &ctx, &len) || !ctx) return 0;
+  if (!sid || !secid_to_secctx_fn || sid_ctx(sid, &ctx, &len) || !ctx) return 0;
   int z = is_guarded_ctx(ctx, len);
-  if (release_secctx_fn) release_secctx_fn(ctx, len);
+  ctx_free(ctx, len);
   return z ? 1 : 0;
 }
 static int pid_guard(int pid, uint32_t* tu_out) {
@@ -571,8 +599,15 @@ static int is_crit_block(const char* p) {
  * nạp KPM khác được. Từ khi máy lên, các lệnh đó chỉ nhận từ chính app APatch (nó gọi thẳng bằng uid của mình) hoặc từ shell do app APatch /
  * app Root Guard mở; tiến trình su khác cầm đúng superkey cũng không được. */
 static int key_thief(void) { return enforce && zyg_sealed && !IS_MGR(current_uid()) && cur_is_su_dom() && !cur_trusted(); }
+/* thanh ghi lúc vào lệnh gọi. Nhân 6.18 bỏ bớt trường: struct pt_regs còn 320 byte (BTF nhân Red Magic 12 Pro), KernelPatch 0.14 vẫn tính 336 nên lệch 16 byte.
+ * Xét khoảng cách tới đỉnh ngăn xếp để bản KernelPatch sau có tự sửa thì cũng không cộng thừa. */
+static struct pt_regs* cur_regs(void) {
+  uintptr_t r = (uintptr_t)_task_pt_reg(current);
+  if (r && kver >= VERSION(6, 18, 0) && kver < VERSION(6, 19, 0) && ((r + 336) & (thread_size - 1)) == 0) r += 16;
+  return (struct pt_regs*)r;
+}
 static int cur_sysno(void) {
-  struct pt_regs* r = _task_pt_reg(current);
+  struct pt_regs* r = cur_regs();
   return r ? *(int*)((uintptr_t)r + 280) : -1; /* user_pt_regs (272), orig_x0, syscallno: như nhau từ 4.4 tới 6.12 */
 }
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
@@ -856,7 +891,7 @@ static void sctx_sid_b(hook_fargs3_t* a, void* u) { /* security_secctx_to_secid(
 /* struct su_profile { uid, to_uid, scontext[96] }: KernelPatch chép từ chương trình bằng memdup_user. Xét bản đã chép (không đổi được nữa) */
 static void mdup_after(hook_fargs2_t* a, void* u) {
   if ((uint32_t)a->arg1 != 104 || idle || !enforce) return;
-  struct pt_regs* r = _task_pt_reg(current);
+  struct pt_regs* r = cur_regs();
   if (!r || r->regs[8] != 45) return;
   uint32_t cmd = (uint32_t)r->regs[1] & 0xffff, cu = current_uid();
   uint32_t* p = (uint32_t*)a->ret;
@@ -954,17 +989,19 @@ static void* init_cred_p;
 #define RGK_NPROT 24
 static void* prot_file[RGK_NPROT];
 static void* prot_dent[RGK_NPROT];
-/* struct file xếp lại trường ở nhân 6.5 và 6.12. Số lấy từ BTF của nhân GKI Google phát hành (tests/kvm/btf.py), không đoán:
+/* struct file xếp lại trường ở nhân 6.5, 6.12 và 6.18. Số lấy từ BTF của nhân GKI Google phát hành (tests/kvm/btf.py), không đoán:
  *            f_path.dentry  f_inode  f_mode
  *   < 6.5         24           32      68     (4.19, 5.x, 6.1)
  *   6.6          176          184      20     (android15-6.6)
  *   6.12          72           40      12     (android16-6.12)
+ *   6.18          72           32       4     (android17-6.18, nhân gốc Red Magic 12 Pro)
  * Đời khác từ 6.5 trở lên: chưa biết chắc -> không đọc, không khoá tệp. */
 static struct { int dentry, inode, mode; } fo = { 24, 32, 68 };
 static int file_layout(void) {
   if (kver < VERSION(6, 5, 0)) return 1;
   if (kver >= VERSION(6, 6, 0) && kver < VERSION(6, 7, 0)) { fo.dentry = 176; fo.inode = 184; fo.mode = 20; return 1; }
   if (kver >= VERSION(6, 12, 0) && kver < VERSION(6, 13, 0)) { fo.dentry = 72; fo.inode = 40; fo.mode = 12; return 1; }
+  if (kver >= VERSION(6, 18, 0) && kver < VERSION(6, 19, 0)) { fo.dentry = 72; fo.inode = 32; fo.mode = 4; return 1; }
   return 0;
 }
 #define F_DENTRY(f) (*(void**)((uintptr_t)(f) + fo.dentry))
@@ -1020,9 +1057,9 @@ static int cur_is_su_dom(void) {
       uint32_t sid = 0, len = 0;
       char* ctx = 0;
       cred_getsecid_fn(c, &sid);
-      if (sid && !secid_to_secctx_fn(sid, &ctx, &len) && ctx) {
+      if (sid && !sid_ctx(sid, &ctx, &len) && ctx) {
         int s = len > 8 && su_ctx(ctx);
-        if (release_secctx_fn) release_secctx_fn(ctx, len);
+        ctx_free(ctx, len);
         if (s) return 1;
       }
     }
@@ -2284,6 +2321,10 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid");
   if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_subj");
   if (!task_getsecid_fn) task_getsecid_fn = (void*)kallsyms_lookup_name("security_task_getsecid_obj"); /* nhân 5.17+ */
+  if (!task_getsecid_fn) { /* nhân 6.13+ */
+    task_getprop_fn = (void*)kallsyms_lookup_name("security_task_getlsmprop_obj");
+    if (task_getprop_fn) task_getsecid_fn = task_getprop_sid;
+  }
   secid_to_secctx_fn = (void*)kallsyms_lookup_name("security_secid_to_secctx");
   release_secctx_fn = (void*)kallsyms_lookup_name("security_release_secctx");
   abort_creds_fn = (void*)kallsyms_lookup_name("abort_creds");

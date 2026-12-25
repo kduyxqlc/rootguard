@@ -86,8 +86,16 @@ if co_bn:
         o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
         print(o, o2, o3)
         ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
-ck("trang Phân vùng mở được", nut("Phân vùng") and find(r"^(Rất nguy hiểm · \d+|Không thấy danh sách phân vùng.*)$" if not co_bn else r"^Rất nguy hiểm · \d+$", 30)); shot("goc-phan-vung")
+ck("trang Phân vùng mở được", nut("Phân vùng") and find(r"^(Rất nguy hiểm · \d+|Không thấy danh sách phân vùng.*)$" if not co_bn else r"^Thấp · \d+$", 30)); shot("goc-phan-vung")
 ck("trang Thông tin máy: có phần bootloader", nut("Thông tin máy") and find(r"^(Bootloader: |Bootloader và khởi động)", 30) and find(r"^Cờ vbmeta", 30)); shot("goc-thong-tin")
+# 6. gói lệnh: chọn hết rồi cài một lượt ngay trong hộp, không bị đưa đi đâu (tải thật từ kho pkgs-v*; máy ảo không vào được GitHub thì bỏ qua)
+nut("Gói lệnh"); co_kho = find(r"^0 / \d+ gói đã cài", 45); shot("goc-goi-lenh")
+if co_kho:
+    ck("gói lệnh: chọn tất cả rồi cài", tap(r"^Chọn tất cả$", 5) and tap(r"^Cài \d+ gói", 5)); time.sleep(2); shot("goc-goi-dang-cai")
+    xong = wait(lambda: re.search(r"^(\d+) / \1 gói đã cài", "\n".join(n[0] for n in nodes() if n[0]), re.M), 240); shot("goc-goi-xong")
+    ck("gói lệnh: cài đủ mọi gói, hộp vẫn mở", xong and not crashes() and len(sh("ls /data/adb/root_guard/pkgs/.db").split()) >= 5)
+else: print("[BỎ QUA] gói lệnh: không hỏi được kho:", rg("pkg may 2>&1")[-300:])
+back()
 if not real_bash:   # bash của Ubuntu dùng lệnh CPU mà máy ảo cũ không có: không phải lỗi của app
     skip = [r for r in res if "erminal" in r[0]]; res[:] = [r for r in res if r not in skip]
     print("[BỎ QUA] phần Terminal: bash giả không chạy trên máy ảo này:", len(skip))

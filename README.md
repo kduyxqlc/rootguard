@@ -98,7 +98,7 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
 * 🔄 **Cập nhật trong app**: kiểm tra và cài bản mới của module, RootGuardK và app (đối chiếu SHA256, không tự
   khởi động lại).
-* 📦 **Gói thêm cho terminal root** (tree, zstd, xz, sqlite3, tmux): chỉ từ Release `pkgs-v*` do CI của kho dựng,
+* 📦 **Gói thêm cho terminal root** (22 gói: ssh, rsync, 7zip, tmux, strace…): chỉ từ Release `pkgs-v*` do CI của kho dựng,
   kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
 * 🧰 **[Công cụ trong app](docs/tools.md)**, mở từ nút nổi: nhiều phiên terminal, tệp root, nhật ký máy, đo giật, kiểm tra app, sửa lỗi.
   App Root Guard Tools cũ đã gộp vào đây.
@@ -160,7 +160,7 @@ và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì
 * **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
 * **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
-* **Gói terminal** (tree, zstd, tmux…): mở cổng root → nút nổi › **Gói lệnh** › Cài / Cập nhật tất cả.
+* **Gói terminal** (ssh, 7zip, tmux…): mở cổng root → nút nổi › **Gói lệnh** › đánh dấu các gói cần → Cài.
 
 Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
 

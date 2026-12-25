@@ -1,4 +1,5 @@
 # Kho gói thêm cho terminal root (rguard pkg): dựng tools/android/pkgs.sh từ mã nguồn ghim trong packages.txt.
+# Đổi số trong .github/pkgs-version rồi gộp vào main -> auto-release.yml tạo tag và gọi workflow này.
 # Tag pkgs-v* (vd pkgs-v1) -> dựng lại từ đầu, chứng thực nguồn gốc, đưa vào Release của tag đó.
 # Chạy tay / PR -> chỉ dựng và để artifact. Không cần khoá ký APK. Không đụng release.yml (tag v*) hay tools.yml.
 name: Kho gói terminal
@@ -28,7 +29,7 @@ jobs:
 
       - name: Cài NDK + công cụ dựng
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq ncurses-bin pkg-config bison
+          sudo apt-get update -q && sudo apt-get install -yq ncurses-bin pkg-config bison flex cmake
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
           echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
 

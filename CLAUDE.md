@@ -139,6 +139,11 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Nút Dỡ bỏ KPM của APatch = gỡ + xoá thư mục `ap/kpm/<tên>`** (mất cả `sugate`): không bao giờ hướng dẫn bấm. Nhường chỗ bằng ctl `nghi` (0.20.1+). APatch: Install trả -1…-5 (-5 = không ghi
   được, do khoá), Load trả -1 cho mọi lỗi của nhân. Gỡ móc phải `hook_unwrap`, không `unhook` (gỡ cả móc KPM khác). Trước khi viết hướng dẫn thao tác APatch phải đọc mã APatch.
 * App: không dùng `Toast` trực tiếp (xếp hàng khi bấm liên tục), dùng `Tip.makeText(...).show()`.
+* **Nhân 6.13 trở lên** (đo trên nhân thật 6.18, 25/12/2026): `security_secid_to_secctx`/`release_secctx` nhận `struct lsm_context` từ 6.14 (đi qua `sid_ctx`/`ctx_free`), hỏi nhãn tiến trình qua `lsm_prop`; `pt_regs` của 6.18 ngắn hơn
+  16 byte (đi qua `cur_regs`). Trong KPM đừng viết `= {0}` cho mảng lớn: trình dịch gọi `memset`, KernelPatch không có, nạp báo -2 (Makefile đã chặn).
+* **Lấy nhân gốc của máy khác không cần tải cả ROM:** đọc mục lục zip rồi đoạn `boot` trong `payload.bin` bằng HTTP Range (chừng 15 MB). Nguồn dùng được: `rom.download.nubia.com`, OTA OnePlus/realme, `mirrors.lolinet.com`, xiaomirom.
+  Nhân có đuôi `-ab<số>` là Google dựng: lấy thẳng `ci.android.com/builds/submitted/<số>/kernel_aarch64/latest/raw/Image`. Không đăng lại boot.img của hãng.
+* Kho gói lệnh: tăng `.github/pkgs-version` để phát hành (`auto-release.yml` tạo tag). `PkgUi` chạy qua `JobRunner`, đọc dòng `PKG_OK <gói>`.
 * **Phân vùng** (`rguard part`, `PvPane`; người dùng chốt 25/12/2026: hiện sẵn cho mọi người, phủ mọi phân vùng, tô màu mức nguy hiểm): chỉ ghi khi người dùng chọn tệp và gõ đúng tên. Mức đỏ (bootloader, tz, IMEI, khoá,
   tên lạ) chỉ nhận bản sao của chính máy. Phép tính của mksh có 32 bit: cỡ phân vùng tính bằng KB. Kết luận `PT_V` dựa trên bằng chứng (máy báo khoá mà chạy APatch = không chặn), không viết cách ký lại vbmeta để giữ máy khoá.
   `Tiến trình nền` = `SysPane` (tên cũ Thông tin máy); `Thông tin máy` = `MayPane`; bảng tên chip ở `Chip`.
