@@ -4,30 +4,41 @@
 
 RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ có một máy thật, vì vậy **kết quả thử của bạn quyết định máy nào được hỗ trợ**.
 
-## Đã thử tới đâu
+## Đã thử trên máy thật
 
-| Nhân | Máy ảo, nhân gốc Google¹ | Máy ảo, nhân thật của máy² | Máy thật |
-|---|---|---|---|
-| 4.4 | – | Redmi Note 7, Vsmart Active 1 | chưa có |
-| 4.9 | – | Vsmart Joy 3, Red Magic Mars | chưa có |
-| 4.14 | – | Redmi Note 8, Note 10, Mi 9T, Mi 11 Lite, OnePlus 7 Pro, realme 7 Pro, 8 Pro, Axon 10 Pro, Red Magic 3, 3S, Poco X3 Pro | chưa có |
-| 4.19 | đạt (Debian) | Red Magic 5G, 5S, 5G Lite, Legion Y700 (2022), Redmi Note 11, 10C, Poco F3, F4, Mi 10 Lite 5G, OnePlus 8, Nord, Xperia 5 II, ROG Phone 3 | **Red Magic 5G** (RootGuardK 0.22.0) |
-| 5.4 | – | Red Magic 6, 6 Pro, 6S Pro, 6R, Legion Duel 2, itel S665L | chưa có |
-| 5.10 | đạt | Red Magic 7, 7 Pro, 7S Pro, Legion Y70, Y700 (2023), Poco F4 GT, Pixel 6, Redmi 12 5G, Poco F5, Redmi Note 13 Pro 5G / Poco X6 | chưa có |
-| 5.15 | đạt | Red Magic 8 Pro, 8S Pro, nubia Neo 3, Neo 3 GT, Redmi Note 12 4G, Redmi Note 13 4G, ROG Phone 7 | chưa có |
-| 6.1 | đạt | Red Magic 9 Pro, 9S Pro, Nova, Legion Y700 (2025), OnePlus Ace 5 Racing, Poco X6 Pro, ROG Phone 8 | chưa có |
-| 6.6 | đạt | Red Magic 10 Pro, 10S Pro, 10 Air, 11 Air, Astra, nubia Neo 3 5G (Z2464N), OnePlus Ace 5 Pro, Ace 5 Ultra, Ace 6, Turbo 6, realme GT7 Pro, Redmi 12, 13C | chưa có |
-| 6.12 | đạt | Red Magic 11 Pro, 11S Pro, Astra 2, OnePlus 15, Ace 6 Ultra, realme GT8 Pro, Neo 8, Redmi K90 Max, K90 Pro Max, K100 Pro | chưa có |
-| 6.18 | – | Red Magic 12 Pro, OnePlus 16 (cần RootGuardK 0.23.0) | chưa có |
-| 6.5, 6.7 – 6.11, 6.13 – 6.17… | – | – | chưa; từ 6.5 phần khoá tệp tự tắt |
+* **Red Magic 5G** (NX659J): Android 11, nhân 4.19, APatch 11307, RootGuardK 0.23.0. Đạt mọi bài thử.
 
-¹ Chạy lại trên GitHub mỗi lần sửa RootGuardK. ² `boot.img` gốc của một bản ROM, chạy trong QEMU ở đây; bản ROM khác của cùng máy có thể khác.
-Mỗi nhân khoảng 200 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng (có driver phải bỏ qua mới khởi động được),
-nên "đạt" ở đây chỉ có nghĩa là *đáng để thử*, chưa phải *an toàn để cài*.
+## Đã đạt trong máy ảo
 
-**Chưa thử được trong máy ảo:** Redmi 12C, Redmi Note 10S, Redmi K40 Gaming (MediaTek đời cũ), Galaxy A05s, A14, A16, A34, A54, A55, vivo V2027: nhân đòi phần cứng thật nên không khởi động. **Chưa lấy được nhân gốc:** nubia Neo 5G, Neo 2, dòng Neo 5. Chưa biết RootGuardK có chạy trên các máy này không.
+Số trong ngoặc là đời nhân. Dùng RootGuardK bản mới nhất; nhân 6.18 cần từ 0.23.0.
 
-Bảng này chỉ nói về nhân, không nói máy có mở khoá bootloader được hay không: phải mở được và chạy APatch thì mới dùng được Root Guard.
+* **Red Magic:** Mars (4.9) · 3, 3S (4.14) · 5G, 5S, 5G Lite (4.19) · 6, 6 Pro, 6S Pro, 6R (5.4) · 7, 7 Pro, 7S Pro (5.10) · 8 Pro, 8S Pro (5.15) · 9 Pro, 9S Pro (6.1) ·
+  10 Pro, 10S Pro, 10 Air, 11 Air (6.6) · 11 Pro, 11S Pro (6.12) · 12 Pro (6.18). Máy tính bảng: Nova (6.1), Astra (6.6), Astra 2 (6.12)
+* **nubia, ZTE:** Neo 3, Neo 3 GT (5.15) · Neo 3 5G Z2464N (6.6) · Axon 10 Pro (4.14)
+* **Redmi:** Note 7 (4.4) · Note 8, Note 10 (4.14) · Note 11, 10C (4.19) · 12 5G, Note 12 Turbo, Note 13 Pro 5G (5.10) · Note 12 4G, Note 13 4G (5.15) · 12, 13C (6.6) · K90 Max, K90 Pro Max, K100 Pro (6.12)
+* **Poco:** X3 Pro (4.14) · F3, F4 (4.19) · F4 GT, F5, X6 (5.10) · X6 Pro (6.1)
+* **Xiaomi:** Mi 9T, Mi 11 Lite (4.14) · Mi 10 Lite 5G (4.19)
+* **OnePlus:** 7 Pro (4.14) · 8, Nord (4.19) · Ace 5 Racing (6.1) · Ace 5 Pro, Ace 5 Ultra, Ace 6, Turbo 6 (6.6) · 15, Ace 6 Ultra (6.12) · 16 (6.18)
+* **realme:** 7 Pro, 8 Pro (4.14) · GT7 Pro (6.6) · GT8 Pro, Neo 8 (6.12)
+* **Lenovo Legion:** Duel 2 (5.4) · Y70 (5.10). Máy tính bảng Y700: 2022 (4.19), 2023 (5.10), 2025 (6.1)
+* **ROG Phone:** 3 (4.19) · 7 (5.15) · 8 (6.1)
+* **Máy khác:** Vsmart Active 1 (4.4), Joy 3 (4.9) · Xperia 5 II (4.19) · itel S665L (5.4) · Pixel 6 (5.10)
+
+Nhân gốc Google 5.10, 5.15, 6.1, 6.6, 6.12 được chạy lại trên GitHub mỗi lần sửa RootGuardK.
+
+**"Đạt" nghĩa là gì?** Nhân lấy từ một bản ROM gốc của máy, chạy trong QEMU, qua khoảng 190 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng
+(có driver phải bỏ qua mới khởi động được), bản ROM khác của cùng máy cũng có thể khác. Vì vậy đạt ở đây là *đáng để thử*, chưa phải *an toàn để cài*.
+Danh sách cũng không nói máy có mở khoá bootloader được hay không: phải mở được và chạy APatch thì mới dùng được RootGuardK.
+
+## Chưa thử được, và vì sao
+
+Chưa thử được nghĩa là **chưa biết**, không phải là không chạy.
+
+* **Nhân đòi phần cứng thật, không khởi động nổi trong máy ảo:** Redmi K40 Gaming, 12C, Note 10S (MediaTek đời cũ) · Galaxy A05s, A14, A16, A34, A54, A55 · vivo V2027. Phải có người thử trên máy thật.
+* **Có ROM nhưng chưa tải được** (nơi chứa hết lượt tải): nubia Neo 5G, Neo 2. Sẽ thử lại.
+* **Chưa lấy được nhân gốc:** nubia Neo 5 (Z2571N, chip Unisoc) và Neo 5 GT (Z2570N, chip MediaTek): hai ROM khác nhau, phải thử riêng · Redmi K70 Ultra, K90 Ultra, K100 Pro Max · ROG Phone 5, 6, 9 · Black Shark · HONOR WIN. Có link ROM gốc thì [gửi giúp](#gửi-nhân-của-máy-giúp-nhiều-nhất-không-phải-liều).
+* **Hãng có lớp bảo vệ nhân riêng, dễ không chạy:** Samsung, Huawei, Honor đời Kirin (xem mục dưới).
+* **Nhân 6.5, 6.7 – 6.11, 6.13 – 6.17:** chưa có máy nào để thử. RootGuardK tự tắt phần khoá tệp trên các nhân này.
 
 ## Trước khi thử, hãy cân nhắc
 
