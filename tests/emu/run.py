@@ -117,7 +117,7 @@ def nut(ten, t=20):
         time.sleep(1)
     if not tap(rx, t):
         return False
-    for _ in range(26):   # tối đa hai vòng (phím đầu có thể chỉ để máy thoát chế độ chạm)
+    for lan in range(30):   # lên hết dải rồi xuống hết dải (phím đầu có thể chỉ để máy thoát chế độ chạm)
         for n in nodes():
             # mục của bánh xe có chữ và lời mô tả giống nhau; chữ cùng tên trên trang thì không có mô tả
             if n[0] == ten and n[1] == ten and n[2][0] >= 0 and n[2][1] >= 0:
@@ -125,7 +125,7 @@ def nut(ten, t=20):
                 sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
                 time.sleep(2)
                 return True
-        sh("input keyevent 19")
+        sh("input keyevent " + ("19" if lan < 14 else "20"))
         time.sleep(0.4)
     print("   nút nổi không có mục:", ten, "|", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40])
     back()

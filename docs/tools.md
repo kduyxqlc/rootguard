@@ -17,7 +17,7 @@ Chưa gỡ cũng không sao: Tools cũ vẫn chạy và vẫn nằm sau cổng P
 
 ## Nút nổi
 
-Chạm để mở bánh xe rồi chọn; hoặc giữ, vuốt vòng tới mục cần mở và thả ra. Cài đặt › **Nút nổi**: đặt bên trái, xếp lại thứ tự, hoặc tắt (khi đó các
+Chạm để mở bánh xe rồi chọn; hoặc giữ, vuốt vòng tới mục cần mở và thả ra. Các mục đánh số từ dưới lên, có điểm đầu và điểm cuối. Cài đặt › **Nút nổi**: đặt bên trái, xếp lại thứ tự, hoặc tắt (khi đó các
 mục hiện thành nút trong Cài đặt).
 
 * **Terminal**, **Tệp**, **Nhật ký máy**

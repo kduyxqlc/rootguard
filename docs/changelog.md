@@ -75,7 +75,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 ## App Root Guard
 
 * **0.26.0**: trang **Thông tin máy** mới: chip, từng cụm nhân, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin, camera, cảm biến, bootloader và vbmeta. Trang **Phân vùng** mới: tô màu theo mức nguy hiểm, sao lưu, nạp tệp.
-  Trang Thông tin máy cũ đổi tên thành **Tiến trình nền** cho đúng việc nó làm. Cần module 2.49.
+  Trang Thông tin máy cũ đổi tên thành **Tiến trình nền** cho đúng việc nó làm. **Nút nổi** có điểm đầu, điểm cuối và số thứ tự, mỗi mục luôn ở một chỗ (Cài đặt › Nút nổi › Xoay vòng không điểm dừng để về kiểu cũ).
+  Cần module 2.49.
 * **0.25.0**: **gộp Root Guard Tools vào app này**, chỉ còn một app. Terminal nhiều phiên, tệp, nhật ký máy, thông tin máy, đo giật, kiểm tra app và APK, sửa lỗi mở từ **nút nổi**: chạm để mở bánh xe, hoặc giữ,
   vuốt vòng rồi thả ở mục cần mở; đổi bên, xếp thứ tự hoặc tắt trong Cài đặt. Thanh dưới còn Trang chủ, Kiểm tra, Cài đặt. Nút mang tên chức năng thay vì câu hỏi. Còn cài app Tools cũ thì Trang chủ nhắc chép
   tệp rồi gỡ. Đánh đổi về an toàn: terminal và nơi nhập PIN nay chung một app ([chi tiết](../THREAT_MODEL.md#một-app-quyền-internet-và-tường-lửa)).

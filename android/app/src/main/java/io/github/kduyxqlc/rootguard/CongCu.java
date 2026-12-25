@@ -30,6 +30,7 @@ final class CongCu {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(ThemeSpec.PREFS, 0); }
     static boolean bat(Context c) { return prefs(c).getBoolean("nut_bat", true); }
     static boolean trai(Context c) { return prefs(c).getBoolean("nut_trai", false); }
+    static boolean voTan(Context c) { return prefs(c).getBoolean("nut_vo_tan", false); }
     static int ten(String id) { return TEN[Arrays.asList(ID).indexOf(id)]; }
 
     /** thứ tự người dùng đã xếp; mục lạ hay trùng thì bỏ, mục mới của bản sau thì thêm vào cuối */
@@ -82,7 +83,7 @@ final class CongCu {
     /** gắn nút nổi lên trên cùng của khung; cài đặt không đổi thì giữ nút cũ. Trả null khi người dùng đã tắt nút */
     static Nut gan(Activity a, FrameLayout khung, Nut cu) {
         List<String> l = thuTu(a);
-        String kieu = bat(a) ? trai(a) + String.join(",", l) : "";
+        String kieu = bat(a) ? trai(a) + "" + voTan(a) + String.join(",", l) : "";
         if (cu != null && cu.kieu.equals(kieu)) return cu;
         if (cu != null) khung.removeView(cu.v);
         if (kieu.isEmpty()) return null;
@@ -94,6 +95,7 @@ final class CongCu {
         }
         NutNoi v = new NutNoi(a, m);
         v.trai = trai(a);
+        v.voTan = voTan(a);
         khung.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return new Nut(v, kieu);
     }
@@ -110,6 +112,7 @@ final class CongCu {
         c.addView(Ui.toggle(a, a.getString(R.string.nut_bat), bat(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_bat", on).apply(); doi.run(); }));
         if (!bat(a)) return c;
         c.addView(Ui.toggle(a, a.getString(R.string.nut_trai), trai(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_trai", on).apply(); doi.run(); }));
+        c.addView(Ui.toggle(a, a.getString(R.string.nut_vo_tan), voTan(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_vo_tan", on).apply(); doi.run(); }));
         Button b = Ui.secondary(a, a.getString(R.string.nut_xep));
         b.setOnClickListener(v -> xep(a, doi));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44));

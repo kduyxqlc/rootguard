@@ -341,6 +341,31 @@ public class NutNoiTest {
         cham(n.cx(), n.cy()); cho(100);
         assertFalse(n.dangMo());
     }
+    /** mặc định của app: có đầu, có cuối, mở ra lần nào cũng thấy cùng một chỗ */
+    @Test public void daiDaiCoHaiDau() {
+        dung(12);
+        n.voTan = false; n.datMuc(muc(12)); cho(50);
+        VongNut h = n.hinh;
+        moNhanh();
+        assertTrue(h.dai() && !h.vong);
+        assertEquals(2, n.chon());
+        assertTrue("mục số 1 thấy trọn ngay lúc mở", n.oMuc(0, new Rect()) && n.oTen(0, new RectF()));
+        assertFalse(n.oMuc(11, new Rect()));
+        for (int i = 0; i < 5; i++) n.buoc(-1);
+        assertEquals("tới mục đầu là dừng", 0, n.chon());
+        assertFalse(n.buoc(-1));
+        for (int i = 0; i < 20; i++) n.buoc(1);
+        assertEquals("tới mục cuối là dừng", 11, n.chon());
+        assertFalse(n.buoc(1));
+        n.dong(); cho(300);
+        moNhanh();
+        assertEquals("mở lại: về đúng chỗ cũ", 2, n.chon());
+        // từng mục đứng ở ô chọn thì thấy cả hình lẫn tên, bấm trúng
+        for (int i = 0; i < 12; i++) { n.dat(1, i * h.buoc); assertTrue("" + i, n.oMuc(i, new Rect()) && n.oTen(i, new RectF())); }
+        n.dat(0, 0);
+        raVanh(100); vong(100, 100 + 700, 100); cho(100); len(); xong();
+        assertEquals("vuốt quá tay: dừng ở mục cuối, không vòng lại", Collections.singletonList("11"), chay);
+    }
     @Test public void daiItMucCoHaiDau() {
         dung(5);
         raVanh(100);
