@@ -3354,6 +3354,7 @@ cmd_selftest() {
       echo "curl https: $(timeout 20 "$T_/curl" -sSI --max-time 15 https://example.com 2>&1 | head -n 1)"
       echo "git https: $(GIT_EXEC_PATH="$RG_DATA/term/usr/libexec/git-core" GIT_CONFIG_NOSYSTEM=1 HOME="$RG_DATA/term/home" timeout 30 "$T_/git" ls-remote https://github.com/kduyxqlc/rootguard HEAD 2>&1 | head -n 1 | cut -c1-60)"
       say "nhị phân chạy từ: $(readlink "$T_/bash")" "binaries run from: $(readlink "$T_/bash")"
+      pk_try
     else say "chưa có (mở terminal của app khi cổng đang mở để rguard dựng)" "not yet (open the app terminal while the gate is open so rguard builds it)"; fi
     sect_ "rguard check"; st_run_ check 180 sh "$RG_MOD/bin/rg" check
     sect_ "$(M "hiệu năng / ổn định" "performance / stability")"; a_=$(up_cs); st_perf; d_=$(cs_fmt $(( $(up_cs) - a_ ))); say "(đo trong $d_)" "(measured in $d_)"
@@ -4390,6 +4391,12 @@ pk_install1() {
 }
 pk_unlink() { for l_ in "$PKG_D"/bin/*; do [ -L "$l_" ] || continue; case "$(readlink "$l_")" in "../$1/bin/"*) rm -f "$l_";; esac; done; }
 pk_inst_list() { ls "$PKG_D/.db" 2>/dev/null | while read -r n_; do pk_ok "$n_" && echo "$n_"; done; }
+# mỗi lệnh của gói đã cài có khởi động nổi trên máy này không (thiếu hàm, sai kiến trúc, sập ngay). Chỉ gọi --version, không cho gõ gì vào
+pk_try() {
+  pt_n=0; pt_x=0; for b_ in "$PKG_D"/bin/*; do [ -x "$b_" ] || continue
+    pt_n=$((pt_n+1)); pt_o=$(timeout 5 "$b_" --version </dev/null 2>&1); pt_r=$?
+    case "$pt_r" in 126|127|13[0-9]) pt_x=$((pt_x+1)); say "[TRƯỢT] gói lệnh: ${b_##*/} không chạy được (mã $pt_r) $(printf '%s' "$pt_o" | head -n 1 | cut -c1-140)" "[FAIL] package command ${b_##*/} does not run (code $pt_r) $(printf '%s' "$pt_o" | head -n 1 | cut -c1-140)";; esac; done
+  [ $pt_n = 0 ] || [ $pt_x -gt 0 ] || say "[ĐẠT] gói lệnh: $pt_n lệnh đều chạy được" "[PASS] package commands: all $pt_n run"; return 0; }
 # tệp cho app (nút Gói lệnh): tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả<TAB>cỡ KB. Một lượt awk: kho hai chục gói mà gọi pk_f từng ô thì mất vài giây
 pk_app() {
   { for pa_ in $(pk_inst_list); do echo "@ $pa_ $(pk_iv "$pa_")"; done; cat "$PKG_D/index.txt" 2>/dev/null; } | awk -v en="$RG_LANG" 'BEGIN {OFS="\t"}

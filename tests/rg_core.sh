@@ -117,6 +117,9 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "gói lệnh: gói hỏng không chặn gói sau, gói cần nó thì bỏ qua" 'grep -q "ma=1 bo= b c" <<<"$o" && ! grep -q "cần a" <<<"$o"'
   mkdir -p "$W/data/pkgs/.db"; echo "1 $h_ - pkgs-v1" > "$W/data/pkgs/.db/a"; echo "9 $h_ - pkgs-v1" > "$W/data/pkgs/.db/cu"; lib 'app_sync() { :; }; pk_app'
   ck "gói lệnh: bảng cho app (đã cài, mô tả, cỡ KB, gói không còn trong kho)" 'grep -qx "a	1	1	Gói a	2" "$W/data/pkgs/app.txt" && grep -qx "d	4		Gói d	5" "$W/data/pkgs/app.txt" && grep -qx "cu	-	9	-	0" "$W/data/pkgs/app.txt"'
+  mkdir -p "$W/data/pkgs/bin"; printf '#!/bin/sh\necho 1\n' > "$W/data/pkgs/bin/tot"; printf '#!/bin/sh\necho CANNOT LINK; exit 127\n' > "$W/data/pkgs/bin/hong"; chmod 755 "$W/data/pkgs/bin/"*
+  o=$(lib pk_try); ck "gói lệnh: báo đúng lệnh không khởi động được" 'grep -q "hong không chạy được (mã 127) CANNOT LINK" <<<"$o" && ! grep -q "tot" <<<"$o"'
+  rm -f "$W/data/pkgs/bin/hong"; o=$(lib pk_try); ck "gói lệnh: mọi lệnh chạy được thì báo đạt" 'grep -q "\[ĐẠT\] gói lệnh: 1 lệnh" <<<"$o"'
   rm -rf "$W/data/pkgs"
   o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
   ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
