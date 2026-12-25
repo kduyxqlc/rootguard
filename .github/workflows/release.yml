@@ -78,7 +78,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Dựng app Root Guard và Root Guard Tools (APK)
+      - name: Dựng app Root Guard (APK)
         env:
           RG_KS_B64: ${{ secrets.RG_KS_B64 }}
           RG_KS_PASS: ${{ secrets.RG_KS_PASS }}
@@ -98,8 +98,6 @@ jobs:
           ./gradlew -q --no-daemon assembleRelease
           V=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk "../out/RootGuard_app_$V.apk"
-          T=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" tools/build.gradle)
-          cp tools/build/outputs/apk/release/tools-release.apk "../out/RootGuard_tools_$T.apk"
           rm -f "$RUNNER_TEMP/rg.jks"
 
       - name: Mã kiểm tra

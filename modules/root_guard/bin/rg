@@ -1017,7 +1017,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   cm_granted 2>/dev/null | cut -f1 | sort -u > "$RG_DATA/.cm_now" 2>/dev/null
   if [ -f "$RG_DATA/cammic_granted" ]; then
     nw_=$(comm -13 "$RG_DATA/cammic_granted" "$RG_DATA/.cm_now" 2>/dev/null | head -n 5 | tr '\n' ' ')
-    [ -n "$nw_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] App mới được cấp CAMERA/MICRO: $nw_- không phải bạn cấp thì thu hồi: app > Cài đặt > Công cụ > Camera & mic" "[WARN] Apps newly granted CAMERA/MIC: $nw_- if you did not grant it, revoke: app > Settings > Tools > Camera & mic"; }
+    [ -n "$nw_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] App mới được cấp CAMERA/MICRO: $nw_- không phải bạn cấp thì thu hồi: app > Cài đặt > Camera & mic" "[WARN] Apps newly granted CAMERA/MIC: $nw_- if you did not grant it, revoke: app > Settings > Camera & mic"; }
   fi
   mv -f "$RG_DATA/.cm_now" "$RG_DATA/cammic_granted" 2>/dev/null
   rt_=$(rl_tag); [ -n "$rt_" ] && add "[THÔNG TIN] Phương thức bảo mật: $rt_ ($(rl_extra) luật thêm)" "[INFO] Security methods: $rt_ ($(rl_extra) extra rules)" || add "[THÔNG TIN] Phương thức bảo mật: luật gốc của module (cập nhật: app > Kiểm tra, hoặc rguard rules update)" "[INFO] Security methods: module's built-in rules (update: app > Check, or rguard rules update)"
@@ -1960,7 +1960,7 @@ cm_event() { # $1 gói $2 cam|mic
   echo "$now_" > "$k_"
   w_=$( [ "$2" = cam ] && M "CAMERA" "CAMERA" || M "MICRO" "MICROPHONE")
   log "camera/mic: $1 dùng $2"
-  post_note "$(M "$w_ đang được dùng" "$w_ in use")" "$(M "$1 vừa bật $w_. Không phải bạn? Thu hồi: app Root Guard > Cài đặt > Công cụ > Camera & mic. Không muốn báo app này: rguard privacy allow $1" "$1 just turned on the $w_. Not you? Revoke: Root Guard app > Settings > Tools > Camera & mic. Stop alerts for this app: rguard privacy allow $1")"
+  post_note "$(M "$w_ đang được dùng" "$w_ in use")" "$(M "$1 vừa bật $w_. Không phải bạn? Thu hồi: app Root Guard > Cài đặt > Camera & mic. Không muốn báo app này: rguard privacy allow $1" "$1 just turned on the $w_. Not you? Revoke: Root Guard app > Settings > Camera & mic. Stop alerts for this app: rguard privacy allow $1")"
 }
 cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
   dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | grep -oE '(uid|u/pid):?[ ]*[0-9]{4,6}' | grep -oE '[0-9]{4,6}' | sort -u |
@@ -2334,7 +2334,7 @@ av_scan_run() {
   [ $big_ -gt 0 ] && say "$big_ tệp lớn hơn 200 MB: ClamAV bỏ qua, chỉ soát bằng luật + mã băm." "$big_ files over 200 MB: skipped by ClamAV, checked with rules + hashes only."
   [ $na_ = 0 ] && say "Không có gì để quét." "Nothing to scan."
   say "== Đã quét $na_ tệp: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $na_ files: $nd_ dangerous, $nw_ suspicious =="
-  [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Cài đặt > Công cụ > Quản lý app (hoặc rguard app uninstall <gói>); tệp thì xoá trong tab Tệp." "Remove dangerous apps: app > Settings > Tools > Apps (or rguard app uninstall <pkg>); delete files in the Files tab."
+  [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Quản lý app (hoặc rguard app uninstall <gói>); tệp thì xoá ở trang Tệp." "Remove dangerous apps: app > Apps (or rguard app uninstall <pkg>); delete files on the Files page."
   [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
   [ -n "$AV_TEST" ] || log "quét virus: $na_ tệp, $nd_ nguy hiểm, $nw_ nghi vấn"; n_=$na_
   echo "AV_SCAN $na_ $nd_ $nw_"
@@ -2420,7 +2420,7 @@ av_watch() {
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { [ -n "$vf_" ] && log "quét app mới: $p_ CHƯA CHẮC sạch (bộ quét không đối chiếu được)" || log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
       if printf '%s\n' "$r_" | grep -q '^D '; then nt_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else nt_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
-      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Cài đặt > Công cụ > Quản lý app" "remove: Root Guard app > Settings > Tools > Apps")"
+      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Quản lý app" "remove: Root Guard app > Apps")"
     done
     mv -f "$AV_D/pkgs.new" "$AV_D/pkgs.now"
   done
@@ -3256,7 +3256,7 @@ st_parts_() {
   if [ -d "/data/user/0/$APP_PKG" ]; then
     au_=$(stat -c %u "/data/user/0/$APP_PKG" 2>/dev/null)
     say "[ĐẠT] App Root Guard đã cài (uid $au_)" "[PASS] Root Guard app installed (uid $au_)"
-    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, tab Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
+    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, trang Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
   else say "[BỎ QUA] App Root Guard chưa cài - TẮT: thông báo qua app, giao diện nút bấm, terminal, mở cổng bằng PIN/vân tay (dùng KPM › Điều khiển hoặc lệnh rguard)" "[SKIP] Root Guard app not installed - OFF: notifications via app, button UI, terminal, PIN/fingerprint gate (use KPM › Control or rguard commands)"; fi
   if [ -d "/data/user/0/$TOOLS_PKG" ]; then   # app Tools cũ, đã gộp vào app chính: còn cài thì vẫn soát
     tu_=$(stat -c %u "/data/user/0/$TOOLS_PKG" 2>/dev/null); tv_=$(dumpsys package "$TOOLS_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
@@ -3692,7 +3692,7 @@ cmd_protect() {
       for u in $(pr_ids); do
         n_=$(pr_pkg "$u"); if [ -n "$n_" ]; then echo "  - $n_ ($u)"; else say "  - (đã gỡ) uid $u" "  - (uninstalled) uid $u"; fi
       done
-      say "Thêm/bớt (cần maint): rguard protect add|del <tên gói>  - hoặc app > Cài đặt > Công cụ > Quản lý app" "Add/remove (needs maint): rguard protect add|del <package>  - or app > Settings > Tools > Apps"
+      say "Thêm/bớt (cần maint): rguard protect add|del <tên gói>  - hoặc app > Quản lý app" "Add/remove (needs maint): rguard protect add|del <package>  - or app > Apps"
       [ -n "$(pr_orphans)" ] && say "App đã gỡ: rguard protect del <uid>" "Uninstalled apps: rguard protect del <uid>"; return 0;;
   esac
 }
@@ -3704,7 +3704,7 @@ test_protect() {
   if [ -z "$ids" ]; then
     say "[BỎ QUA] Chưa bảo vệ app nào - không có gì để thử." "[SKIP] No protected apps yet - nothing to test."
     say "  Nên bảo vệ ít nhất chính app Root Guard (bạn nhập PIN trong đó): mở bảo trì rồi rguard protect add $APP_PKG" "  Protect at least the Root Guard app itself (you type your PIN in it): open maintenance, then rguard protect add $APP_PKG"
-    say "  (hoặc app > Cài đặt > Công cụ > Quản lý app; rguard app link cũng tự thêm)" "  (or app > Settings > Tools > Apps; rguard app link also adds it)"
+    say "  (hoặc app > Quản lý app; rguard app link cũng tự thêm)" "  (or app > Apps; rguard app link also adds it)"
     return 0; fi
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   ok=0; bad=0; n=0
@@ -3876,7 +3876,7 @@ fw_check_net() {
     broken) WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: có $wfn_ app trong danh sách chặn nhưng luật không chạy (hệ thống mạng vừa khởi động lại?) - nạp lại: rguard fw on" "[WARN] Per-app firewall: $wfn_ apps are on the block list but the rules are not active (network stack restarted?) - reload: rguard fw on";;
     off) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app đang TẮT ($wfn_ app trong danh sách không bị chặn) - bật: rguard fw on" "[WARN] Per-app firewall is OFF ($wfn_ listed apps are not blocked) - turn on: rguard fw on"; };;
     na) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: máy không có iptables dùng được, $wfn_ app trong danh sách KHÔNG bị chặn" "[WARN] Per-app firewall: no usable iptables, $wfn_ listed apps are NOT blocked"; };;
-    *) add "[THÔNG TIN] Tường lửa theo app: chưa chặn app nào (app > Cài đặt > Công cụ > Tường lửa, hoặc rguard fw block <gói>)" "[INFO] Per-app firewall: no apps blocked (app > Settings > Tools > Firewall, or rguard fw block <package>)";;
+    *) add "[THÔNG TIN] Tường lửa theo app: chưa chặn app nào (app > Tường lửa, hoặc rguard fw block <gói>)" "[INFO] Per-app firewall: no apps blocked (app > Firewall, or rguard fw block <package>)";;
   esac
 }
 # rguard test fw: dùng uid giả không thuộc app nào (19999), không đụng app thật; dọn sạch sau khi thử
