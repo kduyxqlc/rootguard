@@ -1,7 +1,8 @@
-**Test toàn bộ ghi rõ hơn** · app 0.27.0, module v2.50.1, RootGuardK 0.23.0 (thay đổi so với v0.45.0)
+**Tự bảo vệ app quản lý root, Test toàn bộ ghi rõ hơn** · app 0.27.1, module v2.51.0, RootGuardK 0.23.0 (thay đổi so với v0.45.0)
 
-* **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng và các đầu ra âm thanh đang mở lúc đó, lý do máy khởi động lại, chạy thử từng gói lệnh đã cài.
-* App và RootGuardK không đổi: đang dùng RootGuardK 0.23.0 thì không phải làm gì thêm.
+* **App quản lý root luôn được bảo vệ bộ nhớ**: đúng trình root máy bạn đang dùng (APatch, KernelSU, SukiSU…), có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Cần RootGuardK đang chạy; SukiSU chưa ai thử.
+* **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại, chạy thử từng gói lệnh đã cài.
+* RootGuardK không đổi: đang dùng 0.23.0 thì không phải Load lại.
 
 **Chưa thử trên máy thật:** ghi phân vùng (đừng dùng trên máy chính nếu không có cách cứu máy).
 

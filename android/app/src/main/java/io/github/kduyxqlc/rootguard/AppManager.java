@@ -396,7 +396,7 @@ final class AppManager {
         wt.setPadding(0, px(4), 0, px(6));
         rg.addView(wt);
         List<Button> rb = new ArrayList<>();
-        rb.add(btn(S(self && i.prot ? R.string.am_prot_always : i.prot ? R.string.am_prot_off : R.string.am_prot_on), root && maintOpen && i.installed && !(self && i.prot), false, () -> protect(i, !i.prot, d, body)));
+        rb.add(btn(S(Apps.alwaysProtected(i.pkg) && i.prot ? R.string.am_prot_always : i.prot ? R.string.am_prot_off : R.string.am_prot_on), root && maintOpen && i.installed && !(Apps.alwaysProtected(i.pkg) && i.prot), false, () -> protect(i, !i.prot, d, body)));
         rb.add(btn(S(i.watched ? R.string.am_watch_off : R.string.am_watch_on), mt && state.rg, false,
                 () -> doAction(i, d, body, i.watched ? "watch-del" : "watch-add", false)));
         if (i.watched) rb.add(btn(S(R.string.am_watch_accept), mt && state.rg, false, () -> doAction(i, d, body, "watch-accept", false)));

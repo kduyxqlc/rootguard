@@ -147,6 +147,12 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "tự bảo vệ: thêm một lần, giữ nguyên PIN và app khác" '[ "$(cat "$sg")" = "$(printf "pin2=1000:aa:bb\nuids=10277,10288\napp=10288\nprotect=10300,10288")" ] && [ "$(ls "${sg%/*}")" = sugate ] && [ "$(stat -c %a "$sg")" = 600 ]'
   printf 'pin2=x\napp=10999\n' > "$sg"; lib self_protect; ck "tự bảo vệ: uid không khớp app đã liên kết thì thôi" '! grep -q protect "$sg"'
   printf 'pin2=x\napp=10288\n' > "$sg"; : > "$W/data/noself"; lib self_protect; ck "tự bảo vệ: luôn bật, kể cả từng tự gỡ ở bản cũ" 'grep -qx "protect=10288" "$sg"'; rm -rf "$ADB/ap" "$W/data/noself"
+  # app quản lý root: đúng trình root có trên máy, hai trình thì cả hai
+  mkdir -p "${sg%/*}"; printf '%s\n' 'io.github.kduyxqlc.rootguard 10288 0 x' 'me.bmax.apatch 10203 0 x' 'com.sukisu.ultra 10210 0 x' 'com.topjohnwu.magisk 10211 0 x' 'com.sukisu.ultra.gia 10212 0 x' > "$RG_PKGL"
+  printf 'pin2=x\napp=10288\nprotect=10300\n' > "$sg"; lib self_protect; lib self_protect; ck "app quản lý root: chỉ APatch khi máy chỉ có APatch" '[ "$(cat "$sg")" = "$(printf "pin2=x\napp=10288\nprotect=10300,10288,10203")" ]'
+  mkdir -p "$ADB/ksu"; lib self_protect; ck "app quản lý root: hai trình root thì bảo vệ cả hai, không lấy tên giống" 'grep -qx "protect=10300,10288,10203,10210" "$sg"'
+  o=$(rg protect del 10210 2>&1); ck "app quản lý root đang dùng: không gỡ bảo vệ được" 'grep -q "^LOI" <<<"$o" && grep -q "10210" "$sg"'
+  printf 'pin2=x\napp=10288\nprotect=%s\n' "$(seq -s, 10301 10315)" > "$sg"; lib self_protect; ck "app quản lý root: đủ 16 app thì thôi, không đẩy app bạn chọn ra" '[ "$(sed -n s/^protect=//p "$sg" | tr , "\n" | wc -l)" = 16 ] && grep -q "10315,10288$" "$sg"'; rm -rf "$ADB/ap" "$ADB/ksu"
 
   # RootGuardK mới: chỉ tải về, không bao giờ tự cài (kể cả đời máy đã có trong danh sách thử)
   R="$W/rel"; rm -rf "$R" "$W/dl" "$W/data/update"; mkdir -p "$R" "$ADB/ap/kpm/RootGuardK" "$W/dl"
