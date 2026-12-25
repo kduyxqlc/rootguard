@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="t_log">Log</string>
-    <string name="t_sys">System</string>
     <string name="t_sess">Session %1$s</string>
     <string name="t_new">New session</string>
     <string name="t_max">At most %1$d sessions at once.</string>
@@ -13,16 +11,14 @@
     <string name="t_locked_idle">The root gate closed. The session is intact; open it with your PIN to continue.</string>
     <string name="t_open_gate">Open with PIN</string>
     <string name="t_extend">Extend</string>
-    <string name="t_no_core">The root gate belongs to the Root Guard app. Install or update Root Guard (same download page), then grant root to Root Guard Tools in your root manager.</string>
     <string name="t_g_wait">Checking root…</string>
     <string name="t_g_closed">No root</string>
     <string name="t_g_open">Root gate open · %1$s left</string>
     <string name="t_hm">%1$dh %2$dm</string>
     <string name="t_m">%1$d min</string>
-    <string name="t_g_always">Has root even with the gate closed: this app is not behind the gate yet. Fix it in Root Guard.</string>
+    <string name="t_g_always">Has root even when the gate is closed: this app is not behind the gate. Tap the button on Home.</string>
     <string name="t_g_root">Root available</string>
-    <string name="t_rguard_hint">rguard needs root: tap Open with PIN, then open a new session.</string>
-    <string name="t_motd">Root Guard Tools %1$s: normal shell, no root.</string>
+    <string name="t_rguard_hint">rguard needs root: tap Open with PIN at the top, the terminal then enters a root shell.</string>
     <string name="t_ch_work">Working</string>
     <string name="t_ch_alert">Finished commands, gate closing</string>
     <string name="t_working">Command running</string>
@@ -36,17 +32,7 @@
     <string name="t_closing_sub">Tap to extend. Running commands are not stopped.</string>
     <string name="t_keep">Always keep sessions</string>
     <string name="t_keep_sub">Off: kept only while a command runs. On: kept when idle too, uses a little more battery.</string>
-    <string name="t_screen">Keep screen on while open</string>
-    <string name="t_font">Terminal text size: %1$d</string>
-    <string name="t_pkgs">Extra command packages</string>
-    <string name="t_pkgs_sub">tmux, sqlite3, tree, zstd, xz. Needs: root, network, the Root Guard module.</string>
-    <string name="t_gate">Root gate</string>
-    <string name="t_gate_sub">Your PIN is only ever typed in Root Guard. This app stores no PIN, code or secret.</string>
-    <string name="t_open_core">Open Root Guard</string>
-    <string name="t_get_core">Get Root Guard</string>
-    <string name="t_about">About</string>
-    <string name="t_about_sub">Open source, GPL-3.0. No ads, no data collection.</string>
-    <string name="t_source">Source code and issues</string>
+    <string name="t_screen">Keep the screen on while using the tools</string>
     <string name="l_filter">Filter log text</string>
     <string name="l_android">Android log</string>
     <string name="l_kernel">Kernel log</string>
@@ -95,4 +81,5 @@
     <string name="t_dead">Could not start a shell</string>
     <string name="t_dead_sub">The shell exited right away three times in a row. Try again, or reboot and reopen the app.</string>
     <string name="t_retry">Try again</string>
+    <string name="apk_hint">Tap an .apk file, then choose APK check</string>
 </resources>

@@ -75,7 +75,7 @@ final class Apps2 {
         };
         lv.setAdapter(ad);
         col.addView(lv, new android.widget.LinearLayout.LayoutParams(-1, Ui.px(a, 420)));
-        AlertDialog d = new AlertDialog.Builder(a).setTitle(R.string.s_pick_app).setView(col).setNegativeButton(R.string.btn_cancel, null).show();
+        AlertDialog d = Ui.show(a, new AlertDialog.Builder(a).setTitle(R.string.s_pick_app).setView(col).setNegativeButton(R.string.btn_cancel, null));
         lv.setOnItemClickListener((x, v, i, id) -> { d.dismiss(); done.on(cur.get(i)[1]); });
         f.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int x, int y, int z) { }

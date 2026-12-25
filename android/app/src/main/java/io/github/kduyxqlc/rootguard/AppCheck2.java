@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** "Vì sao app này không chạy?": gom sự thật về app và máy, giao AppRules đối chiếu, hiện kết quả kèm cách sửa. */
+/** Kiểm tra app: gom sự thật về app và máy, giao AppRules đối chiếu, hiện kết quả kèm cách sửa. */
 final class AppCheck2 {
     private AppCheck2() {}
 
@@ -156,6 +156,6 @@ final class AppCheck2 {
             b.setPositiveButton(R.string.c_settings, (d, w) -> { try { a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); } catch (Exception ignored) { } });
             if (a instanceof ToolsActivity) b.setNeutralButton(R.string.s_see_log, (d, w) -> ((ToolsActivity) a).logOf(pkg));
         }
-        b.show();
+        Ui.show(a, b);
     }
 }

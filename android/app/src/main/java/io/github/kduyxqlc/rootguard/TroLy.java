@@ -19,7 +19,7 @@ final class TroLy {
     private TroLy() {}
 
     static void mo(Activity a) {
-        new Thread(() -> { try { KhoLoi.get(a); } catch (Exception ignored) { } }, "rg-kholoi").start();   // đọc kho sẵn trong lúc gõ, bấm Hỏi khỏi khựng
+        new Thread(() -> { try { KhoLoi.get(a); } catch (Exception ignored) { } }, "rg-kholoi").start();   // đọc kho sẵn trong lúc gõ, bấm Tìm khỏi khựng
         // trang toàn màn hình: hộp thoại thường bị bàn phím và câu trả lời dài đẩy mất nút Đóng trên màn hình nhỏ
         Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         LinearLayout col = Ui.col(a);
@@ -28,7 +28,7 @@ final class TroLy {
         col.setPadding(p, Ui.px(a, 8), p, 0);
         LinearLayout head = new LinearLayout(a);
         head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        head.addView(Ui.title(a, a.getString(R.string.h_btn), 20), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        head.addView(Ui.title(a, a.getString(R.string.n_fix), 20), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         Button x = Ui.chip(a, a.getString(R.string.btn_close));
         x.setOnClickListener(v -> d.dismiss());
         head.addView(x, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(a, 44)));
@@ -69,6 +69,7 @@ final class TroLy {
             sv.scrollTo(0, 0);
             dap(a, d, out, q);
         });
+        Ui.secure(a, d.getWindow());
         d.show();
     }
 
@@ -109,7 +110,7 @@ final class TroLy {
         out.addView(b, lp);
         return b;
     }
-    /** chưa biết: người dùng muốn thì tự gửi câu đó cho tác giả qua app họ chọn; Tools không tự gửi gì */
+    /** chưa biết: người dùng muốn thì tự gửi câu đó cho tác giả qua app họ chọn; app không tự gửi gì */
     private static void chuaBiet(Activity a, Dialog d, LinearLayout out, KhoLoi k, String q) {
         the(a, d, out, k.loi.get(Hoi.KHONG_BIET));
         nut(a, out, a.getString(R.string.h_send)).setOnClickListener(v -> {
@@ -154,7 +155,7 @@ final class TroLy {
         ToolsActivity ta = (ToolsActivity) a;
         Button n = Ui.primary(a, a.getString("may".equals(l.nut) ? R.string.h_sys : "log".equals(l.nut) ? R.string.h_log : R.string.h_app));
         n.setOnClickListener(x -> {
-            if ("may".equals(l.nut)) { if (d != null) d.dismiss(); return; }   // trợ lý mở từ chính trang Máy
+            if ("may".equals(l.nut)) { if (d != null) d.dismiss(); ta.show(ToolsActivity.SYS); return; }
             Apps2.pick(a, p -> { if (d != null) d.dismiss(); if ("log".equals(l.nut)) ta.logOf(p); else AppCheck2.app(a, p); });
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
@@ -177,7 +178,7 @@ final class TroLy {
                 if (l != null) for (KhoLoi.Loi x : l) the(a, null, col, x);
                 ScrollView sv = new ScrollView(a);
                 sv.addView(col);
-                new AlertDialog.Builder(a).setTitle(R.string.h_explain).setView(sv).setNegativeButton(R.string.btn_close, null).show();
+                Ui.show(a, new AlertDialog.Builder(a).setTitle(R.string.h_explain).setView(sv).setNegativeButton(R.string.btn_close, null));
             });
         }, "rg-kholoi").start();
     }

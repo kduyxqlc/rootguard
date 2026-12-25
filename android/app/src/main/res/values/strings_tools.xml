@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="t_log">Log</string>
-    <string name="t_sys">Máy</string>
     <string name="t_sess">Phiên %1$s</string>
     <string name="t_new">Mở phiên mới</string>
     <string name="t_max">Tối đa %1$d phiên cùng lúc.</string>
@@ -13,16 +11,14 @@
     <string name="t_locked_idle">Cổng root đã đóng. Phiên còn nguyên; mở lại bằng PIN để làm tiếp.</string>
     <string name="t_open_gate">Mở bằng PIN</string>
     <string name="t_extend">Gia hạn</string>
-    <string name="t_no_core">Cổng root do app Root Guard giữ. Hãy cài hoặc cập nhật app Root Guard (cùng trang tải), rồi cấp root cho Root Guard Tools trong trình quản lý root.</string>
     <string name="t_g_wait">Đang kiểm tra quyền root…</string>
     <string name="t_g_closed">Chưa có root</string>
     <string name="t_g_open">Cổng root mở · còn %1$s</string>
     <string name="t_hm">%1$d giờ %2$d phút</string>
     <string name="t_m">%1$d phút</string>
-    <string name="t_g_always">Có root cả khi cổng đóng: app này chưa nằm sau cổng. Sửa trong Root Guard.</string>
+    <string name="t_g_always">Có root cả khi cổng đóng: app chưa nằm sau cổng. Bấm Đưa vào cổng ở Trang chủ.</string>
     <string name="t_g_root">Có root</string>
-    <string name="t_rguard_hint">rguard cần root: bấm Mở bằng PIN rồi mở phiên mới.</string>
-    <string name="t_motd">Root Guard Tools %1$s: shell thường, chưa có root.</string>
+    <string name="t_rguard_hint">rguard cần root: bấm Mở bằng PIN ở đầu trang, Terminal tự vào shell root.</string>
     <string name="t_ch_work">Đang làm việc</string>
     <string name="t_ch_alert">Việc xong, cổng sắp đóng</string>
     <string name="t_working">Đang chạy lệnh</string>
@@ -36,17 +32,7 @@
     <string name="t_closing_sub">Chạm để gia hạn. Lệnh đang chạy không bị dừng.</string>
     <string name="t_keep">Luôn giữ phiên khi rời app</string>
     <string name="t_keep_sub">Tắt: chỉ giữ khi có lệnh đang chạy, xong thì tự nghỉ. Bật: giữ cả lúc rảnh, tốn thêm chút pin.</string>
-    <string name="t_screen">Không tắt màn hình khi đang mở app</string>
-    <string name="t_font">Cỡ chữ terminal: %1$d</string>
-    <string name="t_pkgs">Gói lệnh cài thêm</string>
-    <string name="t_pkgs_sub">tmux, sqlite3, tree, zstd, xz. Cần: quyền root, mạng, module Root Guard.</string>
-    <string name="t_gate">Cổng root</string>
-    <string name="t_gate_sub">PIN chỉ nhập trong app Root Guard. App này không giữ PIN, mã hay bí mật nào.</string>
-    <string name="t_open_core">Mở app Root Guard</string>
-    <string name="t_get_core">Tải app Root Guard</string>
-    <string name="t_about">Giới thiệu</string>
-    <string name="t_about_sub">Mã nguồn mở GPL-3.0. Không quảng cáo, không thu thập dữ liệu.</string>
-    <string name="t_source">Mã nguồn và báo lỗi</string>
+    <string name="t_screen">Không tắt màn hình khi đang dùng công cụ</string>
     <string name="l_filter">Lọc theo chữ trong log</string>
     <string name="l_android">Log Android</string>
     <string name="l_kernel">Log nhân</string>
@@ -95,4 +81,5 @@
     <string name="t_dead">Không mở được shell</string>
     <string name="t_dead_sub">Shell vừa mở đã thoát ngay, ba lần liền. Thử lại, hoặc khởi động lại máy rồi mở app.</string>
     <string name="t_retry">Thử lại</string>
+    <string name="apk_hint">Chạm vào một tệp .apk rồi chọn Kiểm tra APK</string>
 </resources>

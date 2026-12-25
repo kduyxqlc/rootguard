@@ -2,7 +2,7 @@
 <resources>
     <string name="n_term">Terminal</string>
     <string name="n_files">Files</string>
-    <string name="n_log">Logs</string>
+    <string name="n_log">System log</string>
     <string name="n_apps">Apps</string>
     <string name="n_fw">Firewall</string>
     <string name="n_scan">Virus scan</string>
@@ -12,4 +12,12 @@
     <string name="n_apk">APK check</string>
     <string name="n_fix">Troubleshoot</string>
     <string name="n_pkg">Packages</string>
+    <string name="nut_title">Floating button</string>
+    <string name="nut_cach">Tap to open the wheel and pick an item; or hold, slide around to the item and let go.</string>
+    <string name="nut_bat">Show the floating button</string>
+    <string name="nut_trai">Put it on the left</string>
+    <string name="nut_xep">Arrange items</string>
+    <string name="nut_goc">Default order</string>
+    <string name="nut_len">Move %1$s up</string>
+    <string name="nut_xuong">Move %1$s down</string>
 </resources>

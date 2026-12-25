@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Cài đặt › Công cụ › "Camera & mic": chọn chế độ báo ngay (mỗi lần / chỉ lần đầu / tắt), danh sách app có quyền camera/micro,
+ * Cài đặt › Giám sát › "Camera & micro": chọn chế độ báo ngay (mỗi lần / chỉ lần đầu / tắt), danh sách app có quyền camera/micro,
  * nút Thu hồi và Duyệt (không báo nữa). Đọc files/rg…/cammic.txt do rguard app_sync ghi; mọi thay đổi chạy
  * rguard privacy … trong terminal root (tên gói đã lọc bằng RgFiles.safeId trước khi ghép vào lệnh).
  */
@@ -73,9 +73,9 @@ final class CamMicUi {
             tv.setText(p + "\n" + en.getValue() + (ok.contains(p) ? " · " + a.getString(R.string.cm_allowed) : ""));
             row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             Button rv = Ui.chip(a, a.getString(R.string.cm_revoke));
-            rv.setOnClickListener(v -> new AlertDialog.Builder(a).setMessage(a.getString(R.string.cm_revoke_q, p))
+            rv.setOnClickListener(v -> Ui.show(a, new AlertDialog.Builder(a).setMessage(a.getString(R.string.cm_revoke_q, p))
                     .setPositiveButton(R.string.cm_revoke, (x, y) -> { d[0].dismiss(); run.run("rguard privacy revoke " + p); })
-                    .setNegativeButton(android.R.string.cancel, null).show());
+                    .setNegativeButton(android.R.string.cancel, null)));
             row.addView(rv);
             boolean al = ok.contains(p);
             Button ab = Ui.chip(a, a.getString(al ? R.string.cm_unallow : R.string.cm_allow));
@@ -90,6 +90,7 @@ final class CamMicUi {
         d[0] = new AlertDialog.Builder(a).setTitle(R.string.cm_title).setView(sv)
                 .setPositiveButton(R.string.cm_details, (x, y) -> run.run("rguard privacy"))
                 .setNegativeButton(android.R.string.cancel, null).create();
+        Ui.secure(a, d[0].getWindow());
         d[0].show();
     }
 }

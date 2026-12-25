@@ -53,7 +53,7 @@ final class Files {
         void runInTerm(String cmd);
         /** dán chữ vào chỗ con trỏ terminal (không Enter) và chuyển sang tab Terminal */
         void typeInTerm(String text);
-        /** đối chiếu một tệp APK với máy (chỉ app Tools có); null = không có chức năng này */
+        /** đối chiếu một tệp APK với máy; null = không có chức năng này */
         default Runnable checkApk(String path) { return null; }
     }
 
@@ -109,7 +109,9 @@ final class Files {
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
     private int px(float dp) { return Ui.px(a, dp); }
     private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
-    private AlertDialog show(AlertDialog d) { Ui.secure(d.getWindow()); d.show(); return d; }
+    private AlertDialog show(AlertDialog d) { Ui.secure(a, d.getWindow()); d.show(); return d; }
+    /** phần dưới danh sách (dòng trạng thái, thanh thao tác): nút nổi đứng trên phần này */
+    int barHeight() { return Math.max(0, view.getHeight() - ((View) list.getParent()).getBottom()); }
     private AlertDialog.Builder dlg() { return new AlertDialog.Builder(a); }
 
     void destroy() { destroyed = true; sizes.stop(); io.shutdownNow(); ui.removeCallbacksAndMessages(null); }
@@ -186,6 +188,8 @@ final class Files {
         list = new ListView(a);
         list.setAdapter(adapter);
         list.setDivider(null);
+        list.setPadding(0, 0, 0, px(96));   // dòng cuối không nằm khuất dưới nút nổi
+        list.setClipToPadding(false);
         list.setOnItemClickListener((p, v, pos, id) -> tap(shown.get(pos)));
         list.setOnItemLongClickListener((p, v, pos, id) -> { toggleSel(shown.get(pos)); return true; });
         empty = Ui.text(a, 14, Ui.DIM);
@@ -297,7 +301,8 @@ final class Files {
 
     // =================== DỮ LIỆU ===================
     /** quyền bộ nhớ trong của app (chế độ thường) */
-    boolean hasAccess() {
+    boolean hasAccess() { return hasAccess(a); }
+    static boolean hasAccess(android.content.Context a) {
         if (Build.VERSION.SDK_INT >= 30) {
             try { return Environment.isExternalStorageManager(); } catch (Exception e) { return false; }
         }

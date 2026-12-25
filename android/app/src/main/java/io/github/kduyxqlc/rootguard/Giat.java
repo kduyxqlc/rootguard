@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** "Vì sao app này giật?": bạn dùng app như thường trong 30 giây, Tools đếm khung hình trễ và ai ăn CPU trong đúng lúc đó, tính cả phần chạy nền của Root Guard. */
+/** Đo giật: bạn dùng app như thường trong 30 giây, app đếm khung hình trễ và ai ăn CPU trong đúng lúc đó, tính cả phần chạy nền của Root Guard. */
 final class Giat {
     private Giat() {}
     static final int GIAY = 30;
@@ -91,8 +91,8 @@ final class Giat {
     // ---------- màn hình ----------
     static void mo(ToolsActivity a) {
         if (dang) { Tip.makeText(a, a.getString(R.string.g_dang), Tip.LENGTH_SHORT).show(); return; }
-        Apps2.pick(a, p -> new AlertDialog.Builder(a).setTitle(Apps2.label(a.getPackageManager(), p)).setMessage(a.getString(R.string.g_cach, GIAY))
-                .setNegativeButton(R.string.btn_cancel, null).setPositiveButton(R.string.g_chay, (d, w) -> chay(a, p, GIAY)).show());
+        Apps2.pick(a, p -> Ui.show(a, new AlertDialog.Builder(a).setTitle(Apps2.label(a.getPackageManager(), p)).setMessage(a.getString(R.string.g_cach, GIAY))
+                .setNegativeButton(R.string.btn_cancel, null).setPositiveButton(R.string.g_chay, (d, w) -> chay(a, p, GIAY))));
     }
 
     private static void chay(ToolsActivity a, String pkg, int giay) {
@@ -120,7 +120,7 @@ final class Giat {
         }, "rg-giat").start();
     }
 
-    /** quay lại Tools: có kết quả chưa xem thì hiện */
+    /** quay lại app: có kết quả chưa xem thì hiện */
     static void hien(ToolsActivity a) {
         Kq k = xong;
         if (k == null || a.isFinishing() || a.isDestroyed()) return;
@@ -140,7 +140,7 @@ final class Giat {
         }
         ScrollView sv = new ScrollView(a);
         sv.addView(col);
-        new AlertDialog.Builder(a).setTitle(ten).setView(sv).setNegativeButton(R.string.btn_close, null).show();
+        Ui.show(a, new AlertDialog.Builder(a).setTitle(ten).setView(sv).setNegativeButton(R.string.btn_close, null));
     }
     private static String so(double v) { return String.format(Locale.ROOT, v < 10 ? "%.1f%%" : "%.0f%%", v); }
     private static void dong(Context c, LinearLayout to, float sp, int mau, String s) {

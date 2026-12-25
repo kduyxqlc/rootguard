@@ -13,7 +13,7 @@ import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 import java.nio.charset.StandardCharsets;
 
-/** Khung terminal của app Tools: màn hình, thanh cuộn, bôi đen, hai hàng phím + hàng ký hiệu. Phiên do Sessions giữ, khung này chỉ hiển thị. */
+/** Khung terminal: màn hình, thanh cuộn, bôi đen, hai hàng phím + hàng ký hiệu. Phiên do Sessions giữ, khung này chỉ hiển thị. */
 final class TermPane extends LinearLayout {
     private final Activity a;
     final TermClient termClient;
@@ -21,6 +21,9 @@ final class TermPane extends LinearLayout {
     TerminalSession session;
     private View termThumb;
     private Button termBottom, ctrlKey, altKey;
+    private final View symRow, keyRows;
+    /** bảng lệnh rguard hay dùng */
+    Runnable onQuick;
 
     TermPane(Activity a, TermClient.Host host, int sp) {
         super(a);
@@ -59,7 +62,7 @@ final class TermPane extends LinearLayout {
         termBottom.setOnClickListener(v -> toBottom());
         termBottom.setVisibility(View.GONE);
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(a, 48), Ui.px(a, 48), Gravity.END | Gravity.BOTTOM);
-        bl.setMargins(0, 0, Ui.px(a, 18), Ui.px(a, 12));
+        bl.setMargins(0, 0, Ui.px(a, 24), Ui.px(a, 92));   // trên nút nổi (góc dưới)
         tf.addView(termBottom, bl);
         termView.getViewTreeObserver().addOnPreDrawListener(() -> { paintScroll(); return true; });
         addView(tf, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -74,12 +77,14 @@ final class TermPane extends LinearLayout {
         sym(q, S(R.string.term_select), v -> startSelect()).setTextColor(Ui.RED);
         sym(q, S(R.string.term_copy), v -> copyTerm()).setTextColor(Ui.RED);
         sym(q, S(R.string.key_clear), v -> clearScreen()).setTextColor(Ui.RED);
+        sym(q, "rguard …", v -> { if (onQuick != null) onQuick.run(); }).setTypeface(Ui.MONO);
         for (String c : new String[]{"/", "-", "|", "~", "$", "&", ";", "*", "\"", "'", "<", ">", "=", "\\", "{", "}", "[", "]", "`", "#"}) sym(q, c, v -> type(c));
         int[] kc = {KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_FORWARD_DEL};
         String[] kn = {"Home", "End", "PgUp", "PgDn", "Del"};
         for (int i = 0; i < kc.length; i++) { final int k = kc[i]; sym(q, kn[i], v -> termView.handleKeyCode(k, 0)); }
         for (int i = 1; i <= 12; i++) { final int k = KeyEvent.KEYCODE_F1 + i - 1; sym(q, "F" + i, v -> termView.handleKeyCode(k, 0)); }
         addView(hs);
+        symRow = hs;
 
         LinearLayout keys = Ui.col(a);
         keys.setBackgroundColor(Ui.CARD);
@@ -106,7 +111,11 @@ final class TermPane extends LinearLayout {
             if (im != null) im.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0);
         });
         addView(keys);
+        keyRows = keys;
     }
+
+    /** chiều cao hai hàng phím + hàng ký hiệu: nút nổi đứng trên phần này */
+    int keysHeight() { return symRow.getHeight() + keyRows.getHeight(); }
 
     private String S(int id) { return a.getString(id); }
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- chuỗi dùng chung cho Root Guard và Root Guard Tools -->
+<!-- chuỗi của Tệp, Terminal và chuỗi dùng chung -->
 <resources>
     <string name="nav_term">Terminal</string>
     <string name="btn_close">Close</string>
@@ -122,5 +122,5 @@
     <string name="term_select">Select text</string>
     <string name="term_select_hint">Drag the two ends (or use the arrow keys) to select, then tap Copy. Double-tap Select = select all; tap again = cancel.</string>
     <string name="key_clear">Clear</string>
-    <string name="fm_check_apk">Will this app run here?</string>
+    <string name="fm_check_apk">APK check</string>
 </resources>

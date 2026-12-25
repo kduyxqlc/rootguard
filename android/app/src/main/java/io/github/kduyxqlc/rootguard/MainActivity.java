@@ -10,25 +10,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.text.format.DateFormat;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import com.termux.terminal.TerminalSession;
-import com.termux.view.TerminalView;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
@@ -36,95 +28,45 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Root Guard: Trang chủ (trạng thái + cổng root), Terminal (thay Termux), Module, Nhật ký.
- * App KHÔNG tự có root: terminal xin root qua su như mọi app, nên khi cổng root đóng thì chỉ có shell thường.
+ * Root Guard, phần phòng thủ: Trang chủ (trạng thái + cổng root), Kiểm tra, Nhật ký, Cài đặt và màn nhập PIN. Cửa sổ và mọi hộp thoại chặn chụp màn hình.
+ * Terminal, tệp, log máy… nằm ở ToolsActivity, mở bằng nút nổi (CongCu).
  */
-public class MainActivity extends Activity implements TermClient.Host {
+public class MainActivity extends Activity {
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
-    private FrameLayout content;
+    private FrameLayout content, all;
     private View[] pages;
     private LinearLayout[] navItems;
     private int current = -1;
 
     // trang chủ
     private LinearLayout homeCol;
-    // terminal
-    private TerminalView termView;
-    private TermClient termClient;
-    private TerminalSession session;
-    private Button ctrlKey;
     // module, nhật ký
     private LinearLayout moduleCol;
     private TextView logText;
-    // tab Tệp (Files.java); trang số 4, hiện giữa Terminal và Module trên thanh dưới
-    private Files files;
-    static final int PAGE_FILES = 4;
-    // Cài đặt: trang số 5, mở bằng nút bánh răng ở Trang chủ (không nằm trên thanh dưới)
-    static final int PAGE_SETTINGS = 5;
+    static final int PAGE_HOME = 0, PAGE_CHECK = 1, PAGE_LOG = 2, PAGE_SETTINGS = 3;   // Nhật ký mở từ Trang chủ, không nằm trên thanh dưới
+    private CongCu.Nut nut;
+    private View nav;
+    private boolean kb;
     // thẻ thông tin dựng chung cho Trang chủ (khi chưa có dữ liệu) và Cài đặt
     private LinearLayout cardTarget;
     private LinearLayout cardInto() { return cardTarget != null ? cardTarget : homeCol; }
     private LinearLayout settingsCol;
-    // terminal: thanh cuộn + nút xuống cuối (đè lên TerminalView)
-    private View termThumb;
-    private Button termBottom;
     private ScrollView logScroll;
     private boolean logShowKpm;
     private Button[] logTabs;
     private boolean destroyed;
-    // phiên terminal có root không (kiểm sau khi mở phiên); có thì theo dõi để đóng khi cổng đóng
-    private boolean sessionRoot;
-    private long sessionStart;
-    private java.util.ArrayList<String> pendingCmds = new java.util.ArrayList<>();
-    // shell đã in dấu nhắc (rguard term dựng môi trường xong): lệnh xếp hàng chỉ gửi khi sẵn sàng
-    private boolean termReady;
-    private static final long READY_TIMEOUT_MS = 15000;
-    private final Runnable readyCheck = this::checkReady;
-    private final Runnable readyTimeout = () -> { if (!destroyed && !termReady) markReady(); };
-    private LinearLayout termBar;
-    private TextView termBarText;
-    private Button termBarBtn;
-    // kiểm tra cập nhật: dò dòng UPDATE_AVAILABLE trong terminal sau "rguard update"
-    private boolean updWatch, updAvail, updAsked;
-    private long updWatchUntil;
+    // kiểm tra cập nhật: có bản mới, đã bấm hỏi chưa
+    private boolean updAvail, updAsked;
     // tự kiểm phía app (AppCheck): đang chạy, đã chạy cho lần selftest nào
     private boolean appChecking;
-    private final Runnable updScan = this::scanUpdate;
-    // đổi ngôn ngữ (recreate): giữ phiên terminal đang chạy cho activity mới
-    private boolean keepSession;
     private android.os.CancellationSignal bioCancel;
     // mã 6 số tự động (TotpUi/TotpVault): chế độ của màn nhập đang mở, đã tự hỏi vân tay chưa, bước TOTP vừa dùng
     private TotpUi totpUi;
     private String padMode = "pin";
     private boolean autoTried;
     private long autoStep = -1;
-    // trạng thái cổng do chính app vừa đổi (mới hơn gate.txt): "open"/"closed", lúc nào, mở tới khi nào
-    private String localGate;
-    private long localGateAt, localOpenUntil;
-    private static final long ROOT_WATCH_MS = 20000;
-    private final Runnable rootWatch = new Runnable() {
-        @Override public void run() {
-            if (destroyed || !sessionRoot) return;
-            final TerminalSession watched = session;
-            bg.execute(() -> {
-                boolean r = Gate.hasRoot();
-                ui.post(() -> {
-                    if (destroyed || session != watched || !sessionRoot) return;
-                    if (!r) {
-                        // cổng đã đóng (hết giờ / đóng ở nơi khác): bỏ shell root, mở lại shell thường
-                        localGate = "closed";
-                        GateLink.save(MainActivity.this, "closed", 0);
-                        localGateAt = System.currentTimeMillis();
-                        newSession();
-                        refreshAll();
-                    } else ui.postDelayed(rootWatch, ROOT_WATCH_MS);
-                });
-            });
-        }
-    };
-
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(Lang.wrap(base));
@@ -132,32 +74,8 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private String S(int id, Object... a) { return a.length == 0 ? getString(id) : getString(id, a); }
 
-    /** trạng thái chuyển sang activity mới khi recreate (đổi ngôn ngữ) để lệnh đang chạy không bị ngắt */
-    private static final class Keep {
-        TerminalSession session;
-        boolean sessionRoot, termReady, updWatch, updAvail;
-        long sessionStart, localGateAt, localOpenUntil, updWatchUntil;
-        String localGate;
-        java.util.ArrayList<String> pending;
-        int page;
-    }
-
-    @Override
-    public Object onRetainNonConfigurationInstance() {
-        if (session == null || !session.isRunning()) return null;
-        Keep k = new Keep();
-        k.session = session; k.sessionRoot = sessionRoot; k.termReady = termReady; k.sessionStart = sessionStart;
-        k.localGate = localGate; k.localGateAt = localGateAt; k.localOpenUntil = localOpenUntil;
-        k.pending = pendingCmds; k.page = current;
-        k.updWatch = updWatch; k.updAvail = updAvail; k.updWatchUntil = updWatchUntil;
-        keepSession = true;
-        return k;
-    }
-
-    static void secure(android.view.Window w) { Ui.secure(w); }
-
     private AlertDialog secure(AlertDialog d) {
-        secure(d.getWindow());
+        Ui.secure(this, d.getWindow());
         return d;
     }
 
@@ -167,7 +85,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         super.onCreate(b);
         App.installCrashHandler(this);
         Ui.apply(ThemeSpec.saved(this));
-        secure(getWindow());
+        Ui.secure(this, getWindow());
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
@@ -179,11 +97,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        files = new Files(this, new Files.Host() {
-            @Override public void runInTerm(String cmd) { MainActivity.this.runInTerm(cmd); }
-            @Override public void typeInTerm(String text) { MainActivity.this.typeInTerm(text); }
-        });
-        pages = new View[]{buildHome(), buildTerm(), buildModules(), buildLog(), files.view, buildSettings()};
+        pages = new View[]{buildHome(), buildModules(), buildLog(), buildSettings()};
         for (View p : pages) content.addView(p);
 
         // thanh điều hướng dưới
@@ -193,12 +107,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         LinearLayout nav = new LinearLayout(this);
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(Ui.px(this, 4), Ui.px(this, 2), Ui.px(this, 4), Ui.px(this, 2));
-        // kiểu APatch (0.10): Cài đặt ở thanh dưới; Nhật ký mở từ thẻ trên Trang chủ hoặc Cài đặt
-        String[] names = {S(R.string.nav_home), S(R.string.nav_term), S(R.string.nav_module), S(R.string.nav_log), S(R.string.nav_files), S(R.string.set_title)};
-        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_term, R.drawable.ic_nav_scan, R.drawable.ic_nav_log, R.drawable.ic_nav_files, R.drawable.ic_settings};
+        // thanh dưới chỉ có ba mục; Nhật ký mở từ thẻ trên Trang chủ, công cụ mở từ nút nổi
+        String[] names = {S(R.string.nav_home), S(R.string.nav_module), null, S(R.string.set_title)};
+        int[] icons = {R.drawable.ic_nav_home, R.drawable.ic_nav_scan, 0, R.drawable.ic_settings};
         navItems = new LinearLayout[names.length];
-        // navItems[i] ứng với trang i; thứ tự hiện: Trang chủ, Terminal, Kiểm tra, Tệp, Cài đặt
-        for (int i : new int[]{0, 1, 2, PAGE_FILES, PAGE_SETTINGS}) {
+        for (int i : new int[]{PAGE_HOME, PAGE_CHECK, PAGE_SETTINGS}) {
             final int idx = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
@@ -221,46 +134,60 @@ public class MainActivity extends Activity implements TermClient.Host {
         jobUi = newJobUi();
         root.addView(jobUi.strip, root.getChildCount() - 1);
         root.addView(nav);
-        setContentView(root);
+        this.nav = nav;
+        all = new FrameLayout(this);
+        all.setBackgroundColor(Ui.BG);
+        all.addView(root);
+        setContentView(all);
+        all.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            all.getWindowVisibleDisplayFrame(r);
+            int full = all.getRootView().getHeight();
+            kb = full > 0 && full - r.bottom > full / 5;
+            paintNut();
+        });
         JobRunner.attach(jobListener);
-        Object last = getLastNonConfigurationInstance();
-        if (last instanceof Keep && ((Keep) last).session != null && ((Keep) last).session.isRunning()) {
-            Keep k = (Keep) last;
-            session = k.session;
-            session.updateTerminalSessionClient(termClient);
-            termView.attachSession(session);
-            sessionRoot = k.sessionRoot; termReady = k.termReady; sessionStart = k.sessionStart;
-            localGate = k.localGate; localGateAt = k.localGateAt; localOpenUntil = k.localOpenUntil;
-            if (k.pending != null) pendingCmds = k.pending;
-            updWatch = k.updWatch; updAvail = k.updAvail; updWatchUntil = k.updWatchUntil;
-            if (sessionRoot) ui.postDelayed(rootWatch, ROOT_WATCH_MS);
-            if (!termReady) ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
-            if (updWatch) ui.postDelayed(updScan, 400);
-            show(k.page >= 0 ? k.page : 0);
-            paintTermBar();
-        } else show(0);
+        show(b != null ? Math.max(0, Math.min(PAGE_SETTINGS, b.getInt("page"))) : PAGE_HOME);
         handleIntent(getIntent());
         // thời gian khởi động cho báo lỗi: tới khi khung hình đầu được dựng
         root.post(() -> App.recordStartup(this, createAt));
         saidUpdated();
     }
 
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("page", current); }
+    @Override protected void onStart() { super.onStart(); App.started(); }
+    @Override protected void onPause() { App.paused(this); super.onPause(); }
+    @Override protected void onStop() { super.onStop(); App.stopped(this); }
+
     @Override
     protected void onResume() {
         super.onResume();
-        navSync();
+        App.resumed(this);
+        nutLai();
         refreshAll();
-        askUpdate();
+        askUpdate(false);
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
-        if (askedUnlock) {
-            askedUnlock = false;
-            show(0);
-            unlockBack = true;
+        if (asked != 0) {
+            show(PAGE_HOME);
+            unlockFrom = asked;
+            asked = 0;
             pinDialog(RgFiles.kv(this, "gate.txt").getOrDefault("mode", "pin"));
-            if (pad == null) unlockBack = false;   // còn hỏi về trợ năng: mở xong ở lại Root Guard
         }
-        if (current == PAGE_FILES) files.onResume();   // vừa cấp quyền bộ nhớ trong Cài đặt
+        if (want != null) {   // trang Tệp nhờ chạy một việc (quét virus, soát tệp)
+            String c = want;
+            want = null;
+            runInTerm(c);
+            Job j = JobRunner.job;
+            if (j != null && jobPage(j.slot) >= 0) show(jobPage(j.slot));
+        }
     }
+
+    /** nút nổi: nằm trên thanh dưới (và thanh việc đang chạy); ẩn khi nhập PIN, khi gõ phím */
+    private void paintNut() {
+        if (nut == null || nav == null) return;
+        nut.dat(pad == null && !kb, nav.getHeight() + (jobUi != null && jobUi.strip.getVisibility() == View.VISIBLE ? jobUi.strip.getHeight() : 0));
+    }
+    private void nutLai() { nut = CongCu.gan(this, all, nut); paintNut(); }
 
     @Override
     protected void onNewIntent(android.content.Intent it) {
@@ -269,7 +196,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         handleIntent(it);
     }
 
-    /** lệnh fm (mở tab Tệp tại đường dẫn) và tệp app khác gửi tới (Chia sẻ / Mở bằng) */
     /** files/rg…/rules.txt: tag<TAB>luật gốc<TAB>luật thêm (do rguard app_sync ghi) */
     private String rulesState(String t) {
         String[] f = t == null ? new String[0] : t.trim().split("\t", -1);
@@ -279,21 +205,12 @@ public class MainActivity extends Activity implements TermClient.Host {
         return getString(R.string.rules_state, f[0], base, f[2]);
     }
 
+    /** module cũ gọi thẳng vào đây (lệnh fm); tệp app khác gửi tới: chuyển sang trang Tệp, qua cùng bộ lọc với EntryActivity */
     private void handleIntent(android.content.Intent it) {
-        if (it == null || files == null) return;
-        String act = it.getAction();
-        if ("io.github.kduyxqlc.rootguard.FILES".equals(act)) {
-            String p = it.getStringExtra("rg_fm_path");
-            show(PAGE_FILES);
-            if (p != null) files.openPath(p);
-        } else if (android.content.Intent.ACTION_SEND.equals(act)) {
-            android.net.Uri u = it.getParcelableExtra(android.content.Intent.EXTRA_STREAM);
-            if (u != null) { show(PAGE_FILES); files.importUri(u); }
-        } else if (android.content.Intent.ACTION_VIEW.equals(act) && it.getData() != null) {
-            show(PAGE_FILES);
-            files.importUri(it.getData());
-        } else return;
+        android.content.Intent t = EntryActivity.forTools(this, it);
+        if (t == null) return;
         setIntent(new android.content.Intent(this, MainActivity.class));   // xoay màn hình / quay lại: không nhận lại
+        try { startActivity(t.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (Exception ignored) { }
     }
 
     @Override
@@ -304,20 +221,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         ui.removeCallbacksAndMessages(null);
         if (bioCancel != null) bioCancel.cancel();
         if (totpUi != null) totpUi.cancel();
-        TerminalSession s = session;
-        session = null;
-        sessionRoot = false;
-        if (!keepSession) endSession(s);   // recreate: activity mới nhận phiên (lệnh đang chạy tiếp tục)
-        if (files != null) files.destroy();
         bg.shutdownNow();
         super.onDestroy();
-    }
-
-    /** đã có Root Guard Tools: Terminal và Tệp nằm ở đó, thanh dưới của app này chỉ còn phần phòng thủ. Gỡ Tools thì hai mục tự hiện lại. */
-    private void navSync() {
-        int v = verOf(TOOLS_PKG) != null ? View.GONE : View.VISIBLE;
-        navItems[1].setVisibility(v);
-        navItems[PAGE_FILES].setVisibility(v);
     }
 
     private void show(int idx) {
@@ -326,21 +231,19 @@ public class MainActivity extends Activity implements TermClient.Host {
         for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
         for (int i = 0; i < navItems.length; i++) {
             if (navItems[i] == null) continue;
-            // trang Nhật ký (mở từ Trang chủ/Cài đặt): thanh dưới sáng mục Cài đặt
-            boolean on = i == idx || (idx == 3 || idx == 1 && navItems[1].getVisibility() == View.GONE) && i == PAGE_SETTINGS;
+            boolean on = i == idx || idx == PAGE_LOG && i == PAGE_HOME;   // Nhật ký mở từ Trang chủ
             int c = on ? Ui.RED : Ui.DIM;
             ImageView ic = (ImageView) navItems[i].getChildAt(0);
             ic.setImageTintList(ColorStateList.valueOf(c));
             ic.setBackground(on ? Ui.round(this, Ui.alpha(Ui.RED, 0x2E), 15) : null);
             ((TextView) navItems[i].getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.DIM);
         }
-        if (idx == 1) { ensureSession(); termView.requestFocus(); rootAgain(); ui.postDelayed(this::mirrorJob, 300); }
-        if (idx == 2) fillModules();
-        if (idx == 3) fillLog();
-        if (idx == PAGE_FILES) files.onShow();
+        if (idx == PAGE_CHECK) fillModules();
+        if (idx == PAGE_LOG) fillLog();
         if (idx == PAGE_SETTINGS) fillSettings();
-        if (idx == 0 && JobRunner.job != null) fillHome();
+        if (idx == PAGE_HOME && JobRunner.job != null) fillHome();
         paintStrip();
+        paintNut();
     }
 
     private void refreshAll() {
@@ -355,7 +258,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         // chỉ thông tin + cổng root; mọi chức năng nằm ở Kiểm tra / Cài đặt (không để nút trùng)
         ScrollView sv = new ScrollView(this);
         homeCol = Ui.col(this);
-        homeCol.setPadding(0, 0, 0, Ui.px(this, 16));
+        homeCol.setPadding(0, 0, 0, Ui.px(this, 96));
         sv.addView(homeCol);
         return sv;
     }
@@ -403,13 +306,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         return UpdCheck.line(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null), mod, kpm, BuildConfigInfo.version(this));
     }
 
-    /** mở app: hỏi GitHub một lần, tối đa mỗi giờ (tắt được trong Nâng cao). Không chạy nền, không cần root. */
-    private void askUpdate() {
+    /** mở app: hỏi GitHub một lần, tối đa mỗi giờ (tắt được trong Nâng cao). Không chạy nền, không cần root. force = người dùng vừa bấm nút hỏi */
+    private void askUpdate(boolean force) {
         final android.content.SharedPreferences sp = getSharedPreferences("rg_ui", MODE_PRIVATE);
         long now = System.currentTimeMillis(), next = sp.getLong("upd_next", 0);
-        // số phiên bản lưu bởi app đời trước thiếu cột Tools: hỏi lại ngay
-        boolean old = sp.getString("upd_rel", "").split(" ").length != 5;
-        if (!sp.getBoolean("upd_ask", true) || now < next && next - now <= (old ? UpdCheck.FAIL_GAP : UpdCheck.OK_GAP)) return;
+        if (!force && (!sp.getBoolean("upd_ask", true) || now < next && next - now <= UpdCheck.OK_GAP)) return;
         sp.edit().putLong("upd_next", now + UpdCheck.FAIL_GAP).apply();
         new Thread(() -> {
             final String rel = UpdCheck.fetch();
@@ -447,29 +348,28 @@ public class MainActivity extends Activity implements TermClient.Host {
         return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
     }
 
-    static final String TOOLS_PKG = "io.github.kduyxqlc.rgtools";
-    private String verOf(String pkg) { try { return getPackageManager().getPackageInfo(pkg, 0).versionName; } catch (Exception e) { return null; } }
+    /** app Root Guard Tools đời cũ (đã gộp vào đây) */
+    static final String OLD_TOOLS = "io.github.kduyxqlc.rgtools";
 
-    /** app thứ hai (terminal, tệp, log): cài, cập nhật, cấp root, đưa vào cổng - mỗi lúc chỉ hiện đúng một việc cần làm */
-    private void addToolsCard(LinearLayout into, Map<String, String> g) {
-        String cur = verOf(TOOLS_PKG), st = g.getOrDefault("tools", ""), neu = UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null));
-        if (cur == null && neu == null || !moduleAtLeast(2, 44)) return;
-        if (jobHere(into, "tools")) return;
+    /** còn app Tools cũ: nhắc gỡ. Không tự gỡ, vì tệp trong thư mục riêng của nó mất theo */
+    private void addOldTools() {
+        try { getPackageManager().getPackageInfo(OLD_TOOLS, 0); } catch (Exception e) { return; }
         LinearLayout c = Ui.card(this);
-        c.addView(Ui.title(this, "Root Guard Tools" + (cur == null ? "" : " " + cur), 16));
-        boolean out = "out".equals(st), upd = cur != null && UpdCheck.newer(neu, cur);
-        c.addView(note(S(out ? R.string.tl_out : cur == null ? R.string.tl_about : upd ? R.string.tl_upd : "noroot".equals(st) ? R.string.tl_noroot : R.string.tl_ok, neu), out ? Ui.WARN : Ui.DIM, 4));
-        if (out || cur == null || upd) {
-            Button b = Ui.primary(this, S(out ? R.string.tl_gate : cur == null ? R.string.tl_install : R.string.btn_update_install));
-            b.setOnClickListener(v -> runInTerm(out ? "rguard sugate add tools" : "rguard update install tools"));
-            c.addView(b, fullLp(10));
-            c.addView(need(out ? Need.ROOT | Need.MAINT : Need.ROOT | Need.NET, 6));
-        } else {
-            Button b = Ui.secondary(this, S(R.string.tl_open));
-            b.setOnClickListener(v -> { android.content.Intent i = getPackageManager().getLaunchIntentForPackage(TOOLS_PKG); if (i != null) startActivity(i); });
-            c.addView(b, fullLp(10));
-        }
-        into.addView(c, Ui.cardLp(this));
+        c.addView(Ui.title(this, S(R.string.old_tools), 16));
+        c.addView(note(S(R.string.old_tools_d), Ui.DIM, 4));
+        Button see = Ui.secondary(this, S(R.string.old_tools_files));
+        see.setOnClickListener(v -> {
+            startActivity(new Intent(this, ToolsActivity.class).setAction(EntryActivity.FM).putExtra(EntryActivity.FM_PATH, "/data/data/" + OLD_TOOLS + "/files")
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        });
+        Button del = Ui.primary(this, S(R.string.old_tools_del));
+        del.setOnClickListener(v -> {
+            android.net.Uri u = android.net.Uri.parse("package:" + OLD_TOOLS);
+            try { startActivity(new Intent(Intent.ACTION_DELETE, u)); }
+            catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u)); } catch (Exception ignored) { } }
+        });
+        c.addView(row2(see, del, 10));
+        homeCol.addView(c, Ui.cardLp(this));
     }
 
     /** thẻ báo RootGuardK mới: chỉ tải về, người dùng tự Load trong APatch */
@@ -520,8 +420,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         TextView ver = Ui.text(this, 13, Ui.DIM);
         String rg = g.get("rg"), kpm = g.get("kpm");
         final String own = ownNews(rg, kpm);
-        if (!updWatch && !needReboot() && updatePending(own, rg, BuildConfigInfo.version(this))) updAvail = true;
-        if (!updWatch && updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
+        if (!needReboot() && updatePending(own, rg, BuildConfigInfo.version(this))) updAvail = true;
+        if (updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
                 + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
                 + S(R.string.ver_app, BuildConfigInfo.version(this)));
@@ -534,7 +434,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         bug.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, Ui.LINE, Ui.R_CHIP)));
         bug.setContentDescription(S(R.string.nav_log));
         bug.setClickable(true);
-        bug.setOnClickListener(v -> show(3));
+        bug.setOnClickListener(v -> show(PAGE_LOG));
         head.addView(bug, new LinearLayout.LayoutParams(Ui.px(this, 44), Ui.px(this, 44)));
         ImageView gear = new ImageView(this);
         gear.setImageResource(R.drawable.ic_update);
@@ -562,6 +462,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         }
         addUpdNews(rg, own);
         addKpmNews(kpm, own);
+        addOldTools();
 
         if (st == null && g.isEmpty()) {
             // Chưa có tệp trạng thái (mới cài, hoặc cài lại / xoá dữ liệu app). RootGuardK có thể vẫn nhớ uid của app
@@ -623,7 +524,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 + (stf.isFile() ? " · " + DateFormat.format("HH:mm dd/MM", stf.lastModified()) : ""));
         sum.setPadding(0, Ui.px(this, 2), 0, 0);
         sc.addView(sum);
-        if (st == null) sc.setOnClickListener(v -> show(2));
+        if (st == null) sc.setOnClickListener(v -> show(PAGE_CHECK));
         else {
             // NGUY HIỂM trước rồi mới tới CHÚ Ý (báo cáo xếp nguy hiểm ở cuối: lấy hai dòng đầu thì có thể giấu mất nó)
             List<String> top = Report.alerts(st);
@@ -641,18 +542,9 @@ public class MainActivity extends Activity implements TermClient.Host {
 
         // thẻ cổng root
         LinearLayout gc = Ui.card(this);
-        String state = g.getOrDefault("state", "off");
-        String left = g.getOrDefault("left", "0");
-        long gTime = parseLong(g.get("time")) * 1000, now = System.currentTimeMillis();
-        if ("open".equals(state) && gTime > 0 && now > gTime + parseLong(left) * 1000) state = "closed";
-        else if ("open".equals(state) && gTime > 0) left = String.valueOf((gTime + parseLong(left) * 1000 - now) / 1000);
-        if (localGate != null && localGateAt > gTime && !"off".equals(state)) {
-            state = localGate;
-            if ("open".equals(state)) {
-                if (now > localOpenUntil) state = "closed";
-                else left = String.valueOf((localOpenUntil - now) / 1000);
-            }
-        }
+        final Object[] now = GateLink.now(this, g);
+        String state = gateState(g);
+        String left = (Long) now[1] > 0 ? String.valueOf(((Long) now[1] - System.currentTimeMillis()) / 1000) : g.getOrDefault("left", "0");
         TextView gt = Ui.title(this, S("open".equals(state) ? R.string.gate_open : "closed".equals(state) ? R.string.gate_closed : R.string.gate_off), 18);
         gt.setTextColor("open".equals(state) ? Ui.WARN : Ui.TEXT);
         gc.addView(gt);
@@ -674,17 +566,17 @@ public class MainActivity extends Activity implements TermClient.Host {
             open.setOnClickListener(v -> pinDialog(mode));
             gb.addView(open, new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1));
             Button close = isOpen ? Ui.primary(this, S(R.string.btn_close_gate)) : Ui.secondary(this, S(R.string.btn_close_gate));
-            close.setOnClickListener(v -> bg.execute(() -> {
+            close.setOnClickListener(v -> {
+                Sessions.I.setGate("closed", 0, g.get("rg"), false);   // khoá phiên root trong Terminal ngay, không chờ nhân trả lời
+                bg.execute(() -> {
                 Gate.close();
                 ui.post(() -> {
                     if (destroyed) return;
-                    localGate = "closed";
-                    GateLink.save(MainActivity.this, "closed", 0);
-                    localGateAt = System.currentTimeMillis();
-                    if (session != null) newSession();
+                    GateLink.save(this, "closed", 0);
                     refreshAll();
                 });
-            }));
+                });
+            });
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
             cl.setMargins(Ui.px(this, 8), 0, 0, 0);
             if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
@@ -696,8 +588,6 @@ public class MainActivity extends Activity implements TermClient.Host {
             gc.addView(in, fullLp(10));
         }
         homeCol.addView(gc, Ui.cardLp(this));
-        // Tools có root bất cứ lúc nào, hoặc có bản mới: nói ngay ở Trang chủ
-        if ("out".equals(g.get("tools")) || UpdCheck.newer(UpdCheck.tools(getSharedPreferences("rg_ui", MODE_PRIVATE).getString("upd_rel", null)), verOf(TOOLS_PKG))) addToolsCard(homeCol, g);
         addPartsCard(g);
         addLogCard();
 
@@ -895,29 +785,14 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void checkUpdate() {
         updAvail = false;
         updAsked = true;
-        // module cũ: kết quả chỉ nằm trong terminal nên phải dò; module mới gửi update.txt
-        updWatch = !jobReady(RgFiles.kv(this, "gate.txt").get("rg"));
-        updWatchUntil = System.currentTimeMillis() + 180000;
+        // module trước 2.38 chỉ in kết quả trong terminal: app tự hỏi GitHub để Trang chủ cũng biết
+        if (!jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) askUpdate(true);
         runInTerm("rguard update");
     }
 
     private void installUpdate() {
         updAvail = false;
-        updWatch = false;
-        paintTermBar();
         runInTerm("rguard update install");
-    }
-
-    /** dò kết quả "rguard update" trong terminal (chỉ khi vừa bấm Kiểm tra, tối đa 3 phút) */
-    private void scanUpdate() {
-        if (destroyed || !updWatch || session == null || session.getEmulator() == null) return;
-        if (System.currentTimeMillis() > updWatchUntil) { updWatch = false; return; }
-        if (TermClient.updateAvailable(session.getEmulator().getScreen().getTranscriptText())) {
-            updWatch = false;
-            updAvail = true;
-            paintTermBar();
-            fillHome();
-        }
     }
 
     // ---------- mở cổng bằng vân tay (tuỳ chọn, mặc định tắt) ----------
@@ -1018,8 +893,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         AppCheck.State st = new AppCheck.State();
         st.secure = (getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0;
         st.updAvail = updAvail;
-        st.updChecked = updAsked && !updWatch;
-        st.storage = files != null && files.hasAccess();
+        st.updChecked = updAsked;
+        st.storage = Files.hasAccess(this);
         return st;
     }
 
@@ -1101,7 +976,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 .setPositiveButton(S(R.string.send_log_go), (x, y) -> shareLog())
                 .setNeutralButton(S(R.string.send_log_fb), (x, y) -> openUrl(AUTHOR_FB))
                 .setNegativeButton(S(R.string.btn_cancel), null).create();
-        d.show();
+        secure(d).show();
         return d;
     }
 
@@ -1182,7 +1057,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     private void addKernelNote(LinearLayout c) {
         String k = System.getProperty("os.version");
         int lv = KernelInfo.level(k);
-        if (!jobHere(c, "kpm") && moduleAtLeast(2, 42)) {
+        if (!jobHere(c, "kpm") && RgFiles.atLeast(this, 2, 42)) {
             Button x = Ui.secondary(this, S(R.string.kn_check));
             x.setOnClickListener(v -> runInTerm("rguard kernel"));
             c.addView(x, fullLp(8));
@@ -1257,7 +1132,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /**
      * Tiếng Việt / English / Theo máy: lưu, đẩy sang rguard nếu có root (cổng mở), dựng lại màn hình.
-     * recreate() giữ phiên terminal (onRetainNonConfigurationInstance): lệnh đang chạy (Test toàn bộ) không bị ngắt.
+     * Phiên terminal và việc đang chạy sống theo tiến trình nên không bị ngắt.
      */
     AlertDialog langDialog() {
         final String[] vals = {"vi", "en", "auto"};
@@ -1289,9 +1164,17 @@ public class MainActivity extends Activity implements TermClient.Host {
     // ---------- màn nhập PIN (giống WebUI; cửa sổ FLAG_SECURE: không chụp/quay được) ----------
     private PinPad pad;
 
-    /** UnlockActivity (Tools nhờ) đặt; onResume đọc một lần. unlockBack: xong thì quay về app kia */
-    static boolean askedUnlock;
-    private boolean unlockBack;
+    /** ai nhờ mở cổng: ToolsActivity, hoặc app Tools cũ (UnlockActivity). onResume đọc một lần; xong hay huỷ thì trả người dùng về chỗ đang làm */
+    static final int FROM_OUT = 1, FROM_TOOLS = 2;
+    static int asked;
+    private int unlockFrom;
+    /** trang Tệp nhờ chạy tại trang; onResume đọc một lần */
+    static String want;
+
+    private void goBack(int from) {
+        if (from == FROM_OUT) moveTaskToBack(true);
+        else if (from == FROM_TOOLS) App.go(this, ToolsActivity.class, null);
+    }
 
     /** Trợ năng đang bật (app đọc/bấm thay người dùng được) -> hỏi trước khi cho nhập PIN */
     private boolean a11yOk;
@@ -1305,17 +1188,17 @@ public class MainActivity extends Activity implements TermClient.Host {
             if (!key.equals(sp.getString("a11y_ok", ""))) {
                 StringBuilder names = new StringBuilder();
                 for (String x : svc.split(":")) if (!x.isEmpty()) names.append("• ").append(x.split("/")[0]).append('\n');
-                new android.app.AlertDialog.Builder(this).setTitle(R.string.a11y_title)
+                Ui.show(this, new AlertDialog.Builder(this).setTitle(R.string.a11y_title)
                         .setMessage(getString(R.string.a11y_msg, names.toString()))
                         .setPositiveButton(R.string.a11y_continue, (x, y) -> { a11yOk = true; pinDialog(mode); a11yOk = false; })
                         .setNeutralButton(R.string.a11y_trust, (x, y) -> { sp.edit().putString("a11y_ok", key).apply(); pinDialog(mode); })
-                        .setNegativeButton(android.R.string.cancel, (x, y) -> afterGate = null).show();
+                        .setNegativeButton(android.R.string.cancel, (x, y) -> { afterGate = null; int f = unlockFrom; unlockFrom = 0; goBack(f); }));
                 return;
             }
         }
         padMode = mode == null ? "pin" : mode;
         autoTried = false;
-        pad = new PinPad(this, mode, unlockBack ? new int[]{15, 60, 120, 240} : new int[]{5, 15, 30, 60}, unlockBack ? 60 : 15, new PinPad.Listener() {
+        pad = new PinPad(this, mode, unlockFrom != 0 ? new int[]{15, 60, 120, 240} : new int[]{5, 15, 30, 60}, unlockFrom != 0 ? 60 : 15, new PinPad.Listener() {
             @Override public void onCodeStep(PinPad p) { if (!autoTried) ui.post(() -> bioFill(false)); }
             @Override public void onSubmit(char[] pin, String code, int minutes, PinPad p) {
                 final char[] pc = pin == null ? null : pin.clone();
@@ -1338,15 +1221,13 @@ public class MainActivity extends Activity implements TermClient.Host {
                         if (r == Gate.Result.OPENED) {
                             if (auto) TotpVault.markUsed(MainActivity.this, step);
                             if (!synced) Tip.makeText(MainActivity.this, S(R.string.toast_opened_noroot), Tip.LENGTH_LONG).show();
-                            localGate = "open";
-                            localGateAt = System.currentTimeMillis();
-                            localOpenUntil = localGateAt + minutes * 60000L;
-                            GateLink.save(MainActivity.this, "open", localOpenUntil);
-                            final boolean back = unlockBack;
+                            long until = System.currentTimeMillis() + minutes * 60000L;
+                            GateLink.save(MainActivity.this, "open", until);
+                            Sessions.I.setGate("open", until, RgFiles.kv(MainActivity.this, "gate.txt").get("rg"), synced);
+                            final int from = unlockFrom;
                             final String next = afterGate;
-                            closePad(); newSession(); refreshAll();
+                            closePad(); refreshAll();
                             if (next != null) runInTerm(next);
-                            if (back) moveTaskToBack(true);   // Tools nhờ mở: trả người dùng về chỗ đang làm
                             if (keep != null) {
                                 bioCancel = Bio.enrol(MainActivity.this, keep, (x, err) -> {
                                     bioCancel = null;
@@ -1356,7 +1237,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                                     refreshAll();
                                 });
                                 java.util.Arrays.fill(keep, '\0');
-                            }
+                            } else goBack(from);   // đang hỏi vân tay để lưu PIN thì ở lại
                             return;
                         }
                         if (keep != null) java.util.Arrays.fill(keep, '\0');
@@ -1385,8 +1266,9 @@ public class MainActivity extends Activity implements TermClient.Host {
                     });
                 });
             }
-            @Override public void onCancel() { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); }
+            @Override public void onCancel() { int f = unlockFrom; closePad(); goBack(f); }
         });
+        paintNut();
         content.addView(pad, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         boolean pinBio = !"totp".equals(mode) && Bio.enrolled(this) && Bio.available(this);
         boolean codeBio = padMode.contains("totp") && TotpVault.ready(this);
@@ -1398,21 +1280,21 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     private void closePad() {
         afterGate = null;
-        unlockBack = false;
+        unlockFrom = 0;
         if (bioCancel != null) { bioCancel.cancel(); bioCancel = null; }
         if (pad == null) return;
         pad.wipe();
         content.removeView(pad);
         pad = null;
+        paintNut();
     }
 
     @Override
     public void onBackPressed() {
-        if (pad != null) { boolean back = unlockBack; closePad(); if (back) moveTaskToBack(true); return; }
-        if (current == PAGE_FILES && files.back()) return;
-        if (current == PAGE_SETTINGS) { show(0); return; }
-        if (current != 0) { show(0); return; }
-        // không đóng app chính (phiên terminal): đưa cả thẻ về sau như nút Home
+        if (nut != null && nut.dong()) return;
+        if (pad != null) { int f = unlockFrom; closePad(); goBack(f); return; }
+        if (current != PAGE_HOME) { show(PAGE_HOME); return; }
+        // không đóng app chính (phiên terminal, việc đang chạy): đưa cả thẻ về sau như nút Home
         moveTaskToBack(true);
     }
 
@@ -1468,14 +1350,8 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /** trạng thái cổng hiện tại (gate.txt + thay đổi app vừa làm): "open" / "closed" / "off" */
     private String gateState(Map<String, String> g) {
-        String state = g.getOrDefault("state", "off");
-        long gTime = parseLong(g.get("time")) * 1000, now = System.currentTimeMillis();
-        if ("open".equals(state) && gTime > 0 && now > gTime + parseLong(g.getOrDefault("left", "0")) * 1000) state = "closed";
-        if (localGate != null && localGateAt > gTime && !"off".equals(state)) {
-            state = localGate;
-            if ("open".equals(state) && now > localOpenUntil) state = "closed";
-        }
-        return state;
+        String s = (String) GateLink.now(this, g)[0];
+        return s.isEmpty() ? "off" : s;
     }
 
     // ---------- thành phần (kiểu đuôi thằn lằn: thiếu phần nào, phần còn lại vẫn chạy; nói rõ tắt gì) ----------
@@ -1580,7 +1456,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         back.setTextSize(22);
         back.setPadding(0, 0, 0, Ui.px(this, 3));
         back.setContentDescription(S(R.string.btn_back));
-        back.setOnClickListener(v -> show(0));
+        back.setOnClickListener(v -> show(PAGE_HOME));
         bar.addView(back, new LinearLayout.LayoutParams(Ui.px(this, 44), Ui.px(this, 44)));
         TextView t = Ui.title(this, S(R.string.set_title), 22);
         t.setPadding(Ui.px(this, 12), 0, 0, 0);
@@ -1588,7 +1464,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         page.addView(bar);
         ScrollView sv = new ScrollView(this);
         settingsCol = Ui.col(this);
-        settingsCol.setPadding(0, 0, 0, Ui.px(this, 20));
+        settingsCol.setPadding(0, 0, 0, Ui.px(this, 96));
         sv.addView(settingsCol);
         page.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return page;
@@ -1601,9 +1477,8 @@ public class MainActivity extends Activity implements TermClient.Host {
         final String state = gateState(g), mode = g.getOrDefault("mode", "pin");
         final boolean mod = g.get("rg") != null;
 
-        // chức năng: lưới công cụ ở đầu Cài đặt (Trang chủ chỉ để thông tin)
-        cardTarget = settingsCol;
-        try { addQuickGrid(); } finally { cardTarget = null; }
+        // tắt nút nổi: các công cụ hiện thành nút ở đây
+        if (!CongCu.bat(this)) settingsCol.addView(CongCu.luoi(this), Ui.cardLp(this));
 
         // --- Cổng root + RootGuardK (mở cổng, mã 6 số, bảo trì, bảo vệ bộ nhớ: cùng một chỗ) ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_protect)));
@@ -1628,8 +1503,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         cardTarget = settingsCol;
         try { addKpmCard(g, !"closed".equals(state)); } finally { cardTarget = null; }
 
-        addToolsCard(settingsCol, g);
-
         // --- Mức giám sát: một lựa chọn thay cho nhiều công tắc (rguard alerts level …) ---
         settingsCol.addView(Ui.section(this, S(R.string.al_title)));
         LinearLayout alc = Ui.card(this);
@@ -1650,6 +1523,9 @@ public class MainActivity extends Activity implements TermClient.Host {
         ign.setOnClickListener(v -> IgnoreUi.show(this, this::runInTerm));
         if (!mod) { ign.setEnabled(false); ign.setAlpha(0.55f); }
         alc.addView(ign, fullLp(10));
+        Button cam = Ui.secondary(this, S(R.string.cm_title));
+        cam.setOnClickListener(v -> CamMicUi.show(this, this::runInTerm));
+        alc.addView(cam, fullLp(8));
         if (mod) alc.addView(need(Need.ROOT, 6));
         settingsCol.addView(alc, Ui.cardLp(this));
 
@@ -1698,26 +1574,38 @@ public class MainActivity extends Activity implements TermClient.Host {
         lang.setOnClickListener(v -> langDialog());
         lc.addView(lang, fullLp(0));
         lc.addView(note(S(R.string.set_lang_note), Ui.DIM, 6));
+        settingsCol.addView(lc, Ui.cardLp(this));
+        settingsCol.addView(CongCu.the(this, () -> { nutLai(); settingsCol.post(this::fillSettings); }), Ui.cardLp(this));
+
+        // --- Terminal ---
+        LinearLayout tc = Ui.card(this);
+        final android.content.SharedPreferences tp = CongCu.prefs(this);
+        tc.addView(Ui.title(this, S(R.string.nav_term), 16));
         LinearLayout fr = new LinearLayout(this);
         fr.setGravity(Gravity.CENTER_VERTICAL);
         TextView fl = Ui.text(this, 15, Ui.TEXT);
         fl.setText(S(R.string.set_term_font));
         fr.addView(fl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button minus = Ui.chip(this, "−");
         TextView fv = Ui.text(this, 15, Ui.TEXT);
-        fv.setText(String.valueOf(termSp()));
+        fv.setText(String.valueOf(ToolsActivity.sp(this)));
         fv.setGravity(Gravity.CENTER);
         fv.setTypeface(Ui.MEDIUM);
-        Button plus = Ui.chip(this, "+");
-        minus.setOnClickListener(v -> { setTermSp(termSp() - 1); fv.setText(String.valueOf(termSp())); });
-        plus.setOnClickListener(v -> { setTermSp(termSp() + 1); fv.setText(String.valueOf(termSp())); });
-        fr.addView(minus, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
-        fr.addView(fv, new LinearLayout.LayoutParams(Ui.px(this, 44), ViewGroup.LayoutParams.WRAP_CONTENT));
-        fr.addView(plus, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
+        for (int d : new int[]{-1, 1}) {
+            Button b = Ui.chip(this, d < 0 ? "−" : "+");
+            b.setOnClickListener(v -> {
+                tp.edit().putInt("term_sp", Math.max(8, Math.min(28, ToolsActivity.sp(this) + d))).apply();
+                fv.setText(String.valueOf(ToolsActivity.sp(this)));
+            });
+            if (d > 0) fr.addView(fv, new LinearLayout.LayoutParams(Ui.px(this, 44), ViewGroup.LayoutParams.WRAP_CONTENT));
+            fr.addView(b, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
+        }
         LinearLayout.LayoutParams frl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        frl.setMargins(0, Ui.px(this, 10), 0, 0);
-        lc.addView(fr, frl);
-        settingsCol.addView(lc, Ui.cardLp(this));
+        frl.setMargins(0, Ui.px(this, 6), 0, 0);
+        tc.addView(fr, frl);
+        tc.addView(Ui.toggle(this, S(R.string.t_keep), KeepService.always(this), null, null, (v, on) -> tp.edit().putBoolean("term_keep", on).apply()));
+        tc.addView(note(S(R.string.t_keep_sub), Ui.DIM, 0));
+        tc.addView(Ui.toggle(this, S(R.string.t_screen), tp.getBoolean("term_screen", false), null, null, (v, on) -> tp.edit().putBoolean("term_screen", on).apply()));
+        settingsCol.addView(tc, Ui.cardLp(this));
 
         // --- Báo lỗi ---
         settingsCol.addView(Ui.section(this, S(R.string.set_sec_report)));
@@ -1755,512 +1643,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         settingsCol.addView(ab, Ui.cardLp(this));
     }
 
-    // cỡ chữ terminal (sp), lưu trong prefs giao diện
-    int termSp() { return getSharedPreferences(ThemeSpec.PREFS, MODE_PRIVATE).getInt("term_sp", 12); }
-
-    private void setTermSp(int sp) {
-        sp = Math.max(8, Math.min(24, sp));
-        getSharedPreferences(ThemeSpec.PREFS, MODE_PRIVATE).edit().putInt("term_sp", sp).apply();
-        int px = (int) (sp * getResources().getDisplayMetrics().scaledDensity);
-        if (termClient != null) termClient.setTextSize(px);
-        if (termView != null) termView.setTextSize(px);
-    }
-
-    // =================== TERMINAL ===================
-    private View buildTerm() {
-        LinearLayout col = Ui.col(this);
-        int ts = (int) (termSp() * getResources().getDisplayMetrics().scaledDensity);
-        termClient = new TermClient(this, this, ts);
-        termView = new TerminalView(this, null);
-        termView.setTerminalViewClient(termClient);
-        termView.setTextSize(ts);
-        termView.setTypeface(Ui.MONO);
-        termView.setFocusable(true);
-        termView.setFocusableInTouchMode(true);
-        termView.setBackgroundColor(Ui.TERM_BG);
-        // vuốt không trôi mất: ma sát lớn (Termux tính quán tính theo dòng như điểm ảnh) + tối đa ~3 màn mỗi lần vuốt
-        com.termux.view.RgTermTune.friction(termView, android.view.ViewConfiguration.getScrollFriction() * 6);
-        termClient.view = termView;
-        termClient.onModifiersChanged = this::paintModifiers;
-        termClient.onEmulatorReady = () -> termView.post(this::checkReady);
-        termClient.onCopied = () -> Tip.makeText(this, S(R.string.term_copied), Tip.LENGTH_SHORT).show();
-        // dải trạng thái trên terminal: "đang khởi động…" khi lệnh còn chờ, nút Cài cập nhật khi có bản mới
-        termBar = new LinearLayout(this);
-        termBar.setGravity(Gravity.CENTER_VERTICAL);
-        termBar.setBackgroundColor(Ui.CARD);
-        termBar.setPadding(Ui.px(this, 12), Ui.px(this, 4), Ui.px(this, 8), Ui.px(this, 4));
-        termBarText = Ui.text(this, 13, Ui.DIM);
-        termBar.addView(termBarText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        termBarBtn = Ui.primary(this, S(R.string.btn_update_install));
-        termBarBtn.setOnClickListener(v -> installUpdate());
-        LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
-        tb.setMargins(Ui.px(this, 8), 0, 0, 0);
-        termBar.addView(termBarBtn, tb);
-        termBar.setVisibility(View.GONE);
-        col.addView(termBar);
-
-        // terminal + thanh cuộn (kéo được) + nút "xuống cuối" khi đang xem phần cũ
-        FrameLayout tf = new FrameLayout(this);
-        tf.addView(termView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        termThumb = new View(this);
-        termThumb.setBackground(Ui.round(this, Ui.alpha(Ui.TEXT, 0x70), 3));
-        FrameLayout.LayoutParams thl = new FrameLayout.LayoutParams(Ui.px(this, 5), Ui.px(this, 40), Gravity.END | Gravity.TOP);
-        thl.setMargins(0, 0, Ui.px(this, 3), 0);
-        termThumb.setVisibility(View.GONE);
-        tf.addView(termThumb, thl);
-        View track = new View(this);   // vùng kéo thanh cuộn (chỉ bắt chạm gần thanh, còn lại để terminal nhận)
-        track.setOnTouchListener(this::onTrackTouch);
-        tf.addView(track, new FrameLayout.LayoutParams(Ui.px(this, 28), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
-        termBottom = Ui.primary(this, "↓");
-        termBottom.setTextSize(20);
-        termBottom.setContentDescription(S(R.string.term_to_bottom));
-        termBottom.setBackground(Ui.pressable(this, Ui.round(this, Ui.alpha(Ui.RED, 0xE6), 24)));
-        termBottom.setElevation(Ui.px(this, 4));
-        termBottom.setOnClickListener(v -> toBottom());
-        termBottom.setVisibility(View.GONE);
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 48), Gravity.END | Gravity.BOTTOM);
-        bl.setMargins(0, 0, Ui.px(this, 18), Ui.px(this, 12));
-        tf.addView(termBottom, bl);
-        termView.getViewTreeObserver().addOnPreDrawListener(() -> { paintScroll(); return true; });
-        col.addView(tf, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-        // lệnh nhanh (ngay trên hàng phím); "Chọn chữ" và "Xoá màn" là thao tác của terminal, không gõ lệnh
-        HorizontalScrollView qs = new HorizontalScrollView(this);
-        qs.setHorizontalScrollBarEnabled(false);
-        qs.setBackgroundColor(Ui.BG);
-        LinearLayout q = new LinearLayout(this);
-        q.setPadding(Ui.px(this, 6), Ui.px(this, 6), Ui.px(this, 6), Ui.px(this, 6));
-        qs.addView(q);
-        Button sel = Ui.chip(this, S(R.string.term_select));
-        sel.setOnClickListener(v -> startSelect());
-        Button cpy = Ui.chip(this, S(R.string.term_copy));
-        cpy.setOnClickListener(v -> copyTerm());
-        Button clr = Ui.chip(this, S(R.string.key_clear));
-        clr.setOnClickListener(v -> clearScreen());
-        for (Button b : new Button[]{sel, cpy, clr}) {
-            b.setTextColor(Ui.RED);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
-            lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
-            q.addView(b, lp);
-        }
-        // chỉ lệnh KHÔNG có nút ở nơi khác (check, diễn tập, nhật ký… đã có nút)
-        Button pre = Ui.chip(this, "rguard …");
-        pre.setTypeface(Ui.MONO);
-        pre.setOnClickListener(v -> { typeInTerm("rguard "); });
-        LinearLayout.LayoutParams prl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
-        prl.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
-        q.addView(pre, prl);
-        String[][] quick = {{"help", "rguard help"}, {"status", "rguard status"}, {"kpm log", "rguard kpm log"},
-                {"suwatch", "rguard suwatch"}, {"fw", "rguard fw"}, {"app sync", "rguard app sync"}};
-        for (String[] k : quick) {
-            Button b = Ui.chip(this, k[0]);
-            b.setTypeface(Ui.MONO);
-            b.setOnClickListener(v -> typeAndRun(k[1]));
-            // 44dp: vùng chạm tối thiểu
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
-            lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
-            q.addView(b, lp);
-        }
-        col.addView(qs);
-
-        // hàng phím 2 dòng, mũi tên xếp như bàn phím (↑ trên ↓), mỗi phím một ô có viền để dễ nhìn ranh giới:
-        //   Dừng | TAB  |  ↑  | Dán | Esc
-        //   CTRL |  ←   |  ↓  |  →  | Enter
-        LinearLayout keys = Ui.col(this);
-        keys.setBackgroundColor(Ui.CARD);
-        keys.setPadding(Ui.px(this, 3), Ui.px(this, 3), Ui.px(this, 3), Ui.px(this, 3));
-        LinearLayout r1 = new LinearLayout(this), r2 = new LinearLayout(this);
-        r1.setBaselineAligned(false);   // phím mũi tên chữ to không bị lệch hàng
-        r2.setBaselineAligned(false);
-        keys.addView(r1);
-        keys.addView(r2);
-        key(r1, S(R.string.key_stop), v -> writeBytes(new byte[]{3})).setTextColor(Ui.RED);
-        key(r1, "TAB", v -> termView.handleKeyCode(KeyEvent.KEYCODE_TAB, 0));
-        key(r1, "↑", v -> { if (!selMove(0, -1)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_UP, 0); });
-        key(r1, S(R.string.key_paste), v -> termClient.onPasteTextFromClipboard(session));
-        key(r1, "Esc", v -> writeBytes(new byte[]{27}));
-        ctrlKey = key(r2, "CTRL", v -> { termClient.ctrl = !termClient.ctrl; paintModifiers(); });
-        key(r2, "←", v -> { if (!selMove(-1, 0)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_LEFT, 0); });
-        key(r2, "↓", v -> { if (!selMove(0, 1)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_DOWN, 0); });
-        key(r2, "→", v -> { if (!selMove(1, 0)) termView.handleKeyCode(KeyEvent.KEYCODE_DPAD_RIGHT, 0); });
-        key(r2, "Enter", v -> writeBytes(new byte[]{13})).setTextColor(Ui.RED);
-        col.addView(keys);
-        return col;
-    }
-
-    private Button key(LinearLayout row, String label, View.OnClickListener l) {
-        Button k = new Button(this);
-        k.setText(label);
-        k.setAllCaps(false);
-        k.setTextColor(Ui.TEXT);
-        k.setTextSize(14);
-        k.setTypeface(Ui.MEDIUM);
-        k.setStateListAnimator(null);
-        k.setBackground(Ui.pressable(this, Ui.outlined(this, Ui.CARD2, Ui.LINE, 9)));
-        k.setMinWidth(0);
-        k.setMinimumWidth(0);
-        k.setMinHeight(0);
-        k.setMinimumHeight(0);
-        if (label.length() == 1) k.setTextSize(22);   // mũi tên to, dễ bấm
-        k.setPadding(0, 0, 0, 0);
-        k.setOnClickListener(v -> {
-            if (session == null || session.getEmulator() == null) return;
-            l.onClick(v);
-            if (v != ctrlKey && termClient.ctrl) { termClient.ctrl = false; paintModifiers(); }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.px(this, 46), 1);
-        int m = Ui.px(this, 3);
-        lp.setMargins(m, m, m, m);
-        row.addView(k, lp);
-        return k;
-    }
-
-    /** vị trí thanh cuộn + nút xuống cuối (gọi trước mỗi khung hình; chỉ đổi khi cần) */
-    private void paintScroll() {
-        if (termView == null || termThumb == null) return;
-        com.termux.terminal.TerminalEmulator e = termView.mEmulator;
-        com.termux.view.RgTermTune.clamp(termView, e == null ? 200 : Math.max(60, e.mRows * 3));
-        int tr = e == null ? 0 : e.getScreen().getActiveTranscriptRows();
-        int top = termView.getTopRow();
-        boolean show = tr > 0 && termView.getHeight() > 0;
-        int vis = show ? View.VISIBLE : View.GONE;
-        if (termThumb.getVisibility() != vis) termThumb.setVisibility(vis);
-        int bv = show && top < 0 ? View.VISIBLE : View.GONE;
-        if (termBottom.getVisibility() != bv) termBottom.setVisibility(bv);
-        if (!show) return;
-        int h = termView.getHeight(), rows = e.mRows;
-        int th = Math.max(Ui.px(this, 36), h * rows / (rows + tr));
-        if (termThumb.getLayoutParams().height != th) {
-            termThumb.getLayoutParams().height = th;
-            termThumb.requestLayout();
-        }
-        float f = (float) (top + tr) / tr;   // 0 = đầu, 1 = cuối
-        float y = (h - th) * f;
-        if (termThumb.getTranslationY() != y) termThumb.setTranslationY(y);
-        float a = top < 0 ? 1f : 0.45f;
-        if (termThumb.getAlpha() != a) termThumb.setAlpha(a);
-    }
-
-    private boolean trackDrag;
-
-    /** kéo thanh cuộn: chỉ nhận khi chạm gần thanh (còn lại trả false để terminal nhận chạm) */
-    private boolean onTrackTouch(View v, android.view.MotionEvent ev) {
-        com.termux.terminal.TerminalEmulator e = termView.mEmulator;
-        if (e == null || termThumb.getVisibility() != View.VISIBLE) return false;
-        int tr = e.getScreen().getActiveTranscriptRows();
-        int h = termView.getHeight(), th = termThumb.getLayoutParams().height;
-        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-            float ty = termThumb.getTranslationY(), slop = Ui.px(this, 24);
-            trackDrag = ev.getY() >= ty - slop && ev.getY() <= ty + th + slop;
-            if (!trackDrag) return false;
-            com.termux.view.RgTermTune.stop(termView);
-        }
-        if (!trackDrag) return false;
-        float f = Math.max(0f, Math.min(1f, (ev.getY() - th / 2f) / Math.max(1, h - th)));
-        termView.setTopRow(Math.round(-tr * (1 - f)));
-        termView.invalidate();
-        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP || ev.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) trackDrag = false;
-        return true;
-    }
-
-    private void toBottom() {
-        com.termux.view.RgTermTune.stop(termView);
-        termView.setTopRow(0);
-        termView.invalidate();
-    }
-
-    /** xoá màn và phần đã cuộn (chỉ phía hiển thị, không gõ lệnh: chạy được cả khi đang có lệnh chạy), rồi vẽ lại dấu nhắc */
-    private void clearScreen() {
-        if (session == null || session.getEmulator() == null) return;
-        com.termux.terminal.TerminalEmulator e = session.getEmulator();
-        byte[] b = "\u001b[H\u001b[2J".getBytes(StandardCharsets.UTF_8);
-        e.append(b, b.length);
-        e.getScreen().clearTranscript();
-        toBottom();
-        termView.onScreenUpdated();
-        if (termReady) writeBytes(new byte[]{12});   // Ctrl+L: shell in lại dấu nhắc
-    }
-
-    /** bắt đầu bôi đen ở dòng con trỏ (cũng có thể chạm giữ lên chữ); kéo hai đầu rồi bấm Sao chép */
-    private long selTapAt;
-    /** Chọn chữ: chạm 1 lần = bắt đầu chọn; chạm 2 lần nhanh = chọn tất cả; đang chọn mà chạm lại = bỏ chọn */
-    private void startSelect() {
-        if (termView.mEmulator == null) return;
-        long now = android.os.SystemClock.uptimeMillis();
-        boolean dbl = now - selTapAt < 400;
-        selTapAt = now;
-        if (dbl && termView.isSelectingText()) { selectAll(); return; }
-        if (termView.isSelectingText()) { termView.stopTextSelectionMode(); return; }
-        // dòng ngay trên dấu nhắc (thường là dòng kết quả cuối); getPointY nhận số dòng tuyệt đối
-        int row = Math.max(0, termView.mEmulator.getCursorRow() - 1);
-        float y = Math.max(1, Math.min(termView.getHeight() - 2, termView.getPointY(row) + Ui.px(this, 6)));
-        long t = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent ev = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.px(this, 16), y, 0);
-        try { termView.startTextSelectionMode(ev); } catch (Exception ignored) { } finally { ev.recycle(); }
-        Tip.makeText(this, S(R.string.term_select_hint), Tip.LENGTH_LONG).show();
-    }
-
-    // vùng chọn của TerminalView (thư viện để private): đọc/ghi qua phản chiếu
-    private Object selCtl() {
-        try {
-            java.lang.reflect.Method m = termView.getClass().getDeclaredMethod("getTextSelectionCursorController");
-            m.setAccessible(true);
-            return m.invoke(termView);
-        } catch (Throwable t) { return null; }
-    }
-    private void selSet(String f, int v) throws Exception {
-        Object c = selCtl();
-        java.lang.reflect.Field x = c.getClass().getDeclaredField(f);
-        x.setAccessible(true);
-        x.setInt(c, v);
-    }
-    private int selGet(String f) throws Exception {
-        Object c = selCtl();
-        java.lang.reflect.Field x = c.getClass().getDeclaredField(f);
-        x.setAccessible(true);
-        return x.getInt(c);
-    }
-    private void selRender() {
-        try { Object c = selCtl(); c.getClass().getMethod("render").invoke(c); } catch (Throwable ignored) { }
-        termView.invalidate();
-    }
-    /** Sao chép: đang chọn thì chép vùng chọn, không thì chép cả màn hình + lịch sử cuộn */
-    private void copyTerm() {
-        if (termView == null || termView.mEmulator == null) return;
-        String t = null;
-        try {
-            if (termView.isSelectingText()) {
-                t = termView.mEmulator.getSelectedText(selGet("mSelX1"), selGet("mSelY1"), selGet("mSelX2"), selGet("mSelY2"));
-                termView.stopTextSelectionMode();
-            } else t = termView.mEmulator.getScreen().getTranscriptText();
-        } catch (Throwable ignored) { }
-        if (t == null || t.trim().isEmpty()) return;
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Root Guard", t.trim()));
-        Tip.makeText(this, S(R.string.term_copied), Tip.LENGTH_SHORT).show();
-    }
-
-    private void selectAll() {
-        try {
-            int top = -termView.mEmulator.getScreen().getActiveTranscriptRows();
-            selSet("mSelX1", 0); selSet("mSelY1", top);
-            selSet("mSelX2", termView.mEmulator.mColumns - 1); selSet("mSelY2", termView.mEmulator.mRows - 1);
-            selRender();
-        } catch (Throwable ignored) { }
-    }
-    /** phím mũi tên khi đang chọn: kéo đầu cuối vùng chọn (←→ một ký tự, ↑↓ một dòng) */
-    private boolean selMove(int dx, int dy) {
-        if (termView == null || !termView.isSelectingText() || termView.mEmulator == null) return false;
-        try {
-            int cols = termView.mEmulator.mColumns, rows = termView.mEmulator.mRows;
-            int top = -termView.mEmulator.getScreen().getActiveTranscriptRows();
-            int x = selGet("mSelX2") + dx, y = selGet("mSelY2") + dy;
-            if (x < 0) { if (y > top) { y--; x = cols - 1; } else x = 0; }
-            if (x >= cols) { if (y < rows - 1) { y++; x = 0; } else x = cols - 1; }
-            y = Math.max(top, Math.min(rows - 1, y));
-            int y1 = selGet("mSelY1"), x1 = selGet("mSelX1");
-            if (y < y1 || (y == y1 && x < x1)) return true;   // không kéo qua đầu vùng chọn
-            selSet("mSelX2", x); selSet("mSelY2", y);
-            selRender();
-        } catch (Throwable ignored) { }
-        return true;
-    }
-
-    private void writeBytes(byte[] b) { if (session != null && session.isRunning()) session.write(b, 0, b.length); }
-
-    private void paintModifiers() {
-        ctrlKey.setTextColor(termClient.ctrl ? Ui.RED : Ui.TEXT);
-    }
-
-    private void ensureSession() {
-        if (session == null || !session.isRunning()) newSession();
-    }
-
-    /**
-     * Shell root chạy bằng uid 0 nên app không giết được bằng tín hiệu: gửi Ctrl+C và exit qua terminal để chính shell
-     * thoát, rồi mới đóng phiên (đóng pty cũng gửi SIGHUP cho shell).
-     */
-    private void endSession(TerminalSession s) {
-        // Phiên chưa từng hiện ra màn hình (chưa ghé tab Terminal) thì chưa có tiến trình: PID = 0 nhưng isRunning() của Termux vẫn trả true.
-        // finishIfRunning() khi đó gọi kill(0, SIGKILL) = giết cả nhóm tiến trình, tức chính app (văng khi mở cổng lần hai).
-        if (s == null || !TermClient.killable(s.getPid())) return;
-        if (s.isRunning()) {
-            byte[] b = "\u0003\u0003\r exit\r exit\r".getBytes(StandardCharsets.UTF_8);
-            try { s.write(b, 0, b.length); } catch (Exception ignored) { }
-        }
-        ui.postDelayed(() -> { if (TermClient.killable(s.getPid())) s.finishIfRunning(); }, 400);
-    }
-
-    private void newSession() {
-        if (destroyed) return;
-        ui.removeCallbacks(rootWatch);
-        sessionRoot = false;
-        termClient.ctrl = false;
-        if (ctrlKey != null) paintModifiers();
-        if (session != null) endSession(session);
-        String home = getFilesDir().getAbsolutePath();
-        // Bộ công cụ đi kèm (bash, nano, curl…): symlink files/bin -> nativeLibraryDir, giải nén terminfo… lần đầu.
-        Tools.setup(this);
-        Tools.dotfiles(this);
-        java.util.List<String> envl = new java.util.ArrayList<>(java.util.Arrays.asList(
-                "TERM=xterm-256color", "TMPDIR=" + getCacheDir().getAbsolutePath(), "LANG=C.UTF-8",
-                "ANDROID_DATA=/data", "ANDROID_ROOT=/system"));
-        envl.addAll(Tools.env(this));   // PATH=files/bin:/data/adb/ap/bin:/system/bin…, HOME, TERMINFO, GIT_*…
-        String bash = Tools.hasBash(this) ? new File(Tools.bin(this), "bash").getAbsolutePath() : null;
-        // Shell thường (không root, dùng thư mục app được): tệp rc do app viết lại mỗi phiên, nạp ~/.bashrc của người
-        // dùng rồi thêm hàm rguard báo cần mở cổng (rguard thật nằm trong /data/adb, app không chạy được khi không root).
-        File rgrc = new File(getFilesDir(), ".rg_norootrc");
-        Tools.writeNoRootRc(rgrc, S(R.string.term_rguard_hint),
-                Tools.motd("en".equals(Lang.current(this)), BuildConfigInfo.version(this), RgFiles.kv(this, "gate.txt").get("rg")));
-        String shell = bash != null ? sq(bash) + " --rcfile " + sq(rgrc.getAbsolutePath()) + " -i"
-                : "/system/bin/sh -i";
-        // Shell root: KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc… app ghi được, mã độc cùng uid
-        // có thể cài sẵn). rguard (tệp của root trong module) dựng môi trường sạch từ nativeLibraryDir + base.apk.
-        // Xoá môi trường của app ngay khi vào su, gọi bằng đường tuyệt đối.
-        String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
-        // su cũng được gọi với môi trường sạch: chính su/sh của su không thấy PATH/HOME của app
-        String rootCmd = clean + " /system/bin/su -c " + (moduleAtLeast(2, 20)
-                ? sq("exec " + clean + " /system/bin/sh /data/adb/modules/root_guard/bin/rg term "
-                        + sq(getApplicationInfo().nativeLibraryDir))
-                : sq("exec " + clean + " HOME=/ /system/bin/sh -i"));
-        // Nội dung bắt đầu ở ĐẦU màn hình như Termux (hàng phím vẫn ở dưới). Có root (cổng mở) thì vào shell root.
-        // Lời chào (đã nói rõ "không root") thay hai dòng báo; ẩn lời chào thì vẫn in hai dòng đó.
-        // --no-pty: su của APatch mặc định đẻ thêm một "apd" đứng giữa để bơm chữ, RootGuardK coi mọi thứ dưới apd là script module nên
-        // không cho đổi gì lúc bảo trì. Bản su không có lựa chọn này thì dùng như cũ.
-        String script =
-                "if " + clean + " /system/bin/su --no-pty -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd.replace("/system/bin/su -c ", "/system/bin/su --no-pty -c ") + "; fi\n" +
-                "if " + clean + " /system/bin/su -c true </dev/null >/dev/null 2>&1; then exec " + rootCmd + "; fi\n" +
-                "if [ -n \"$RG_NOMOTD\" ] || [ -e \"$HOME/.hushlogin\" ] || [ ! -f \"$HOME/.rg_motd\" ]; then\n" +
-                "echo " + sq(S(R.string.term_noroot1)) + "\n" +
-                "echo " + sq(S(R.string.term_noroot2)) + "\nfi\n" +
-                "export ENV=" + sq(rgrc.getAbsolutePath()) + "\n" +   // mksh đọc ENV; bash dùng --rcfile
-                "exec " + shell;
-        String[] env = envl.toArray(new String[0]);
-        sessionStart = System.currentTimeMillis();
-        termReady = false;
-        ui.removeCallbacks(readyCheck);
-        ui.removeCallbacks(readyTimeout);
-        if (!pendingCmds.isEmpty()) ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
-        final TerminalSession ns = new TerminalSession("/system/bin/sh", home, new String[]{"sh", "-c", script}, env, 3000, termClient);
-        session = ns;
-        termView.attachSession(ns);
-        termView.requestFocus();
-        paintTermBar();
-        bg.execute(() -> {
-            boolean r = Gate.hasRoot();
-            ui.post(() -> {
-                if (destroyed || session != ns) return;
-                sessionRoot = r;
-                if (r) { ui.postDelayed(rootWatch, ROOT_WATCH_MS); mirrorJob(); }
-            });
-        });
-    }
-
-    /** module Root Guard (theo gate.txt do rguard gửi) có phiên bản >= maj.min không */
-    private boolean moduleAtLeast(int maj, int min) {
-        String v = RgFiles.kv(this, "gate.txt").get("rg");
-        if (v == null) return false;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("v?(\\d+)\\.(\\d+)").matcher(v);
-        if (!m.find()) return false;
-        int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2));
-        return a > maj || (a == maj && b >= min);
-    }
-
-    @Override
-    public void onOutput(TerminalSession s) {
-        if (s != session) return;
-        // chờ đầu ra lắng xuống rồi mới xem dòng con trỏ (tránh bắt nhầm giữa chừng)
-        if (!termReady) { ui.removeCallbacks(readyCheck); ui.postDelayed(readyCheck, 200); }
-        if (updWatch) { ui.removeCallbacks(updScan); ui.postDelayed(updScan, 400); }
-    }
-
-    /** shell đã in dấu nhắc chưa (root:~# hay $ ): rồi thì gửi lệnh đang chờ */
-    private void checkReady() {
-        if (destroyed || termReady || session == null || session.getEmulator() == null) return;
-        com.termux.terminal.TerminalEmulator e = session.getEmulator();
-        int row = e.getCursorRow();
-        String line;
-        try { line = e.getScreen().getSelectedText(0, row, e.mColumns, row); } catch (Exception x) { line = null; }
-        if (TermClient.looksLikePrompt(line)) markReady();
-    }
-
-    @Override
-    public void onJobTitle(TerminalSession s, String cmd) {
-        if (destroyed || s != session || !sessionRoot || JobRunner.busy() || !Job.fits(cmd)) return;
-        ui.removeCallbacks(hideStrip);
-        JobRunner.reattach(cmd, true);
-    }
-
-    /**
-     * Việc bấm từ trang cũng hiện trong Terminal: gõ "rguard job xem" (chỉ đọc tệp đầu ra của việc đang chạy). Chỉ khi terminal đang ở dấu nhắc
-     * root trống, mỗi việc một lần (kể cả khi bạn đang ở trang khác), để không chen vào lệnh bạn đang gõ.
-     */
-    private void mirrorJob() {
-        ui.removeCallbacks(mirrorTry);
-        Job j = JobRunner.job;
-        if (destroyed || j == null || !j.started || j.inTerm || session == null || !moduleAtLeast(2, 42)) return;
-        if (j.running()) ui.postDelayed(mirrorTry, 1000);   // lúc này chưa chen vào được (đang có lệnh, chưa có root…): thử lại tới khi việc xong
-        // việc vừa xong mà Terminal chưa kịp hiện: mở Terminal ra vẫn thấy đầu ra của nó
-        else if (current != 1 || !moduleAtLeast(2, 43) || System.currentTimeMillis() - j.t1 > 600000L) return;
-        if (!sessionRoot || !termReady || !pendingCmds.isEmpty() || session.getEmulator() == null) return;
-        com.termux.terminal.TerminalEmulator e = session.getEmulator();
-        if (e.isAlternateBufferActive()) return;
-        String line;
-        try { line = e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()); } catch (Exception x) { return; }
-        if (!TermClient.looksLikePrompt(line)) return;
-        j.inTerm = true;
-        ui.removeCallbacks(mirrorTry);
-        writeBytes(" rguard job xem\r".getBytes(StandardCharsets.UTF_8));
-    }
-
-    private final Runnable mirrorTry = this::mirrorJob;
-
-    /** Terminal mở lúc cổng còn đóng rồi cổng được mở ở nơi khác (nút APatch, Termux, dòng lệnh): shell vẫn không có root. Đang rảnh thì mở lại. */
-    private void rootAgain() {
-        if (session == null || sessionRoot || !termReady || System.currentTimeMillis() - sessionStart < 3000) return;
-        final TerminalSession old = session;
-        bg.execute(() -> {
-            boolean r = Gate.hasRoot();
-            ui.post(() -> {
-                if (!r || destroyed || session != old || sessionRoot || session.getEmulator() == null || !pendingCmds.isEmpty()) return;
-                com.termux.terminal.TerminalEmulator e = session.getEmulator();
-                try {
-                    if (!e.isAlternateBufferActive() && TermClient.looksLikePrompt(e.getScreen().getSelectedText(0, e.getCursorRow(), e.mColumns, e.getCursorRow()))) newSession();
-                } catch (Exception ignored) { }
-            });
-        });
-    }
-
-    private void markReady() {
-        termReady = true;
-        ui.postDelayed(this::mirrorJob, 300);
-        ui.removeCallbacks(readyTimeout);
-        flushCmds();
-        paintTermBar();
-    }
-
-    private void paintTermBar() {
-        if (termBar == null) return;
-        boolean starting = !termReady && !pendingCmds.isEmpty();
-        termBarText.setText(S(starting ? R.string.term_starting : R.string.upd_found));
-        termBarBtn.setVisibility(updAvail && !starting ? View.VISIBLE : View.GONE);
-        termBar.setVisibility(starting || updAvail ? View.VISIBLE : View.GONE);
-    }
-
-    private void flushCmds() {
-        if (!termReady || session == null || session.getEmulator() == null) return;
-        for (String c : pendingCmds) {
-            byte[] b = ("\u0015" + c + "\r").getBytes(StandardCharsets.UTF_8);   // Ctrl+U: bỏ chữ đang gõ dở trước lệnh
-            session.write(b, 0, b.length);
-        }
-        pendingCmds.clear();
-        paintTermBar();
-    }
-
-    /** đặt chuỗi trong nháy đơn cho sh */
-    private static String sq(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
-
-    /** Gõ lệnh vào terminal (như người dùng tự gõ) rồi chuyển sang tab Terminal. */
+    // =================== CHẠY LỆNH ===================
     /** module có rguard job (v2.38+): việc không cần gõ phím chạy ngay tại trang */
     static boolean jobReady(String rg) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("v?(\\d{1,4})\\.(\\d{1,4}).*").matcher(rg == null ? "" : rg);
@@ -2272,6 +1655,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** nhiều việc nối nhau "a ; b" (đều chạy được tại trang): chạy lần lượt */
     private final java.util.ArrayDeque<String> nextJobs = new java.util.ArrayDeque<>();
 
+    /** chạy một lệnh rguard: tại trang nếu nó không hỏi phím và module đủ mới, còn lại thì trong Terminal */
     private void runInTerm(String cmd) {
         if (cmd.contains(" ; ")) {
             List<String> l = new ArrayList<>();
@@ -2279,7 +1663,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             for (String c : cmd.split(" ; ")) if (!c.equals("true")) { l.add(c); all &= Job.fits(c); }
             if (all && !l.isEmpty()) { nextJobs.clear(); nextJobs.addAll(l.subList(1, l.size())); startJob(l.get(0)); return; }
         }
-        if (!Fs.hasControl(cmd) && Job.fits(cmd) && jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) startJob(cmd); else typeAndRun(cmd);
+        if (!Fs.hasControl(cmd) && Job.fits(cmd) && jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) startJob(cmd); else inTerm(cmd);
     }
 
     // =================== VIỆC CHẠY TẠI TRANG ===================
@@ -2304,8 +1688,8 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     static int jobPage(String slot) {
         switch (slot) {
-            case "dev": case "av": case "mod": return 2;
-            case "upd": return 0;
+            case "dev": case "av": case "mod": return PAGE_CHECK;
+            case "upd": return PAGE_HOME;
             case "diag": case "kpm": return PAGE_SETTINGS;
             default: return -1;
         }
@@ -2339,8 +1723,7 @@ public class MainActivity extends Activity implements TermClient.Host {
             if (ud != null && ud.contains("=ok")) markReboot();
             if (ud != null && ud.contains("app=started") && swapDlg == null) swapNote();
             jobUi.update(j);
-            mirrorJob();
-        } else { shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
+        } else { ui.removeCallbacks(hideStrip); shownJob = j; refreshAll(); }   // việc mới, hoặc vừa đóng thẻ kết quả
         paintStrip();
     }
 
@@ -2349,7 +1732,7 @@ public class MainActivity extends Activity implements TermClient.Host {
     /** Android luôn đóng app khi thay APK của chính nó: nói trước, để không ai tưởng app văng */
     private void swapNote() {
         try {
-            swapDlg = new AlertDialog.Builder(this).setTitle(R.string.swap_t).setMessage(R.string.swap_d).setPositiveButton(android.R.string.ok, null).show();
+            swapDlg = Ui.show(this, new AlertDialog.Builder(this).setTitle(R.string.swap_t).setMessage(R.string.swap_d).setPositiveButton(android.R.string.ok, null));
         } catch (Exception ignored) { }
     }
 
@@ -2368,6 +1751,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         boolean on = j != null && jobPage(j.slot) != current;
         jobUi.strip.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) jobUi.paintStrip(j);
+        paintNut();
     }
 
     /** từ thanh nhỏ: về trang có thẻ, việc không có thẻ riêng thì mở hộp */
@@ -2415,7 +1799,7 @@ public class MainActivity extends Activity implements TermClient.Host {
                 afterGate = cmd;
                 pinDialog(m == null || m.isEmpty() ? "pin" : m);
             }
-            @Override public void openTerminal() { if (jobSheet != null) jobSheet.dismiss(); show(1); }
+            @Override public void openTerminal() { if (jobSheet != null) jobSheet.dismiss(); App.go(MainActivity.this, ToolsActivity.class, CongCu.TERM); }
             @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
             @Override public void sendLog() { sendLogDialog(); }
             @Override public void sendKpm() { kernelDialog(); }
@@ -2425,82 +1809,28 @@ public class MainActivity extends Activity implements TermClient.Host {
         }, this::goJob);
     }
 
-    private void typeAndRun(String cmd) {
-        // tên tệp có ký tự điều khiển (Ctrl+C, Enter giấu trong tên) sẽ thành phím bấm trong terminal root: không gõ
-        if (Fs.hasControl(cmd)) {
-            Tip.makeText(this, S(R.string.term_bad_name), Tip.LENGTH_LONG).show();
-            return;
+    /** gõ lệnh vào Terminal của ToolsActivity (phiên đang rảnh, hoặc phiên mới) rồi sang đó xem */
+    private void inTerm(String cmd) {
+        String err = Sessions.I.run(this, cmd, true);
+        if (err != null) { Tip.makeText(this, err, Tip.LENGTH_LONG).show(); return; }
+        App.go(this, ToolsActivity.class, CongCu.TERM);
+    }
+
+    /** mục của nút nổi mở ngay tại đây (hộp thoại chặn chụp, việc chạy tại trang); false = mục nằm ở ToolsActivity */
+    boolean mo(String id) {
+        switch (id) {
+            case CongCu.APPS: new AppManager(this, this::refreshAll).open(); return true;
+            case CongCu.FW: NetUi.firewall(this); return true;
+            case CongCu.PKG: PkgUi.show(this, this::runInTerm); return true;
+            default: return false;
         }
-        show(1);
-        ensureSession();
-        if (termReady && termBusy()) {
-            // lệnh khác đang chạy (có thể đang chờ gõ PIN, y/n): gõ chồng vào là hỏng cả hai
-            secure(new AlertDialog.Builder(this).setTitle(S(R.string.term_busy_title)).setMessage(S(R.string.term_busy_msg, cmd))
-                    .setPositiveButton(S(R.string.term_busy_stop), (x, y) -> { writeBytes(new byte[]{3}); queueCmd(cmd); })
-                    .setNeutralButton(S(R.string.term_busy_wait), (x, y) -> queueCmd(cmd))
-                    .setNegativeButton(S(R.string.btn_cancel), null).create()).show();
-            return;
-        }
-        pendingCmds.add(cmd);
-        // phiên mới: shell (rguard term dựng môi trường) chưa in dấu nhắc thì xếp hàng, gửi khi sẵn sàng (hoặc sau 15 giây)
-        if (termReady) flushCmds();
-        else {
-            ui.removeCallbacks(readyTimeout);
-            ui.postDelayed(readyTimeout, READY_TIMEOUT_MS);
-            paintTermBar();
-            termView.postDelayed(this::checkReady, 300);
-        }
-    }
-
-    /** chờ dấu nhắc rồi mới gửi (không đặt giờ hết hạn: lệnh trước có thể chạy lâu) */
-    private void queueCmd(String cmd) {
-        pendingCmds.add(cmd);
-        termReady = false;
-        ui.removeCallbacks(readyTimeout);
-        paintTermBar();
-        ui.postDelayed(this::checkReady, 500);
-    }
-
-    /** có lệnh đang chạy (dòng con trỏ không phải dấu nhắc, kể cả dấu nhắc đang gõ dở chữ) */
-    private boolean termBusy() {
-        if (session == null || session.getEmulator() == null) return false;
-        com.termux.terminal.TerminalEmulator e = session.getEmulator();
-        if (e.isAlternateBufferActive()) return true;   // vim, nano, htop…
-        try {
-            int row = e.getCursorRow();
-            return !TermClient.hasPrompt(e.getScreen().getSelectedText(0, row, e.mColumns, row));
-        } catch (Exception x) { return false; }
-    }
-
-    /** dán chữ (đường dẫn từ tab Tệp) vào chỗ con trỏ terminal, không Enter */
-    private void typeInTerm(String text) {
-        show(1);
-        ensureSession();
-        pasteWhenReady(session, text, 0);
-    }
-
-    /** phiên đang khởi động (rguard term dựng môi trường): chờ dấu nhắc rồi mới dán, tối đa ~15 giây */
-    private void pasteWhenReady(TerminalSession s, String text, int tries) {
-        if (destroyed || s != session || s == null) return;
-        if (s.getEmulator() != null && (termReady || tries >= 50)) { s.getEmulator().paste(text); return; }
-        ui.postDelayed(() -> pasteWhenReady(s, text, tries + 1), 300);
-    }
-
-    @Override
-    public void onSessionEnded(TerminalSession s) {
-        if (destroyed || s != session) return;
-        sessionRoot = false;
-        ui.removeCallbacks(rootWatch);
-        // phiên chết ngay sau khi mở (lỗi khởi động): không tự mở lại, tránh vòng lặp
-        if (System.currentTimeMillis() - sessionStart < 3000) return;
-        ui.post(() -> { if (!destroyed && s == session && current == 1) newSession(); });
     }
 
     // =================== MODULE ===================
     private View buildModules() {
         ScrollView sv = new ScrollView(this);
         moduleCol = Ui.col(this);
-        moduleCol.setPadding(0, Ui.px(this, 6), 0, Ui.px(this, 16));
+        moduleCol.setPadding(0, Ui.px(this, 6), 0, Ui.px(this, 96));
         sv.addView(moduleCol);
         return sv;
     }
@@ -2609,9 +1939,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         moduleCol.addView(nt);
     }
 
-    /** trình quản lý app (nếu bản app có): quét/theo dõi app */
-    static final String APPS_ACTION = "io.github.kduyxqlc.rootguard.APPS";
-
     // =================== NHẬT KÝ ===================
     private View buildLog() {
         LinearLayout col = Ui.col(this);
@@ -2643,7 +1970,7 @@ public class MainActivity extends Activity implements TermClient.Host {
 
     /** sang tab Tệp kèm lời nhắc phải làm gì ở đó */
     private void toFiles(int hint) {
-        show(PAGE_FILES);
+        App.go(this, ToolsActivity.class, CongCu.FILES);
         Tip.makeText(this, S(hint), Tip.LENGTH_LONG).show();
     }
 
@@ -2700,12 +2027,11 @@ public class MainActivity extends Activity implements TermClient.Host {
         avItem(labels, acts, ask ? R.string.adv_ask_on : R.string.adv_ask_off, () -> {
             up.edit().putBoolean("upd_ask", !ask).remove("upd_next").remove("upd_rel").apply();
             updAvail = false;
-            if (!ask) askUpdate();
+            if (!ask) askUpdate(false);
             refreshAll();
             Tip.makeText(this, S(ask ? R.string.adv_ask_off : R.string.adv_ask_on), Tip.LENGTH_LONG).show();
         });
         avItem(labels, acts, R.string.adv_tests, this::testMenu);
-        if (verOf(TOOLS_PKG) != null) avItem(labels, acts, R.string.adv_term, () -> show(1));   // chưa có Tools thì Terminal nằm ở thanh dưới
         return listDialog(S(R.string.adv_title), labels, acts);
     }
 
@@ -2742,28 +2068,6 @@ public class MainActivity extends Activity implements TermClient.Host {
         runInTerm(cmd);
     }
 
-    // Cài đặt › Công cụ (quét virus, soát tệp nằm ở tab Kiểm tra)
-    private void addQuickGrid() {
-        String[] labels = {S(R.string.q_apps), S(R.string.net_btn_firewall), S(R.string.q_cm), S(R.string.q_pkg)};
-        Runnable[] acts = {
-                () -> new AppManager(this, this::refreshAll).open(),
-                () -> NetUi.firewall(this),
-                () -> CamMicUi.show(this, this::runInTerm),
-                () -> PkgUi.show(this, this::runInTerm)};
-        LinearLayout c = Ui.card(this);
-        c.addView(Ui.title(this, S(R.string.quick_title), 16));
-        for (int i = 0; i < labels.length; i += 2) {
-            Button a = Ui.secondary(this, labels[i]);
-            final Runnable ra = acts[i];
-            a.setOnClickListener(v -> ra.run());
-            Button b = Ui.secondary(this, labels[i + 1]);
-            final Runnable rb = acts[i + 1];
-            b.setOnClickListener(v -> rb.run());
-            c.addView(row2(a, b, i == 0 ? 10 : 8));
-        }
-        cardInto().addView(c, Ui.cardLp(this));
-    }
-
     // Trang chủ: 3 dòng nhật ký mới nhất; chạm thẻ để xem đủ (cùng trang với nút con bọ)
     private void addLogCard() {
         String t = RgFiles.read(this, "log.txt");
@@ -2782,7 +2086,7 @@ public class MainActivity extends Activity implements TermClient.Host {
         tv.setText(last);
         tv.setPadding(0, Ui.px(this, 6), 0, 0);
         c.addView(tv);
-        c.setOnClickListener(v -> show(3));
+        c.setOnClickListener(v -> show(PAGE_LOG));
         homeCol.addView(c, Ui.cardLp(this));
     }
 

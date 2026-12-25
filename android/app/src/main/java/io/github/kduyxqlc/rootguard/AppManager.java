@@ -71,7 +71,7 @@ final class AppManager {
     private String S(int id, Object... x) { return x.length == 0 ? a.getString(id) : a.getString(id, x); }
     private int px(float dp) { return Ui.px(a, dp); }
     private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
-    private AlertDialog show(AlertDialog d) { MainActivity.secure(d.getWindow()); d.show(); return d; }
+    private AlertDialog show(AlertDialog d) { Ui.secure(a, d.getWindow()); d.show(); return d; }
 
     // ======================= màn danh sách =======================
     Dialog open() { return open(true); }
@@ -83,7 +83,7 @@ final class AppManager {
     Dialog open(boolean load) {
         dialog = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         dialog.setContentView(buildList());
-        MainActivity.secure(dialog.getWindow());
+        Ui.secure(a, dialog.getWindow());
         if (dialog.getWindow() != null) {
             dialog.getWindow().setStatusBarColor(Ui.BG);
             dialog.getWindow().setNavigationBarColor(Ui.CARD);
@@ -317,7 +317,7 @@ final class AppManager {
         col.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         fillDetail(body, i, d);
         d.setContentView(col);
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         d.show();
         return d;
     }
@@ -610,7 +610,7 @@ final class AppManager {
         }
         body.addView(ro, Ui.cardLp(a));
         d.setContentView(col);
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         d.show();
         return d;
     }
@@ -735,7 +735,7 @@ final class AppManager {
         col.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 420)));
         final AlertDialog d = new AlertDialog.Builder(a).setTitle(a.getString(R.string.apm_pick_title)).setView(col)
                 .setNegativeButton(a.getString(R.string.btn_close), null).create();
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         Runnable apply = () -> {
             shown.clear();
             shown.addAll(Apps.filter(all, Apps.F_ALL, q.getText().toString()));
@@ -815,7 +815,7 @@ final class AppManager {
         final AlertDialog d = new AlertDialog.Builder(a).setTitle(a.getString(R.string.av_pick_apps)).setView(col)
                 .setPositiveButton(a.getString(R.string.av_pick_go, 0), (x, w) -> cb.on(new ArrayList<>(picked)))
                 .setNegativeButton(a.getString(R.string.btn_cancel), null).create();
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         Runnable apply = () -> {
             shown.clear();
             for (Apps.Info i : Apps.filter(all, sys.isChecked() ? Apps.F_ALL : Apps.F_USER, q.getText().toString())) if (i.installed) shown.add(i);

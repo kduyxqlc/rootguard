@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="h_btn">Ask the assistant</string>
     <string name="h_hint">Describe the problem, or paste an error line</string>
-    <string name="h_ask">Ask</string>
-    <string name="h_note">Runs on this phone: no network, questions are not sent or stored. It only looks up known errors. It understands and answers in Vietnamese; pasted error lines work in any language.</string>
+    <string name="h_ask">Find a fix</string>
+    <string name="h_note">Runs on this phone: no network, what you type is not sent or stored. It only looks up known errors. It understands and answers in Vietnamese; pasted error lines work in any language.</string>
     <string name="h_exact">Exact match for the line you pasted:</string>
-    <string name="h_maybe">Not sure. Is it one of these:</string>
+    <string name="h_maybe">Not certain. The closest known errors:</string>
     <string name="h_none">None of these</string>
     <string name="h_sure">Certain</string>
     <string name="h_usual">Most common cause</string>
     <string name="h_guess">Not certain, only a guess</string>
     <string name="h_app">Pick an app to read its error</string>
     <string name="h_log">Pick an app to see its log</string>
-    <string name="h_sys">See the System page</string>
+    <string name="h_sys">See Device info</string>
     <string name="h_explain">Explain errors</string>
     <string name="h_reading">Checking known errors…</string>
     <string name="h_log_none">No known error in the lines shown. Clear the filter, or repeat what fails and try again.</string>
     <string name="h_log_some">Known errors in the lines shown (in Vietnamese). Logs always hold many harmless errors: only look at those matching the moment your app failed.</string>
     <string name="h_crash">The latest crash matches a known error (in Vietnamese):</string>
-    <string name="h_other">Not it? It may be:</string>
-    <string name="h_send">Send this question to the author</string>
-    <string name="h_send_text">Question the Root Guard Tools assistant could not answer: %1$s</string>
-    <string name="h_send_note">You choose the app to send with; Tools sends nothing by itself. Remove names, phone numbers, codes and keys first.</string>
+    <string name="h_other">Other errors that may match:</string>
+    <string name="h_send">Send this text to the author</string>
+    <string name="h_send_text">Problem that Root Guard Troubleshoot could not answer: %1$s</string>
+    <string name="h_send_note">You choose the app to send with; Root Guard sends nothing by itself. Remove names, phone numbers, codes and keys first.</string>
 </resources>

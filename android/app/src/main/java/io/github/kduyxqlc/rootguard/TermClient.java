@@ -14,7 +14,7 @@ import com.termux.view.TerminalViewClient;
 /** Nối TerminalView/TerminalSession của Termux với màn hình của app. */
 final class TermClient implements TerminalSessionClient, TerminalViewClient {
     interface Host { void onSessionEnded(TerminalSession s); void onOutput(TerminalSession s); default void onJobTitle(TerminalSession s, String cmd) { }
-        /** shell (app Tools) vừa in dấu nhắc, lệnh trước thoát với mã code */
+        /** shell vừa in dấu nhắc, lệnh trước thoát với mã code */
         default void onPrompt(TerminalSession s, int code) { }
         /** phiên này vào shell root */
         default void onRootShell(TerminalSession s) { } }
@@ -112,19 +112,6 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
         if (t.isEmpty()) return false;
         char c = t.charAt(t.length() - 1);
         return c == '#' || c == '$' || c == '%' || c == '>';
-    }
-
-    /** có dòng bắt đầu bằng UPDATE_AVAILABLE sau lần gõ "rguard update" cuối (không tính dòng lệnh install) */
-    static boolean updateAvailable(String transcript) {
-        if (transcript == null) return false;
-        String[] ls = transcript.split("\n");
-        int from = 0;
-        for (int i = 0; i < ls.length; i++) {
-            String t = ls[i].trim();   // dòng lệnh gõ vào (dấu nhắc + lệnh), không phải dòng kết quả
-            if ((t.endsWith("rguard update") || t.endsWith("rguard update install")) && !t.startsWith("UPDATE_")) from = i + 1;
-        }
-        for (int i = from; i < ls.length; i++) if (ls[i].startsWith("UPDATE_AVAILABLE")) return true;
-        return false;
     }
 
     // ---- nhật ký (bỏ qua) ----

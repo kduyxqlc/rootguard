@@ -87,6 +87,8 @@ final class LogPane extends LinearLayout {
         list.setDivider(null);
         list.setBackgroundColor(Ui.TERM_BG);
         list.setFastScrollEnabled(true);
+        list.setPadding(0, 0, 0, Ui.px(a, 96));   // dòng mới nhất không nằm khuất dưới nút nổi
+        list.setClipToPadding(false);
         list.setAdapter(ad);
         list.setOnItemClickListener((p, v, i, id) -> detail(i));
         list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
@@ -172,7 +174,7 @@ final class LogPane extends LinearLayout {
         int[] v = {0, 2, 3, 4};
         int sel = 0;
         for (int i = 0; i < v.length; i++) if (v[i] == min) sel = i;
-        new AlertDialog.Builder(a).setTitle(R.string.l_level).setSingleChoiceItems(n, sel, (d, i) -> { min = v[i]; d.dismiss(); refilter(); }).show();
+        Ui.show(a, new AlertDialog.Builder(a).setTitle(R.string.l_level).setSingleChoiceItems(n, sel, (d, i) -> { min = v[i]; d.dismiss(); refilter(); }));
     }
 
     private void pickApp() {
@@ -193,10 +195,10 @@ final class LogPane extends LinearLayout {
         android.widget.ScrollView sv = new android.widget.ScrollView(a);
         sv.addView(t);
         String s = LogLine.clean(b.toString().trim());
-        new AlertDialog.Builder(a).setView(sv).setPositiveButton(R.string.term_copy, (d, w) -> {
+        Ui.show(a, new AlertDialog.Builder(a).setView(sv).setPositiveButton(R.string.term_copy, (d, w) -> {
             a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("log", s));
             Tip.makeText(a, S(R.string.term_copied), Tip.LENGTH_SHORT).show();
-        }).setNegativeButton(R.string.btn_close, null).show();
+        }).setNegativeButton(R.string.btn_close, null));
     }
 
     /** gửi các dòng đang lọc: che mật khẩu, mã, thư điện tử, số dài */

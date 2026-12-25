@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
 
-/** Trang Máy: ai đang ngốn CPU / bộ nhớ, máy nóng chỗ nào, app nào giữ máy thức, app nào đang nối đi đâu. Chỉ đọc khi trang đang mở. */
+/** Trang Thông tin máy: ai đang ngốn CPU / bộ nhớ, máy nóng chỗ nào, app nào giữ máy thức, app nào đang nối đi đâu. Chỉ đọc khi trang đang mở. */
 final class SysPane extends LinearLayout {
     private static final int EVERY = 3000;
     private final ToolsActivity a;
@@ -39,21 +39,6 @@ final class SysPane extends LinearLayout {
         long pg = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE);
         if (pg >= 4096) SysInfo.pageKb = (int) (pg / 1024);
         body = Ui.col(a);
-        Button why = Ui.primary(a, S(R.string.c_btn));
-        why.setOnClickListener(v -> Apps2.pick(a, p -> AppCheck2.app(a, p)));
-        LayoutParams wl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
-        wl.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
-        addView(why, wl);
-        Button giat = Ui.secondary(a, S(R.string.g_btn));
-        giat.setOnClickListener(v -> Giat.mo(a));
-        LayoutParams gl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
-        gl.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
-        addView(giat, gl);
-        Button ask = Ui.secondary(a, S(R.string.h_btn));
-        ask.setOnClickListener(v -> TroLy.mo(a));
-        LayoutParams al = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 48));
-        al.setMargins(Ui.px(a, 12), Ui.px(a, 8), Ui.px(a, 12), 0);
-        addView(ask, al);
         LinearLayout r = new LinearLayout(a);
         r.setPadding(Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 4));
         int[] n = {R.string.s_cpu, R.string.s_ram, R.string.s_net, R.string.s_wake};
@@ -66,7 +51,7 @@ final class SysPane extends LinearLayout {
             r.addView(tabs[i], lp);
         }
         addView(r);
-        body.setPadding(0, 0, 0, Ui.px(a, 24));
+        body.setPadding(0, 0, 0, Ui.px(a, 96));
         ScrollView sv = new ScrollView(a);
         sv.addView(body);
         addView(sv, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -170,14 +155,14 @@ final class SysPane extends LinearLayout {
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle(Apps2.uid(a, p.uid)).setMessage(m).setNegativeButton(R.string.btn_close, null);
         if (pkg != null) {
             b.setPositiveButton(R.string.s_see_log, (d, w) -> a.logOf(pkg));
-            if (!pkg.equals(a.getPackageName()) && !pkg.equals(ToolsActivity.CORE)) b.setNeutralButton(R.string.s_stop, (d, w) -> new AlertDialog.Builder(a)
+            if (!pkg.equals(a.getPackageName())) b.setNeutralButton(R.string.s_stop, (d, w) -> Ui.show(a, new AlertDialog.Builder(a)
                     .setMessage(S(R.string.s_stop_ask, Apps2.uid(a, p.uid))).setNegativeButton(R.string.btn_cancel, null)
                     .setPositiveButton(R.string.s_stop, (d2, w2) -> new Thread(() -> {
                         boolean ok = pkg.matches("[A-Za-z0-9._]{1,200}") && Su.run(Su.CLEAN + " /system/bin/am force-stop " + pkg, 1024) != null;
                         h.post(() -> Tip.makeText(a, S(ok ? R.string.s_stopped : R.string.s_need_root), Tip.LENGTH_SHORT).show());
-                    }).start()).show());
+                    }).start())));
         }
-        b.show();
+        Ui.show(a, b);
     }
 
     private void net(List<SysInfo.Conn> l) {

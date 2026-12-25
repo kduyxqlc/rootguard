@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- chuỗi dùng chung cho Root Guard và Root Guard Tools -->
+<!-- chuỗi của Tệp, Terminal và chuỗi dùng chung -->
 <resources>
     <string name="nav_term">Terminal</string>
     <string name="btn_close">Đóng</string>
@@ -122,5 +122,5 @@
     <string name="term_select">Chọn chữ</string>
     <string name="term_select_hint">Kéo hai đầu (hoặc dùng phím mũi tên) để bôi đen, rồi bấm Sao chép. Chạm Chọn 2 lần nhanh = chọn tất cả; chạm lại = bỏ chọn.</string>
     <string name="key_clear">Xoá màn</string>
-    <string name="fm_check_apk">App này chạy được trên máy không?</string>
+    <string name="fm_check_apk">Kiểm tra APK</string>
 </resources>

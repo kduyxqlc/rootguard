@@ -29,12 +29,27 @@ final class Ui {
         MONO = Typeface.create(t.mono, Typeface.NORMAL);
     }
 
-    /** Root Guard luôn bật (có PIN, mã 6 số); app Tools tắt để chụp được màn hình terminal */
-    static boolean SECURE = true;
+    /** chỉ màn công cụ (ToolsActivity: terminal, tệp, log) cho chụp để người dùng gửi ảnh; còn lại đều chặn, kể cả khi không rõ của màn nào */
+    static boolean open(Context c) {
+        while (c instanceof android.content.ContextWrapper) {
+            if (c instanceof ToolsActivity) return true;
+            if (c instanceof android.app.Activity) return false;
+            c = ((android.content.ContextWrapper) c).getBaseContext();
+        }
+        return false;
+    }
+
+    /** tạo hộp thoại, chặn chụp nếu thuộc màn hình cần chặn, rồi hiện. Mọi hộp thoại của app đi qua đây hoặc {@link #secure} */
+    static android.app.AlertDialog show(Context c, android.app.AlertDialog.Builder b) {
+        android.app.AlertDialog d = b.create();
+        secure(c, d.getWindow());
+        d.show();
+        return d;
+    }
 
     /** chặn chụp/quay màn hình và ảnh xem trước ở Gần đây (PIN, trạng thái bảo mật) */
-    static void secure(android.view.Window w) {
-        if (!SECURE) return;
+    static void secure(Context c, android.view.Window w) {
+        if (open(c)) return;
         if (w != null) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         // Android 12+: ẩn lớp phủ của app khác trên cửa sổ Root Guard (chống lừa bấm)
         if (w != null && android.os.Build.VERSION.SDK_INT >= 31) {

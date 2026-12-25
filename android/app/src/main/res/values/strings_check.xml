@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="c_btn">Vì sao app này không chạy?</string>
     <string name="c_busy">Đang đối chiếu app với máy…</string>
     <string name="c_err">Không đọc được app này: %1$s</string>
     <string name="c_sum_bad">Tìm thấy %1$d lý do chắc chắn khiến app không chạy hoặc không cài được.</string>
@@ -41,7 +40,7 @@
     <string name="c_susp">App đang bị tạm ngưng.</string>
     <string name="c_susp_f">Thường do chế độ tập trung, giới hạn thời gian dùng, hoặc quản lý thiết bị.</string>
     <string name="c_net">Tường lửa Root Guard đang chặn mạng của app này.</string>
-    <string name="c_net_f">Mở app Root Guard › Cài đặt › Tường lửa để bỏ chặn.</string>
+    <string name="c_net_f">Nút nổi › Tường lửa để bỏ chặn.</string>
     <string name="c_perm">App xin nhưng chưa được cấp: %1$s.</string>
     <string name="c_perm_f">Chỉ cấp quyền liên quan tới phần bị lỗi. Không cần cấp hết.</string>
     <string name="c_crash">Lần văng gần nhất: %1$s</string>

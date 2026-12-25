@@ -83,7 +83,6 @@
     <string name="nc_first">Cài lần đầu</string>
     <string name="btn_open_pintotp">PIN + mã TOTP</string>
     <string name="toast_opened_noroot">Cổng đã mở nhưng app chưa có root: APatch › Siêu người dùng › bật Root Guard.</string>
-    <string name="term_rguard_hint">rguard cần root: mở cổng root bằng PIN ở Trang chủ (terminal tự vào shell root).</string>
     <string name="kpm_none">RootGuardK chưa nạp (APatch › KPModule).</string>
     <string name="kpm_mode_block">Chặn</string>
     <string name="kpm_mode_watch">Theo dõi</string>
@@ -264,9 +263,6 @@
     <string name="av_none">Chưa có bộ quét. Tải khoảng 1 MB từ GitHub của Root Guard, kiểm mã băm. Không cần KPM.</string>
     <string name="av_have">Bộ quét %1$s · %2$s luật · %3$s mã băm APK độc · dựng %4$s</string>
     <string name="quick_title">Công cụ</string>
-    <string name="q_apps">Quản lý app</string>
-    <string name="q_cm">Camera &amp; mic</string>
-    <string name="q_pkg">Gói terminal</string>
     <string name="btn_report_short">Báo cáo</string>
     <string name="av_pick_apps">Chọn app</string>
     <string name="av_pick_files">Chọn tệp</string>
@@ -278,10 +274,6 @@
     <string name="av_test">Thử xem bộ quét có hoạt động</string>
     <string name="set_gate_how">Cách mở cổng root</string>
     <string name="st_more">và %1$d mục nữa: bấm Báo cáo</string>
-    <string name="term_busy_title">Terminal đang chạy lệnh khác</string>
-    <string name="term_busy_msg">Muốn chạy: %1$s</string>
-    <string name="term_busy_stop">Dừng lệnh kia, chạy luôn</string>
-    <string name="term_busy_wait">Chờ xong rồi chạy</string>
     <string name="al_level">Mức giám sát</string>
     <string name="adv_title">Nâng cao</string>
     <string name="adv_hint">Cho người rành. Mỗi mục có giải thích và hỏi lại trước khi chạy.</string>
@@ -367,7 +359,7 @@
     <string name="kpm_got_old">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ maint\n2. Bấm + › Cài đặt, chọn tệp vừa tải (báo -5 là chưa mở maint)\n3. Khởi động lại, rồi thử\nKhởi động hỏng thì Root Guard tự cất bản mới. Tệp bản cũ để sẵn cạnh đó.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
     <string name="kpm_got_first">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. Bấm + › Tải, chọn tệp vừa tải\n2. Quay lại đây, bấm Thử\n3. Ổn thì bấm + › Cài đặt để giữ\nLỗi thì khởi động lại là hết.</string>
     <string name="kpm_reboot_first">Đã tải về. Khởi động lại máy trước: module mới chỉ có hiệu lực sau khi khởi động lại. Máy lên rồi mở lại app, thẻ này sẽ chỉ cách nạp.</string>
-    <string name="kpm_why">Vì sao APatch báo lỗi?</string>
+    <string name="kpm_why">Lý do APatch báo lỗi</string>
     <string name="kpm_try">Đang chạy thử RootGuardK %s</string>
     <string name="kpm_try_d">Đang chạy, nhưng chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Bấm + › Cài đặt, chọn tệp trong Download/RootGuard_update\nXong, từ lần khởi động sau máy tự nạp bản này.</string>
     <string name="kpm_test">Thử RootGuardK</string>
@@ -385,15 +377,10 @@
     <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
     <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
     <string name="unit_hour">%d giờ</string>
-    <string name="tl_install">Tải và cài Root Guard Tools</string>
-    <string name="tl_gate">Đưa Tools vào cổng</string>
-    <string name="tl_open">Mở Tools</string>
-    <string name="tl_about">App đi kèm cho người làm việc lâu: nhiều phiên terminal, tệp root, log trực tiếp, xem app nào ngốn máy và nối mạng đi đâu. Bản %1$s.</string>
-    <string name="tl_upd">Có bản mới %1$s.</string>
-    <string name="tl_out">Tools đang có root cả khi cổng đóng, PIN không chặn được nó. Đưa vào cổng để chỉ có root khi bạn mở cổng.</string>
-    <string name="tl_noroot">Đã cài, chưa có root. Muốn dùng phần root: bật Root Guard Tools trong tab Siêu người dùng của APatch.</string>
-    <string name="tl_ok">Đã cài. Chỉ có root khi cổng mở.</string>
     <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
-    <string name="adv_term">Terminal bảo trì</string>
     <string name="gate_put">Đưa vào cổng</string>
+    <string name="old_tools">Tools đã gộp vào đây</string>
+    <string name="old_tools_d">Terminal, tệp, nhật ký máy của app Root Guard Tools nay nằm trong nút nổi của app này. Gỡ app Tools cũ được rồi. Tệp bạn để trong thư mục riêng của Tools sẽ mất khi gỡ: cần tệp nào thì chép ra trước.</string>
+    <string name="old_tools_files">Xem tệp của Tools</string>
+    <string name="old_tools_del">Gỡ app Tools</string>
 </resources>

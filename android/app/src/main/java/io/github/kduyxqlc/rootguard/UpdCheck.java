@@ -18,21 +18,21 @@ final class UpdCheck {
     private static final String PFX = "https://github.com/kduyxqlc/rootguard/releases/download/";
     static final long OK_GAP = 3600_000L, FAIL_GAP = 600_000L;
 
-    /** JSON của release -> "tag module kpm app tools" ("-" = không kèm); null = không đọc được. Tên lạ, sai nơi phát hành thì bỏ. */
+    /** JSON của release -> "tag module kpm app" ("-" = không kèm); null = không đọc được. Tên lạ, sai nơi phát hành thì bỏ. */
     static String parse(String json) {
         if (json == null) return null;
         Matcher t = Pattern.compile("\"tag_name\"\\s*:\\s*\"(v[0-9][0-9.]{0,20})\"").matcher(json);
         if (!t.find()) return null;
-        String m = "-", k = "-", a = "-", l = "-";
+        String m = "-", k = "-", a = "-";
         Matcher u = Pattern.compile("\"browser_download_url\"\\s*:\\s*\"([^\"]{1,300})\"").matcher(json);
         while (u.find()) {
             String s = u.group(1);
             if (!s.startsWith(PFX)) continue;
-            Matcher n = Pattern.compile("/(?:root_guard_(v[0-9.]{1,20})\\.zip|RootGuardK[-_]([0-9.]{1,20})\\.kpm|RootGuard_app_([0-9.]{1,20})\\.apk|RootGuard_tools_([0-9.]{1,20})\\.apk)$").matcher(s);
+            Matcher n = Pattern.compile("/(?:root_guard_(v[0-9.]{1,20})\\.zip|RootGuardK[-_]([0-9.]{1,20})\\.kpm|RootGuard_app_([0-9.]{1,20})\\.apk)$").matcher(s);
             if (!n.find()) continue;
-            if (n.group(1) != null) m = n.group(1); else if (n.group(2) != null) k = n.group(2); else if (n.group(3) != null) a = n.group(3); else l = n.group(4);
+            if (n.group(1) != null) m = n.group(1); else if (n.group(2) != null) k = n.group(2); else a = n.group(3);
         }
-        return "-".equals(m) && "-".equals(k) && "-".equals(a) ? null : t.group(1) + " " + m + " " + k + " " + a + " " + l;
+        return "-".equals(m) && "-".equals(k) && "-".equals(a) ? null : t.group(1) + " " + m + " " + k + " " + a;
     }
 
     /** a mới hơn b? So từng số; b trống (chưa cài) = không coi là có bản mới */
@@ -53,13 +53,10 @@ final class UpdCheck {
     /** cùng khuôn với dòng rguard gửi, tính theo bản ĐANG cài nên không bao giờ cũ; null = không có gì mới */
     static String line(String rel, String mod, String kpm, String app) {
         String[] r = rel == null ? new String[0] : rel.split(" ");
-        if (r.length != 5) return null;
+        if (r.length < 4) return null;
         String m = newer(r[1], mod) ? r[1] : "-", k = newer(r[2], kpm) ? r[2] : "-", a = newer(r[3], app) ? r[3] : "-";
         return "-".equals(m) && "-".equals(k) && "-".equals(a) ? null : "UPDATE_AVAILABLE module=" + m + " kpm=" + k + " app=" + a + " tag=" + r[0];
     }
-
-    /** phiên bản Root Guard Tools trong bản phát hành mới nhất, null = không có */
-    static String tools(String rel) { String[] r = rel == null ? new String[0] : rel.split(" "); return r.length == 5 && !"-".equals(r[4]) ? r[4] : null; }
 
     /** gọi ở luồng nền; null = mất mạng / GitHub từ chối */
     static String fetch() {

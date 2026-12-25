@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="g_btn">Vì sao app này giật?</string>
     <string name="g_cach">Bấm Bắt đầu, app sẽ mở. Hãy dùng như thường ở đúng chỗ hay giật trong khoảng %1$d giây, rồi quay lại đây xem kết quả.</string>
     <string name="g_chay">Bắt đầu</string>
     <string name="g_dang">Đang đo giật…</string>
     <string name="g_khong_mo">App này không có màn hình để mở.</string>
     <string name="g_xong">Đo xong %1$s</string>
-    <string name="g_xong_sub">Chạm để xem vì sao giật</string>
+    <string name="g_xong_sub">Chạm để xem kết quả</string>
     <string name="g_giat">Giật rõ: %1$d trên %2$d khung hình bị trễ (%3$d%%)</string>
     <string name="g_hoi">Hơi giật: %1$d trên %2$d khung hình bị trễ (%3$d%%)</string>
     <string name="g_muot">Mượt: %1$d trên %2$d khung hình bị trễ (%3$d%%)</string>

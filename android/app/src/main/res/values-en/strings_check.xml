@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="c_btn">Why won\'t this app work?</string>
     <string name="c_busy">Comparing the app with this phone…</string>
     <string name="c_err">Could not read this app: %1$s</string>
     <string name="c_sum_bad">Found %1$d definite reason(s) the app cannot run or install.</string>
@@ -41,7 +40,7 @@
     <string name="c_susp">The app is suspended.</string>
     <string name="c_susp_f">Usually caused by focus mode, a time limit, or device management.</string>
     <string name="c_net">The Root Guard firewall blocks this app\'s network.</string>
-    <string name="c_net_f">Open Root Guard › Settings › Firewall to unblock it.</string>
+    <string name="c_net_f">Floating button › Firewall to unblock it.</string>
     <string name="c_perm">Requested but not granted: %1$s.</string>
     <string name="c_perm_f">Grant only what the broken feature needs, not everything.</string>
     <string name="c_crash">Last crash: %1$s</string>

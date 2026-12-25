@@ -12,6 +12,7 @@ import android.os.Process;
 import java.util.Map;
 
 /**
+ * Bỏ ở bản sau: chỉ còn để app Root Guard Tools 0.5.0 (đã gộp vào đây) chưa gỡ vẫn chạy được.
  * Root Guard Tools hỏi cổng root đang mở không, còn bao lâu. Chỉ trả lời app ký cùng chìa khoá; chỉ đọc, không có PIN hay bí mật nào ở đây.
  */
 public final class GateLink extends ContentProvider {
@@ -35,6 +36,14 @@ public final class GateLink extends ContentProvider {
         if ("open".equals(s) && u > 0 && now >= u) { s = "closed"; u = 0; }
         return new Object[]{s, u};
     }
+    /** trạng thái cổng lúc này theo gate.txt và lần app tự mở / đóng gần nhất */
+    static Object[] now(Context c, Map<String, String> g) {
+        android.content.SharedPreferences p = c.getSharedPreferences(PREFS, 0);
+        String st = p.getString("s", null);
+        long at = p.getLong("at", 0), now = System.currentTimeMillis();
+        if ("open".equals(st) && at < now - android.os.SystemClock.elapsedRealtime()) st = "closed";   // mở từ trước khi khởi động lại máy: cổng đã đóng
+        return pick(g, st, p.getLong("until", 0), at, now);
+    }
     private static long num(String s) { try { return Long.parseLong(s == null ? "0" : s.trim()); } catch (Exception e) { return 0; } }
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -44,8 +53,7 @@ public final class GateLink extends ContentProvider {
         long id = Binder.clearCallingIdentity();
         try {
             Map<String, String> g = RgFiles.kv(c, "gate.txt");
-            android.content.SharedPreferences p = c.getSharedPreferences(PREFS, 0);
-            Object[] r = pick(g, p.getString("s", null), p.getLong("until", 0), p.getLong("at", 0), System.currentTimeMillis());
+            Object[] r = now(c, g);
             Bundle b = new Bundle();
             b.putString("state", (String) r[0]);
             b.putLong("until", (Long) r[1]);

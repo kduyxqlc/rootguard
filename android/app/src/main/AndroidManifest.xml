@@ -5,14 +5,20 @@
     <!-- tuỳ chọn mở cổng bằng vân tay (mặc định tắt) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
-    <!-- tab Tệp: bộ nhớ trong (Android 11+: Quản lý mọi tệp; cũ hơn: quyền bộ nhớ) -->
+    <!-- trang Tệp: bộ nhớ trong (Android 11+: Quản lý mọi tệp; cũ hơn: quyền bộ nhớ) -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Quản lý ứng dụng / chọn app bảo vệ: thấy tên + biểu tượng mọi app (Android 11+ ẩn app khác nếu thiếu) -->
     <!-- quản lý app / chọn app bảo vệ / tường lửa cần thấy mọi gói (không phát hành trên Play) -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
-    <!-- Internet: chỉ để hỏi số phiên bản mới (UpdCheck, https). App không có trình duyệt, WebView bị tắt hẳn. -->
+    <!-- giữ lệnh đang chạy trong Terminal khi rời app; hết việc tự tắt -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- mở hộp gỡ của Android cho app Root Guard Tools cũ; bỏ ở bản sau -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Internet: app chỉ tự hỏi số phiên bản mới (UpdCheck, https); còn lại là lệnh bạn gõ trong terminal (git, curl, ssh). WebView bị tắt hẳn. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- tường lửa: hiện tên + biểu tượng của app có biểu tượng ngoài màn hình chính (Android 11+ ẩn app khác) -->
@@ -31,13 +37,24 @@
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/RgTheme">
-        <!-- App chính: singleTop + REORDER_TO_FRONT để chung một thẻ đa nhiệm với trình duyệt mà không giết nhau.
-             Lối vào từ ngoài (biểu tượng, Chia sẻ/Mở bằng, lệnh fm) đi qua EntryActivity. -->
+        <!-- MainActivity (phòng thủ, PIN) và ToolsActivity (terminal, tệp, log) chung một thẻ đa nhiệm: singleTop + REORDER_TO_FRONT để chuyển qua lại
+             mà không giết nhau. Lối vào từ ngoài (biểu tượng, Chia sẻ/Mở bằng, lệnh fm) đi qua EntryActivity. -->
         <activity android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
+        <activity android:name=".ToolsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|screenLayout|uiMode" />
+        <service android:name=".KeepService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a user-started terminal command running until it finishes" />
+        </service>
         <activity android:name=".EntryActivity"
             android:exported="true"
             android:theme="@android:style/Theme.NoDisplay">
@@ -45,7 +62,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- lệnh fm trong terminal: mở tab Tệp tại đường dẫn -->
+            <!-- lệnh fm trong terminal: mở trang Tệp tại đường dẫn -->
             <intent-filter>
                 <action android:name="io.github.kduyxqlc.rootguard.FILES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -68,7 +85,7 @@
                 <data android:mimeType="application/gzip" />
             </intent-filter>
         </activity>
-<!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
+        <!-- Root Guard (chạy bằng root) gửi thông báo qua đây. Quyền dưới đây app thường không có,
              còn uid 0 luôn qua kiểm tra, nên app khác không giả được thông báo. -->
         <receiver android:name=".NoteReceiver"
             android:exported="true"
@@ -77,7 +94,8 @@
                 <action android:name="io.github.kduyxqlc.rootguard.NOTE" />
             </intent-filter>
         </receiver>
-        <!-- app Root Guard Tools (cùng chữ ký) hỏi cổng còn mở bao lâu và nhờ mở cổng; hai lớp này tự kiểm chữ ký người gọi -->
+        <!-- BỎ Ở BẢN SAU: app Root Guard Tools 0.5.0 (cùng chữ ký, đã gộp vào đây) còn trên máy thì vẫn hỏi cổng và nhờ mở cổng được;
+             hai lớp này tự kiểm chữ ký người gọi -->
         <provider android:name=".GateLink"
             android:authorities="io.github.kduyxqlc.rootguard.gate"
             android:exported="true"
@@ -85,7 +103,7 @@
         <activity android:name=".UnlockActivity"
             android:exported="true"
             android:theme="@android:style/Theme.NoDisplay" />
-        <!-- Mở bằng / Chia sẻ từ tab Tệp: chỉ đọc, chỉ URI được cấp quyền tạm -->
+        <!-- Mở bằng / Chia sẻ từ trang Tệp: chỉ đọc, chỉ URI được cấp quyền tạm -->
         <provider android:name=".ShareProvider"
             android:authorities="io.github.kduyxqlc.rootguard.share"
             android:exported="false"

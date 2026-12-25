@@ -208,15 +208,10 @@ final class Tools {
     }
 
     /**
+     * motd: ghi ~/.rg_motd và in một lần mỗi phiên (RG_NOMOTD=1 hoặc ~/.hushlogin để ẩn).
      * rc của shell THƯỜNG (không root): nạp ~/.bashrc rồi thêm hàm rguard báo cần mở cổng. Viết lại mỗi phiên
-     * (đổi ngôn ngữ thì theo). Shell root không dùng tệp này (xem newSession: rguard term dựng môi trường riêng).
+     * (đổi ngôn ngữ thì theo). Shell root không dùng tệp này (xem Sessions.open: rguard term dựng môi trường riêng).
      */
-    static void writeNoRootRc(File f, String hint) { writeNoRootRc(f, hint, null); }
-
-    /** app Tools đặt lại: hàm fm mở đúng app đang dùng, và báo mã thoát của lệnh qua tiêu đề cửa sổ */
-    static String fmTarget;
-
-    /** motd != null: ghi ~/.rg_motd và in một lần mỗi phiên (RG_NOMOTD=1 hoặc ~/.hushlogin để ẩn) */
     static void writeNoRootRc(File f, String hint, String motd) {
         String q = "'" + hint.replace("'", "'\\''") + "'";
         String m = "";
@@ -228,8 +223,9 @@ final class Tools {
         write(f, "# Root Guard: tạo tự động mỗi phiên (shell không root). Sửa ~/.bashrc thay vì tệp này.\n"
                 + "[ -n \"$BASH_VERSION\" ] && [ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
                 + "rguard() { echo " + q + " >&2; return 1; }\n"
-                + (fmTarget == null ? HELPERS : HELPERS.replaceAll("io\\.github\\.kduyxqlc\\.rootguard/\\.(EntryActivity|MainActivity)", fmTarget)
-                + "[ -n \"$BASH_VERSION\" ] && PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"$?\" \"$RANDOM\"'\n") + m);
+                + HELPERS
+                // mỗi lần in dấu nhắc thì báo mã thoát qua tiêu đề cửa sổ: app biết việc dài đã xong, được hay lỗi
+                + "[ -n \"$BASH_VERSION\" ] && PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"$?\" \"$RANDOM\"'\n" + m);
     }
 
     /**

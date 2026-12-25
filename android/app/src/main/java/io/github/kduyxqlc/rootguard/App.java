@@ -24,12 +24,38 @@ public class App extends Application {
         super.onCreate();
         appCreateAt = SystemClock.uptimeMillis();
         installCrashHandler(this);
+        Sessions.I.init(this);
         // app giữ PIN/khoá TOTP: không bao giờ được chạy trang web trong app (kể cả thư viện nào đó lỡ gọi)
         if (android.os.Build.VERSION.SDK_INT >= 28) try { android.webkit.WebView.disableWebView(); } catch (Throwable ignored) { }
         new Thread(() -> OldWeb.clean(this), "rg-wipe").start();
     }
 
     static void installCrashHandler(Context ctx) { CrashLog.install(ctx); }
+
+    // ---------- hai màn hình của app: MainActivity (phòng thủ, chặn chụp màn hình) và ToolsActivity (công cụ) ----------
+    private static boolean inner;      // đang chuyển giữa hai màn hình: lượt onPause này không phải là rời app
+    private static int live;           // số màn hình đang hiện
+    static Class<?> last;              // màn hình dùng gần nhất: bấm biểu tượng app thì về đúng chỗ đang làm
+    static final String MO = "mo";     // mục cần mở (tên trong CongCu)
+
+    /** sang màn hình kia, giữ nguyên trạng thái cả hai (không tạo bản mới, không đóng bản cũ) */
+    static void go(android.app.Activity a, Class<?> to, String muc) {
+        inner = true;
+        android.content.Intent i = new android.content.Intent(a, to).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        if (muc != null) i.putExtra(MO, muc);
+        a.startActivity(i);
+    }
+    static void started() { live++; Sessions.I.visible = true; }
+    static void stopped(Context c) { live = Math.max(0, live - 1); Sessions.I.visible = live > 0; if (live == 0) KeepService.sync(c); }
+    static void resumed(android.app.Activity a) {
+        inner = false;
+        last = a.getClass();
+        Sessions.I.away = false;
+        Sessions.I.lockIfExpired();
+        KeepService.leave(a);
+    }
+    /** gọi khi màn hình còn hiện: Android 12+ không cho mở dịch vụ từ nền */
+    static void paused(Context c) { if (inner) return; Sessions.I.away = true; KeepService.enter(c); }
 
     /** Gọi khi khung hình đầu của MainActivity sắp vẽ. Giữ 5 lần gần nhất. */
     static void recordStartup(Context c, long activityCreateAt) {

@@ -38,16 +38,6 @@ final class ThemeSpec {
         t.radiusChip = 12;
     }
 
-    /** app Root Guard Tools: cùng nền, nhấn xanh để không lẫn với Root Guard */
-    static final ThemeSpec TOOLS = new ThemeSpec("tools");
-    static {
-        ThemeSpec t = TOOLS, d = DEFAULT;
-        t.bg = d.bg; t.surface = d.surface; t.surface2 = d.surface2; t.line = d.line; t.text = d.text; t.dim = d.dim; t.ok = d.ok; t.warn = d.warn; t.termBg = d.termBg;
-        t.radiusCard = d.radiusCard; t.radiusButton = d.radiusButton; t.radiusChip = d.radiusChip;
-        t.accent = 0xFF2F78EB;
-        t.accentDark = 0xFF1F5FD6;
-    }
-
     static ThemeSpec forId(String id) {
         return DEFAULT;   // chủ đề khác (trả phí) thêm ở đây
     }
