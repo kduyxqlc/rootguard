@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="n_term">Terminal</string>
+    <string name="n_files">Files</string>
+    <string name="n_log">Logs</string>
+    <string name="n_apps">Apps</string>
+    <string name="n_fw">Firewall</string>
+    <string name="n_scan">Virus scan</string>
+    <string name="n_sys">Device info</string>
+    <string name="n_jank">Jank test</string>
+    <string name="n_app">App check</string>
+    <string name="n_apk">APK check</string>
+    <string name="n_fix">Troubleshoot</string>
+    <string name="n_pkg">Packages</string>
+</resources>

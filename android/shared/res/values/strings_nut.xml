@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="n_term">Terminal</string>
+    <string name="n_files">Tệp</string>
+    <string name="n_log">Nhật ký</string>
+    <string name="n_apps">Quản lý app</string>
+    <string name="n_fw">Tường lửa</string>
+    <string name="n_scan">Quét virus</string>
+    <string name="n_sys">Thông tin máy</string>
+    <string name="n_jank">Đo giật</string>
+    <string name="n_app">Kiểm tra app</string>
+    <string name="n_apk">Kiểm tra APK</string>
+    <string name="n_fix">Sửa lỗi</string>
+    <string name="n_pkg">Gói lệnh</string>
+</resources>
