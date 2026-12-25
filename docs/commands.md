@@ -63,10 +63,12 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard sugate`: trạng thái. `rguard sugate setup`: đặt PIN. `rguard sugate totp`: bật mã dùng một lần (app xác thực TOTP).
   `rguard sugate off`: tắt cổng.
   `rguard sugate mode pin|totp|pin+totp` *(v2.6)*: đổi chế độ.
+  `rguard sugate add <gói>` *(v2.44)*: đưa một app root vào sau cổng (tối đa 8 uid).
+  `rguard sugate clean` *(v2.48)*: bỏ uid của app đã gỡ khỏi danh sách cổng. Tự làm khi app đồng bộ lúc đang mở `maint`; uid còn được APatch cấp root thì giữ lại.
   `rguard sugate totp-app`: chỉ cho app Root Guard (giao khoá TOTP qua đường ống, cần `maint`, không in ra màn hình).
 * `rguard protect` *(v2.6, KPM 0.10)*: danh sách app được bảo vệ. `rguard protect add|del <gói>`: thêm/bớt.
 
-## Quản lý app *(v2.26; trong app: Cài đặt › Công cụ › Quản lý app)*
+## Quản lý app *(v2.26; trong app: nút nổi › Quản lý app)*
 
 * `rguard app stop|disable|enable|uninstall|clear <gói>`: buộc dừng, tắt/bật, gỡ, xoá dữ liệu.
   App hệ thống: `rguard app uninstall-user <gói>` (gỡ cho người dùng 0), hoàn tác `rguard app restore <gói>`.
@@ -138,6 +140,7 @@ Trong terminal của app: lời chào hiện khung **CÓ BẢN CẬP NHẬT** kh
   với `SHA256SUMS.txt` rồi mới cài. Module (qua `apd`) cần `maint`. **RootGuardK chỉ được tải về** `Download/RootGuard_update`, không
   bao giờ tự cài *(v2.41)*: bạn tự Load trong APatch. App cài bằng `pm install` (Android buộc cùng chữ ký); app tự đóng và mở lại.
   Không bao giờ tự khởi động lại: module mới có hiệu lực sau lần khởi động sau.
+  App Root Guard Tools đã gộp vào app chính, `rguard` không cài hay cập nhật nó nữa *(v2.48)*.
 * APatch hiện nút **Cập nhật** khi có bản mới *(v2.11)*. Không bao giờ tự cài; muốn cài thì `maint` trước.
 * `rguard update off|on` *(v2.11)*: tắt/bật nút nhắc này và việc tự hỏi GitHub tối đa 3 giờ một lần (lựa chọn được giữ qua các lần cập nhật).
 

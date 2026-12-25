@@ -775,7 +775,7 @@ kl_shut() { kl_=${1:-$(kpm_dump)}; KL_=
   case "$kl_" in *"lock KHOA "*) KL_=khoa; return 0;; esac
   printf '%s\n' "$kl_" | grep -q '^lock3 lv=1 me=0 .* lin=1' && ! printf '%s\n' "$kl_" | grep -q '^sugate .* app=0$' && { KL_=ai; return 0; }
   return 1; }
-kl_ai() { say "Bảo trì đang mở, nhưng RootGuardK chỉ nhận thay đổi từ app Root Guard: dùng nút trong app đó, hoặc app Root Guard > Cài đặt > Nâng cao > Terminal bảo trì (không phải Root Guard Tools hay Termux)." "Maintenance is open, but RootGuardK only accepts changes coming from the Root Guard app: use the button in that app, or Root Guard app > Settings > Advanced > Maintenance terminal (not Root Guard Tools or Termux)."
+kl_ai() { say "Bảo trì đang mở, nhưng RootGuardK chỉ nhận thay đổi từ app Root Guard: dùng nút trong app đó, hoặc gõ trong Terminal của app đó (không phải Termux hay app root khác)." "Maintenance is open, but RootGuardK only accepts changes coming from the Root Guard app: use the button in that app, or type it in that app's Terminal (not Termux or another root app)."
   say "(Để mã độc có root không lợi dụng được lúc bạn mở bảo trì. Bắt buộc dùng Termux/adb: gõ maint het, mở hết 5 phút, xong gõ seal.)" "(So malware with root cannot abuse the moment you open maintenance. If you must use Termux/adb: type maint het, everything opens for 5 minutes, then seal.)"; }
 # ghi bị từ chối: nói đúng lý do. Chưa mở bảo trì, hay đã mở mà lệnh không đến từ app Root Guard
 kl_no() { kl_shut && [ "$KL_" = ai ] && { kl_ai; return 0; }
@@ -1017,7 +1017,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   cm_granted 2>/dev/null | cut -f1 | sort -u > "$RG_DATA/.cm_now" 2>/dev/null
   if [ -f "$RG_DATA/cammic_granted" ]; then
     nw_=$(comm -13 "$RG_DATA/cammic_granted" "$RG_DATA/.cm_now" 2>/dev/null | head -n 5 | tr '\n' ' ')
-    [ -n "$nw_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] App mới được cấp CAMERA/MICRO: $nw_- không phải bạn cấp thì thu hồi: app > Cài đặt > Công cụ > Camera & mic" "[WARN] Apps newly granted CAMERA/MIC: $nw_- if you did not grant it, revoke: app > Settings > Tools > Camera & mic"; }
+    [ -n "$nw_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] App mới được cấp CAMERA/MICRO: $nw_- không phải bạn cấp thì thu hồi: app > Cài đặt > Camera & mic" "[WARN] Apps newly granted CAMERA/MIC: $nw_- if you did not grant it, revoke: app > Settings > Camera & mic"; }
   fi
   mv -f "$RG_DATA/.cm_now" "$RG_DATA/cammic_granted" 2>/dev/null
   rt_=$(rl_tag); [ -n "$rt_" ] && add "[THÔNG TIN] Phương thức bảo mật: $rt_ ($(rl_extra) luật thêm)" "[INFO] Security methods: $rt_ ($(rl_extra) extra rules)" || add "[THÔNG TIN] Phương thức bảo mật: luật gốc của module (cập nhật: app > Kiểm tra, hoặc rguard rules update)" "[INFO] Security methods: module's built-in rules (update: app > Check, or rguard rules update)"
@@ -1030,6 +1030,9 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   [ -n "$of_" ] && add "[THÔNG TIN] Đang tắt: $of_ (không phải bạn tắt thì bật lại: app > Cài đặt)" "[INFO] Turned off: $of_ (if you did not do this, turn it back on: app > Settings)"
   aw_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
+  sl_=$(sg_left_note); [ -z "$sl_" ] || add "[THÔNG TIN] $sl_" "[INFO] $sl_"
+  # terminal và nơi nhập PIN chung một uid: lệnh không root còn chạy ngầm trong app (cha là init) có root ngay khi bạn mở cổng
+  ar_=$(app_strays); [ -z "$ar_" ] || { WARN=$((WARN+1)); add "[CHÚ Ý] Có lệnh chạy ngầm dưới quyền app Root Guard: $ar_ - nó sẽ có root khi bạn mở cổng. Không phải bạn chạy: buộc dừng app Root Guard trước khi nhập PIN" "[WARN] Commands are running in the background as the Root Guard app: $ar_ - they get root when you open the gate. If you did not start them: force-stop the Root Guard app before entering the PIN"; }
   [ -f "$RG_DATA/baseline/parts" ] || WARN=$((WARN+1)); [ -f "$RG_DATA/baseline/parts" ] || add "[CHÚ Ý] Chưa có mốc so sánh - chạy: rguard baseline" "[WARN] No baseline to compare against yet - run: rguard baseline"
   # xếp nặng xuống cuối; awk của máy trục trặc thì thà in chưa xếp còn hơn mất cả danh sách
   r=$(printf '%s\n' "$r" | sed '1d'); ro_=$(printf '%s\n' "$r" | chk_order); [ -n "$ro_" ] && r=$ro_
@@ -1341,14 +1344,25 @@ uids=${tu:+$tu,}2000"
       case "$ap_" in ''|*[!A-Za-z0-9._]*) say "Dùng: rguard sugate add <gói>" "Usage: rguard sugate add <package>"; return 1;; esac
       au_=$(fw_pkg_uid "$ap_"); [ "$(int0 "$au_")" -ge 10000 ] || { say "Không thấy app $ap_." "App $ap_ not found."; return 1; }
       sg_has_uid "$au_" && { say "$ap_ (uid $au_) đã nằm trong cổng." "$ap_ (uid $au_) is already behind the gate."; app_sync; return 0; }
+      # RootGuardK chỉ đọc 8 uid đầu (SG_MAX): quá số đó thì ghi vào cũng không chặn được, đừng báo là đã đưa vào
+      [ "$(sed -n 's/^uids=//p' "$SGF" | tr ',' '\n' | grep -c .)" -lt 8 ] || { say "Cổng đã đủ 8 app, không thêm được nữa. Bỏ bớt app đã gỡ: rguard sugate clean" "The gate already holds 8 apps, no room for more. Drop uninstalled ones: rguard sugate clean"; return 1; }
       nf_=$(grep -v '^uids=' "$SGF"; ou_=$(sed -n 's/^uids=//p' "$SGF"); echo "uids=${ou_:+$ou_,}$au_")
       if ( printf '%s\n' "$nf_" > "$SGF" ) 2>/dev/null; then cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã đưa $ap_ (uid $au_) vào cổng: chỉ có root khi cổng mở." "Put $ap_ (uid $au_) behind the gate: root only while the gate is open."; app_sync
       else kl_no; return 1; fi;;
+    # bỏ uid của app đã gỡ khỏi danh sách cổng (tự làm mỗi lần app đồng bộ lúc đang mở bảo trì)
+    clean|don) sg_set || { say "Chưa bật cổng root (rguard sugate setup)." "The root gate is not enabled (rguard sugate setup)."; return 1; }
+      [ -n "$(sg_gone)" ] || { say "Danh sách cổng không có uid nào của app đã gỡ." "The gate list has no uid of an uninstalled app."; return 0; }
+      kl_shut && { kl_no; return 1; }
+      sg_prune || { kl_no; return 1; }
+      [ -z "$SPD_" ] || say "Đã bỏ uid của app đã gỡ khỏi danh sách cổng: $SPD_ (có hiệu lực từ lần khởi động sau)." "Removed the uid of an uninstalled app from the gate list: $SPD_ (takes effect from the next boot)."
+      [ -z "$SPK_" ] || say "Giữ lại uid $SPK_: APatch vẫn ghi uid này được cấp root, bỏ ra thì app cài sau nhận lại uid sẽ có root mà không cần PIN. Thu hồi trong APatch > Siêu người dùng, rồi chạy lại." "Kept uid $SPK_: APatch still lists it as granted root, so a later app that gets this uid would have root without the PIN. Revoke it in APatch > Superuser, then run this again."
+      app_sync;;
     off) pk_=$(grep '^protect=' "$SGF" 2>/dev/null)   # tắt cổng không được làm mất luôn bảo vệ bộ nhớ app
       if { if [ -n "$pk_" ]; then ( printf '%s\n' "$pk_" > "$SGF" ) 2>/dev/null; else ( rm -f "$SGF" ) 2>/dev/null; fi; } && ! sg_set; then cat /dev/.rgk_sgreload >/dev/null 2>&1
         say "Đã tắt cổng root.${pk_:+ Bảo vệ bộ nhớ app vẫn giữ.}" "Root gate turned off.${pk_:+ App memory protection is kept.}"; app_sync; else kl_no; fi;;
     *) l=$(kpm_dump | grep '^sugate'); say "Cổng root: ${l:-RootGuardK chưa nạp}" "Root gate: ${l:-RootGuardK not loaded}"; sg_set && say "UID cần mật khẩu: $(sed -n 's/^uids=//p' "$SGF")" "UIDs that need the password: $(sed -n 's/^uids=//p' "$SGF")"
+       sg_left_note | grep .
        grep -q '^pin=' "$SGF" 2>/dev/null && ! grep -q '^pin2=' "$SGF" && say "[CHÚ Ý] PIN đang lưu kiểu cũ (cksum, yếu). Nâng cấp: Control maint -> rguard sugate setup" "[WARN] The PIN is stored in the old format (cksum, weak). Upgrade: Control maint -> rguard sugate setup";;
   esac
 }
@@ -1415,7 +1429,7 @@ cmd_update() {
     _apk) upd_apk "$2" "$3" "$4";;
     reboot) [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }; rg_reboot;;   # nút Khởi động lại trong app
     ''|check|kiemtra) upd_check;;
-    *) say "Dùng: rguard update [check|install [all|module|kpm|app|tools]|on|off|nhac]" "Usage: rguard update [check|install [all|module|kpm|app|tools]|on|off|reminder]"; return 1;;
+    *) say "Dùng: rguard update [check|install [all|module|kpm|app]|on|off|nhac]" "Usage: rguard update [check|install [all|module|kpm|app]|on|off|reminder]"; return 1;;
   esac
 }
 
@@ -1464,7 +1478,7 @@ upd_fetch() {
   U_TAG=$(printf '%s\n' "$J_" | sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
   U_URLS=$(printf '%s\n' "$J_" | sed -n 's/^ *"browser_download_url": *"\([^"]*\)".*/\1/p')
   [ -n "$U_TAG" ] && [ -n "$U_URLS" ] || { UERR=json; return 1; }
-  U_MOD_N=; U_KPM_N=; U_APP_N=; U_SUM_N=; U_MOD_V=; U_KPM_V=; U_APP_V=; U_TL_N=; U_TL_V=
+  U_MOD_N=; U_KPM_N=; U_APP_N=; U_SUM_N=; U_MOD_V=; U_KPM_V=; U_APP_V=
   for u_ in $U_URLS; do
     case "$u_" in "$UPD_PFX"*) ;; *) continue;; esac
     n_=${u_##*/}; case "$n_" in ''|*[!A-Za-z0-9._-]*) continue;; esac
@@ -1472,7 +1486,6 @@ upd_fetch() {
       root_guard_v*.zip) U_MOD_N=$n_; v_=${n_#root_guard_}; U_MOD_V=${v_%.zip};;
       RootGuardK[-_]*.kpm) U_KPM_N=$n_; v_=${n_#RootGuardK?}; U_KPM_V=${v_%.kpm};;
       RootGuard_app_*.apk) U_APP_N=$n_; v_=${n_#RootGuard_app_}; U_APP_V=${v_%.apk};;
-      RootGuard_tools_*.apk) U_TL_N=$n_; v_=${n_#RootGuard_tools_}; U_TL_V=${v_%.apk};;
       SHA256SUMS.txt) U_SUM_N=$n_;;
     esac
   done
@@ -1483,9 +1496,7 @@ upd_fetch() {
   run_kpm=$(kpm_dump | sed -n 's/^begin RootGuardK //p' | head -n 1)
   [ -n "$cur_kpm" ] || cur_kpm=$run_kpm
   cur_app=$(dumpsys package "$APP_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
-  cur_tl=$(dumpsys package "$TOOLS_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
-  new_mod=0; new_kpm=0; new_app=0; new_tl=0
-  [ -n "$U_TL_V" ] && [ -n "$cur_tl" ] && ver_gt "$U_TL_V" "$cur_tl" && new_tl=1
+  new_mod=0; new_kpm=0; new_app=0
   [ -n "$U_MOD_V" ] && ver_gt "$U_MOD_V" "$cur_mod" && new_mod=1
   # KPM chưa cài thì không coi là "bản mới" (người dùng tự chọn có dùng KPM hay không)
   [ -n "$U_KPM_V" ] && [ -n "$cur_kpm" ] && ver_gt "$U_KPM_V" "$cur_kpm" && new_kpm=1
@@ -1527,9 +1538,9 @@ upd_check() {
     upd_row "Module Root Guard" "$cur_mod" "$U_MOD_V" $new_mod
     upd_row "RootGuardK (KPM)" "$cur_kpm" "$U_KPM_V" $new_kpm
     upd_row "$(M "App Root Guard" "Root Guard app")" "$cur_app" "$U_APP_V" $new_app
-    [ -n "$cur_tl" ] && upd_row "Root Guard Tools" "$cur_tl" "$U_TL_V" $new_tl
+    [ -z "$(fw_pkg_uid "$TOOLS_PKG")" ] || tl_moved | sed 's/^/  /'
     [ $new_kpm = 0 ] || say "(RootGuardK không bao giờ tự cài: Root Guard chỉ tải tệp về, bạn tự Load trong APatch)" "(RootGuardK is never installed automatically: Root Guard only downloads the file, you Load it in APatch)"
-    if [ "$new_mod$new_kpm$new_app$new_tl" = 0000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
+    if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
   l_=$(upd_line); mkdir -p "$UPD_DIR" 2>/dev/null
@@ -1626,42 +1637,21 @@ apk_wait() {
   return 0
 }
 rg_reboot() { apk_wait; log "khởi động lại theo yêu cầu (sau cập nhật)"; sync; svc power reboot >/dev/null 2>&1; sleep 5; /system/bin/reboot; }
-# app Root Guard Tools: cài mới hoặc cập nhật. Tệp phải khớp SHA256SUMS; đã cài thì Android tự từ chối bản khác chữ ký. Gọi sau upd_fetch.
-upd_tools() {
-  [ -n "$U_TL_N" ] || { say "Release $U_TAG không kèm Root Guard Tools." "Release $U_TAG does not include Root Guard Tools."; return 1; }
-  [ -n "$cur_tl" ] && [ $new_tl = 0 ] && { say "Root Guard Tools $cur_tl: đã là bản mới nhất." "Root Guard Tools $cur_tl: up to date."; return 0; }
-  [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài." "Release has no SHA256SUMS.txt - not installing."; return 1; }
-  mkdir -p -m 700 "$UPD_DIR/dl"
-  for n_ in "$U_SUM_N" "$U_TL_N"; do u_=$(upd_url "$n_"); say "  tải $n_..." "  downloading $n_..."
-    [ -n "$u_" ] && upd_get "$u_" "$UPD_DIR/dl/$n_" 600 || { say "LỖI tải $n_." "ERROR downloading $n_."; return 1; }; done
-  upd_sum_ok "$U_TL_N" || { say "[NGUY HIỂM] $U_TL_N KHÔNG khớp SHA256SUMS - xoá, không cài." "[DANGER] $U_TL_N does NOT match SHA256SUMS - deleted, not installed."; rm -f "$UPD_DIR/dl/$U_TL_N"; log "Tools $U_TL_V: sai mã SHA256 - huỷ"; return 1; }
-  # gõ lệnh ngay trong terminal của Tools: Android đóng app khi thay APK -> bỏ qua tín hiệu, rời nhóm tiến trình của app để làm nốt việc còn lại
-  case "$HOME" in */term_tools/*) say "  Tools sẽ tự đóng khi cài xong (bình thường), các bước còn lại vẫn chạy tiếp." "  Tools will close when the install finishes (normal); the remaining steps keep running.";; esac
-  trap '' HUP INT TERM PIPE
-  [ -n "$RG_UPDATE_TEST" ] || for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
-  o_=$(pm install -r -S "$(wc -c < "$UPD_DIR/dl/$U_TL_N" | tr -d ' ')" < "$UPD_DIR/dl/$U_TL_N" 2>&1); rm -f "$UPD_DIR/dl/$U_TL_N"
-  case "$o_" in *Success*) log "cập nhật: Root Guard Tools -> $U_TL_V"; say "[OK] Đã cài Root Guard Tools $U_TL_V." "[OK] Installed Root Guard Tools $U_TL_V."
-      [ -n "$cur_tl" ] || say "Bước tiếp: APatch > Siêu người dùng > bật Root Guard Tools, rồi bấm Đưa vào cổng trong app Root Guard." "Next: APatch > Superuser > enable Root Guard Tools, then tap Put behind the gate in the Root Guard app."
-      app_sync; return 0;;
-    *) say "[!!] Android không cài được: $(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-160)" "[!!] Android refused to install: $(printf '%s' "$o_" | tr '\n' ' ' | cut -c1-160)"; return 1;; esac
-}
+# app Root Guard Tools đã gộp vào app chính (app 0.25.0): không còn bản mới. App cũ có thể vẫn gọi "update install tools"
+tl_moved() { say "Root Guard Tools đã gộp vào app Root Guard từ bản 0.25.0 và không ra bản mới nữa. Lên app 0.25.0 rồi, chép tệp cần giữ trong thư mục nhà của Tools ra chỗ khác, xong gỡ Tools." "Root Guard Tools is now part of the Root Guard app (since 0.25.0) and gets no new versions. Once you are on app 0.25.0, copy the files you want to keep out of the Tools home folder, then uninstall Tools."; }
 upd_install() {
-  w_=${1:-all}; case "$w_" in all|module|kpm|app|tools) ;; *) say "Dùng: rguard update install [all|module|kpm|app|tools]" "Usage: rguard update install [all|module|kpm|app|tools]"; return 1;; esac
+  w_=${1:-all}; case "$w_" in all|module|kpm|app) ;; tools) tl_moved; return 1;; *) say "Dùng: rguard update install [all|module|kpm|app]" "Usage: rguard update install [all|module|kpm|app]"; return 1;; esac
   say "Đang hỏi GitHub..." "Asking GitHub..."
   upd_fetch || { upd_err_text; echo "UPDATE_ERROR $UERR"; return 1; }
-  [ "$w_" != tools ] || { upd_tools; return $?; }
-  utl_=0; [ "$w_" = all ] && utl_=$new_tl
   [ "$w_" = all ] || [ "$w_" = module ] || new_mod=0
   [ "$w_" = all ] || [ "$w_" = kpm ] || new_kpm=0
   [ "$w_" = all ] || [ "$w_" = app ] || new_app=0
-  if [ "$new_mod$new_kpm$new_app" = 000 ] && [ $utl_ = 1 ]; then upd_tools && { echo "UPDATE_DONE tools"; return 0; }; echo "UPDATE_DONE tools=fail"; return 1; fi
   if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Không có gì cần cập nhật (release $U_TAG)." "Nothing to update (release $U_TAG)."; echo "UPDATE_DONE none"; return 0; fi
   if [ -t 0 ] && [ -t 1 ]; then
     say "Bản mới ($U_TAG):" "New release ($U_TAG):"
     [ $new_mod = 1 ] && say "  module $cur_mod -> $U_MOD_V" "  module $cur_mod -> $U_MOD_V"
     [ $new_kpm = 1 ] && say "  RootGuardK $cur_kpm -> $U_KPM_V" "  RootGuardK $cur_kpm -> $U_KPM_V"
     [ $new_app = 1 ] && say "  app $cur_app -> $U_APP_V" "  app $cur_app -> $U_APP_V"
-    [ $utl_ = 1 ] && say "  Tools $cur_tl -> $U_TL_V" "  Tools $cur_tl -> $U_TL_V"
     rg_yn "Cập nhật ngay?" "Update now?" || { say "Đã huỷ, chưa cài gì." "Cancelled, nothing installed."; echo "UPDATE_DONE cancelled"; return 0; }
   fi
   [ -n "$U_SUM_N" ] || { say "Release không kèm SHA256SUMS.txt - không cài (không kiểm được tệp)." "Release has no SHA256SUMS.txt - not installing (files cannot be verified)."; echo "UPDATE_ERROR nosums"; return 1; }
@@ -1720,8 +1710,6 @@ upd_install() {
     if rg_yn "Module cần khởi động lại máy để có hiệu lực. Khởi động lại ngay?" "The module needs a reboot to take effect. Reboot now?"; then rb_=1
     else say "Chưa khởi động lại: khởi động lại khi bạn sẵn sàng (nhớ seal nếu đã maint)." "Not rebooting: reboot when you are ready (remember seal if you used maint)."; fi;;
   esac
-  # sau module và RootGuardK: gõ từ terminal của Tools thì terminal đóng ở bước này
-  [ $utl_ = 1 ] && upd_tools
   if [ $new_app = 1 ]; then prog $uj_ $up_ "App $U_APP_V"
     # làm sau cùng: cài đè app thì Android đóng app (cả terminal đang chạy lệnh này) -> cài trong tiến trình tách riêng,
     # in kết quả trước (dòng UPDATE_DONE có thể là dòng cuối cùng app đọc được)
@@ -1972,7 +1960,7 @@ cm_event() { # $1 gói $2 cam|mic
   echo "$now_" > "$k_"
   w_=$( [ "$2" = cam ] && M "CAMERA" "CAMERA" || M "MICRO" "MICROPHONE")
   log "camera/mic: $1 dùng $2"
-  post_note "$(M "$w_ đang được dùng" "$w_ in use")" "$(M "$1 vừa bật $w_. Không phải bạn? Thu hồi: app Root Guard > Cài đặt > Công cụ > Camera & mic. Không muốn báo app này: rguard privacy allow $1" "$1 just turned on the $w_. Not you? Revoke: Root Guard app > Settings > Tools > Camera & mic. Stop alerts for this app: rguard privacy allow $1")"
+  post_note "$(M "$w_ đang được dùng" "$w_ in use")" "$(M "$1 vừa bật $w_. Không phải bạn? Thu hồi: app Root Guard > Cài đặt > Camera & mic. Không muốn báo app này: rguard privacy allow $1" "$1 just turned on the $w_. Not you? Revoke: Root Guard app > Settings > Camera & mic. Stop alerts for this app: rguard privacy allow $1")"
 }
 cm_mic_now() { # app đang thu âm (dumpsys audio) -> cm_event
   dumpsys audio 2>/dev/null | sed -n '/RecordActivityMonitor/,/^$/p' | grep -oE '(uid|u/pid):?[ ]*[0-9]{4,6}' | grep -oE '[0-9]{4,6}' | sort -u |
@@ -2346,7 +2334,7 @@ av_scan_run() {
   [ $big_ -gt 0 ] && say "$big_ tệp lớn hơn 200 MB: ClamAV bỏ qua, chỉ soát bằng luật + mã băm." "$big_ files over 200 MB: skipped by ClamAV, checked with rules + hashes only."
   [ $na_ = 0 ] && say "Không có gì để quét." "Nothing to scan."
   say "== Đã quét $na_ tệp: $nd_ nguy hiểm, $nw_ nghi vấn ==" "== Scanned $na_ files: $nd_ dangerous, $nw_ suspicious =="
-  [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Cài đặt > Công cụ > Quản lý app (hoặc rguard app uninstall <gói>); tệp thì xoá trong tab Tệp." "Remove dangerous apps: app > Settings > Tools > Apps (or rguard app uninstall <pkg>); delete files in the Files tab."
+  [ $nd_ -gt 0 ] && say "Gỡ app nguy hiểm: app > Quản lý app (hoặc rguard app uninstall <gói>); tệp thì xoá ở trang Tệp." "Remove dangerous apps: app > Apps (or rguard app uninstall <pkg>); delete files on the Files page."
   [ $nw_ -gt 0 ] && say "Nghi vấn = có hành vi giống mã độc nhưng app thật cũng có thể làm vậy - xem lại nguồn cài app đó." "Suspicious = behaves like malware but legitimate apps may do this too - check where you got that app."
   [ -n "$AV_TEST" ] || log "quét virus: $na_ tệp, $nd_ nguy hiểm, $nw_ nghi vấn"; n_=$na_
   echo "AV_SCAN $na_ $nd_ $nw_"
@@ -2432,7 +2420,7 @@ av_watch() {
       r_=$(printf '%s\n' "$r_" | grep .); [ -n "$r_" ] || { [ -n "$vf_" ] && log "quét app mới: $p_ CHƯA CHẮC sạch (bộ quét không đối chiếu được)" || log "quét app mới: $p_ sạch"; continue; }
       why_=$(printf '%s\n' "$r_" | sed 's/^[DW] //' | tr '\n' ';')
       if printf '%s\n' "$r_" | grep -q '^D '; then nt_="$(M "App mới cài có thể là MÃ ĐỘC" "Newly installed app may be MALWARE")"; else nt_="$(M "App mới cài có dấu hiệu nghi vấn" "Newly installed app looks suspicious")"; fi
-      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Cài đặt > Công cụ > Quản lý app" "remove: Root Guard app > Settings > Tools > Apps")"
+      log "quét app mới: $p_ - $why_"; post_note "$nt_" "$p_: $why_ - $(M "gỡ: app Root Guard > Quản lý app" "remove: Root Guard app > Apps")"
     done
     mv -f "$AV_D/pkgs.new" "$AV_D/pkgs.now"
   done
@@ -2657,8 +2645,46 @@ cmd_passive() {
 
 # ---- App Root Guard (v2.17): đẩy trạng thái vào thư mục riêng của app (app không cần root để đọc) ----
 APP_PKG=io.github.kduyxqlc.rootguard
-TOOLS_PKG=io.github.kduyxqlc.rgtools   # app Root Guard Tools (terminal, tệp, log…): có root như app thường, chỉ khi cổng mở
+TOOLS_PKG=io.github.kduyxqlc.rgtools   # app Root Guard Tools: đã gộp vào app chính (0.25.0). Máy còn cài thì vẫn phục vụ và vẫn chặn như app root thường
 sg_has_uid() { sed -n 's/^uids=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -qx "$1"; }
+pkgl_ok() { grep -qE '^com\.android\.' "$FW_PKGL" 2>/dev/null; }   # đọc được danh sách gói thật (rỗng, hỏng thì đừng kết luận "đã gỡ")
+tl_gone() { pkgl_ok && [ -z "$(fw_pkg_uid "$TOOLS_PKG")" ] && [ ! -d "/data/user/0/$TOOLS_PKG" ]; }
+# uid trong uids= mà app đã gỡ: Android có thể cấp lại uid đó cho app cài sau, app đó dính cổng oan và chiếm một trong 8 chỗ.
+# Nhận ra bằng "không gói nào mang uid này", hoặc đúng uid Tools từng dùng (tools_uid) dù nay thuộc app khác.
+sg_gone() { sg_set && pkgl_ok || return 0
+  ga_=$(sed -n 's/^app=//p' "$SGF" | head -n 1); gt_=0; tl_gone && gt_=$(int0 "$(head -n 1 "$RG_DATA/tools_uid" 2>/dev/null)")
+  for gu_ in $(sed -n 's/^uids=//p' "$SGF" | tr ',' ' '); do
+    gu_=$(int0 "$gu_"); [ "$gu_" -ge 10000 ] && [ "$gu_" -lt 20000 ] && [ "$gu_" != "$ga_" ] || continue
+    [ "$gu_" = "$gt_" ] || [ -z "$(fw_uid_pkg "$gu_")" ] && echo "$gu_"; done; return 0; }
+# bỏ các uid đó (người gọi đã biết ghi được) -> SPD_ đã bỏ, SPK_ phải giữ; 1 = không ghi được.
+# * APatch còn ghi uid được cấp root thì GIỮ: đang có cổng chặn, bỏ ra là app nhận lại uid có root mọi lúc.
+#   Nhờ vậy tệp tools_uid (không khoá) có bị sửa cũng không gỡ được cổng khỏi một app đang có root.
+# * KHÔNG gọi .rgk_sgreload: khi đọc lại, RootGuardK trả mọi uid đang bị giữ về danh sách su trước rồi mới đọc danh sách mới,
+#   uid vừa bỏ sẽ thành có root. Để lần khởi động sau tự đọc; tới lúc đó cổng vẫn chặn uid này.
+sg_prune() { SPD_=; SPK_=
+  for gp_ in $(sg_gone); do if su_uid_ok "$gp_"; then SPK_="${SPK_:+$SPK_,}$gp_"; else SPD_="${SPD_:+$SPD_,}$gp_"; fi; done
+  [ -n "$SPD_" ] || return 0
+  gb_=$(cat "$SGF" 2>/dev/null) && [ -n "$gb_" ] || return 1
+  gk_=$(sed -n 's/^uids=//p' "$SGF" | tr ',' '\n' | awk -v d=",$SPD_," '/^[0-9]+$/ && !index(d, "," $0 ",")' | tr '\n' ',' | sed 's/,$//')
+  gw_="$SGF.rg$$"; gn_=$(printf '%s\n' "$gb_" | sed "s/^uids=.*/uids=$gk_/")
+  ( printf '%s\n' "$gn_" > "$gw_" ) 2>/dev/null || return 1
+  # tệp này giữ cả PIN: đối chiếu bản mới (mọi dòng khác y nguyên), tệp gốc chưa ai đổi trong lúc đó, rồi mới thay
+  if [ "$(cat "$gw_")" = "$gn_" ] && [ "$(grep -v '^uids=' "$gw_")" = "$(printf '%s\n' "$gb_" | grep -v '^uids=')" ] && chmod 600 "$gw_" && [ "$(cat "$SGF")" = "$gb_" ] && mv -f "$gw_" "$SGF" 2>/dev/null; then
+    tl_gone && rm -f "$RG_DATA/tools_uid"; log "cổng root: bỏ uid của app đã gỡ ($SPD_)"
+  else rm -f "$gw_"; return 1; fi; }
+sg_left_note() { gl_=$(sg_gone | tr '\n' ' '); [ -z "$gl_" ] || say "Danh sách cổng còn uid của app đã gỡ: $gl_- app cài sau có thể nhận lại uid này. Mở bảo trì (maint) rồi: rguard sugate clean" "The gate list still holds the uid of an uninstalled app: $gl_- a later app may get this uid. Open maintenance (maint), then: rguard sugate clean"; }
+# nhớ uid của Tools khi còn cài; đã gỡ thì dọn môi trường shell root của nó. Tệp bạn để trong thư mục nhà được chuyển sang nhà của app chính, không xoá
+tl_sync() { ts_=$(int0 "$(fw_pkg_uid "$TOOLS_PKG")")
+  if [ "$ts_" -ge 10000 ]; then ! sg_has_uid "$ts_" || [ "$(cat "$RG_DATA/tools_uid" 2>/dev/null)" = "$ts_" ] || echo "$ts_" > "$RG_DATA/tools_uid"; return 0; fi
+  tl_gone || return 0
+  if [ -L "$RG_DATA/term_tools" ]; then rm -f "$RG_DATA/term_tools"; elif [ -d "$RG_DATA/term_tools" ]; then
+    th_="$RG_DATA/term_tools/home"; [ -s "$th_/.gitconfig" ] || rm -f "$th_/.gitconfig"
+    if [ -d "$th_" ] && [ -n "$(ls -A "$th_" 2>/dev/null)" ]; then
+      tn_="$RG_DATA/term/home/tu-tools"; [ ! -e "$tn_" ] || tn_="$tn_.$(date +%s)"
+      mkdir -p "$RG_DATA/term/home" && chmod 700 "$RG_DATA/term" && mv "$th_" "$tn_" || return 0
+      log "app Tools đã gỡ: chuyển thư mục nhà của shell root sang $tn_"; fi
+    rm -rf "${RG_DATA:?}/term_tools"; fi
+  return 0; }
 # Root ghi vào thư mục của app (app ghi được) -> chống symlink: dựng và đặt quyền xong trong thư mục chỉ root chạm được,
 # rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
 # trước để giăng symlink. App đọc thư mục rg.* mới nhất. Không chown/chmod qua đường dẫn nằm trong thư mục của app.
@@ -2674,7 +2700,8 @@ app_sync_() {
   cd "$af_" 2>/dev/null || return 0
   [ "$(pwd -P)" = "$(cd "$ad_" && pwd -P)/files" ] && [ "$(stat -c %u .)" = "$au_" ] || return 0
   ak_=$(kpm_dump)
-  case "$ak_" in *"lock MO "*) kl_shut "$ak_" || self_protect;; esac
+  case "$ak_" in *"lock MO "*) kl_shut "$ak_" || { self_protect; sg_prune; };; esac
+  tl_sync
   st_="$RG_DATA/app_out.$$"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
   at_="$st_/x"
   for f_ in "$RG_DATA/check_app.txt" "$RG_DATA/last_check.txt"; do [ -s "$f_" ] && { cat "$f_" > "$at_/status.txt"; break; }; done
@@ -2690,7 +2717,9 @@ app_sync_() {
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
-    tu_=$(fw_pkg_uid "$TOOLS_PKG"); if [ -z "$tu_" ]; then :; elif ! su_allowed | grep -qx "$TOOLS_PKG"; then echo "tools=noroot"; elif sg_set && ! sg_has_uid "$tu_"; then echo "tools=out"; else echo "tools=ok"; fi
+    # tools= app Tools cũ: ok (còn cài, nằm sau cổng) · out (còn cài, có root cả khi cổng đóng) · noroot (còn cài, chưa được cấp root)
+    #        left (đã gỡ, uid cũ còn trong danh sách cổng, cần maint để bỏ) · không có dòng này = không còn gì
+    tu_=$(fw_pkg_uid "$TOOLS_PKG"); if [ -z "$tu_" ]; then tk_=$(int0 "$(head -n 1 "$RG_DATA/tools_uid" 2>/dev/null)"); [ "$tk_" = 0 ] || ! sg_gone | grep -qx "$tk_" || echo "tools=left"; elif ! su_allowed | grep -qx "$TOOLS_PKG"; then echo "tools=noroot"; elif sg_set && ! sg_has_uid "$tu_"; then echo "tools=out"; else echo "tools=ok"; fi
     echo "time=$(date +%s)"
     echo "lang=$RG_LANG"; echo "langset=$(cat "$RG_DATA/lang" 2>/dev/null || echo auto)"
     echo "langat=$(stat -c %Y "$RG_DATA/lang" 2>/dev/null || echo 0)"
@@ -2958,7 +2987,7 @@ cmd_term() {
     esac
     return 0
   fi
-  # hai app dùng chung lệnh này, mỗi app một thư mục (công cụ lấy từ APK của chính app đó)
+  # app Tools cũ còn cài vẫn dùng được lệnh này, thư mục riêng (công cụ lấy từ APK của chính app đó)
   L_="$1"; R_="$RG_DATA/term"; TP_=$APP_PKG; FA_=$APP_PKG/.EntryActivity
   case "$L_" in */"$TOOLS_PKG"-*) TP_=$TOOLS_PKG; R_="$RG_DATA/term_tools"; FA_=$TOOLS_PKG/$APP_PKG.ToolsActivity;; esac
   fb_() { [ -z "$TB_" ] || exit 1; say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
@@ -3040,10 +3069,11 @@ fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
     || echo 'fm: không mở được app / could not open the app' >&2;; esac; }
 # rg-helpers-end
 RC
-  if [ "$TP_" = "$TOOLS_PKG" ]; then   # fm mở app Tools; mỗi lần in dấu nhắc thì báo mã thoát qua tiêu đề (app biết việc dài đã xong, được hay lỗi)
+  if [ "$TP_" = "$TOOLS_PKG" ]; then   # fm mở app Tools
     sed "s#$APP_PKG/\.EntryActivity#$FA_#; s#$APP_PKG/\.MainActivity#$FA_#" "$R_/bashrc" > "$R_/bashrc.n" && mv "$R_/bashrc.n" "$R_/bashrc"
-    printf '%s\n' "PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"\$?\" \"\$RANDOM\"'" >> "$R_/bashrc"
   fi
+  # mỗi lần in dấu nhắc thì báo mã thoát qua tiêu đề (app biết việc dài đã xong, được hay lỗi)
+  printf '%s\n' "PROMPT_COMMAND='printf \"\\033]0;rgrc %s %s\\007\" \"\$?\" \"\$RANDOM\"'" >> "$R_/bashrc"
   # lời chào: một lần mỗi phiên (shell con không in lại); tắt bằng rguard term motd off hoặc RG_NOMOTD=1
   term_motd > "$R_/motd" 2>/dev/null
   printf '[ -z "$RG_NOMOTD" ] && [ -z "$RG_MOTD_SHOWN" ] && [ ! -e %s ] && cat %s 2>/dev/null\nexport RG_MOTD_SHOWN=1\n' "'$R_/.hush'" "'$R_/motd'" >> "$R_/bashrc"
@@ -3226,13 +3256,13 @@ st_parts_() {
   if [ -d "/data/user/0/$APP_PKG" ]; then
     au_=$(stat -c %u "/data/user/0/$APP_PKG" 2>/dev/null)
     say "[ĐẠT] App Root Guard đã cài (uid $au_)" "[PASS] Root Guard app installed (uid $au_)"
-    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, tab Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
+    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, trang Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
   else say "[BỎ QUA] App Root Guard chưa cài - TẮT: thông báo qua app, giao diện nút bấm, terminal, mở cổng bằng PIN/vân tay (dùng KPM › Điều khiển hoặc lệnh rguard)" "[SKIP] Root Guard app not installed - OFF: notifications via app, button UI, terminal, PIN/fingerprint gate (use KPM › Control or rguard commands)"; fi
-  if [ -d "/data/user/0/$TOOLS_PKG" ]; then   # app thứ hai: bản, quyền root, đã nằm sau cổng chưa, có lần văng nào không
+  if [ -d "/data/user/0/$TOOLS_PKG" ]; then   # app Tools cũ, đã gộp vào app chính: còn cài thì vẫn soát
     tu_=$(stat -c %u "/data/user/0/$TOOLS_PKG" 2>/dev/null); tv_=$(dumpsys package "$TOOLS_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
-    say "[ĐẠT] Root Guard Tools $tv_ đã cài (uid $tu_)" "[PASS] Root Guard Tools $tv_ installed (uid $tu_)"
+    say "[BỎ QUA] Còn cài Root Guard Tools $tv_ (uid $tu_)" "[SKIP] Root Guard Tools $tv_ is still installed (uid $tu_)"; tl_moved
     if ! su_allowed | grep -qx "$TOOLS_PKG"; then say "[BỎ QUA] Tools chưa được cấp root trong APatch" "[SKIP] Tools has no root grant in APatch"
-    elif sg_set && ! sg_has_uid "$tu_"; then say "[CHÚ Ý] Tools có root cả khi cổng đóng: bấm Đưa Tools vào cổng (rguard sugate add tools)" "[WARN] Tools has root while the gate is closed: tap Put Tools behind the gate (rguard sugate add tools)"
+    elif sg_set && ! sg_has_uid "$tu_"; then say "[CHÚ Ý] Tools có root cả khi cổng đóng: gỡ Tools, hoặc đưa vào cổng (rguard sugate add tools)" "[WARN] Tools has root while the gate is closed: uninstall it, or put it behind the gate (rguard sugate add tools)"
     elif sg_set; then say "[ĐẠT] Tools nằm sau cổng PIN" "[PASS] Tools is behind the PIN gate"; fi
     [ -d "$RG_DATA/term_tools" ] && echo "term_tools: $(cat "$RG_DATA/term_tools/stamp" 2>/dev/null | wc -c) byte dấu, bash $([ -e "$RG_DATA/term_tools/bin/bash" ] && echo có || echo THIẾU)"
     # đọc bằng chính uid của Tools, không bằng root: tệp nằm trong thư mục app, có thể là liên kết trỏ sang chỗ bí mật
@@ -3620,6 +3650,9 @@ self_protect() {
   else rm -f "$n_"; fi
   return 0
 }
+# tiến trình mang uid app Root Guard nhưng không phải app (cha là init: mở từ terminal rồi tách ra chạy ngầm). Tên lấy từ tiến trình nên lọc ký tự lạ
+app_strays() { as_=$(int0 "$(fw_pkg_uid "$APP_PKG")"); [ "$as_" -ge 10000 ] || return 0
+  ps -A -o PID,PPID,UID,ARGS 2>/dev/null | awk -v u="$as_" '$2==1 && $3==u {p=$1; $1=$2=$3=""; sub(/^ +/,""); if (n++<3) printf "%s%s (pid %s)", (n>1?", ":""), substr($0,1,40), p}' | tr -d '\000-\037'; }
 pr_orphans() { for u_ in $(pr_ids); do [ -n "$(pr_pkg "$u_")" ] || echo "$u_"; done; }
 # Bạn tự thêm/bớt app bảo vệ (đang maint): chỉ cập nhật dòng chữ ký của ĐÚNG app đó trong mốc, để check không báo
 # NGUY HIỂM vì thay đổi của chính bạn. Không ghi lại cả mốc (chữ ký app khác bị đổi vẫn phải bị bắt).
@@ -3659,7 +3692,7 @@ cmd_protect() {
       for u in $(pr_ids); do
         n_=$(pr_pkg "$u"); if [ -n "$n_" ]; then echo "  - $n_ ($u)"; else say "  - (đã gỡ) uid $u" "  - (uninstalled) uid $u"; fi
       done
-      say "Thêm/bớt (cần maint): rguard protect add|del <tên gói>  - hoặc app > Cài đặt > Công cụ > Quản lý app" "Add/remove (needs maint): rguard protect add|del <package>  - or app > Settings > Tools > Apps"
+      say "Thêm/bớt (cần maint): rguard protect add|del <tên gói>  - hoặc app > Quản lý app" "Add/remove (needs maint): rguard protect add|del <package>  - or app > Apps"
       [ -n "$(pr_orphans)" ] && say "App đã gỡ: rguard protect del <uid>" "Uninstalled apps: rguard protect del <uid>"; return 0;;
   esac
 }
@@ -3671,7 +3704,7 @@ test_protect() {
   if [ -z "$ids" ]; then
     say "[BỎ QUA] Chưa bảo vệ app nào - không có gì để thử." "[SKIP] No protected apps yet - nothing to test."
     say "  Nên bảo vệ ít nhất chính app Root Guard (bạn nhập PIN trong đó): mở bảo trì rồi rguard protect add $APP_PKG" "  Protect at least the Root Guard app itself (you type your PIN in it): open maintenance, then rguard protect add $APP_PKG"
-    say "  (hoặc app > Cài đặt > Công cụ > Quản lý app; rguard app link cũng tự thêm)" "  (or app > Settings > Tools > Apps; rguard app link also adds it)"
+    say "  (hoặc app > Quản lý app; rguard app link cũng tự thêm)" "  (or app > Apps; rguard app link also adds it)"
     return 0; fi
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   ok=0; bad=0; n=0
@@ -3843,7 +3876,7 @@ fw_check_net() {
     broken) WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: có $wfn_ app trong danh sách chặn nhưng luật không chạy (hệ thống mạng vừa khởi động lại?) - nạp lại: rguard fw on" "[WARN] Per-app firewall: $wfn_ apps are on the block list but the rules are not active (network stack restarted?) - reload: rguard fw on";;
     off) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app đang TẮT ($wfn_ app trong danh sách không bị chặn) - bật: rguard fw on" "[WARN] Per-app firewall is OFF ($wfn_ listed apps are not blocked) - turn on: rguard fw on"; };;
     na) [ "$wfn_" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Tường lửa theo app: máy không có iptables dùng được, $wfn_ app trong danh sách KHÔNG bị chặn" "[WARN] Per-app firewall: no usable iptables, $wfn_ listed apps are NOT blocked"; };;
-    *) add "[THÔNG TIN] Tường lửa theo app: chưa chặn app nào (app > Cài đặt > Công cụ > Tường lửa, hoặc rguard fw block <gói>)" "[INFO] Per-app firewall: no apps blocked (app > Settings > Tools > Firewall, or rguard fw block <package>)";;
+    *) add "[THÔNG TIN] Tường lửa theo app: chưa chặn app nào (app > Tường lửa, hoặc rguard fw block <gói>)" "[INFO] Per-app firewall: no apps blocked (app > Firewall, or rguard fw block <package>)";;
   esac
 }
 # rguard test fw: dùng uid giả không thuộc app nào (19999), không đụng app thật; dọn sạch sau khi thử
@@ -4495,6 +4528,7 @@ Cổng root có mật khẩu (Termux, adb shell)
   rguard sugate off         Tắt (cần maint)
   rguard sugate totp        Bật mã dùng một lần (app xác thực TOTP) (cần maint)
   rguard sugate mode pin|totp|pin+totp   Chọn cách mở cổng (cần maint)
+  rguard sugate clean       Bỏ uid của app đã gỡ khỏi danh sách cổng (cần maint)
   rguard sugate totp-app    (cho app) giao khoá TOTP để app tạo mã bằng vân tay (cần maint, không in ra màn hình)
   rguard protect [add|del <gói>]  Bảo vệ bộ nhớ app (app xác thực, ngân hàng...) khỏi mọi tiến trình khác (cần maint)
   rguard fw [status|list]   Tường lửa theo app: xem app đang bị chặn mạng
@@ -4625,6 +4659,7 @@ Password-protected root gate (Termux, adb shell)
   rguard sugate off         Disable (needs maint)
   rguard sugate totp        Enable one-time codes (TOTP authenticator app) (needs maint)
   rguard sugate mode pin|totp|pin+totp   Choose how the gate opens (needs maint)
+  rguard sugate clean       Drop uids of uninstalled apps from the gate list (needs maint)
   rguard sugate totp-app    (for the app) hand the TOTP key to the app for fingerprint codes (needs maint, never on screen)
   rguard protect [add|del <package>]  Protect app memory (authenticator, banking...) from every other process (needs maint)
   rguard fw [status|list]   Per-app firewall: see which apps have network blocked

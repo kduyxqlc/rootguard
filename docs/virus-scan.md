@@ -22,7 +22,7 @@ Vào tab **Kiểm tra**, thẻ **Virus** (các mục phụ ở nút **Thêm…**
 **Chỉ quét thứ cần quét** (nhanh hơn nhiều):
 
 * **Chọn app**: đánh dấu một hoặc nhiều app rồi bấm **Quét**.
-* **Chọn tệp**: mở tab Tệp, chạm vào tệp › **Quét virus**. Nhiều tệp/thư mục: giữ để chọn › Thêm › **Quét virus**.
+* **Chọn tệp**: nút nổi › **Tệp**, chạm vào tệp › **Quét virus**. Nhiều tệp/thư mục: giữ để chọn › Thêm › **Quét virus**.
 
 Trong **Thêm…**: quét thư mục Download, quét cả app hệ thống, xem kết quả gần nhất, dừng quét, thử bộ
 quét, bật/tắt tự quét app mới cài, cập nhật hoặc xoá ClamAV. Mỗi lúc chỉ chạy một lượt quét.

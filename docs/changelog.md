@@ -59,6 +59,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard Tools
 
+Đã gộp vào [app Root Guard](app.md) 0.25.0, không ra bản mới nữa.
+
 * **0.5.0**: nút **Vì sao app này giật?** (trang Máy): dùng app 30 giây rồi xem bao nhiêu khung hình trễ, app nào ăn CPU, máy có nóng hay bị hãm xung không, và riêng Root Guard dùng bao nhiêu.
 * **0.4.1**: **xem được log của app đã văng**: lọc theo app thay vì theo tiến trình đang chạy (trước đây app vừa văng là trang trống). Tạm dừng log rồi rời app, quay lại vẫn còn nguyên. Máy vừa ngủ dậy mà cổng đã hết giờ: phiên root khoá ngay, không loé nội dung. Trang Máy tính đúng bộ nhớ trên máy dùng trang nhớ 16 KB. Lần đầu bấm Hỏi trợ lý đỡ khựng.
 * **0.4.0**: trợ lý biết thêm up ROM, treo logo, CH Play, thông báo trễ, mất sóng, quảng cáo tự hiện, app giả mạo, adb/fastboot, Termux: 105 lỗi, 45 hướng dẫn. Dạy và chấm bằng câu hỏi thật trên diễn đàn.
@@ -72,6 +74,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.25.0**: **gộp Root Guard Tools vào app này**, chỉ còn một app. Terminal nhiều phiên, tệp, nhật ký máy, thông tin máy, đo giật, kiểm tra app và APK, sửa lỗi mở từ **nút nổi**: chạm để mở bánh xe, hoặc giữ,
+  vuốt vòng rồi thả ở mục cần mở; đổi bên, xếp thứ tự hoặc tắt trong Cài đặt. Thanh dưới còn Trang chủ, Kiểm tra, Cài đặt. Nút mang tên chức năng thay vì câu hỏi. Còn cài app Tools cũ thì Trang chủ nhắc chép
+  tệp rồi gỡ. Đánh đổi về an toàn: terminal và nơi nhập PIN nay chung một app ([chi tiết](../THREAT_MODEL.md#một-app-quyền-internet-và-tường-lửa)).
 * **0.24.0**: Cài đặt › **Mức giám sát** ghi rõ mỗi mức làm gì; **App tin tưởng** (trước là Danh sách bỏ qua thông báo).
 * **0.23.0**: Trang chủ báo khi app Root Guard vẫn có root lúc cổng đóng, kèm nút **Đưa vào cổng**.
 * **0.22.1**: có bản mới của Root Guard Tools thì báo ngay ở Trang chủ (trước đây chỉ thấy khi mở Cài đặt).
@@ -154,6 +159,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.48.0**: đi cùng app gộp. `rguard update` không còn cài hay cập nhật Root Guard Tools. **Dọn danh sách cổng root**: uid của app đã gỡ được bỏ ra khi mở bảo trì (`rguard sugate clean`), vì Android có thể cấp
+  lại uid đó cho app khác; uid còn được APatch cấp root thì giữ. Gỡ Tools thì dọn môi trường shell root của nó, tệp trong thư mục nhà được chuyển sang `term/home/tu-tools`. `rguard check` báo lệnh chạy ngầm dưới quyền
+  app Root Guard (sẽ có root khi bạn mở cổng). `rguard sugate add` báo khi cổng đã đủ 8 uid thay vì nói là đã thêm. Shell root của app báo mã thoát của lệnh vừa xong.
 * **2.47.0**: **mức giám sát = lượng việc nền**. *Nhẹ* (mặc định, trước là Thoải mái): không nghe nhật ký, không soát định kỳ. *Cân bằng*: thêm báo app dùng root khi cổng mở, soát lúc tắt màn hình tối đa 12 giờ một lần. *Nghiêm ngặt*: thêm báo ngay camera/micro (phải nghe mọi dòng nhật ký, tốn CPU liên tục), soát 3 giờ. Canh lúc tắt màn hình không còn nghe nhật ký. Đồng bộ độ sáng lúc tắt máy/khởi động **tắt mặc định** vì cũng nghe nhật ký suốt ngày (bật lại: Nâng cao, hoặc `rguard bl on`). Lượt soát sau khởi động chờ lúc tắt màn hình (lâu nhất 10 phút). App đồng bộ không còn bắt hệ thống liệt kê mọi app mỗi lần. Lần đầu lên bản này: mức đang chọn được giữ, chưa chọn thì là Nhẹ.
 * **2.46.0**: **đỡ giật máy**. Kiểm tra tự động chạy lúc bạn **tắt** màn hình (trước đây là 5 giây sau khi mở, trùng lúc bấm vào app). Mọi việc chạy nền, kể cả lượt soát sau khởi động, chỉ dùng nhân nhỏ và nhường ổ đĩa. Báo đúng khi app Root Guard chưa nằm trong cổng root (trước đây chỉ xem dòng `app=` nên bỏ sót).
 * **2.45.1**: `rguard update install` gõ trong terminal của Tools không còn đứt giữa chừng: Tools được cài sau module và RootGuardK (thay APK là Android đóng terminal đó). Chỉ có Tools mới thì báo đúng "Đã cập nhật" thay vì "không có gì".
