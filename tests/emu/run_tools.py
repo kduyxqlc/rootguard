@@ -107,7 +107,7 @@ sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off")
 # đóng gói: về Root Guard, thẻ Terminal và nút nổi ở Cài đặt, biểu tượng app đưa về đúng chỗ đang làm
 sh(f"am start -W -n {ACT}"); time.sleep(2)
 ck("về Root Guard", ve() and tap(r"^(Cài đặt|Settings)$")); shot("goc-cai-dat-cuoi")
-ck("Cài đặt có thẻ Terminal", find(r"^(Luôn giữ phiên khi rời app|Always keep sessions)$", 2) or tap(r"^(Luôn giữ phiên khi rời app|Always keep sessions)$", 3, scroll=12)); shot("tools-cai-dat")
+ck("Cài đặt có thẻ Terminal", find(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 2) or tap(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 3, scroll=12)); shot("tools-cai-dat")
 tap(r"^(Trang chủ|Home)$"); nut("Tệp"); sh("input keyevent 3"); time.sleep(1); sh(f"am start -n {PKG}/.EntryActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"); time.sleep(3)
 ck("bấm biểu tượng app: về đúng trang đang làm", find(r"^(Lọc trong thư mục|Filter)", 8)); shot("tools-bieu-tuong")
 cr = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]

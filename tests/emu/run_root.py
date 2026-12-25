@@ -36,13 +36,14 @@ lib = sh(f"pm path {PKG}").strip().replace("package:", "").rsplit("/", 1)[0] + "
 real_bash = "chay" in sh(f"{lib}/libbashthat.so -c 'echo chay'")
 ck("mở Terminal: vào shell root", nut("Terminal") and wait(lambda: ps(r"libbash|bash.*bashrc|/system/bin/sh -i$"), 40))
 time.sleep(6); shot("goc-terminal")
+real_bash = real_bash and bool(ps(r"term/bashrc"))   # Android 8.1: bash giả chạy được một lệnh nhưng sập khi mở phiên, app chuyển sang sh của máy
 print("shell:", ps(r"bash|rg term|sh -i")[:6])
 # 1. việc bấm ở trang phải hiện trong Terminal
 ck("trang Cài đặt", ve() and tap(r"^Cài đặt$")); shot("goc-cai-dat")
 n = [x[0] for x in nodes() if x[0]]; print("chữ:", n[:60])
 tap(r"^(Test toàn bộ|Test everything|Test all)$", 5, scroll=12); time.sleep(2); shot("goc-chay-tat-ca")
 print("việc:", ps("rg job")[:5], "| cmd:", sh("cat /data/adb/root_guard/job/cmd"))
-nut("Terminal"); ok = wait(lambda: ps(r"job xem"), 25)
+nut("Terminal"); ok = wait(lambda: ps(r"job xem") or find(r"đang xem: rguard selftest", 0), 25)   # việc xong sớm thì chỉ còn chữ trên màn hình
 ck("việc chạy ở trang: Terminal hiện cùng lúc", ok); time.sleep(4); shot("goc-terminal-xem")
 print("sau:", ps("rg job|bash")[:8]); print("logcat:", adb("logcat", "-d", "-t", "60", "-s", "AndroidRuntime:E")[-1500:])
 print("đầu ra việc:", sh("head -n 30 /data/adb/root_guard/job/out; echo …; tail -n 5 /data/adb/root_guard/job/out")[:3000])

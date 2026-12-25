@@ -115,6 +115,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   [CHÚ Ý]/[WARN], [ĐẠT]/[PASS], [TRƯỢT]/[FAIL]); `guard.log` và tệp mốc giữ tiếng Việt.
 * toybox grep/sed (regex bionic) KHÔNG hiểu `\|` trong BRE: luôn `grep -E 'a|b'`. busybox `chattr` trả 0 cả khi bị
   chặn: kiểm cờ bằng `lsattr`. Kiểm thử trên máy dựng (GNU) không bắt được lỗi này.
+* Máy ảo x86: `grep` của Android 15 đôi khi sập ("Segmentation fault") khi mẫu có `[...]` gặp chữ có dấu (bionic, `char` có dấu trên x86). Máy ARM không bị; đừng đi tìm lỗi trong `rg`.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.
 * mksh hiểu `|` trong `${x#*|}` là toán tử mẫu (dash/bash thì không): tách trường bằng TAB, đừng dùng `|`.
 * Tệp pid trong `/data/adb/root_guard` còn sau khởi động lại, số pid có thể thuộc tiến trình khác: luôn dùng `pid_is`.
