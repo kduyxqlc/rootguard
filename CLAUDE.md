@@ -68,6 +68,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   từ đầu, không dùng cache; nguồn tải có dự phòng ở cột 5 của `tools/android/versions.txt`.
 * **RootGuardK KHÔNG BAO GIỜ tự cài** (người dùng chọn 22/12/2026), kể cả máy đã thử: chỉ báo có bản mới, tải về, người dùng tự Load. Asset tên
   `RootGuardK-x.y.z.kpm` (gạch ngang, module trước 2.40 không nhận ra). Máy nào báo `rguard test kpm` đạt thì ghi vào bảng `docs/compat.md`.
+* **Tự sửa cảnh báo và lỗi CI** (người dùng chốt 25/12/2026): sau mỗi PR và mỗi lần phát hành, xem cả lượt đỏ lẫn dòng cảnh báo (`gh api repos/kduyxqlc/rootguard/check-runs/<id>/annotations`)
+  và bình luận CodeQL, sửa luôn không đợi nhắc. Xem cả huy hiệu ở đầu README: nó theo lượt `release.yml` gần nhất trên `main`, đỏ là phải sửa. Chỉ đụng CI, bài thử hay tài liệu thì gộp thẳng, không tăng số bản, không phát hành.
 * Phát hành xong: kiểm asset + SHA256SUMS + attestation, rồi cập nhật `update/root_guard.json` bằng một PR riêng.
 
 ## Máy thử của người dùng

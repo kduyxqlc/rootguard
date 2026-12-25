@@ -18,7 +18,7 @@ jobs:
   rules:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Kiểm luật (dạng mức|regex|mô tả, regex dịch được)
         run: |
@@ -35,7 +35,7 @@ jobs:
 
       - name: Chứng thực nguồn gốc
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'out/rules.txt'
 

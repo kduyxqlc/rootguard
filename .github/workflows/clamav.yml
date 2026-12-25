@@ -22,14 +22,14 @@ jobs:
     env:
       NDK_VER: '26.3.11579264'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cài NDK + Rust
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" >/dev/null
           echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: tools/clamav/work/prefix
           key: clamav-deps-${{ hashFiles('tools/clamav/build.sh') }}
@@ -43,7 +43,7 @@ jobs:
           sha256sum -c SHA256SUMS-clamav.txt
       - name: Chứng thực nguồn gốc
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'tools/clamav/out/*'
       - name: Gắn vào release av-v* mới nhất

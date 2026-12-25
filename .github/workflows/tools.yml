@@ -21,13 +21,13 @@ jobs:
     env:
       NDK_VER: '26.3.11579264'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # bản phát hành (tag) luôn dựng lại từ đầu: chứng thực chỉ nói lên đúng lần dựng này
       - name: Cache đầu ra (theo versions.txt + build.sh)
         id: cache
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tools/android/out
           key: rgtools-${{ hashFiles('tools/android/versions.txt', 'tools/android/build.sh', '.github/workflows/tools.yml') }}-ndk26.3
@@ -36,7 +36,7 @@ jobs:
       # bản phát hành vẫn biên dịch lại từ đầu
       - name: Cache mã nguồn đã tải
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tools/android/dl
           key: rgsrc-${{ hashFiles('tools/android/versions.txt') }}
@@ -73,11 +73,11 @@ jobs:
 
       - name: Chứng thực nguồn gốc (chỉ bản vừa dựng, không chứng thực bản lấy từ cache)
         if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'tools/android/out/jniLibs/arm64-v8a/*.so'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rg-tools
           path: tools/android/out

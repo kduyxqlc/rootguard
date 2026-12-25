@@ -3,6 +3,7 @@ name: Build & Release
 on:
   push:
     tags: ['v*']
+    branches: [main]     # huy hiệu "Build & Release" ở README lấy kết quả lượt gần nhất trên main
   pull_request:
   workflow_dispatch:
 
@@ -25,10 +26,10 @@ jobs:
       TC: arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf
       TC_SHA256: 62d66e0ad7bd7f2a183d236ee301a5c73c737c886c7944aa4f39415aab528daf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Lấy bộ công cụ cho APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: rg-tools
           path: tools/android/out
@@ -73,7 +74,7 @@ jobs:
       - name: Dựng module
         run: ./build.sh
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -104,12 +105,12 @@ jobs:
         run: cd out && sha256sum * | tee SHA256SUMS.txt
 
       - name: Chứng thực nguồn gốc (ai cũng kiểm được bằng gh attestation verify)
-        if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'out/*'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rootguard-build
           path: out/*
