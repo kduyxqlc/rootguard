@@ -229,6 +229,7 @@ public class MainActivity extends Activity {
     private void show(int idx) {
         if (pad != null) closePad();   // bấm thanh dưới khi đang nhập PIN: huỷ màn PIN, không để nó che trang mới
         current = idx;
+        if (nut != null) nut.neDi(false);
         for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
         for (int i = 0; i < navItems.length; i++) {
             if (navItems[i] == null) continue;
@@ -264,6 +265,7 @@ public class MainActivity extends Activity {
         homeCol = Ui.col(this);
         homeCol.setPadding(0, 0, 0, Ui.px(this, 96));
         sv.addView(homeCol);
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (nut != null) nut.cuon(y, y - oy); });
         return sv;
     }
 
@@ -1482,6 +1484,7 @@ public class MainActivity extends Activity {
         settingsCol = Ui.col(this);
         settingsCol.setPadding(0, 0, 0, Ui.px(this, 96));
         sv.addView(settingsCol);
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (nut != null) nut.cuon(y, y - oy); });
         page.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return page;
     }
@@ -1848,6 +1851,7 @@ public class MainActivity extends Activity {
         moduleCol = Ui.col(this);
         moduleCol.setPadding(0, Ui.px(this, 6), 0, Ui.px(this, 96));
         sv.addView(moduleCol);
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (nut != null) nut.cuon(y, y - oy); });
         return sv;
     }
 

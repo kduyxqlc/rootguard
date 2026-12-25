@@ -51,6 +51,8 @@ def nodes():
                 f.write(x)
             r = []
             for e in ET.fromstring(x.encode()).iter("node"):
+                if e.get("package") == "com.android.systemui" and e.get("content-desc") in ("Trang chủ", "Quay lại", "Home", "Back"):   # thanh nút của máy cũng có "Trang chủ", "Quay lại"
+                    continue
                 b = [int(v) for v in re.findall(r"-?\d+", e.get("bounds", ""))]
                 if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:   # vị trí rỗng = chưa bày xong, không bấm được
                     r.append((e.get("text", ""), e.get("content-desc", ""), b, e.get("checked") == "true", e.get("class", "")))
@@ -109,7 +111,11 @@ def nut(ten, t=20):
     """mở một mục của nút nổi: chạm nút, bánh xe đứng yên, bấm đúng tên. Mục nằm khuất thì xoay bằng phím mũi tên tới khi thấy"""
     if phim_ao():   # nút nổi ẩn khi có bàn phím
         back()
-    if not tap(r"^(Mở bảng chức năng|Open functions)$", t):
+    rx = r"^(Mở bảng chức năng|Open functions)$"
+    if not find(rx, 3):   # nút né đi khi trang cuộn xuống: cuộn ngược lên một chút thì hiện
+        sh("input swipe 400 700 400 1100 200")
+        time.sleep(1)
+    if not tap(rx, t):
         return False
     for _ in range(26):   # tối đa hai vòng (phím đầu có thể chỉ để máy thoát chế độ chạm)
         for n in nodes():
@@ -180,6 +186,8 @@ for ten, dau, tep, trong in (("Terminal", r"^Xoá màn$", "terminal", True), ("T
                              ("Đo giật", r"^Tìm app$", "do-giat", False), ("Sửa lỗi", r"^Gõ điều đang gặp", "sua-loi", False), ("Quản lý app", r"^Quản lý ứng dụng$", "quan-ly-app", False),
                              ("Tường lửa", r"^Tường lửa theo app$", "tuong-lua", False), ("Gói lệnh", r"^Gói lệnh cho terminal root$", "goi", False)):
     ok = nut(ten) and find(dau, 15)
+    if ok and phim_ao():   # Terminal mở là hiện bàn phím, đầu trang thu lại nhường chỗ
+        back()
     if trong:
         ok = ok and find(f"^{ten}$" if ten != "Kiểm tra APK" else r"^Tệp$", 5)   # tên trang ở đầu màn
     ck(f"nút nổi: {ten}", ok and not crashes())

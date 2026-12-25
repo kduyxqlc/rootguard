@@ -1133,4 +1133,23 @@ public class UiShotTest {
         }
         JobRunner.job = null;
     }
+
+    /** cuộn xuống thì nút nổi né đi, cuộn lên hay đổi trang thì hiện lại */
+    @Test
+    public void nutNe() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        MainActivity a = start();
+        android.widget.ScrollView sv = settings(a);
+        shot(a, "vi-nut-ne");
+        View v = null;
+        android.widget.FrameLayout all = (android.widget.FrameLayout) field(a, "all");
+        for (int i = 0; i < all.getChildCount(); i++) if (all.getChildAt(i) instanceof NutNoi) v = all.getChildAt(i);
+        assertTrue(v != null);
+        for (int y = 20; y <= 400; y += 20) sv.scrollTo(0, y);
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue("phải né: " + v.getTranslationY(), v.getTranslationY() > 200);
+        for (int y = 400; y >= 280; y -= 20) sv.scrollTo(0, y);
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(v.getTranslationY() == 0);
+    }
 }
