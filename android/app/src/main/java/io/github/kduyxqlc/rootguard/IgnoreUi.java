@@ -73,6 +73,7 @@ final class IgnoreUi {
                         (pkg, label, add) -> { if (add && RgFiles.safeId(pkg))
                             run.run("rguard alerts root allow " + pkg + " ; rguard privacy allow " + pkg); }))
                 .setNegativeButton(android.R.string.cancel, null).create();
+        Ui.secure(a, d[0].getWindow());
         d[0].show();
     }
 }

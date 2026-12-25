@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- "Packages" button/dialog (PkgUi). Vietnamese: values/strings_pkg.xml -->
 <resources>
-    <string name="pkg_title">Packages (root terminal)</string>
+    <string name="pkg_title">Packages for the root terminal</string>
     <string name="pkg_hint">Packages are built by the Root Guard repo CI from public sources; Root Guard checks SHA256 before installing. Usable only in the terminal while the root gate is open.</string>
     <string name="pkg_empty">No list yet. Open the root gate, then tap Refresh: the terminal runs rguard pkg list.</string>
     <string name="pkg_state_installed">" · installed"</string>

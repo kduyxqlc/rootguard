@@ -26,22 +26,24 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
 * `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
-* **Hai app** (người dùng chốt 23/12/2026): `android/app` = Root Guard (phòng thủ, giữ PIN; đã bỏ trình duyệt), `android/tools` = Root Guard Tools (`io.github.kduyxqlc.rgtools`: `Sessions`, `KeepService`,
-  `LogPane`, `SysPane`), `android/shared` = mã và chuỗi dùng chung (cùng gói Java, cùng namespace). Tools không bao giờ chứa PIN/TOTP. App chính chỉ bỏ Terminal + tab Tệp khi Tools đã chạy ổn trên máy người
-  dùng. Định hướng: root có hạn cho từng app + dòng thời gian root + Trang chủ 3 câu hỏi; Tools thêm so trước/sau, mổ APK, SQLite/hex, xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
-* **Trợ lý trong Tools** (0.3.0): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
-  (câu của người dùng thật thì vào `cau-that.txt`, tự chia phần học/phần đo) → `python3 dung.py && python3 huan-luyen.py` → chép `goi/kho-loi.json`, `goi/nhan-cau-hoi.bin` vào `android/tools/src/main/assets/`, `goi/mau-diem.json` vào `src/test/resources/`. Người dùng cho đưa cả kho vào APK, miễn phí (23/12/2026).
-* **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): **bộ nạp cài sẵn trong Tools** (tiến trình `isolatedProcess`: không root, không mạng, không tệp), **mô hình tải khi cần**, xoá một chạm; chỉ giải thích,
+* **Một app** (người dùng chốt 25/12/2026: gộp lại, bỏ quyết định hai app 23/12): chỉ còn `android/app`. Terminal nhiều phiên (`Sessions`, `KeepService`, `TermPane`), `LogPane`, `SysPane`… nằm trong
+  `ToolsActivity`, mở bằng **nút nổi bánh xe** (`NutNoi`, danh sách mục ở `CongCu`). Thanh dưới 3 mục: Trang chủ, Kiểm tra, Cài đặt. Nhãn là **tên chức năng**, không phải câu hỏi. Giữ đủ mọi chức năng.
+  App Root Guard Tools (`io.github.kduyxqlc.rgtools`) không ra bản mới; máy còn cài thì `rg` vẫn phục vụ (`term_tools`, `sugate`, khoá `tools=` trong gate.txt), gỡ rồi thì `sg_prune`/`tl_sync` dọn.
+  Hệ quả: terminal và PIN chung uid, xem mục "Một app" trong `THREAT_MODEL.md` trước khi thêm gì chạy dưới uid app. Định hướng: root có hạn cho từng app, dòng thời gian root, so trước/sau, SQLite/hex,
+  xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
+* **Trợ lý** (mục Sửa lỗi): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
+  (câu của người dùng thật thì vào `cau-that.txt`, tự chia phần học/phần đo) → `python3 dung.py && python3 huan-luyen.py` → chép `goi/kho-loi.json`, `goi/nhan-cau-hoi.bin` vào `android/app/src/main/assets/`, `goi/mau-diem.json` vào `src/test/resources/`. Người dùng cho đưa cả kho vào APK, miễn phí (23/12/2026).
+* **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): **bộ nạp cài sẵn trong app** (tiến trình `isolatedProcess`: không root, không mạng, không tệp), **mô hình tải khi cần**, xoá một chạm; chỉ giải thích,
   không tự chạy lệnh, không biết thì nói không biết. Máy quét bằng mã thường tìm sự thật; làm trước: "Vì sao app này không chạy?" (app thiếu gì so với máy; không lách kiểm tra root/Integrity). **Kho lỗi** riêng của
   kduyxqlc: kho riêng tư `rootguard-loi`, giấy phép riêng, không để trong kho GPL này; không chép nội dung người khác gửi khi chưa được phép. Lỗ hổng bảo mật và cách tránh hỏng máy luôn công bố miễn phí.
 * **Thu phí trợ lý**: miễn phí lúc thử; ổn (đúng ≥ 80% trên ~100 lỗi thật) mới thu một lần: VietQR + SePay (gói 0đ: 50 giao dịch/tháng) + Cloudflare Workers (gói 0đ) làm máy chủ ký, công cụ ký tay để dự phòng, Polar sau; KHÔNG dùng GitHub Actions làm máy chủ (trái điều khoản); chìa ký không nằm trong app; giấy phép có chữ ký, gắn khoá trong Keystore, 3 máy mỗi đơn. Máy quét và phần an toàn luôn miễn phí.
 * `tools/android/` — dựng bộ công cụ (bash, nano, curl, jq, git, vim, htop, less, busybox) bằng NDK → `out/jniLibs` +
   `out/assets`; workflow `tools.yml`. App nhúng làm `lib<tên>.so`; shell root do `rguard term` dựng.
-* App 0.9: tab Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
+* App 0.9: trang Tệp (`Files/Fs`, đường dẫn qua stdin), quản lý app (`AppManager/Apps`), tường lửa (`Fw/NetUi` + `rguard fw`), gói (`PkgUi` + `rguard pkg`,
   release `pkgs-v*` là pre-release, KHÔNG đặt latest), TOTP/sao lưu (`Totp/TotpVault/Backup`), giao diện (`ThemeSpec`).
 * `tests/av_scan.sh` — thử `rguard av` bằng mksh + dash với công cụ giả (cần root; CI chạy mỗi PR). Sửa phần quét thì chạy lại.
 * `tests/rg_core.sh` — thử lõi `rguard` (quét né tránh, vân tay module, móc boot) bằng mksh + dash, cần root; CI chạy mỗi PR.
-* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình, `run_tools.py` thử app Tools. Ảnh + kết quả ở artifact `emu-<api>`. Không có
+* `tests/emu/` + `emulator.yml` — chạy app thật trên máy ảo Android 8.0, 8.1, 9, 10, 11, 14, 15, 16, 17 (mỗi PR đụng `android/`): `run.py` bấm theo chữ trên màn hình, `run_tools.py` thử các công cụ (`ToolsActivity`) khi có root. Ảnh + kết quả ở artifact `emu-<api>`. Không có
   APatch nên không thử cổng root/KPM. Đổi chữ trên nút thì sửa `run.py`/`run_tools.py` theo. Nghi lỗi lúc có lúc không: chạy tay workflow với
   `api=["34-1","34-2",…]` để lặp, xem `am_kill` trong `logcat.txt` trước khi đổ cho app. `codeql.yml` soi Java, Python, workflow (tab Security).
 * `tests/kvm/` + `kvm.yml` — nạp RootGuardK vào **nhân thật** trong QEMU rồi tấn công thử (`ci.sh <đời nhân> <kpm>`; `init.c` là bộ phép thử, `kcheck.py` soi
@@ -100,9 +102,10 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * KPM 0.12 khoá `baseline/`, `approved/`, `su_allowed`, `strict`: mọi đường ghi phải kiểm `RG_LOCKED`/`need_maint`.
 * CSDL LSPosed là nhị phân: lọc tên bằng so tiền tố, không dựa `pm list` (app bị ẩn sẽ mất).
 * Biến trong `test_*` có thể bị hàm khác ghi đè (đã gặp `T`), đặt tên riêng.
+* Bỏ một uid khỏi `uids=`: KHÔNG gọi `.rgk_sgreload` (nhân trả mọi uid đang giữ về danh sách su trước khi đọc danh sách mới → uid vừa bỏ có root), và giữ lại nếu APatch còn cấp root cho nó. Nhân chỉ đọc 8 uid đầu.
 * `cmd_sugate` viết lại tệp `sugate` bằng cách chọn dòng giữ lại: thêm khoá mới (như `app=`) vào MỌI regex giữ dòng.
 * Root ghi vào thư mục app (`app_sync`) phải chống symlink: dựng trong `$RG_DATA`, đổi tên vào app với tên ngẫu nhiên.
-* Shell root trong terminal của app sống lâu hơn cổng: app tự kiểm `su` định kỳ và đóng phiên khi cổng đóng.
+* Shell root trong terminal của app sống lâu hơn cổng: cổng đóng thì phiên bị che và khoá gõ (`Sessions.locked`), lệnh bên trong vẫn chạy.
 * Shell root KHÔNG được dùng gì trong thư mục app (PATH, HOME, rc, TMPDIR): app ghi được → mã độc cùng uid cài sẵn.
   Mọi `su -c` từ app phải `env -i` và gọi bằng đường tuyệt đối.
 * Đường nativeLibraryDir thật có dấu `=` (`/data/app/~~xx==/pkg-yy==/lib/arm64`): không đưa làm đối số lệnh cho `env`;
@@ -112,12 +115,13 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   [CHÚ Ý]/[WARN], [ĐẠT]/[PASS], [TRƯỢT]/[FAIL]); `guard.log` và tệp mốc giữ tiếng Việt.
 * toybox grep/sed (regex bionic) KHÔNG hiểu `\|` trong BRE: luôn `grep -E 'a|b'`. busybox `chattr` trả 0 cả khi bị
   chặn: kiểm cờ bằng `lsattr`. Kiểm thử trên máy dựng (GNU) không bắt được lỗi này.
+* Máy ảo x86: `grep` của Android 15 đôi khi sập ("Segmentation fault") khi mẫu có `[...]` gặp chữ có dấu (bionic, `char` có dấu trên x86). Máy ARM không bị; đừng đi tìm lỗi trong `rg`.
 * Mermaid trong README nặng và rối trên điện thoại: dùng cây chữ, dòng ≤ 34 ký tự.
 * mksh hiểu `|` trong `${x#*|}` là toán tử mẫu (dash/bash thì không): tách trường bằng TAB, đừng dùng `|`.
 * Tệp pid trong `/data/adb/root_guard` còn sau khởi động lại, số pid có thể thuộc tiến trình khác: luôn dùng `pid_is`.
 * Việc lâu phải tách bằng `setsid` (cổng đóng là terminal bị tắt). `echo` trong trap có thể rơi vào stdout đã chuyển hướng.
 * `rm -rf` trên biến đường dẫn: viết `"${AV_D:?}/…"`. `/sdcard` thật là `/storage/emulated/0`: so đường dẫn bằng `readlink -f`.
-* Bố cục app: Trang chủ = thông tin + cổng root; Kiểm tra = mọi việc quét; Cài đặt = chức năng (Nâng cao ở gần cuối). Không đặt
+* Bố cục app: Trang chủ = thông tin + cổng root; Kiểm tra = mọi việc quét; Cài đặt = tuỳ chọn (Nâng cao ở gần cuối); công cụ = nút nổi. Không đặt
   nút trùng ở hai nơi (`UiShotTest.noDuplicateButtons` canh).
 * Việc chạy tại trang: `Job` (đọc dòng, thuần Java) → `JobRunner` (su -c `rguard job …`) → `JobUi` (thẻ + thanh nhỏ). Lệnh mới không cần gõ
   phím: thêm vào `Job.FITS`, `JobUi.title`; trong `rg` báo bước bằng `prog <xong> <tổng> 'vi' 'en'` (chỉ in khi chạy từ app).

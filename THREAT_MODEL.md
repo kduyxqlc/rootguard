@@ -196,18 +196,38 @@ Lộ trình xử lý: xem các Issue có nhãn `security`.
 lớp bảo vệ bộ nhớ như Zygisk), bàn phím mới (có thể ghi lại mọi phím gõ), app quản trị thiết bị mới, VPN luôn bật hay
 DNS riêng bị đổi; bộ quét đánh dấu module thay app/tệp hệ thống hoặc `hosts`. Vẫn chỉ phát hiện, không chặn.*
 
-## Hai app, quyền Internet và tường lửa
+## Một app, quyền Internet và tường lửa
 
-Từ app 0.21, app Root Guard **không còn trình duyệt**, WebView bị tắt (`WebView.disableWebView()`); Internet chỉ để hỏi số phiên bản mới (https, không tin CA
+App Root Guard **không có trình duyệt** (từ 0.21), WebView bị tắt (`WebView.disableWebView()`); Internet chỉ để hỏi số phiên bản mới (https, không tin CA
 người dùng cài) và cho lệnh gõ trong terminal.
 
-**Root Guard Tools** (terminal, tệp, log) là app riêng, khác uid, không giữ PIN hay khoá TOTP:
-* Hỏi cổng còn mở bao lâu (`GateLink`) và nhờ mở cổng (`UnlockActivity`) chỉ được trả lời khi **cùng chữ ký**. PIN chỉ nhập trong app Root Guard.
-* RootGuardK coi Tools là app root bình thường: không được lệnh `maint` thường mở cho, bộ nhớ không được bảo vệ. Mã độc chiếm được Tools thì có root trong lúc
-  cổng mở, như Termux.
-* **Cổng đóng không giết lệnh đang chạy**: shell root đã mở vẫn sống, chỉ bị che trên màn hình. Kẻ chạy được mã trong chính uid của Tools có thể gửi phím vào
-  shell đó dù cổng đã đóng. Đóng phiên khi xong việc nếu lo điều này.
-* App được cấp root mà chưa có tên trong cổng thì PIN không chặn được nó: Trang chủ nhắc, `rguard sugate add <gói>` để đưa vào.
+**Terminal và nơi nhập PIN chung một uid** *(từ app 0.25.0)*. Trước đó terminal, tệp, log nằm ở app riêng (Root Guard Tools). Gộp lại thì tiện hơn nhưng **mất một lớp
+ngăn cách**: với Android và RootGuardK, lệnh gõ ở shell thường (không root) chính là app Root Guard.
+
+Mã lạ chạy được trong shell thường của app thì:
+* **có root ngay khi bạn mở cổng**, nếu nó còn chạy ngầm. Đang mở `maint` nữa thì nó sửa được cả phần của Root Guard (danh sách cổng, mốc so sánh), vì RootGuardK coi
+  mọi tiến trình do app này mở ra là của bạn. Trước đây app Tools không có quyền này;
+* gửi được PIN đoán mò tới RootGuardK. Giới hạn 5/10 lần sai vẫn giữ nên khó đoán trúng, nhưng nó có thể **cố ý sai để khoá cổng** của bạn tới lần khởi động sau;
+* đọc và sửa được tệp riêng của app: cài đặt, trạng thái đang hiện, bản PIN và khoá TOTP **đã mã hoá**;
+* dùng được khoá của app trong Android Keystore. Khoá giữ PIN đòi vân tay cho từng lần. Khoá giữ TOTP thì mở trong **5 giây sau mọi lần chạm vân tay, kể cả lúc mở màn
+  hình**, nên nó chờ được để lấy khoá TOTP;
+* cài sẵn mã vào tệp khởi động của shell thường (`~/.bashrc` trong thư mục app) để chạy lại ở phiên sau, hoặc in ra màn nhập PIN giả trong terminal.
+
+**Vẫn còn chặn:**
+* PIN gốc chỉ có dạng băm PBKDF2 trong tệp cổng ở phía root; khoá TOTP gốc cũng nằm ở đó. App không đọc được khi cổng đóng. App chỉ có bản mã hoá của PIN khi bạn bật
+  vân tay, và của khoá TOTP khi bạn nạp khoá.
+* RootGuardK chặn **uid khác**, kể cả root, đọc bộ nhớ app. Nó không chặn tiến trình **cùng uid**; phần này chỉ dựa vào việc Android không cho gỡ lỗi app bản phát hành.
+* Shell root không dùng gì trong thư mục app: PATH, HOME, tệp khởi động, công cụ đều do root dựng từ APK đã ký.
+* Cổng đóng thì không có root mới. Phiên root đang mở bị che, không gõ được trên màn hình.
+* **Cổng đóng không giết lệnh đang chạy**: shell root đã mở vẫn sống. Đóng phiên khi xong việc nếu lo điều này.
+
+**Nên làm:** không dán lệnh lạ vào shell thường; nghi ngờ thì buộc dừng app Root Guard rồi mới nhập PIN; chỉ mở `maint` khi cần. `rguard check` báo khi có lệnh chạy ngầm dưới quyền
+app (chỉ thấy lệnh đã tách khỏi terminal, và kẻ cố ý ẩn thì lách được).
+
+**App Root Guard Tools cũ** còn trên máy vẫn là app root bình thường, nằm sau cổng như trước; hỏi cổng và nhờ mở cổng chỉ được trả lời khi **cùng chữ ký**. Gỡ rồi thì uid cũ của
+nó được bỏ khỏi danh sách cổng lúc mở `maint`. Uid còn được APatch cấp root thì Root Guard giữ lại trong cổng.
+
+App được cấp root mà chưa có tên trong cổng thì PIN không chặn được nó: `rguard sugate add <gói>` để đưa vào (tối đa 8 uid).
 
 **Tường lửa theo app** (`rguard fw`, iptables owner match) chặn app gửi dữ liệu ra mạng. Không chống được: root khác gỡ
 luật (bị `rguard check` báo nhưng không chặn), app nhờ tiến trình hệ thống tải hộ, rò rỉ qua DNS của `netd`. Chặn nhầm

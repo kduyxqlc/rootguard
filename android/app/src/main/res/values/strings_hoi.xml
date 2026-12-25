@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="h_hint">Gõ điều đang gặp, hoặc dán dòng lỗi</string>
+    <string name="h_ask">Tìm cách sửa</string>
+    <string name="h_note">Chạy trong máy, không cần mạng, không gửi hay lưu chữ bạn gõ. Chỉ tra kho lỗi đã biết, không chắc thì nói chưa biết.</string>
+    <string name="h_exact">Khớp đúng dấu hiệu trong dòng bạn dán:</string>
+    <string name="h_maybe">Chưa chắc. Các lỗi gần giống nhất:</string>
+    <string name="h_none">Không có trong các mục này</string>
+    <string name="h_sure">Chắc chắn</string>
+    <string name="h_usual">Nguyên nhân hay gặp nhất</string>
+    <string name="h_guess">Chưa chắc, mới là phỏng đoán</string>
+    <string name="h_app">Chọn app để đọc lỗi</string>
+    <string name="h_log">Chọn app để xem log</string>
+    <string name="h_sys">Xem Thông tin máy</string>
+    <string name="h_explain">Giải thích lỗi</string>
+    <string name="h_reading">Đang tra kho lỗi…</string>
+    <string name="h_log_none">Không thấy lỗi đã biết nào trong các dòng đang hiện. Thử bỏ lọc, hoặc làm lại thao tác gây lỗi rồi bấm lần nữa.</string>
+    <string name="h_log_some">Lỗi đã biết trong các dòng đang hiện. Log luôn có nhiều lỗi vặt: chỉ xem lỗi trùng lúc app của bạn hỏng.</string>
+    <string name="h_crash">Lần văng gần nhất khớp với lỗi đã biết:</string>
+    <string name="h_other">Các lỗi khác có thể khớp:</string>
+    <string name="h_send">Gửi nội dung này cho tác giả</string>
+    <string name="h_send_text">Lỗi mục Sửa lỗi của Root Guard chưa trả lời được: %1$s</string>
+    <string name="h_send_note">Bạn tự chọn app để gửi, Root Guard không tự gửi gì. Xoá tên, số điện thoại, mã và khoá trước khi gửi.</string>
+</resources>

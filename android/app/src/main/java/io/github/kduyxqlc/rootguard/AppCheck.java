@@ -132,6 +132,12 @@ final class AppCheck {
             else o.skip("Bảo vệ bộ nhớ của chính app: chưa bật (tự bật ở lần mở bảo trì (maint) kế tiếp, module v2.38.1+)", "Memory protection of this app: not on yet (turns on by itself the next time maintenance (maint) is open, module v2.38.1+)");
         }
 
+        // terminal và ô nhập PIN chung một app: lệnh gõ trong shell thường có đọc được bộ nhớ của app không
+        int bn = (a.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 ? -1 : boNho();   // bản thử (gỡ lỗi được) thì Android luôn cho đọc
+        if (bn == 0) o.pass("Bộ nhớ của app: lệnh trong shell thường không đọc được", "App memory: commands in the normal shell cannot read it");
+        else if (bn == 1) o.fail("Bộ nhớ của app: lệnh trong shell thường ĐỌC ĐƯỢC - đừng chạy lệnh lạ trong Terminal rồi nhập PIN", "App memory: commands in the normal shell CAN read it - do not run untrusted commands in Terminal and then enter the PIN");
+        else o.skip("Bộ nhớ của app: không thử được", "App memory: could not test");
+
         // chặn chụp màn
         if (ui.secure) o.pass("Chặn chụp/quay màn hình (FLAG_SECURE): bật", "Screenshot/recording block (FLAG_SECURE): on");
         else o.fail("Chặn chụp/quay màn hình (FLAG_SECURE): KHÔNG bật", "Screenshot/recording block (FLAG_SECURE): NOT on");
@@ -172,6 +178,17 @@ final class AppCheck {
     static String last(android.content.Context c) {
         String s = App.read(new File(c.getFilesDir(), FILE));
         return s == null || s.isEmpty() ? null : s;
+    }
+
+    /** tiến trình con (cùng uid, không root) thử mở bộ nhớ của app, không đọc nội dung nào: 0 = bị chặn, 1 = mở được, -1 = không thử được */
+    private static int boNho() {
+        try {
+            Process p = new ProcessBuilder("/system/bin/sh", "-c", "( exec 3</proc/" + android.os.Process.myPid() + "/mem ) 2>/dev/null && echo mo || echo chan").redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            String s = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream())).readLine();
+            p.waitFor();
+            return "chan".equals(s) ? 0 : "mo".equals(s) ? 1 : -1;
+        } catch (Exception e) { return -1; }
     }
 
     /** null = dùng được; còn lại: tên lỗi (không có dữ liệu riêng) */

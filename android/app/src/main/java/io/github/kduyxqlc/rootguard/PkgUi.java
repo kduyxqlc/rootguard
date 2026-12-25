@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Cài đặt › Công cụ › "Gói terminal": danh sách gói của kho pkgs-v* và nút Cài/Gỡ, chạy lệnh
+ * Nút nổi › "Gói lệnh": danh sách gói của kho pkgs-v* và nút Cài/Gỡ, chạy lệnh
  * rguard pkg … trong terminal (root tải, kiểm SHA256, cài). App chỉ đọc files/rg.../pkgs.txt do rguard đưa vào
  * (tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả); app không tự tải gói, mọi việc tải và kiểm băm do rguard làm.
  */
@@ -67,10 +67,10 @@ final class PkgUi {
             }
             if (p.isInstalled()) {
                 Button rm = Ui.chip(a, a.getString(R.string.pkg_remove));
-                rm.setOnClickListener(v -> new AlertDialog.Builder(a)
+                rm.setOnClickListener(v -> Ui.show(a, new AlertDialog.Builder(a)
                         .setMessage(a.getString(R.string.pkg_remove_q, p.name))
                         .setPositiveButton(R.string.pkg_remove, (x, y) -> { d[0].dismiss(); run.run("rguard pkg remove " + p.name); })
-                        .setNegativeButton(android.R.string.cancel, null).show());
+                        .setNegativeButton(android.R.string.cancel, null)));
                 LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 l.setMargins(Ui.px(a, 6), 0, 0, 0);
                 row.addView(rm, l);
@@ -86,6 +86,7 @@ final class PkgUi {
                 .setNeutralButton(R.string.pkg_update_all, (x, y) -> run.run("rguard pkg update"))
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
+        Ui.secure(a, d[0].getWindow());
         d[0].show();
     }
 }

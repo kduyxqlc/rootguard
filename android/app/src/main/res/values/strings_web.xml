@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- thẻ Trang chủ -->
-    <string name="net_btn_firewall">Tường lửa</string>
     <!-- tường lửa -->
     <string name="fw_title">Tường lửa theo app</string>
     <string name="fw_master">Bật tường lửa</string>

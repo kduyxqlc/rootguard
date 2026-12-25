@@ -43,7 +43,7 @@ final class TotpUi {
     private void toast(String s) { Tip.makeText(a, s, Tip.LENGTH_LONG).show(); }
 
     private AlertDialog secure(AlertDialog d) {
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         return d;
     }
 

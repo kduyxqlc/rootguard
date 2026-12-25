@@ -4,7 +4,7 @@
 
 <p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
 
-<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Root Guard v0.30"></p>
+<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Giao diện app Root Guard"></p>
 
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
@@ -81,7 +81,7 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
 🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md) · 🦠 [Quét virus](docs/virus-scan.md) ·
-🧰 [Root Guard Tools](docs/tools.md)
+🧰 [Công cụ trong app](docs/tools.md)
 
 ## Làm được gì
 
@@ -100,8 +100,8 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
   khởi động lại).
 * 📦 **Gói thêm cho terminal root** (tree, zstd, xz, sqlite3, tmux): chỉ từ Release `pkgs-v*` do CI của kho dựng,
   kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
-* 🧰 **[Root Guard Tools](docs/tools.md)** (app thứ hai, tuỳ chọn): nhiều phiên terminal không mất việc khi cổng đóng, tệp root, log trực tiếp, xem app nào ngốn máy và
-  nối mạng đi đâu.
+* 🧰 **[Công cụ trong app](docs/tools.md)**, mở từ nút nổi: nhiều phiên terminal, tệp root, nhật ký máy, đo giật, kiểm tra app, sửa lỗi.
+  App Root Guard Tools cũ đã gộp vào đây.
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động
@@ -160,7 +160,7 @@ và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì
 * **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
 * **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
-* **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
+* **Gói terminal** (tree, zstd, tmux…): mở cổng root → nút nổi › **Gói lệnh** › Cài / Cập nhật tất cả.
 
 Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
 
@@ -189,19 +189,19 @@ rootguard/
 
 ## Ảnh giao diện
 
-> Bản **v0.30** (app 0.14.0, module v2.37). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
+> Bản **v0.44** (app 0.25.0). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
 
 <p align="center">
 <img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, cổng root, thành phần">
 <img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: máy, virus, module và script lạ">
-<img src="docs/screenshots/settings.jpg" width="250" alt="Cài đặt: công cụ, cổng root, RootGuardK">
+<img src="docs/screenshots/wheel.jpg" width="250" alt="Nút nổi: vuốt vòng để chọn chức năng">
 </p>
 <p align="center">
 <img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Trang chủ · Kiểm tra · Cài đặt · Tệp · Tường lửa · Terminal</sub></p>
+<p align="center"><sub>Trang chủ · Kiểm tra · Nút nổi · Tệp · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 
@@ -217,7 +217,7 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 ## Ghi công
 
 Ý tưởng và thử nghiệm: [kduyxqlc](https://github.com/kduyxqlc). Phần lớn mã được viết với sự hỗ trợ của **Claude**
-(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Tools](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
+(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Trợ lý](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
 [APatch](https://github.com/bmax121/APatch). Issue và pull request đều được chào đón.
 
 ---

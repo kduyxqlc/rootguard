@@ -82,7 +82,6 @@
     <string name="nc_first">First-time setup</string>
     <string name="btn_open_pintotp">PIN + TOTP code</string>
     <string name="toast_opened_noroot">Gate opened but the app has no root: APatch › Superuser › enable Root Guard.</string>
-    <string name="term_rguard_hint">rguard needs root: open the root gate with your PIN on Home (the terminal switches to a root shell).</string>
     <string name="kpm_none">RootGuardK is not loaded (APatch › KPModule).</string>
     <string name="kpm_mode_block">Blocking</string>
     <string name="kpm_mode_watch">Monitoring</string>
@@ -263,9 +262,6 @@
     <string name="av_none">No scanner yet. About 1 MB from Root Guard on GitHub, checksum verified. RootGuardK not required.</string>
     <string name="av_have">Scanner %1$s · %2$s rules · %3$s malicious APK hashes · built %4$s</string>
     <string name="quick_title">Tools</string>
-    <string name="q_apps">Apps</string>
-    <string name="q_cm">Camera &amp; mic</string>
-    <string name="q_pkg">Packages</string>
     <string name="btn_report_short">Report</string>
     <string name="av_pick_apps">Pick apps</string>
     <string name="av_pick_files">Pick files</string>
@@ -277,10 +273,6 @@
     <string name="av_test">Test that the scanner works</string>
     <string name="set_gate_how">How to open the root gate</string>
     <string name="st_more">and %1$d more: tap Report</string>
-    <string name="term_busy_title">The terminal is running another command</string>
-    <string name="term_busy_msg">About to run: %1$s</string>
-    <string name="term_busy_stop">Stop it and run</string>
-    <string name="term_busy_wait">Run when it finishes</string>
     <string name="al_level">Monitoring level</string>
     <string name="adv_title">Advanced</string>
     <string name="adv_hint">For power users. Every item explains itself and asks before running.</string>
@@ -366,7 +358,7 @@
     <string name="kpm_got_old">The file is in Download/RootGuard_update. In APatch › KPModule:\n1. RootGuardK › Control: type maint\n2. Tap + › Install, pick the downloaded file (-5 means maint is not open)\n3. Reboot, then test\nIf the boot fails, Root Guard parks the new version. The old file is kept next to it.\n⚠ Do not tap Uninstall: APatch deletes the installed version and the PIN.</string>
     <string name="kpm_got_first">The file is in Download/RootGuard_update. In APatch › KPModule:\n1. Tap + › Load, pick the downloaded file\n2. Come back here and tap Test\n3. If it works, tap + › Install to keep it\nIf something goes wrong, just reboot.</string>
     <string name="kpm_reboot_first">Downloaded. Reboot the phone first: the new module only takes effect after a reboot. Then open the app again and this card shows how to load it.</string>
-    <string name="kpm_why">Why does APatch show an error?</string>
+    <string name="kpm_why">APatch error reasons</string>
     <string name="kpm_try">Trying RootGuardK %s</string>
     <string name="kpm_try_d">Running, but not saved: a reboot brings the old version back. If the test passes and the phone is fine, keep it:\n1. APatch › KPModule › RootGuardK › Control: maint\n2. Tap + › Install, pick the file in Download/RootGuard_update\nDone. From the next boot this version loads by itself.</string>
     <string name="kpm_test">Test RootGuardK</string>
@@ -384,15 +376,13 @@
     <string name="diag_need">Test everything needs root access (gate open). Sending or copying the log, reporting and the app check do not.</string>
     <string name="need_closed_dlg">Root gate is closed: just tap, the app asks for the PIN and then continues.</string>
     <string name="unit_hour">%d h</string>
-    <string name="tl_install">Get Root Guard Tools</string>
-    <string name="tl_gate">Put Tools behind the gate</string>
-    <string name="tl_open">Open Tools</string>
-    <string name="tl_about">Companion app for long sessions: several terminals, root files, live logs, what uses CPU and network. Version %1$s.</string>
-    <string name="tl_upd">Version %1$s is available.</string>
-    <string name="tl_out">Tools has root even while the gate is closed; your PIN does not stop it. Put it behind the gate so it only gets root when you open it.</string>
-    <string name="tl_noroot">Installed, no root yet. For the root features, enable Root Guard Tools in APatch\'s Superuser tab.</string>
-    <string name="tl_ok">Installed. Root only while the gate is open.</string>
     <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
-    <string name="adv_term">Maintenance terminal</string>
     <string name="gate_put">Put behind the gate</string>
+    <string name="old_tools">Tools is now part of this app</string>
+    <string name="old_tools_d">The terminal, files and system log of Root Guard Tools now live in the floating button here. You can remove the old Tools app. Files kept in its private folder are deleted with it: copy out what you need first.</string>
+    <string name="old_tools_files">See its files</string>
+    <string name="old_tools_del">Remove Tools</string>
+    <string name="old_left">The gate still holds a slot for the removed Tools app</string>
+    <string name="old_left_d">Drop it so a later app is not blocked by mistake. Needs maintenance (maint).</string>
+    <string name="old_left_go">Remove from gate</string>
 </resources>

@@ -18,12 +18,12 @@ final class Job {
     private static final Pattern MACHINE = Pattern.compile("^[A-Z]{2,}(_[A-Z]+)+( .*)?$");
     /** lệnh con không hỏi phím: chạy được tại trang. Còn lại (đặt PIN, run, modinstall, test sugate…) mở terminal. */
     private static final Pattern FITS = Pattern.compile("^rguard (check|baseline( -y)?|test (redteam|chucnang( -v)?|kpm|protect|su|canhbao|fw)"
-            + "|av( .*)?|rules update|update( (install|install tools|on|off|reboot))?|selftest|kernel( xuat)?|status|approve .*|log verify|alerts .*|passive .*|privacy .*"
-            + "|app link|strict (on|off)|sugate (mode (pin|pin\\+totp)|off|add tools)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
+            + "|av( .*)?|rules update|update( (install|on|off|reboot))?|selftest|kernel( xuat)?|status|approve .*|log verify|alerts .*|passive .*|privacy .*"
+            + "|app link|strict (on|off)|sugate (mode (pin|pin\\+totp)|off|clean)|kpm (park|restore|why)|splash (tao|restore)|bl (on|off)|pkg .*|scan .*|app (stop|disable|enable|uninstall|quarantine|unquarantine) .*)$");
     static final Pattern HIT = Pattern.compile("^\\[(NGUY HIỂM|DANGER|CHÚ Ý|WARN)\\] (.+?)(?: \\((?:nghi vấn|suspicious)\\))?: (.*)$");
 
     final String cmd;      // "rguard av scan …"
-    final String slot;     // thẻ hiện việc này: dev, av, mod, upd, tools, diag, misc
+    final String slot;     // thẻ hiện việc này: dev, av, mod, upd, kpm, diag, misc
     State state = State.RUN;
     boolean started;
     int done = -1, total, rc = -1;
@@ -57,7 +57,6 @@ final class Job {
         if (c.startsWith("rguard av")) return "av";
         if (c.matches("rguard (rules|scan|status|approve)( .*)?")) return "mod";
         if (c.matches("rguard update( install| reboot)?")) return "upd";
-        if (c.matches("rguard (update install|sugate add) tools")) return "tools";
         if (c.startsWith("rguard kernel")) return "kpm";      // hiện ngay trong thẻ RootGuardK, nơi có nút
         if (c.matches("rguard (selftest|test .*)")) return "diag";
         return "misc";

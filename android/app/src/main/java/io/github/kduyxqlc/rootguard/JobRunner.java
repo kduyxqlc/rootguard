@@ -69,7 +69,7 @@ final class JobRunner {
         H.postDelayed(() -> { posted = false; if (busy()) tell(false); }, 200);
     }
 
-    private static void tell(boolean ended) { if (ui != null) ui.jobChanged(ended); }
+    private static void tell(boolean ended) { if (ui != null) ui.jobChanged(ended); Sessions.I.mirror(); }
 
     static void stop() {
         final Job j = job;

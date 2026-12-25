@@ -98,7 +98,7 @@ final class NetUi {
 
     static Dialog firewall(Activity a) {
         final Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
-        MainActivity.secure(d.getWindow());
+        Ui.secure(a, d.getWindow());
         final Handler ui = new Handler(Looper.getMainLooper());
         final ExecutorService io = Executors.newSingleThreadExecutor();
         final Map<String, Drawable> icons = new HashMap<>();
