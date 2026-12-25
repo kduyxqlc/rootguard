@@ -42,6 +42,10 @@ public class UiShotTest {
         rg = new File(files, "rg.0001.test");
         rg.mkdirs();
         for (File f : rg.listFiles()) f.delete();
+        Sessions.I.all.clear();
+        Sessions.I.cur = null;
+        Sessions.I.fails = 0;
+        JobRunner.job = null;
         lang("vi");
     }
 
@@ -89,21 +93,28 @@ public class UiShotTest {
         return (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "settingsCol")).getParent();
     }
 
-    /** hiện trang idx mà không mở phiên terminal (show(1) sẽ chạy shell thật) */
-    private static void page(MainActivity a, int idx) throws Exception {
-        View[] pages = (View[]) field(a, "pages");
-        for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
-        android.widget.LinearLayout[] nav = (android.widget.LinearLayout[]) field(a, "navItems");
-        for (int i = 0; i < nav.length; i++) {
-            if (nav[i] == null) continue;   // trang Nhật ký không có mục trên thanh dưới
-            int c = i == idx ? Ui.RED : Ui.DIM;
-            ((android.widget.ImageView) nav[i].getChildAt(0)).setImageTintList(android.content.res.ColorStateList.valueOf(c));
-            nav[i].getChildAt(0).setBackground(i == idx ? Ui.round(a, Ui.alpha(Ui.RED, 0x2E), 15) : null);
-            ((TextView) nav[i].getChildAt(1)).setTextColor(c);
-        }
+    /** màn công cụ mở ở một mục (không phải Terminal: mở Terminal là chạy shell thật, cần thư viện của Termux) */
+    private ToolsActivity tools(String muc) {
+        android.content.Intent i = new android.content.Intent(RuntimeEnvironment.getApplication(), ToolsActivity.class).putExtra(App.MO, muc);
+        ActivityController<ToolsActivity> c = Robolectric.buildActivity(ToolsActivity.class, i).setup();
+        ShadowLooper.idleMainLooper();
+        return c.get();
     }
 
-    private void shot(MainActivity a, String name) throws Exception {
+    /** hiện trang Terminal mà không mở phiên */
+    private ToolsActivity terminal() throws Exception {
+        ToolsActivity a = tools(CongCu.SYS);
+        View[] pages = (View[]) field(a, "pages");
+        for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == ToolsActivity.TERM ? View.VISIBLE : View.GONE);
+        ((TextView) field(a, "title")).setText(R.string.nav_term);
+        a.page = ToolsActivity.TERM;
+        Sessions.I.fails = 3;
+        a.changed();
+        ((View) field(a, "lock")).setVisibility(View.GONE);
+        return a;
+    }
+
+    private void shot(android.app.Activity a, String name) throws Exception {
         View root = a.getWindow().getDecorView();
         int w = 1080, h = 2340;
         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
@@ -312,12 +323,11 @@ public class UiShotTest {
         for (int i = 0; i < 40; i++) log.append("12-20 05:").append(10 + i).append(" chốt chặn khởi động chạy (nguồn: hook)\n");
         put("log.txt", log.toString());
         a = start();
-        call(a, "show", new Class<?>[]{int.class}, 2);
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
         shot(a, "en-module");
-        call(a, "show", new Class<?>[]{int.class}, 3);
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_LOG);
         shot(a, "en-log");
-        page(a, 1);
-        shot(a, "en-terminal");
+        shot(terminal(), "en-terminal");
         report();
         assertTrue(problems.toString(), !problems.toString().contains("en-"));
     }
@@ -349,12 +359,11 @@ public class UiShotTest {
         put("log.txt", log.toString());
         put("kpm.txt", "rgk: 0.16.0 loaded\n");
         MainActivity a = start();
-        call(a, "show", new Class<?>[]{int.class}, 2);
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
         shot(a, "module");
-        call(a, "show", new Class<?>[]{int.class}, 3);
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_LOG);
         shot(a, "log");
-        page(a, 1);
-        shot(a, "terminal");
+        shot(terminal(), "terminal");
         report();
     }
 
@@ -382,13 +391,6 @@ public class UiShotTest {
             android.widget.ScrollView sv = (android.widget.ScrollView) ((android.view.ViewGroup) field(a, "homeCol")).getParent();
             sv.scrollTo(0, 100000);
             shot(a, l + "-update-diag");
-            ((java.util.List<String>) field(a, "pendingCmds")).add("rguard selftest");
-            call(a, "paintTermBar", new Class<?>[]{});
-            page(a, 1);
-            shot(a, l + "-term-starting");
-            ((java.util.List<String>) field(a, "pendingCmds")).clear();
-            call(a, "paintTermBar", new Class<?>[]{});
-            shot(a, l + "-term-update");
             c.getSharedPreferences("rg_bio", 0).edit().clear().commit();
         }
         report();
@@ -411,8 +413,7 @@ public class UiShotTest {
         for (String lg : new String[]{"vi", "en"}) {
             lang(lg);
             put("gate.txt", gate("open", "pin"));
-            MainActivity a = start();
-            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            ToolsActivity a = tools(CongCu.FILES);
             Files f = (Files) field(a, "files");
             f.applyListing(Files.SDCARD + "/Download", l);
             shot(a, lg + "-files-a-normal");
@@ -580,7 +581,7 @@ public class UiShotTest {
             MainActivity a = start();
             java.util.List<String> seen = new java.util.ArrayList<>(), dup = new java.util.ArrayList<>();
             for (String c : new String[]{"homeCol", "moduleCol", "settingsCol"}) {
-                if (c.equals("moduleCol")) call(a, "show", new Class<?>[]{int.class}, 2);
+                if (c.equals("moduleCol")) call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
                 if (c.equals("settingsCol")) call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
                 ShadowLooper.idleMainLooper();
                 java.util.List<String> here = new java.util.ArrayList<>();
@@ -595,7 +596,7 @@ public class UiShotTest {
             assertTrue(home.toString(), home.indexOf("zz") >= 0 && home.indexOf("zz") < home.indexOf("a1") && home.indexOf("a3") < 0);
             call(a, "show", new Class<?>[]{int.class}, 0);
             shot(a, l + "-v14-home");
-            call(a, "show", new Class<?>[]{int.class}, 2);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
             shot(a, l + "-v14-check");
             // ảnh README: máy an toàn, cổng đang mở
             put("status.txt", l.equals("en") ? "== 22/12 07:30 Root Guard: 0 danger, 0 warning ==\n" : "== 22/12 07:30 Root Guard: 0 nguy hiểm, 0 chú ý ==\n");
@@ -610,6 +611,119 @@ public class UiShotTest {
         }
         report();
         assertTrue(problems.toString(), !problems.toString().contains("-v14-"));
+    }
+
+    /** nút nổi tắt / bật: mục nào cũng tới được bằng đúng một đường; sắp xếp được, có nhớ; đổi bên */
+    @Test
+    public void floatingButton() throws Exception {
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            android.content.SharedPreferences sp = CongCu.prefs(RuntimeEnvironment.getApplication());
+            sp.edit().clear().commit();
+            put("gate.txt", gate("open", "pin"));
+            MainActivity a = start();
+            assertTrue(field(a, "nut") != null);
+            shot(a, l + "-nut-home");
+            java.util.List<String> b = new java.util.ArrayList<>();
+            settings(a);
+            buttons((View) field(a, "settingsCol"), b);
+            for (String id : CongCu.thuTu(a)) assertTrue(id, !b.contains(a.getString(CongCu.ten(id))));
+            assertTrue(b.contains(a.getString(R.string.cm_title)) && b.contains(a.getString(R.string.nut_xep)));
+            android.app.AlertDialog d = CongCu.xep(a, () -> { });
+            ShadowLooper.idleMainLooper();
+            java.util.ArrayList<View> f = new java.util.ArrayList<>();
+            d.getWindow().getDecorView().findViewsWithText(f, a.getString(R.string.nut_len, a.getString(R.string.n_files)), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            f.get(0).performClick();
+            org.junit.Assert.assertEquals(CongCu.FILES, CongCu.thuTu(a).get(0));
+            org.junit.Assert.assertEquals(CongCu.TERM, CongCu.thuTu(a).get(1));
+            shotView(d.getWindow().getDecorView(), l + "-nut-xep");
+            d.dismiss();
+            sp.edit().putString("nut_thu_tu", "la,pkg,pkg,,term").commit();   // mục lạ, trùng, thiếu
+            java.util.List<String> o = CongCu.thuTu(a);
+            assertTrue(o.toString(), o.size() == 11 && o.get(0).equals(CongCu.PKG) && o.get(1).equals(CongCu.TERM) && new java.util.HashSet<>(o).size() == 11);
+            sp.edit().putBoolean("nut_bat", false).commit();
+            a = start();
+            assertTrue(field(a, "nut") == null);
+            android.widget.ScrollView sv = settings(a);
+            b.clear();
+            buttons((View) field(a, "settingsCol"), b);
+            for (String id : CongCu.thuTu(a)) assertTrue(id, b.indexOf(a.getString(CongCu.ten(id))) >= 0 && b.indexOf(a.getString(CongCu.ten(id))) == b.lastIndexOf(a.getString(CongCu.ten(id))));
+            sv.scrollTo(0, 0);
+            shot(a, l + "-nut-tat");
+            ToolsActivity t = tools(CongCu.SYS);
+            assertTrue(((View) field(t, "menu")).getVisibility() == View.VISIBLE);
+            android.app.AlertDialog m = CongCu.bang(t);
+            org.junit.Assert.assertEquals(11, m.getListView().getCount());
+            m.dismiss();
+            sp.edit().clear().commit();
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().contains("-nut-"));
+    }
+
+    /** từ nút nổi: mỗi mục mở đúng chỗ. Quản lý app, tường lửa, gói lệnh mở ngay tại Root Guard; còn lại sang màn công cụ */
+    @Test
+    public void toolItemsOpen() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        MainActivity a = start();
+        for (String id : CongCu.thuTu(a)) {
+            boolean here = id.equals(CongCu.APPS) || id.equals(CongCu.FW) || id.equals(CongCu.PKG);
+            org.robolectric.shadows.ShadowDialog.reset();
+            CongCu.mo(a, id);
+            android.content.Intent i = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+            if (here) {
+                assertTrue(id, i == null && org.robolectric.shadows.ShadowDialog.getLatestDialog() != null);
+                assertTrue(id, secure(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow()));
+                org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+            } else assertTrue(id, i != null && ToolsActivity.class.getName().equals(i.getComponent().getClassName()) && id.equals(i.getStringExtra(App.MO)));
+        }
+        int[] want = {ToolsActivity.FILES, ToolsActivity.LOG, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.FILES, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS};
+        String[] ids = {CongCu.FILES, CongCu.LOG, CongCu.SYS, CongCu.JANK, CongCu.APP, CongCu.APK, CongCu.FIX, CongCu.APPS, CongCu.FW, CongCu.PKG};
+        for (int k = 0; k < ids.length; k++) org.junit.Assert.assertEquals(ids[k], want[k], tools(ids[k]).page);
+        org.robolectric.shadows.ShadowDialog.reset();
+        ToolsActivity t = tools(CongCu.FIX);
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(d != null && d.isShowing() && !secure(d.getWindow()));
+        // màn công cụ: chụp được (người dùng gửi ảnh terminal); Root Guard và hộp thoại của nó: chặn
+        assertTrue(!secure(t.getWindow()) && secure(a.getWindow()));
+        for (android.app.AlertDialog x : new android.app.AlertDialog[]{a.advMenu(), a.avMenu(true, 1), a.langDialog(), a.issueDialog(), CongCu.xep(a, () -> { })}) { assertTrue(secure(x.getWindow())); x.dismiss(); }
+    }
+    private static boolean secure(android.view.Window w) { return (w.getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0; }
+
+    /** app khác gửi tệp / đường dẫn: chỉ chuyển tiếp đúng phần của trang Tệp, không mang theo khoá lạ */
+    @Test
+    public void outsideIntentsAreFiltered() {
+        MainActivity a = start();
+        android.net.Uri u = android.net.Uri.parse("content://com.x/1");
+        android.content.Intent in = new android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_STREAM, u)
+                .putExtra("extend", true).putExtra("sess", 1).putExtra(App.MO, "term").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        android.content.Intent o = EntryActivity.forTools(a, in);
+        assertTrue(u.equals(o.getData()) && !o.hasExtra("extend") && !o.hasExtra("sess") && !o.hasExtra(App.MO));
+        assertTrue((o.getFlags() & android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0 && (o.getFlags() & android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0);
+        o = EntryActivity.forTools(a, new android.content.Intent(EntryActivity.FM).putExtra(EntryActivity.FM_PATH, "/sdcard").putExtra("extend", true));
+        assertTrue("/sdcard".equals(o.getStringExtra(EntryActivity.FM_PATH)) && !o.hasExtra("extend"));
+        assertTrue(EntryActivity.forTools(a, new android.content.Intent(android.content.Intent.ACTION_MAIN)) == null && EntryActivity.forTools(a, null) == null);
+    }
+
+    /** đóng cổng ở Trang chủ: phiên root trong Terminal bị khoá ngay */
+    @Test
+    public void closingGateLocksRootSessions() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        MainActivity a = start();
+        Sess s = new Sess(null, 1, "1");
+        s.root = true;
+        Sessions.I.rootNow = true;
+        assertTrue(!Sessions.I.locked(s));
+        java.util.ArrayList<View> f = new java.util.ArrayList<>();
+        a.getWindow().getDecorView().findViewsWithText(f, a.getString(R.string.btn_close_gate), View.FIND_VIEWS_WITH_TEXT);
+        f.get(0).performClick();
+        assertTrue(Sessions.I.locked(s));
+        for (int i = 0; i < 50 && !"closed".equals(GateLink.now(a, RgFiles.kv(a, "gate.txt"))[0]); i++) Thread.sleep(50);
+        org.junit.Assert.assertEquals("closed", GateLink.now(a, RgFiles.kv(a, "gate.txt"))[0]);
+        Sessions.I.rootNow = null;
+        // lệnh có phím ẩn không bao giờ được gõ vào terminal
+        org.junit.Assert.assertEquals(a.getString(R.string.term_bad_name), Sessions.I.run(a, "rguard scan 'a\rreboot\r.zip'", true));
+        assertTrue(Sessions.I.all.isEmpty());
     }
 
     private static void buttons(View v, java.util.List<String> out) {
@@ -650,9 +764,9 @@ public class UiShotTest {
         for (String l : new String[]{"vi", "en"}) {
             lang(l);
             put("gate.txt", gate("closed", "pin"));
-            MainActivity a = start();
-            page(a, 1);
-            com.termux.view.TerminalView tv = (com.termux.view.TerminalView) field(a, "termView");
+            ToolsActivity a = terminal();
+            TermPane tp = (TermPane) field(a, "term");
+            com.termux.view.TerminalView tv = tp.termView;
             boolean en = l.equals("en");
             String normal = Tools.motd(en, "0.8.0", "v2.25.0");
             assertTrue(normal.contains("github.com/kduyxqlc/rootguard/issues") && normal.contains("rguard pkg list|install")
@@ -660,8 +774,8 @@ public class UiShotTest {
             String root = rootMotd(l);
             for (String[] v : new String[][]{{"normal", normal + "bash-5.2$ "}, {"root", root == null ? "(no sh)\r\n" : root + "root:~# "}}) {
                 com.termux.terminal.TerminalSession ts = new com.termux.terminal.TerminalSession("/system/bin/sh", "/", new String[]{"sh"},
-                        new String[0], 2000, (com.termux.terminal.TerminalSessionClient) field(a, "termClient"));
-                com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(ts, 50, 40, 2000, (com.termux.terminal.TerminalSessionClient) field(a, "termClient"));
+                        new String[0], 2000, tp.termClient);
+                com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(ts, 50, 40, 2000, tp.termClient);
                 Field ef = com.termux.terminal.TerminalSession.class.getDeclaredField("mEmulator");
                 ef.setAccessible(true);
                 ef.set(ts, em);
@@ -744,10 +858,9 @@ public class UiShotTest {
             java.util.List<android.widget.Switch> sws = new java.util.ArrayList<>();
             collect(sv, sws);
             assertTrue("passive switches greyed when gate closed", sws.size() >= 5);
-            call(a, "show", new Class<?>[]{int.class}, 2);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
             shot(a, l + "-ui3-scan");
-            page(a, 1);
-            shot(a, l + "-ui3-terminal");
+            shot(terminal(), l + "-ui3-terminal");
             // thiếu module + KPM: không văng, thẻ thành phần nói rõ tắt gì
             put("gate.txt", "state=off\n");
             new File(rg, "passive.txt").delete();
@@ -756,7 +869,7 @@ public class UiShotTest {
             shot(a, l + "-ui3-nomodule-home");
             call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
             shot(a, l + "-ui3-nomodule-settings");
-            call(a, "show", new Class<?>[]{int.class}, 2);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
             shot(a, l + "-ui3-nomodule-scan");
             new File(rg, "gate.txt").delete();
         }
@@ -771,10 +884,6 @@ public class UiShotTest {
         assertTrue(!TermClient.looksLikePrompt(""));
         assertTrue(!TermClient.looksLikePrompt("hoặc Root Guard chưa được cấp root trong APatch."));
         assertTrue(!TermClient.looksLikePrompt("Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),"));
-        assertTrue(TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2.30 (đang v2.29)\nroot:~#"));
-        assertTrue(!TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2\nroot:~# rguard update\nĐã mới nhất\nroot:~#"));
-        assertTrue(!TermClient.updateAvailable("root:~# rguard update\nUPDATE_AVAILABLE v2\nroot:~# rguard update install\nOK\n"));
-        assertTrue(!TermClient.updateAvailable(null));
     }
 
     /** log gửi qua ShareProvider: chỉ đúng tệp log, không thoát ra thư mục riêng khác của app */
@@ -847,20 +956,20 @@ public class UiShotTest {
         String[] run = {"@S", "== Quét virus (av-v1) - thử nghiệm ==", "ClamAV: nạp kho mẫu (~10 giây) rồi quét 47 tệp", "@P 261 470 ClamAV 29/47 com.zing.zalo"};
         for (String l : new String[]{"vi", "en"}) {
             lang(l);
-            MainActivity a = jobPage("open", 2, "rguard av scan", false, run);
+            MainActivity a = jobPage("open", MainActivity.PAGE_CHECK, "rguard av scan", false, run);
             StringBuilder b = new StringBuilder();
             texts((View) field(a, "moduleCol"), b);
             assertTrue(b.toString(), b.indexOf("55%") >= 0 && b.indexOf("29/47") >= 0);
             shot(a, l + "-job-1-run");
             JobRunner.job.detail = true;
-            call(a, "show", new Class<?>[]{int.class}, 2);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
             shot(a, l + "-job-2-detail");
-            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_LOG);
             assertTrue(((JobUi) field(a, "jobUi")).strip.getVisibility() == View.VISIBLE);
             shot(a, l + "-job-3-strip");
-            shot(jobPage("open", 2, "rguard av scan", true, "@S", "[NGUY HIỂM] com.example.bad: ClamAV:Andr.Trojan.Mau;", "[CHÚ Ý] com.example.odd (nghi vấn): RG_SUS_Mau;", "AV_SCAN 47 1 1", "@E 0"), l + "-job-4-result");
-            shot(jobPage("open", 0, "rguard update install", false, "@S", "@L Tải tệp|Kiểm mã SHA256|RootGuardK 0.18.0|Module v2.38.0|App 0.15.0, app tự mở lại", "@P 3 5 Module v2.38.0", "  Cài module qua APatch (apd)..."), l + "-job-5-update");
-            shot(jobPage("closed", 2, "rguard av scan", true, "Permission denied"), l + "-job-6-closed");
+            shot(jobPage("open", MainActivity.PAGE_CHECK, "rguard av scan", true, "@S", "[NGUY HIỂM] com.example.bad: ClamAV:Andr.Trojan.Mau;", "[CHÚ Ý] com.example.odd (nghi vấn): RG_SUS_Mau;", "AV_SCAN 47 1 1", "@E 0"), l + "-job-4-result");
+            shot(jobPage("open", MainActivity.PAGE_HOME, "rguard update install", false, "@S", "@L Tải tệp|Kiểm mã SHA256|RootGuardK 0.18.0|Module v2.38.0|App 0.15.0, app tự mở lại", "@P 3 5 Module v2.38.0", "  Cài module qua APatch (apd)..."), l + "-job-5-update");
+            shot(jobPage("closed", MainActivity.PAGE_CHECK, "rguard av scan", true, "Permission denied"), l + "-job-6-closed");
             a = jobPage("open", MainActivity.PAGE_SETTINGS, "rguard kernel", true, "@S", "== Khám nhân cho RootGuardK ==", "[ĐẠT] Bảo vệ bộ nhớ app", "[CHÚ Ý] KALLSYMS_ALL tắt: vài lớp có thể không móc được. Nên bật",
                     "[THIẾU] Móc đã đặt nhưng KHÔNG chạy: rename setattr. Lớp này đang mất tác dụng trên máy bạn, hãy gửi kết quả", "== Kết luận: thiếu 1 chỗ, 1 điểm cần để ý, 9 đạt ==", "@E 0");
             b.setLength(0);
@@ -881,7 +990,7 @@ public class UiShotTest {
             texts((View) field(a, "settingsCol"), b);
             assertTrue(b.toString(), b.indexOf(a.getString(R.string.kn_check)) >= 0 && b.indexOf(a.getString(R.string.kn_check)) == b.lastIndexOf(a.getString(R.string.kn_check)));
             shot(a, l + "-job-9-settings");
-            shot(jobPage("open", 2, "rguard check", true, "@S", "== Root Guard: 0 nguy hiểm, 2 chú ý ==", "[OK] x", "[CHÚ Ý] Gỡ lỗi USB đang bật", "[CHÚ Ý] App mới được cấp camera", "@E 0"), l + "-job-7-check");
+            shot(jobPage("open", MainActivity.PAGE_CHECK, "rguard check", true, "@S", "== Root Guard: 0 nguy hiểm, 2 chú ý ==", "[OK] x", "[CHÚ Ý] Gỡ lỗi USB đang bật", "[CHÚ Ý] App mới được cấp camera", "@E 0"), l + "-job-7-check");
         }
         JobRunner.job = null;
     }

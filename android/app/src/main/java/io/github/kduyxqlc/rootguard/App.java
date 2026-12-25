@@ -40,10 +40,12 @@ public class App extends Application {
 
     /** sang màn hình kia, giữ nguyên trạng thái cả hai (không tạo bản mới, không đóng bản cũ) */
     static void go(android.app.Activity a, Class<?> to, String muc) {
+        android.content.Intent i = new android.content.Intent(a, to);
+        go(a, muc == null ? i : i.putExtra(MO, muc));
+    }
+    static void go(android.app.Activity a, android.content.Intent i) {
         inner = true;
-        android.content.Intent i = new android.content.Intent(a, to).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-        if (muc != null) i.putExtra(MO, muc);
-        a.startActivity(i);
+        try { a.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (RuntimeException e) { inner = false; }   // URI lạ của app khác
     }
     static void started() { live++; Sessions.I.visible = true; }
     static void stopped(Context c) { live = Math.max(0, live - 1); Sessions.I.visible = live > 0; if (live == 0) KeepService.sync(c); }

@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private String padMode = "pin";
     private boolean autoTried;
     private long autoStep = -1;
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(Lang.wrap(base));
@@ -210,7 +211,7 @@ public class MainActivity extends Activity {
         android.content.Intent t = EntryActivity.forTools(this, it);
         if (t == null) return;
         setIntent(new android.content.Intent(this, MainActivity.class));   // xoay màn hình / quay lại: không nhận lại
-        try { startActivity(t.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); } catch (Exception ignored) { }
+        App.go(this, t);
     }
 
     @Override
@@ -359,8 +360,7 @@ public class MainActivity extends Activity {
         c.addView(note(S(R.string.old_tools_d), Ui.DIM, 4));
         Button see = Ui.secondary(this, S(R.string.old_tools_files));
         see.setOnClickListener(v -> {
-            startActivity(new Intent(this, ToolsActivity.class).setAction(EntryActivity.FM).putExtra(EntryActivity.FM_PATH, "/data/data/" + OLD_TOOLS + "/files")
-                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            App.go(this, new Intent(this, ToolsActivity.class).setAction(EntryActivity.FM).putExtra(EntryActivity.FM_PATH, "/data/data/" + OLD_TOOLS + "/files"));
         });
         Button del = Ui.primary(this, S(R.string.old_tools_del));
         del.setOnClickListener(v -> {
@@ -569,12 +569,9 @@ public class MainActivity extends Activity {
             close.setOnClickListener(v -> {
                 Sessions.I.setGate("closed", 0, g.get("rg"), false);   // khoá phiên root trong Terminal ngay, không chờ nhân trả lời
                 bg.execute(() -> {
-                Gate.close();
-                ui.post(() -> {
-                    if (destroyed) return;
+                    Gate.close();
                     GateLink.save(this, "closed", 0);
-                    refreshAll();
-                });
+                    ui.post(() -> { if (!destroyed) refreshAll(); });
                 });
             });
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
@@ -590,7 +587,6 @@ public class MainActivity extends Activity {
         homeCol.addView(gc, Ui.cardLp(this));
         addPartsCard(g);
         addLogCard();
-
     }
 
     // ---------- RootGuardK + bảo vệ bộ nhớ app (từ kpm.txt, protect.txt do rguard gửi) ----------
@@ -1188,11 +1184,12 @@ public class MainActivity extends Activity {
             if (!key.equals(sp.getString("a11y_ok", ""))) {
                 StringBuilder names = new StringBuilder();
                 for (String x : svc.split(":")) if (!x.isEmpty()) names.append("• ").append(x.split("/")[0]).append('\n');
+                final Runnable no = () -> { afterGate = null; int f = unlockFrom; unlockFrom = 0; goBack(f); };
                 Ui.show(this, new AlertDialog.Builder(this).setTitle(R.string.a11y_title)
                         .setMessage(getString(R.string.a11y_msg, names.toString()))
                         .setPositiveButton(R.string.a11y_continue, (x, y) -> { a11yOk = true; pinDialog(mode); a11yOk = false; })
                         .setNeutralButton(R.string.a11y_trust, (x, y) -> { sp.edit().putString("a11y_ok", key).apply(); pinDialog(mode); })
-                        .setNegativeButton(android.R.string.cancel, (x, y) -> { afterGate = null; int f = unlockFrom; unlockFrom = 0; goBack(f); }));
+                        .setNegativeButton(android.R.string.cancel, (x, y) -> no.run()).setOnCancelListener(x -> no.run()));
                 return;
             }
         }

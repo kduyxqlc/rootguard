@@ -279,9 +279,8 @@ public class FsTest {
         String js = "{\"tag_name\": \"v0.35.0\",\"assets\":[{\"browser_download_url\":\"" + D + "root_guard_v2.41.0.zip\"},{\"browser_download_url\":\"" + D
                 + "RootGuardK-0.20.0.kpm\"},{\"browser_download_url\":\"" + D + "RootGuard_app_0.18.0.apk\"},{\"browser_download_url\":\"https://evil.example/RootGuard_app_9.9.9.apk\"}]}";
         String rel = UpdCheck.parse(js);
-        assertEquals("v0.35.0 v2.41.0 0.20.0 0.18.0 -", rel);
-        assertNull(UpdCheck.tools(rel));
-        assertEquals("0.1.0", UpdCheck.tools(UpdCheck.parse(js.replace("]}", ",{\"browser_download_url\":\"" + D + "RootGuard_tools_0.1.0.apk\"}]}"))));
+        assertEquals("v0.35.0 v2.41.0 0.20.0 0.18.0", rel);
+        assertEquals(rel, UpdCheck.parse(js.replace("]}", ",{\"browser_download_url\":\"" + D + "RootGuard_tools_0.1.0.apk\"}]}")));   // app Tools không còn được mời cài
         String own = UpdCheck.line(rel, "v2.40.0", "0.19.0", "0.17.1");
         assertEquals("UPDATE_AVAILABLE module=v2.41.0 kpm=0.20.0 app=0.18.0 tag=v0.35.0", own);
         assertTrue(MainActivity.updatePending(own, "v2.40.0", "0.17.1"));

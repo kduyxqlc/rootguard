@@ -184,7 +184,7 @@ public class AppMgrShotTest {
             put("gate.txt", gate("open"));
             put("protect.txt", "10234\tcom.example.bank\n");
             MainActivity a = start();
-            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_FILES);
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_LOG);
             Files f = (Files) field(a, "files");
             f.longView = true;
             String base = Files.SDCARD + "/Download";
