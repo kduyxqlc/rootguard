@@ -309,6 +309,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
 
     /** bàn phím rời cũng không gõ được vào phiên đang khoá */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (nut != null && nut.phim(e)) return true;
         if (page == TERM && lock.getVisibility() == View.VISIBLE && e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK && !e.isSystem() && term.termView.hasFocus()) return true;
         return super.dispatchKeyEvent(e);
     }

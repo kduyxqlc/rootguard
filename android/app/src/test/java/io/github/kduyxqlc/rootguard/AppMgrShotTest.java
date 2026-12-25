@@ -184,17 +184,18 @@ public class AppMgrShotTest {
             put("gate.txt", gate("open"));
             put("protect.txt", "10234\tcom.example.bank\n");
             MainActivity a = start();
-            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_LOG);
-            Files f = (Files) field(a, "files");
+            ToolsActivity ta = org.robolectric.Robolectric.buildActivity(ToolsActivity.class, new android.content.Intent().putExtra(App.MO, CongCu.FILES)).setup().get();
+            ShadowLooper.idleMainLooper();
+            Files f = (Files) field(ta, "files");
             f.longView = true;
             String base = Files.SDCARD + "/Download";
             f.sizes.put(base + "/Photos", false, 734003200L);
             f.sizes.put(base + "/module_x", false, DirSizes.TIMEOUT);
             f.applyListing(base, listing);
-            shotFull(a.getWindow().getDecorView(), lg + "-files-g-lslong");
+            shotFull(ta.getWindow().getDecorView(), lg + "-files-g-lslong");
             f.longView = false;
             f.applyListing(base, listing);
-            shotFull(a.getWindow().getDecorView(), lg + "-files-h-simple-sizes");
+            shotFull(ta.getWindow().getDecorView(), lg + "-files-h-simple-sizes");
 
             // hộp chọn app bảo vệ: vi = cổng đóng (mờ + gợi ý), en = sửa được
             HashSet<Integer> pu = new HashSet<>();

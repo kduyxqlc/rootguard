@@ -12,6 +12,9 @@
     <string name="n_apk">APK check</string>
     <string name="n_fix">Troubleshoot</string>
     <string name="n_pkg">Packages</string>
+    <string name="n_mo">Open functions</string>
+    <string name="n_dong">Close functions</string>
+    <string name="n_ten">Functions</string>
     <string name="nut_title">Floating button</string>
     <string name="nut_cach">Tap to open the wheel and pick an item; or hold, slide around to the item and let go.</string>
     <string name="nut_bat">Show the floating button</string>

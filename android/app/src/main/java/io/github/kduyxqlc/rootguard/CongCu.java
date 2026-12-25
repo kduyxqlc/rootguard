@@ -25,7 +25,7 @@ final class CongCu {
     static final String TERM = "term", FILES = "files", LOG = "log", APPS = "apps", FW = "fw", SYS = "sys", JANK = "jank", APP = "app", APK = "apk", FIX = "fix", PKG = "pkg";
     private static final String[] ID = {TERM, FILES, LOG, APPS, FW, SYS, JANK, APP, APK, FIX, PKG};
     private static final int[] TEN = {R.string.n_term, R.string.n_files, R.string.n_log, R.string.n_apps, R.string.n_fw, R.string.n_sys, R.string.n_jank, R.string.n_app, R.string.n_apk, R.string.n_fix, R.string.n_pkg};
-    private static final int[] HINH = {R.drawable.ic_nav_term, R.drawable.ic_nav_files, R.drawable.ic_nav_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_may, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi};
+    private static final int[] HINH = {R.drawable.ic_n_term, R.drawable.ic_n_tep, R.drawable.ic_n_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_may, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi};
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(ThemeSpec.PREFS, 0); }
     static boolean bat(Context c) { return prefs(c).getBoolean("nut_bat", true); }
@@ -63,12 +63,12 @@ final class CongCu {
         /** hien = false: ẩn (đang nhập PIN, đang gõ phím); day = chỗ chừa dưới đáy, tính bằng điểm ảnh */
         void dat(boolean hien, int day) {
             if (v.cachDay != day) { v.cachDay = day; v.invalidate(); }
-            if (!hien) dong();
-            int k = hien ? View.VISIBLE : View.GONE;
-            if (v.getVisibility() != k) v.setVisibility(k);
+            if (hien != (v.getVisibility() == View.VISIBLE)) v.an(!hien);
         }
-        /** đóng bánh xe; false = vốn đang đóng */
-        boolean dong() { if (!v.dangMo()) return false; v.dong(); return true; }
+        /** đóng bánh xe (nút Quay lại); false = vốn đang đóng */
+        boolean dong() { return v.back(); }
+        /** bàn phím rời, điều khiển: xoay và chọn mục khi bánh xe đang mở */
+        boolean phim(android.view.KeyEvent e) { return v.phim(e); }
     }
 
     /** gắn nút nổi lên trên cùng của khung; cài đặt không đổi thì giữ nút cũ. Trả null khi người dùng đã tắt nút */

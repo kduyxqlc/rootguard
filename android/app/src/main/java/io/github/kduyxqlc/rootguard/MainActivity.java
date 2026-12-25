@@ -1286,6 +1286,8 @@ public class MainActivity extends Activity {
         paintNut();
     }
 
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) { return nut != null && nut.phim(e) || super.dispatchKeyEvent(e); }
+
     @Override
     public void onBackPressed() {
         if (nut != null && nut.dong()) return;
