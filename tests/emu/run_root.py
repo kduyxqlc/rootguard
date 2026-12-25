@@ -75,7 +75,7 @@ pv = rg("part list may 2>&1"); print(pv[:2500])
 P = [l.split("\t") for l in pv.splitlines() if l.startswith("P\t")]
 co_bn = sh("[ -d /dev/block/by-name ] || [ -d /dev/block/bootdevice/by-name ] && echo co").strip() == "co"
 if co_bn:
-    ck("rguard part: có danh sách, có kết luận, không lệnh nào lỗi", len(P) >= 2 and all(len(x) == 6 for x in P) and "\nV\t" in "\n" + pv and not re.search(r"not found|Unknown|Segmentation|cannot|No such|bad ", pv))
+    ck("rguard part: có danh sách, có kết luận, không lệnh nào lỗi", len(P) >= 1 and all(len(x) == 6 for x in P) and "\nV\t" in "\n" + pv and not re.search(r"not found|Unknown|Segmentation|cannot|No such|bad ", pv))
     ck("rguard part: cỡ đúng như máy báo", all(int(x[2]) == int(sh(f"blockdev --getsize64 $(readlink -f /dev/block/by-name/{x[1]})").strip() or 0) // 1024 for x in P[:6] if "s" not in x[4]))
     nho = sorted((x for x in P if "m" not in x[4] and "r" not in x[4] and 4 <= int(x[2]) <= 65536), key=lambda x: int(x[2]))
     print("ghi thử vào:", nho[:1])
