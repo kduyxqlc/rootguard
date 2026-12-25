@@ -3,6 +3,7 @@ name: Build & Release
 on:
   push:
     tags: ['v*']
+    branches: [main]     # huy hiệu "Build & Release" ở README lấy kết quả lượt gần nhất trên main
   pull_request:
   workflow_dispatch:
 
@@ -104,7 +105,7 @@ jobs:
         run: cd out && sha256sum * | tee SHA256SUMS.txt
 
       - name: Chứng thực nguồn gốc (ai cũng kiểm được bằng gh attestation verify)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'out/*'
