@@ -145,17 +145,45 @@ for SH in ${SHELLS:-mksh dash}; do
   o=$(up 'upd_install kpm' 0.19.9); ck "KPM đang chạy thử: chỉ cách tự lưu, không tự ghi" 'printf "%s\n" "$o" | grep -q "kpm=keep" && [ "$(sha256sum < "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm")" = "$k0" ]'
   mv "$R/latest" "$R/x"; up upd_check >/dev/null; ck "KPM mới: mất mạng không làm mất lời nhắc" 'grep -q "^UPDATE_AVAILABLE.*kpm=0.19.9" "$W/data/update/status"'; mv "$R/x" "$R/latest"
   echo xx >> "$R/RootGuardK-0.19.9.kpm"; rm -rf "$W/dl"; o=$(up 'upd_install all'); ck "KPM mới: sai mã SHA256 thì bỏ" 'printf "%s\n" "$o" | grep -q "UPDATE_ERROR checksum" && [ ! -e "$W/dl/RootGuard_update" ]'
-  # app Tools: cài sau module/RootGuardK (thay APK là đóng terminal của chính nó), chỉ có Tools mới thì không được nói "không có gì"
+  # app Tools đã gộp vào app chính: release còn kèm APK Tools cũng không cài; bảo rõ khi máy còn cài hoặc có ai gọi
   printf '\0version=0.19.9\0' > "$R/RootGuardK-0.19.9.kpm"; echo apk > "$R/RootGuard_tools_9.9.9.apk"; ( cd "$R" && sha256sum RootGuardK-0.19.9.kpm RootGuard_tools_9.9.9.apk > SHA256SUMS.txt ); cp "$R/latest" "$R/cu"
   python3 - "$R" <<'P'
 import json,sys
 r=sys.argv[1]; j=json.load(open(r+"/latest")); j["assets"].append({"browser_download_url":f"file://{r}/RootGuard_tools_9.9.9.apk"}); json.dump(j,open(r+"/latest","w"))
 P
-  tl='dumpsys() { case "$2" in *rgtools) echo "    versionName=0.1.0";; esac; }; pm() { cat > /dev/null; echo "PM $*"; echo "PM $*" >&2; echo Success; }; '
-  o=$(up "$tl"'upd_install all' 2>&1); ck "Tools mới + KPM mới: Tools cài sau cùng, đủ cả hai" '[ "$(grep -nE "Đã tải RootGuardK 0.19.9|Đã cài Root Guard Tools 9.9.9" <<<"$o" | sed "s/.*\(RootGuardK\|Tools\) .*/\1/" | tr "\n" " ")" = "RootGuardK Tools " ] && grep -q "kpm=trial" <<<"$o"'
-  o=$(up "$tl"'upd_install all' 0.19.9 2>&1); sed -i 's/RootGuardK-0.19.9.kpm/khac.txt/' "$R/latest"; o=$(up "$tl"'upd_install all' 2>&1)
-  ck "chỉ Tools mới: báo đã cập nhật" 'grep -qx "UPDATE_DONE tools" <<<"$o" && ! grep -q "Không có gì cần" <<<"$o"'
-  echo xx >> "$R/RootGuard_tools_9.9.9.apk"; o=$(up "$tl"'upd_install all' 2>&1); ck "Tools sai mã SHA256: không cài, báo hỏng" 'grep -qx "UPDATE_DONE tools=fail" <<<"$o" && ! grep -q "^PM " <<<"$o"'; mv "$R/cu" "$R/latest"
+  export RG_PKGLIST="$W/pkgl"; T_=io.github.kduyxqlc.rgtools; printf 'com.android.shell 2000 0 /d\nio.github.kduyxqlc.rootguard 10288 0 /d\n%s 10290 0 /d\n' $T_ > "$W/pkgl"
+  tl='dumpsys() { case "$2" in *rgtools) echo "    versionName=0.1.0";; esac; }; pm() { cat > /dev/null; echo "PM $*"; echo Success; }; '
+  o=$(up "$tl"'upd_install all' 2>&1); ck "cập nhật tất cả: không đụng tới Tools" 'grep -q "kpm=trial" <<<"$o" && ! grep -qE "^PM |RootGuard_tools" <<<"$o"'
+  # chuyển từ "có KPM mới" sang "không có gì mới": KPM 0.19.9 đã lưu tự nạp
+  cp "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm" "$W/k0"; cp "$R/RootGuardK-0.19.9.kpm" "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"
+  o=$(up "$tl"'upd_check' 0.19.9 2>&1); ck "còn cài Tools: báo đã gộp, không coi là có bản mới" 'grep -q "Tools đã gộp vào app Root Guard" <<<"$o" && grep -q "^UPDATE_NONE" <<<"$o"'; cp "$W/k0" "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"
+  o=$(up "$tl"'upd_get() { echo MANG; return 1; }; upd_install tools' 2>&1); rc=$?; ck "update install tools: một câu dễ hiểu, không ra mạng, không cài" '[ $rc != 0 ] && grep -q "Tools đã gộp vào app Root Guard" <<<"$o" && ! grep -qE "^PM |MANG|GitHub" <<<"$o"'
+  o=$(up "$tl"'RG_LANG=en; upd_install tools' 2>&1); ck "update install tools: tiếng Anh" 'grep -q "now part of the Root Guard app" <<<"$o"'
+  # release không kèm APK Tools (từ v0.44.0)
+  mv "$R/cu" "$R/latest"; o=$(up "$tl"'upd_check' 2>&1); ck "release không có APK Tools: đọc bình thường" 'grep -q "^UPDATE_AVAILABLE module=- kpm=0.19.9 app=-" <<<"$o"'
+
+  # uid của app đã gỡ trong danh sách cổng
+  g0='pin2=1000:aa:bb\ntotp=0a0b\nmode=pin+totp\nuids=10277,2000,10288,10290\napp=10288\nprotect=10300\n'; mo='kpm_dump() { echo "lock MO maint_left=800"; }; '; khoa='kpm_dump() { echo "lock KHOA maint_left=0"; }; '
+  sgl() { lib 'cat() { case "$*" in /dev/.rgk_sgreload) echo RELOAD >> "$RG_DATA/reload";; *) command cat "$@";; esac; }; '"$1"; }
+  rm -f "$D/tools_uid" "$D/reload"; printf "$g0" > "$sg"; printf 'com.termux 10277 0 /d\n' >> "$W/pkgl"
+  lib tl_sync; ck "Tools còn cài, nằm sau cổng: nhớ uid, không bỏ gì" '[ "$(cat "$D/tools_uid")" = 10290 ] && [ -z "$(lib sg_gone)" ]'
+  sgl "$mo sg_prune"; ck "Tools còn cài: bảo trì mở cũng giữ sau cổng" '[ "$(cat "$sg")" = "$(printf "$g0")" ]'
+  cp "$W/pkgl" "$W/pkgl.co"; grep -v rgtools "$W/pkgl.co" > "$W/pkgl"
+  o=$(lib "$khoa cmd_sugate clean"); rc=$?; ck "Tools đã gỡ, đang khoá: báo, không ghi" '[ $rc != 0 ] && grep -q "Bị khoá" <<<"$o" && [ "$(cat "$sg")" = "$(printf "$g0")" ] && lib "$khoa cmd_sugate" | grep -q "còn uid của app đã gỡ: 10290"'
+  echo "$T_,0,1,10290,0,u:r:magisk:s0" > "$ADB/ap/package_config"; o=$(sgl "$mo cmd_sugate clean"); ck "APatch vẫn cấp root cho uid cũ: giữ trong cổng" 'grep -q "Giữ lại uid 10290" <<<"$o" && [ "$(cat "$sg")" = "$(printf "$g0")" ]'; rm -f "$ADB/ap/package_config"
+  : > "$W/pkgl.rong"; ck "danh sách gói rỗng hay hỏng: không kết luận là đã gỡ" '[ -z "$(RG_PKGLIST="$W/pkgl.rong" lib sg_gone)" ] && ! RG_PKGLIST="$W/pkgl.rong" lib tl_gone'
+  sgl "$mo sg_prune"; ck "Tools đã gỡ: bỏ đúng uid đó, giữ mọi dòng khác, không bắt RootGuardK đọc lại" '[ "$(cat "$sg")" = "$(printf "$g0" | sed s/,10290//)" ] && [ "$(stat -c %a "$sg")" = 600 ] && [ "$(ls "${sg%/*}" | grep -c "sugate")" = 1 ] && [ ! -e "$D/reload" ] && [ ! -e "$D/tools_uid" ]'
+  printf "$g0" > "$sg"; echo 10290 > "$D/tools_uid"; cp "$W/pkgl" "$W/pkgl.b"; echo 'com.moi 10290 0 /d' >> "$W/pkgl"; sgl "$mo sg_prune"; ck "uid cũ của Tools đã cấp cho app khác: vẫn bỏ ra" 'grep -qx "uids=10277,2000,10288" "$sg"'
+  cp "$W/pkgl.b" "$W/pkgl"; printf "$g0" > "$sg"; echo 10277 > "$D/tools_uid"; echo 'com.termux,0,1,10277,0,x' > "$ADB/ap/package_config"; sgl "$mo sg_prune"; ck "sửa tools_uid không gỡ được cổng khỏi app đang có root" 'grep -qx "uids=10277,2000,10288" "$sg"'
+  rm -f "$ADB/ap/package_config" "$D/tools_uid"; cp "$W/pkgl.co" "$W/pkgl"; printf 'pin2=x\nuids=1,2,3,4,5,6,7,8\n' > "$sg"; o=$(lib "$mo app_sync() { :; }; cmd_sugate add tools"); ck "cổng đủ 8 app: không báo nhầm là đã đưa vào" 'grep -q "đã đủ 8 app" <<<"$o" && ! grep -q 10290 "$sg"'
+  # môi trường shell root của Tools: gỡ app thì dọn, tệp người dùng để trong đó thì chuyển đi chứ không xoá
+  mkdir -p "$D/term_tools/home/viec" "$D/term_tools/bin"; echo x > "$D/term_tools/home/viec/a"; : > "$D/term_tools/home/.gitconfig"; lib tl_sync; ck "Tools còn cài: giữ term_tools" '[ -f "$D/term_tools/home/viec/a" ]'
+  cp "$W/pkgl.b" "$W/pkgl"; lib tl_sync; ck "Tools đã gỡ: dọn term_tools, giữ tệp của người dùng" '[ ! -e "$D/term_tools" ] && [ "$(cat "$D/term/home/tu-tools/viec/a")" = x ]'
+  mkdir -p "$D/term_tools/home" "$D/term_tools/usr"; lib tl_sync; ck "Tools đã gỡ, nhà trống: dọn sạch" '[ ! -e "$D/term_tools" ] && [ "$(ls -d "$D"/term/home/tu-tools* | wc -l)" = 1 ]'
+  # lệnh chạy ngầm dưới uid của app
+  P_='ps() { printf "PID PPID UID ARGS\n10 1 10288 sh -c sleep 99\n11 300 10288 io.github.kduyxqlc.rootguard\n12 1 10277 bash\n13 1 0 sh x\n"; }; '
+  ck "lệnh chạy ngầm mang uid app Root Guard: nêu đúng cái mồ côi" '[ "$(lib "$P_ app_strays")" = "sh -c sleep 99 (pid 10)" ]'
+  rm -rf "${D:?}/term" "${D:?}/term_tools" "${D:?}/tools_uid" "$sg"; unset RG_PKGLIST
   # tự tay Install bản mới: hỏng một lần là cất, bản cũ thì hai lần như trước
   echo 0 > "$W/data/boot_count"; lib boot_ok; lib boot_safety; ck "KPM không đổi: đếm khởi động như thường" '[ "$(cat "$W/data/boot_count")" = 1 ]'
   lib boot_ok; echo v2 >> "$ADB/ap/kpm/RootGuardK/RootGuardK.kpm"; lib boot_safety; a1=$([ -e "$ADB/ap/kpm/RootGuardK/disable" ] && echo 1 || echo 0); lib boot_safety
