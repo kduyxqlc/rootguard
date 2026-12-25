@@ -451,7 +451,7 @@ public class UiShotTest {
             shotView(ed.getWindow().getDecorView(), lg + "-files-f-editor");
             ed.dismiss();
         }
-        new ProcessBuilder("rm", "-rf", d).start().waitFor();
+        new ProcessBuilder("/bin/rm", "-rf", d).start().waitFor();
         report();
         assertTrue(problems.toString(), !problems.toString().contains("files-"));
     }
@@ -644,7 +644,7 @@ public class UiShotTest {
             d.dismiss();
             sp.edit().putString("nut_thu_tu", "la,pkg,pkg,,term").commit();   // mục lạ, trùng, thiếu
             java.util.List<String> o = CongCu.thuTu(a);
-            assertTrue(o.toString(), o.size() == 11 && o.get(0).equals(CongCu.PKG) && o.get(1).equals(CongCu.TERM) && new java.util.HashSet<>(o).size() == 11);
+            assertTrue(o.toString(), o.size() == 13 && o.get(0).equals(CongCu.PKG) && o.get(1).equals(CongCu.TERM) && new java.util.HashSet<>(o).size() == 13);
             sp.edit().putBoolean("nut_bat", false).commit();
             a = start();
             assertTrue(field(a, "nut") == null);
@@ -657,12 +657,66 @@ public class UiShotTest {
             ToolsActivity t = tools(CongCu.SYS);
             assertTrue(((View) field(t, "menu")).getVisibility() == View.VISIBLE);
             android.app.AlertDialog m = CongCu.bang(t);
-            org.junit.Assert.assertEquals(11, m.getListView().getCount());
+            org.junit.Assert.assertEquals(13, m.getListView().getCount());
             m.dismiss();
             sp.edit().clear().commit();
         }
         report();
         assertTrue(problems.toString(), !problems.toString().contains("-nut-"));
+    }
+
+    /** trang Thông tin máy và Phân vùng: có dữ liệu, chưa có root, từng hộp thoại */
+    @Test
+    public void deviceAndPartitions() throws Exception {
+        put("gate.txt", gate("open", "pin"));
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            ToolsActivity a = tools(CongCu.PV);
+            Object pv = field(a, "pv"), may = field(a, "may");
+            call(pv, "stop", new Class<?>[]{});
+            Field f = PvPane.class.getDeclaredField("b");
+            f.setAccessible(true);
+            Chip.Bang b = Chip.bang(ChipTest.MAU);
+            f.set(pv, b);
+            call(pv, "ve", new Class<?>[]{});
+            shot(a, l + "-phan-vung");
+            for (int i : new int[]{1, 0, 5}) {   // boot: nạp được; abl: chỉ bản sao; super: đang dùng
+                org.robolectric.shadows.ShadowDialog.reset();
+                call(pv, "mo", new Class<?>[]{Chip.Pv.class}, b.l.get(i));
+                android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+                java.util.ArrayList<View> n = new java.util.ArrayList<>();
+                d.getWindow().getDecorView().findViewsWithText(n, a.getString(R.string.pv_nap), View.FIND_VIEWS_WITH_TEXT);
+                org.junit.Assert.assertEquals(b.l.get(i).ten, i == 5 ? 0 : 1, n.size());
+                shotView(d.getWindow().getDecorView(), l + "-pv-" + b.l.get(i).ten);
+                d.dismiss();
+            }
+            org.robolectric.shadows.ShadowDialog.reset();
+            call(pv, "kiem", new Class<?>[]{Chip.Pv.class, String.class}, b.l.get(1), "@S\nPhân vùng: boot (96 MB) · mức nguy hiểm: Cao\nTệp: moi.img (43 MB)\n" + b.loi + "\n[CHÚ Ý] Không thấy phần vá APatch trong tệp: khởi động lại có thể mất root\nPART_READY boot "
+                    + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef 3\n@E 0\n");
+            android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            android.widget.Button g = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+            assertTrue(!g.isEnabled());
+            android.widget.EditText e = find(d.getWindow().getDecorView(), android.widget.EditText.class);
+            e.setText("boo"); assertTrue(!g.isEnabled());
+            shotView(d.getWindow().getDecorView(), l + "-pv-xac-nhan");
+            e.setText("boot"); assertTrue(g.isEnabled());
+            d.dismiss();
+            a.show(ToolsActivity.MAY);
+            call(may, "stop", new Class<?>[]{});
+            java.util.Map<String, String> r = Chip.kv("soc=SM8250\ngpu=Adreno650v3\ngpumax=670000000\nufsv=SAMSUNG\nufsm=KLUDG4UHDB-B2D1\nmon=0x03\nday=4012000\ntk=4500000\nvong=812\nddr=00000007\nman=dsi_nx659_boe_1080p");
+            Object p = call(may, "doc", new Class<?>[]{java.util.Map.class}, r);
+            call(may, "ve", new Class<?>[]{java.util.List.class, boolean.class, Chip.Bang.class}, p, true, b);
+            shot(a, l + "-thong-tin-may");
+            call(may, "ve", new Class<?>[]{java.util.List.class, boolean.class, Chip.Bang.class}, p, false, null);
+            shot(a, l + "-thong-tin-may-khong-root");
+        }
+        report();
+        assertTrue(problems.toString(), !problems.toString().matches("(?s).*(phan-vung|-pv-|thong-tin-may).*"));
+    }
+    private static <T extends View> T find(View v, Class<T> c) {
+        if (c.isInstance(v)) return c.cast(v);
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) { T r = find(((android.view.ViewGroup) v).getChildAt(i), c); if (r != null) return r; }
+        return null;
     }
 
     /** từ nút nổi: mỗi mục mở đúng chỗ. Quản lý app, tường lửa, gói lệnh mở ngay tại Root Guard; còn lại sang màn công cụ */
@@ -681,8 +735,8 @@ public class UiShotTest {
                 org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
             } else assertTrue(id, i != null && ToolsActivity.class.getName().equals(i.getComponent().getClassName()) && id.equals(i.getStringExtra(App.MO)));
         }
-        int[] want = {ToolsActivity.FILES, ToolsActivity.LOG, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.FILES, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS};
-        String[] ids = {CongCu.FILES, CongCu.LOG, CongCu.SYS, CongCu.JANK, CongCu.APP, CongCu.APK, CongCu.FIX, CongCu.APPS, CongCu.FW, CongCu.PKG};
+        int[] want = {ToolsActivity.FILES, ToolsActivity.LOG, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.FILES, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.SYS, ToolsActivity.MAY, ToolsActivity.PV};
+        String[] ids = {CongCu.FILES, CongCu.LOG, CongCu.SYS, CongCu.JANK, CongCu.APP, CongCu.APK, CongCu.FIX, CongCu.APPS, CongCu.FW, CongCu.PKG, CongCu.MAY, CongCu.PV};
         for (int k = 0; k < ids.length; k++) org.junit.Assert.assertEquals(ids[k], want[k], tools(ids[k]).page);
         org.robolectric.shadows.ShadowDialog.reset();
         ToolsActivity t = tools(CongCu.FIX);

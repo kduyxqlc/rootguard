@@ -20,12 +20,12 @@ import android.widget.TextView;
 import java.util.Map;
 
 /**
- * Màn công cụ: Terminal, Tệp, Nhật ký máy, Thông tin máy. Mở từ nút nổi (CongCu); không nhập PIN ở đây, cần mở cổng thì sang MainActivity rồi quay lại.
+ * Màn công cụ: Terminal, Tệp, Nhật ký máy, Tiến trình nền, Thông tin máy, Phân vùng. Mở từ nút nổi (CongCu); không nhập PIN ở đây, cần mở cổng thì sang MainActivity rồi quay lại.
  * Không chặn chụp màn hình: người dùng cần chụp terminal, log để gửi.
  */
 public class ToolsActivity extends Activity implements Sessions.Ui {
-    static final int TERM = 0, FILES = 1, LOG = 2, SYS = 3;
-    private static final int[] TEN = {R.string.nav_term, R.string.nav_files, R.string.n_log, R.string.n_sys};
+    static final int TERM = 0, FILES = 1, LOG = 2, SYS = 3, MAY = 4, PV = 5;
+    private static final int[] TEN = {R.string.nav_term, R.string.nav_files, R.string.n_log, R.string.n_sys, R.string.n_may, R.string.n_pv};
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Sessions ss = Sessions.I;
@@ -36,6 +36,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
     private Files files;
     private LogPane log;
     private SysPane sys;
+    private MayPane may;
+    private PvPane pv;
     private LinearLayout tabRow, top, lock;
     private TextView title, gateText, starting;
     private Button gateBtn, menu;
@@ -100,7 +102,9 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         });
         log = new LogPane(this);
         sys = new SysPane(this);
-        pages = new View[]{buildTerm(), files.view, log, sys};
+        may = new MayPane(this);
+        pv = new PvPane(this);
+        pages = new View[]{buildTerm(), files.view, log, sys, may, pv};
         FrameLayout content = new FrameLayout(this);
         for (View p : pages) content.addView(p);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -144,6 +148,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         title.setText(TEN[k]);
         if (k != LOG) log.stop(); else if (ss.visible) log.start();
         if (k != SYS) sys.stop(); else if (ss.visible) sys.start();
+        if (k != MAY) may.stop(); else if (ss.visible) may.start();
+        if (k != PV) pv.stop(); else if (ss.visible) pv.start();
         if (k == FILES) files.onShow();
         if (k == TERM) { if (ss.all.isEmpty() && ss.fails < 3) ss.open(this); changed(); term.termView.requestFocus(); ss.mirror(); }
         else {
@@ -155,13 +161,15 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
 
     /** mở một công cụ (tên trong CongCu) */
     void mo(String id) {
-        // hộp thoại mở từ Root Guard: phía sau là trang Thông tin máy, không mở phiên terminal không ai cần
-        if (page < 0 && !CongCu.TERM.equals(id) && !CongCu.FILES.equals(id) && !CongCu.LOG.equals(id)) show(SYS);
+        // hộp thoại mở từ Root Guard: phía sau là trang Tiến trình nền, không mở phiên terminal không ai cần
+        if (page < 0 && !CongCu.TERM.equals(id) && !CongCu.FILES.equals(id) && !CongCu.LOG.equals(id) && !CongCu.MAY.equals(id) && !CongCu.PV.equals(id)) show(SYS);
         switch (id) {
             case CongCu.TERM: show(TERM); break;
             case CongCu.FILES: show(FILES); break;
             case CongCu.LOG: show(LOG); break;
             case CongCu.SYS: show(SYS); break;
+            case CongCu.MAY: show(MAY); break;
+            case CongCu.PV: show(PV); break;
             case CongCu.APPS: new AppManager(this, this::checkGate).open(); break;
             case CongCu.FW: NetUi.firewall(this); break;
             case CongCu.PKG: PkgUi.show(this, c -> run(c, true)); break;
@@ -392,6 +400,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         checkGate();
         if (page == LOG) log.start();
         if (page == SYS) sys.start();
+        if (page == MAY) may.start();
+        if (page == PV) pv.start();
         if (page == FILES) files.onResume();
         if (page == TERM) ss.mirror();
         changed();
@@ -403,6 +413,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         ss.term = false;
         log.stop();
         sys.stop();
+        may.stop();
+        pv.stop();
         h.removeCallbacks(recheck);
         h.removeCallbacks(clock);
         App.stopped(this);
@@ -412,6 +424,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         ss.detach(this);
         log.stop();
         sys.stop();
+        may.stop();
+        pv.stop();
         files.destroy();
         h.removeCallbacksAndMessages(null);
         super.onDestroy();

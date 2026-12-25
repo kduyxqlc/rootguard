@@ -33,7 +33,7 @@ public class FsTest {
 
     @After
     public void tearDown() throws Exception {
-        new ProcessBuilder("rm", "-rf", dir).start().waitFor();
+        new ProcessBuilder("/bin/rm", "-rf", dir).start().waitFor();
     }
 
     private void write(String rel, String body) throws Exception {

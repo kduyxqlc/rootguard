@@ -31,7 +31,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   App Root Guard Tools (`io.github.kduyxqlc.rgtools`) không ra bản mới; máy còn cài thì `rg` vẫn phục vụ (`term_tools`, `sugate`, khoá `tools=` trong gate.txt), gỡ rồi thì `sg_prune`/`tl_sync` dọn.
   Hệ quả: terminal và PIN chung uid, xem mục "Một app" trong `THREAT_MODEL.md` trước khi thêm gì chạy dưới uid app. Định hướng: root có hạn cho từng app, dòng thời gian root, so trước/sau, SQLite/hex,
   xưởng module. Không làm: sao lưu app, kho module, chỉnh xung nhịp.
-* **Trợ lý** (mục Sửa lỗi): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
+* **Trợ lý** (mục Tra lỗi, trước 0.26 tên là Sửa lỗi): `Hoi` (mô hình tuyến tính nhận câu hỏi), `KhoLoi` (tra dấu hiệu trong log), `TroLy` (giao diện). Dữ liệu dựng ở kho riêng tư `kduyxqlc/rootguard-loi`: sửa `loi.json`/`huong-dan.json`/`cau-hoi.txt`
   (câu của người dùng thật thì vào `cau-that.txt`, tự chia phần học/phần đo) → `python3 dung.py && python3 huan-luyen.py` → chép `goi/kho-loi.json`, `goi/nhan-cau-hoi.bin` vào `android/app/src/main/assets/`, `goi/mau-diem.json` vào `src/test/resources/`. Người dùng cho đưa cả kho vào APK, miễn phí (23/12/2026).
 * **Trợ lý AI nhỏ** (người dùng chốt 23/12/2026, chưa làm): **bộ nạp cài sẵn trong app** (tiến trình `isolatedProcess`: không root, không mạng, không tệp), **mô hình tải khi cần**, xoá một chạm; chỉ giải thích,
   không tự chạy lệnh, không biết thì nói không biết. Máy quét bằng mã thường tìm sự thật; làm trước: "Vì sao app này không chạy?" (app thiếu gì so với máy; không lách kiểm tra root/Integrity). **Kho lỗi** riêng của
@@ -139,5 +139,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Nút Dỡ bỏ KPM của APatch = gỡ + xoá thư mục `ap/kpm/<tên>`** (mất cả `sugate`): không bao giờ hướng dẫn bấm. Nhường chỗ bằng ctl `nghi` (0.20.1+). APatch: Install trả -1…-5 (-5 = không ghi
   được, do khoá), Load trả -1 cho mọi lỗi của nhân. Gỡ móc phải `hook_unwrap`, không `unhook` (gỡ cả móc KPM khác). Trước khi viết hướng dẫn thao tác APatch phải đọc mã APatch.
 * App: không dùng `Toast` trực tiếp (xếp hàng khi bấm liên tục), dùng `Tip.makeText(...).show()`.
+* **Phân vùng** (`rguard part`, `PvPane`; người dùng chốt 25/12/2026: hiện sẵn cho mọi người, phủ mọi phân vùng, tô màu mức nguy hiểm): chỉ ghi khi người dùng chọn tệp và gõ đúng tên. Mức đỏ (bootloader, tz, IMEI, khoá,
+  tên lạ) chỉ nhận bản sao của chính máy. Phép tính của mksh có 32 bit: cỡ phân vùng tính bằng KB. Kết luận `PT_V` dựa trên bằng chứng (máy báo khoá mà chạy APatch = không chặn), không viết cách ký lại vbmeta để giữ máy khoá.
+  `Tiến trình nền` = `SysPane` (tên cũ Thông tin máy); `Thông tin máy` = `MayPane`; bảng tên chip ở `Chip`.
 * **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
   Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

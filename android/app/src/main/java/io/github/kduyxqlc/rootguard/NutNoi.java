@@ -52,6 +52,7 @@ final class NutNoi extends View {
     private static final int NHO = 22, TO = 30;                  // dp: cỡ hình
 
     boolean trai;            // nút ở góc trái (thuận tay trái)
+    boolean voTan = true;    // xoay vòng không điểm dừng; false = dừng ở mục đầu và mục cuối
     int cachDay;             // khoảng chừa dưới đáy (thanh điều hướng)
     Runnable khiDoi;         // báo cho app chủ mỗi khi bánh xe mở hoặc đóng
 
@@ -75,7 +76,7 @@ final class NutNoi extends View {
 
     // cử chỉ đang diễn ra
     private int ngon = -1;                                       // ngón đang theo; các ngón khác không tính
-    private boolean boQua, motMach, roiNut, keo, huy, bat, chiBam, enter;
+    private boolean boQua, motMach, roiNut, keo, huy, bat, chiBam, enter, cuoiDai;
     private float x0, y0, gx, gy, gocTruoc;
     private long t0, tRung;
     private final long[] sT = new long[64];                      // vết xoay gần đây: tính đà và bỏ cú rung lúc nhấc tay
@@ -206,7 +207,7 @@ final class NutNoi extends View {
     private void thoiCuChi() {
         if (ngon >= 0) boQua = true;                             // ngón còn đặt trên màn hình: phần còn lại của cử chỉ bỏ đi
         ngon = -1;
-        keo = huy = roiNut = motMach = bat = chiBam = enter = false;
+        keo = huy = roiNut = motMach = bat = chiBam = enter = cuoiDai = false;
     }
 
     private void dongNgay() {
@@ -309,6 +310,7 @@ final class NutNoi extends View {
         int r = Math.max(0, lePhai - (g.getWidth() - v[0] - w)), b = Math.max(0, leDuoi - (g.getHeight() - v[1] - h));
         float cu = hinh.buoc;
         float fs = getResources().getDisplayMetrics().scaledDensity / d;
+        hinh.choVong = voTan;
         hinh.tinh(w, h, l, t, r, Math.max(b, cachDay), d, fs, trai, muc.length);
         if (mo > 0 && cu != hinh.buoc) xoay = hinh.tron(xoay / cu * hinh.buoc);
 
@@ -448,7 +450,7 @@ final class NutNoi extends View {
         c.save();
         c.translate(h.cx, h.cy);
         c.scale(h.s * to, to);
-        if (h.vong) {
+        if (h.vong || h.dai()) {
             p.setStyle(Paint.Style.FILL);
             p.setColor(nen);
             c.drawCircle(0, 0, h.R + 36 * d, p);
@@ -640,6 +642,9 @@ final class NutNoi extends View {
             float het = (hinh.n - 1) * hinh.buoc, du = hinh.buoc * 0.45f;
             if ((xoay < 0 && dg < 0) || (xoay > het && dg > 0)) dg *= 0.35f;
             xoay = Math.max(-du, Math.min(het + du, xoay + dg));
+            boolean c = xoay < -du * 0.5f || xoay > het + du * 0.5f;
+            if (c && !cuoiDai) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);   // chạm đầu dải: rung mạnh một cái, biết là hết
+            cuoiDai = c;
         } else xoay += dg;
         capChon();
         ghi(t);

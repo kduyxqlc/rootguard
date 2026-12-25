@@ -67,7 +67,7 @@ for _ in range(4):   # kéo về đầu hàng: một lần có thể chưa tới
     if find(r"^(Log Android|Android log)$", 1): break
     hang(False)
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
-ck("trang Thông tin máy: có % CPU", nut("Thông tin máy") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
+ck("trang Tiến trình nền: có % CPU", nut("Tiến trình nền") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
 ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")
 ck("trang Giữ thức", tap(r"^(Giữ thức|Awake)$") and find(r"(không cho máy ngủ|keeping the device awake)", 15)); shot("tools-giu-thuc")
 ck("trang Tệp", nut("Tệp") and find(r"^(Download|Tải xuống)", 15)); shot("tools-tep")
@@ -81,10 +81,10 @@ if khac:
     tap(r"(?i)^(Đóng|Close)$", 5)
 # trợ lý: hỏi (bàn phím máy ảo chỉ gõ được chữ không dấu, trợ lý vẫn phải hiểu)
 def hoi(cau, tl, ten):
-    ok = nut("Sửa lỗi") and tap(r"(Gõ điều đang gặp|Describe the problem)", 8)
+    ok = nut("Tra lỗi") and tap(r"(Gõ điều đang gặp|Describe the problem)", 8)
     for w in cau.split(" "): sh(f"input text '{w}'"); sh("input keyevent 62")
     ok = ok and tap(r"^(Tìm cách sửa|Find a fix)$", 8) and find(tl, 10); time.sleep(1); shot(ten)
-    ck("Sửa lỗi: " + cau, ok); tap(r"(?i)^(Đóng|Close)$", 8); time.sleep(1)
+    ck("Tra lỗi: " + cau, ok); tap(r"(?i)^(Đóng|Close)$", 8); time.sleep(1)
 hoi("mo app len la bi vang", r"^App mở lên là văng$", "tools-hoi")
 hoi("zalo khong bao tin nhan", r"^Zalo, Messenger báo trễ hoặc không báo$", "tools-hoi-zalo")
 hoi("hom nay thoi tiet the nao", r"^Chưa biết$", "tools-hoi-ngoai")

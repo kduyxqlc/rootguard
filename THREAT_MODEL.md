@@ -196,6 +196,13 @@ Lộ trình xử lý: xem các Issue có nhãn `security`.
 lớp bảo vệ bộ nhớ như Zygisk), bàn phím mới (có thể ghi lại mọi phím gõ), app quản trị thiết bị mới, VPN luôn bật hay
 DNS riêng bị đổi; bộ quét đánh dấu module thay app/tệp hệ thống hoặc `hosts`. Vẫn chỉ phát hiện, không chặn.*
 
+## Nạp tệp vào phân vùng (từ v2.49)
+
+Người dùng tự chọn và tự chịu trách nhiệm; Root Guard không tự ghi. Chức năng này không mở thêm đường cho mã độc: tiến trình có root vốn đã gọi được `dd`, và RootGuardK vẫn khoá mọi phân vùng
+phần cứng cho tới khi chính người dùng gõ `maint het` (cần superkey). Tệp được chép vào chỗ chỉ root đọc rồi mới kiểm, lúc ghi so lại mã băm, nên tráo tệp trong Download giữa chừng không có tác dụng.
+Trong 5 phút `maint het`, mọi tiến trình root đều ghi được: xong việc phải gõ `seal`. Bản sao boot đã vá có thể chứa superkey nên kho sao lưu chỉ root đọc được; bản xuất ra Download thì app có quyền bộ nhớ đọc được.
+Có máy (đã gặp ở nubia/Red Magic) nhận vbmeta ký bằng khoá thử công khai của Android: chữ "khoá bootloader" ở đó không chứng minh boot là của hãng, `rguard part` nói rõ điều này.
+
 ## Một app, quyền Internet và tường lửa
 
 App Root Guard **không có trình duyệt** (từ 0.21), WebView bị tắt (`WebView.disableWebView()`); Internet chỉ để hỏi số phiên bản mới (https, không tin CA

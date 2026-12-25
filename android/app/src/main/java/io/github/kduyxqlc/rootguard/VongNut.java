@@ -11,6 +11,7 @@ final class VongNut {
     float d, cx, cy, R, buoc = BUOC, s = 1;       // tâm, bán kính tới giữa mục, độ giữa hai mục, 1 = góc phải / -1 = góc trái
     float nho, to;                                // cỡ chữ (px) của mục thường và mục đang chọn
     int n;
+    boolean choVong = true;                       // người dùng cho xoay vô tận; false = luôn là dải có hai đầu, mục nào ở nguyên chỗ nấy
     boolean vong;                                 // đủ mục để khép vòng; ít hơn thì là một dải có hai đầu
     boolean hep;                                  // chỗ quá chật cho bánh xe: dùng danh sách
     private float trai, phai, duoi, dong, mep;
@@ -31,11 +32,14 @@ final class VongNut {
         hep = w > 0 && h > 0 && r < BE * d;
         R = Math.max(r, BE * d);
         buoc = Math.max(BUOC, (float) Math.toDegrees(2 * Math.asin(29 * d / R)));   // bánh xe nhỏ lại thì giãn góc ra, hai mục không chạm nhau
-        vong = n * buoc >= 2 * HET;
+        vong = choVong && n * buoc >= 2 * HET;
         mep = TAM - (float) Math.toDegrees(Math.acos(26 * d / R));       // lệch tới đây mục phía trên vẫn nằm trọn trong màn hình
     }
 
-    int dau() { return vong ? 0 : n / 2; }        // mục nằm ở ô chọn lúc mới mở
+    /** mục nằm ở ô chọn lúc mới mở. Dải dài: mở sao cho mục số 1 là mục thấp nhất còn thấy trọn, lần nào cũng vậy */
+    int dau() { return vong ? 0 : dai() ? 2 : n / 2; }
+    /** nhiều mục, không hiện hết một lúc, nhưng xoay có điểm dừng: vẫn vẽ cả vành như bánh xe vô tận */
+    boolean dai() { return !vong && n * buoc >= 2 * HET; }
 
     float lech(int i, float xoay) {
         float v = i * buoc - xoay;

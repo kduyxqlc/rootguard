@@ -200,6 +200,6 @@ public class AppsTest {
         assertTrue(String.valueOf(sz), sz >= 3000);
         assertTrue(DirSizes.skip("/proc/1"));
         assertFalse(DirSizes.skip("/storage/emulated/0/Download"));
-        new ProcessBuilder("rm", "-rf", d.toString()).start().waitFor();
+        new ProcessBuilder("/bin/rm", "-rf", d.toString()).start().waitFor();
     }
 }

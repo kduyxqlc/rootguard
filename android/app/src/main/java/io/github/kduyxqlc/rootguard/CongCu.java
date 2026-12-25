@@ -22,14 +22,15 @@ import java.util.List;
  */
 final class CongCu {
     private CongCu() {}
-    static final String TERM = "term", FILES = "files", LOG = "log", APPS = "apps", FW = "fw", SYS = "sys", JANK = "jank", APP = "app", APK = "apk", FIX = "fix", PKG = "pkg";
-    private static final String[] ID = {TERM, FILES, LOG, APPS, FW, SYS, JANK, APP, APK, FIX, PKG};
-    private static final int[] TEN = {R.string.n_term, R.string.n_files, R.string.n_log, R.string.n_apps, R.string.n_fw, R.string.n_sys, R.string.n_jank, R.string.n_app, R.string.n_apk, R.string.n_fix, R.string.n_pkg};
-    private static final int[] HINH = {R.drawable.ic_n_term, R.drawable.ic_n_tep, R.drawable.ic_n_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_may, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi};
+    static final String TERM = "term", FILES = "files", LOG = "log", APPS = "apps", FW = "fw", SYS = "sys", JANK = "jank", APP = "app", APK = "apk", FIX = "fix", PKG = "pkg", MAY = "may", PV = "pv";
+    private static final String[] ID = {TERM, FILES, LOG, APPS, FW, MAY, SYS, JANK, APP, APK, FIX, PKG, PV};
+    private static final int[] TEN = {R.string.n_term, R.string.n_files, R.string.n_log, R.string.n_apps, R.string.n_fw, R.string.n_may, R.string.n_sys, R.string.n_jank, R.string.n_app, R.string.n_apk, R.string.n_fix, R.string.n_pkg, R.string.n_pv};
+    private static final int[] HINH = {R.drawable.ic_n_term, R.drawable.ic_n_tep, R.drawable.ic_n_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_may, R.drawable.ic_n_nen, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi, R.drawable.ic_n_pv};
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(ThemeSpec.PREFS, 0); }
     static boolean bat(Context c) { return prefs(c).getBoolean("nut_bat", true); }
     static boolean trai(Context c) { return prefs(c).getBoolean("nut_trai", false); }
+    static boolean voTan(Context c) { return prefs(c).getBoolean("nut_vo_tan", false); }
     static int ten(String id) { return TEN[Arrays.asList(ID).indexOf(id)]; }
 
     /** thứ tự người dùng đã xếp; mục lạ hay trùng thì bỏ, mục mới của bản sau thì thêm vào cuối */
@@ -82,7 +83,7 @@ final class CongCu {
     /** gắn nút nổi lên trên cùng của khung; cài đặt không đổi thì giữ nút cũ. Trả null khi người dùng đã tắt nút */
     static Nut gan(Activity a, FrameLayout khung, Nut cu) {
         List<String> l = thuTu(a);
-        String kieu = bat(a) ? trai(a) + String.join(",", l) : "";
+        String kieu = bat(a) ? trai(a) + "" + voTan(a) + String.join(",", l) : "";
         if (cu != null && cu.kieu.equals(kieu)) return cu;
         if (cu != null) khung.removeView(cu.v);
         if (kieu.isEmpty()) return null;
@@ -94,6 +95,7 @@ final class CongCu {
         }
         NutNoi v = new NutNoi(a, m);
         v.trai = trai(a);
+        v.voTan = voTan(a);
         khung.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return new Nut(v, kieu);
     }
@@ -110,6 +112,7 @@ final class CongCu {
         c.addView(Ui.toggle(a, a.getString(R.string.nut_bat), bat(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_bat", on).apply(); doi.run(); }));
         if (!bat(a)) return c;
         c.addView(Ui.toggle(a, a.getString(R.string.nut_trai), trai(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_trai", on).apply(); doi.run(); }));
+        c.addView(Ui.toggle(a, a.getString(R.string.nut_vo_tan), voTan(a), null, null, (v, on) -> { prefs(a).edit().putBoolean("nut_vo_tan", on).apply(); doi.run(); }));
         Button b = Ui.secondary(a, a.getString(R.string.nut_xep));
         b.setOnClickListener(v -> xep(a, doi));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44));

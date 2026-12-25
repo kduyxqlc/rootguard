@@ -70,6 +70,24 @@ kq = sh(f"sh {RG} check 2>&1"); print(kq[:3000]); ck("rguard check có danh sác
 sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4)
 tap(r"^Kiểm tra$"); tap(r"^Kiểm tra máy$", 5, scroll=4); wait(lambda: ps(r"rg job _run"), 10); wait(lambda: not ps(r"rg job _run"), 60); time.sleep(2)
 nut("Terminal"); time.sleep(10); shot("goc-viec-xong-moi-mo")
+# 5. phân vùng: lệnh thật trên toybox của máy. Chỉ ghi lại đúng bản sao vừa lấy ra, vào một phân vùng nhỏ không ai dùng
+pv = rg("part list may 2>&1"); print(pv[:2500])
+P = [l.split("\t") for l in pv.splitlines() if l.startswith("P\t")]
+co_bn = sh("[ -d /dev/block/by-name ] || [ -d /dev/block/bootdevice/by-name ] && echo co").strip() == "co"
+if co_bn:
+    ck("rguard part: có danh sách, có kết luận, không lệnh nào lỗi", len(P) >= 1 and all(len(x) == 6 for x in P) and "\nV\t" in "\n" + pv and not re.search(r"not found|Unknown|Segmentation|cannot|No such|bad ", pv))
+    ck("rguard part: cỡ đúng như máy báo", all(int(x[2]) == int(sh(f"blockdev --getsize64 $(readlink -f /dev/block/by-name/{x[1]})").strip() or 0) // 1024 for x in P[:6] if "s" not in x[4]))
+    nho = sorted((x for x in P if "m" not in x[4] and "r" not in x[4] and 4 <= int(x[2]) <= 65536), key=lambda x: int(x[2]))
+    print("ghi thử vào:", nho[:1])
+    if nho:
+        t = nho[0][1]; dv = f"/dev/block/by-name/{t}"; h0 = sh(f"sha256sum {dv}")[:64]
+        o = rg(f"part save {t} 2>&1"); f = sh(f"awk '$1==\"{t}\"{{print $3}}' /data/adb/root_guard/part/index").strip().splitlines()
+        o2 = rg(f"part check {t} /data/adb/root_guard/part/{f[-1] if f else 'x'} 2>&1"); m = re.search(r"PART_READY (\S+) ([0-9a-f]{64})", o2)
+        o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
+        print(o, o2, o3)
+        ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
+ck("trang Phân vùng mở được", nut("Phân vùng") and find(r"^(Rất nguy hiểm · \d+|Không thấy danh sách phân vùng.*)$" if not co_bn else r"^Rất nguy hiểm · \d+$", 30)); shot("goc-phan-vung")
+ck("trang Thông tin máy: có phần bootloader", nut("Thông tin máy") and find(r"^(Bootloader: |Bootloader và khởi động)", 30) and find(r"^Cờ vbmeta", 30)); shot("goc-thong-tin")
 if not real_bash:   # bash của Ubuntu dùng lệnh CPU mà máy ảo cũ không có: không phải lỗi của app
     skip = [r for r in res if "erminal" in r[0]]; res[:] = [r for r in res if r not in skip]
     print("[BỎ QUA] phần Terminal: bash giả không chạy trên máy ảo này:", len(skip))

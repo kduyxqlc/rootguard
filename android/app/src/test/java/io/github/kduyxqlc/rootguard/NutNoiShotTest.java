@@ -64,6 +64,10 @@ public class NutNoiShotTest {
         for (int i = 3; i >= 0; i--) { n.dat(i / 4f, 27 * 4); luu(String.format("f%03d", f++), -1, 2); }
         for (int i = 0; i < 8; i++) { n.dat(0, 0); luu(String.format("f%03d", f++), -1, 2); }
     }
+    @Test public void dai() throws Exception {
+        dung(12, "vi"); n.voTan = false; n.datMuc(muc(root.getContext(), 12));
+        n.dat(1, 27 * 2); luu("dai-mo", -1, 1); n.dat(1, 0); luu("dai-dau", -1, 1); n.dat(1, 27 * 11); luu("dai-cuoi", -1, 1);
+    }
     @Test public void itMuc() throws Exception {
         for (int k : new int[]{1, 2, 5}) { dung(k, "vi"); n.dat(1, n.hinh.dau() * n.hinh.buoc); luu("it" + k, -1, 1); }
     }

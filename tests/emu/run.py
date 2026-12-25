@@ -117,7 +117,7 @@ def nut(ten, t=20):
         time.sleep(1)
     if not tap(rx, t):
         return False
-    for _ in range(26):   # tối đa hai vòng (phím đầu có thể chỉ để máy thoát chế độ chạm)
+    for lan in range(30):   # lên hết dải rồi xuống hết dải (phím đầu có thể chỉ để máy thoát chế độ chạm)
         for n in nodes():
             # mục của bánh xe có chữ và lời mô tả giống nhau; chữ cùng tên trên trang thì không có mô tả
             if n[0] == ten and n[1] == ten and n[2][0] >= 0 and n[2][1] >= 0:
@@ -125,7 +125,7 @@ def nut(ten, t=20):
                 sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
                 time.sleep(2)
                 return True
-        sh("input keyevent 19")
+        sh("input keyevent " + ("19" if lan < 14 else "20"))
         time.sleep(0.4)
     print("   nút nổi không có mục:", ten, "|", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40])
     back()
@@ -182,8 +182,8 @@ shot("nut-mo")
 back()
 ck("nút Quay lại đóng bánh xe, không rời trang", find(r"^(Mở bảng chức năng|Open functions)$", 5) and find(r"^Trang chủ$", 3))
 for ten, dau, tep, trong in (("Terminal", r"^Xoá màn$", "terminal", True), ("Tệp", r"^Lọc trong thư mục$", "tep", True), ("Nhật ký máy", r"^Lọc theo chữ trong log$", "nhat-ky", True),
-                             ("Thông tin máy", r"^Phần này cần quyền root", "may", True), ("Kiểm tra APK", r"^Lọc trong thư mục$", "apk", True), ("Kiểm tra app", r"^Tìm app$", "chon-app", False),
-                             ("Đo giật", r"^Tìm app$", "do-giat", False), ("Sửa lỗi", r"^Gõ điều đang gặp", "sua-loi", False), ("Quản lý app", r"^Quản lý ứng dụng$", "quan-ly-app", False),
+                             ("Tiến trình nền", r"^Phần này cần quyền root", "nen", True), ("Thông tin máy", r"^Số nhân$", "may", True), ("Phân vùng", r"^Phần này cần quyền root", "pv", True), ("Kiểm tra APK", r"^Lọc trong thư mục$", "apk", True), ("Kiểm tra app", r"^Tìm app$", "chon-app", False),
+                             ("Đo giật", r"^Tìm app$", "do-giat", False), ("Tra lỗi", r"^Gõ điều đang gặp", "sua-loi", False), ("Quản lý app", r"^Quản lý ứng dụng$", "quan-ly-app", False),
                              ("Tường lửa", r"^Tường lửa theo app$", "tuong-lua", False), ("Gói lệnh", r"^Gói lệnh cho terminal root$", "goi", False)):
     ok = nut(ten) and find(dau, 15)
     if ok and phim_ao():   # Terminal mở là hiện bàn phím, đầu trang thu lại nhường chỗ
