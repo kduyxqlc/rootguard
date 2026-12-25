@@ -193,7 +193,7 @@ final class NutNoi extends View {
         vaMo.cancel();
         if (!ValueAnimator.areAnimatorsEnabled() || !isAttachedToWindow()) { mo = toi; invalidate(); return; }
         m0 = mo; m1 = toi;
-        vaMo.setDuration(toi > 0 ? 150 : 120);
+        vaMo.setDuration(toi > 0 ? 200 : 120);
         vaMo.start();
     }
 
@@ -384,6 +384,9 @@ final class NutNoi extends View {
 
     // ---- vẽ ----
 
+    private static final float QUANG = 52;   // bán kính quầng sáng (dp)
+    private Bitmap quang;
+
     private void veSan() {
         for (Muc m : muc) if (m.to == null) { m.nho = veHinh(m.hinh, NHO); m.to = veHinh(m.hinh, TO); }
     }
@@ -395,10 +398,26 @@ final class NutNoi extends View {
         return b;
     }
 
+    /** cỡ bánh xe khi đang mở: từ 80 % lên, vượt nhẹ rồi về đúng chỗ (như lò xo); đóng thì co lại thẳng */
+    private float phong() { return mo >= 1 || mo <= 0 ? mo : 0.8f + 0.2f * (dangMo ? mo + 0.6f * mo * (float) Math.sin(Math.PI * mo) : mo); }
+    /** độ đậm hiện nhanh hơn cỡ, để không thấy hình mờ bay vào */
+    private float dam() { return Math.min(1, mo * 1.5f); }
+
+    /** quầng sáng quanh mục đang chọn: vẽ sẵn một lần */
+    private Bitmap quang() {
+        if (quang != null) return quang;
+        int k = Math.max(2, Math.round(QUANG * 2 * d));
+        quang = Bitmap.createBitmap(k, k, Bitmap.Config.ARGB_8888);
+        Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+        q.setShader(new android.graphics.RadialGradient(k / 2f, k / 2f, k / 2f, new int[]{Ui.alpha(Ui.RED, 0x58), Ui.alpha(Ui.RED, 0x58), Ui.alpha(Ui.RED, 0)}, new float[]{0, 0.55f, 1}, android.graphics.Shader.TileMode.CLAMP));
+        new Canvas(quang).drawCircle(k / 2f, k / 2f, k / 2f, q);
+        return quang;
+    }
+
     @Override protected void onDraw(Canvas c) {
         chuanBi();
         if (mo > 0 && muc.length > 0) {
-            c.drawColor(Ui.alpha(0, (int) (0xDC * mo)));
+            c.drawColor(Ui.alpha(0, (int) (0xDC * dam())));
             veVanh(c);
             veSan();
             boolean nghi = !vaXoay.isRunning() && !vaMo.isRunning() && ngon < 0;
@@ -410,10 +429,11 @@ final class NutNoi extends View {
 
     private void veVanh(Canvas c) {
         VongNut h = hinh;
-        int nen = Ui.alpha(Ui.CARD, (int) (0xFF * mo)), vien = Ui.alpha(Ui.LINE, (int) (0xFF * mo));   // vành đục hẳn: chữ của trang bên dưới không lẫn vào hình
+        float dam = dam(), to = phong();
+        int nen = Ui.alpha(Ui.CARD, (int) (0xFF * dam)), vien = Ui.alpha(Ui.LINE, (int) (0xFF * dam));   // vành đục hẳn: chữ của trang bên dưới không lẫn vào hình
         c.save();
         c.translate(h.cx, h.cy);
-        c.scale(h.s * mo, mo);
+        c.scale(h.s * to, to);
         if (h.vong) {
             p.setStyle(Paint.Style.FILL);
             p.setColor(nen);
@@ -424,10 +444,15 @@ final class NutNoi extends View {
             p.setColor(vien);
             c.drawCircle(0, 0, h.R + 36 * d, p);
             c.drawCircle(0, 0, h.R - 40 * d, p);
+            p.setColor(Ui.alpha(0xFFFFFF, (int) (0x12 * dam)));     // mép trong hắt sáng nhẹ: vành trông có bề dày
+            c.drawCircle(0, 0, h.R + 35 * d, p);
             float le = xoay % h.buoc;
             c.rotate(-(le < 0 ? le + h.buoc : le));
-            c.drawLines(vachTo, p);
+            p.setColor(Ui.alpha(Ui.DIM, (int) (0x50 * dam)));
             c.drawLines(vachNho, p);
+            p.setStrokeWidth(1.6f * d);
+            p.setColor(Ui.alpha(Ui.DIM, (int) (0xB0 * dam)));
+            c.drawLines(vachTo, p);
         } else {   // ít mục: một dải cong ôm đúng các mục, không phải cả vòng trống
             float a = h.lech(0, xoay) - VongNut.TAM, g = Math.max(0.1f, (h.n - 1) * h.buoc);
             o.set(-h.R, -h.R, h.R, h.R);
@@ -447,6 +472,8 @@ final class NutNoi extends View {
         p.setColor(dangMo && !huy ? Ui.CARD2 : Ui.RED);           // kéo về nút để huỷ: nút đỏ lên, mục thôi đỏ
         c.drawCircle(x, y, 29 * d, p);
         p.setColor(0xFFFFFFFF);
+        c.save();
+        c.rotate(90 * mo, x, y);                                  // bốn chấm xoay thành dấu đóng
         if (mo < 0.5f) {   // bốn chấm quanh tâm: "bánh xe chức năng"
             float k = 6.72f * d;
             c.drawCircle(x - k, y - k, 3.6f * d, p); c.drawCircle(x + k, y - k, 3.6f * d, p);
@@ -458,6 +485,7 @@ final class NutNoi extends View {
             c.drawLine(x - k, y - k, x + k, y + k, p);
             c.drawLine(x - k, y + k, x + k, y - k, p);
         }
+        c.restore();
         if (isFocused() && !isInTouchMode()) {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(2 * d);
@@ -467,11 +495,19 @@ final class NutNoi extends View {
 
     private void veMuc(Canvas c, int i, boolean nghi) {
         VongNut h = hinh;
-        h.dat(i, xoay, mo);
-        float ro = h.ro * mo;
+        h.dat(i, xoay, phong());
+        float dam = dam(), ro = h.ro * dam, cach = Math.abs(h.lech(i, xoay)) / h.buoc;   // cách ô chọn mấy mục: càng xa càng mờ
         if (ro <= 0) return;
         boolean chinh = i == chon && !huy;
         Muc m = muc[i];
+        if (chinh) {
+            float q = QUANG * d;
+            Bitmap g = quang();
+            o.set(h.ix - q, h.iy - q, h.ix + q, h.iy + q);
+            chep.set(0, 0, g.getWidth(), g.getHeight());
+            anh.setAlpha((int) (255 * ro * Math.max(0.35f, h.gan)));
+            c.drawBitmap(g, chep, o, anh);
+        }
         p.setStyle(Paint.Style.FILL);
         p.setColor(Ui.alpha(chinh ? Ui.RED : Ui.CARD2, (int) (255 * ro)));
         c.drawCircle(h.ix, h.iy, (22 + 9 * h.gan) * d, p);
@@ -480,13 +516,13 @@ final class NutNoi extends View {
         if (nghi) { x = Math.round(x); y = Math.round(y); }       // đứng yên thì đặt đúng điểm ảnh cho nét
         o.set(x, y, x + 2 * k, y + 2 * k);
         chep.set(0, 0, b.getWidth(), b.getHeight());
-        anh.setAlpha((int) (255 * ro * (chinh ? 1 : 0.8f)));
+        anh.setAlpha((int) (255 * ro * (chinh ? 1 : Math.max(0.5f, 1.05f - 0.18f * cach))));
         c.drawBitmap(b, chep, o, anh);
         nhan(m, i == chon);
         if (h.roTen <= 0) return;
         kieuChu(i == chon);
         chu.setTextSize(h.co);
-        chu.setColor(Ui.alpha(chinh ? Ui.TEXT : Ui.DIM, (int) (255 * h.roTen * mo)));
+        chu.setColor(Ui.alpha(chinh ? Ui.TEXT : Ui.DIM, (int) (255 * h.roTen * dam)));
         chu.setTextAlign(h.s > 0 ? Paint.Align.RIGHT : Paint.Align.LEFT);
         c.drawText(h.ngan ? m.ngan : m.ten, h.tx, h.ty + h.co * 0.35f, chu);
     }
