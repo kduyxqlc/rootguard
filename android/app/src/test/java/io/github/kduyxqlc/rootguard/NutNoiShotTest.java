@@ -14,8 +14,8 @@ import org.robolectric.shadows.ShadowLooper;
 @Config(sdk = 30, qualifiers = "w393dp-h851dp-port-night-440dpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class NutNoiShotTest {
-    static final int[] TEN = {R.string.n_term, R.string.n_files, R.string.n_log, R.string.n_apps, R.string.n_fw, R.string.n_scan, R.string.n_sys, R.string.n_jank, R.string.n_app, R.string.n_apk, R.string.n_fix, R.string.n_pkg};
-    static final int[] HINH = {R.drawable.ic_n_term, R.drawable.ic_n_tep, R.drawable.ic_n_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_quet, R.drawable.ic_n_may, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi};
+    static final int[] TEN = {R.string.n_term, R.string.n_files, R.string.n_log, R.string.n_apps, R.string.n_fw, R.string.n_sys, R.string.n_jank, R.string.n_app, R.string.n_apk, R.string.n_fix, R.string.n_pkg, R.string.n_scan};
+    static final int[] HINH = {R.drawable.ic_n_term, R.drawable.ic_n_tep, R.drawable.ic_n_log, R.drawable.ic_n_app, R.drawable.ic_n_lua, R.drawable.ic_n_may, R.drawable.ic_n_giat, R.drawable.ic_n_kiem, R.drawable.ic_n_apk, R.drawable.ic_n_sua, R.drawable.ic_n_goi, R.drawable.ic_n_quet};
 
     private View root;
     private NutNoi n;
@@ -48,7 +48,7 @@ public class NutNoiShotTest {
     }
 
     @Test public void doc() throws Exception {
-        dung(12, "vi");
+        dung(11, "vi");
         n.dat(0, 0); luu("1", -1, 1);
         n.dat(1, 0); luu("2", -1, 1);
         n.dat(1, 27 * 4); luu("3", 150, 1);
@@ -68,19 +68,19 @@ public class NutNoiShotTest {
         for (int k : new int[]{1, 2, 5}) { dung(k, "vi"); n.dat(1, n.hinh.dau() * n.hinh.buoc); luu("it" + k, -1, 1); }
     }
     @Test @Config(qualifiers = "w393dp-h851dp-port-night-440dpi", fontScale = 1.3f) public void chuTo() throws Exception {
-        dung(12, "en"); n.dat(1, 27 * 8); luu("to-en", -1, 1);
-        dung(12, "vi"); n.dat(1, 27 * 6); luu("to-vi", -1, 1);
+        dung(11, "en"); n.dat(1, 27 * 8); luu("to-en", -1, 1);
+        dung(11, "vi"); n.dat(1, 27 * 6); luu("to-vi", -1, 1);
     }
     @Test @Config(qualifiers = "w320dp-h568dp-port-night-320dpi", fontScale = 1.3f) public void nhoChuTo() throws Exception {
-        dung(12, "en"); n.dat(1, 8 * n.hinh.buoc); luu("nho-to-en", -1, 1);
-        dung(12, "vi"); n.trai = true; n.dat(1, 0); n.dat(1, 8 * n.hinh.buoc); luu("nho-to-vi", -1, 1);
+        dung(11, "en"); n.dat(1, 8 * n.hinh.buoc); luu("nho-to-en", -1, 1);
+        dung(11, "vi"); n.trai = true; n.dat(1, 0); n.dat(1, 8 * n.hinh.buoc); luu("nho-to-vi", -1, 1);
     }
     @Test @Config(qualifiers = "w851dp-h393dp-land-night-440dpi") public void ngang() throws Exception {
-        dung(12, "en"); n.dat(1, 27 * 5); luu("ngang", -1, 1);
+        dung(11, "en"); n.dat(1, 27 * 5); luu("ngang", -1, 1);
         n.trai = true; n.dat(1, 27 * 5); luu("ngang-trai", -1, 1);
     }
     @Test @Config(qualifiers = "w640dp-h320dp-land-night-320dpi") public void ngangThap() throws Exception {
-        dung(12, "vi"); n.cx(); n.dat(1, 6 * n.hinh.buoc); luu("ngang-thap", -1, 1);
+        dung(11, "vi"); n.cx(); n.dat(1, 6 * n.hinh.buoc); luu("ngang-thap", -1, 1);
     }
 
     /** ngon >= 0: vẽ chấm giả ngón tay ở góc đó (0 = trên nút) */
