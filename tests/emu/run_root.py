@@ -86,6 +86,8 @@ if co_bn:
         for _ in range(3):   # việc kiểm tra bấm ở bước 4 có thể còn chạy: rguard từ chối bằng "@B <việc>" (đúng ý, không chạy hai việc một lúc)
             wait(lambda: not ps(r"rg job _run"), 90); o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
             if not o3.startswith("@B"): break
+            # việc cũ không chịu xong: ghi lại nó kẹt ở đâu (cây tiến trình, chờ gì trong nhân)
+            print("KẸT:", sh("cat /data/adb/root_guard/job/pid; tail -n 4 /data/adb/root_guard/job/out; ps -A -o PID,PPID,STAT,ETIME,WCHAN,ARGS | grep -E 'rg |grep|awk|sed|dumpsys|cmd |crash_dump|timeout|sort' | grep -v kworker")[:6000])
             time.sleep(5)
         print(o, o2, o3)
         ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
