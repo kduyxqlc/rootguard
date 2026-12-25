@@ -138,7 +138,7 @@ final class NutNoiTro extends AccessibilityNodeProvider {
     }
 
     private void bao(int id, int loai) {
-        if (v.getParent() == null) return;
+        if (!v.troNang() || v.getParent() == null) return;
         AccessibilityEvent e = AccessibilityEvent.obtain(loai);
         e.setPackageName(v.getContext().getPackageName());
         e.setClassName("android.widget.Button");
