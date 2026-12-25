@@ -176,6 +176,11 @@ P
   printf "$g0" > "$sg"; echo 10290 > "$D/tools_uid"; cp "$W/pkgl" "$W/pkgl.b"; echo 'com.moi 10290 0 /d' >> "$W/pkgl"; sgl "$mo sg_prune"; ck "uid cũ của Tools đã cấp cho app khác: vẫn bỏ ra" 'grep -qx "uids=10277,2000,10288" "$sg"'
   cp "$W/pkgl.b" "$W/pkgl"; printf "$g0" > "$sg"; echo 10277 > "$D/tools_uid"; echo 'com.termux,0,1,10277,0,x' > "$ADB/ap/package_config"; sgl "$mo sg_prune"; ck "sửa tools_uid không gỡ được cổng khỏi app đang có root" 'grep -qx "uids=10277,2000,10288" "$sg"'
   rm -f "$ADB/ap/package_config" "$D/tools_uid"; cp "$W/pkgl.co" "$W/pkgl"; printf 'pin2=x\nuids=1,2,3,4,5,6,7,8\n' > "$sg"; o=$(lib "$mo app_sync() { :; }; cmd_sugate add tools"); ck "cổng đủ 8 app: không báo nhầm là đã đưa vào" 'grep -q "đã đủ 8 app" <<<"$o" && ! grep -q 10290 "$sg"'
+  # log máy thật 25/12: "Test toàn bộ" không có chỗ gõ mã; app Root Guard bị báo như app lạ; lần chặn do Khám nhân bị tính là kẻ lạ
+  printf "$g0" > "$sg"; o=$(lib 'id() { echo 0; }; chmod() { :; }; cmd_sugate() { echo MO_APP; }; MODDIR_RG="$RG_DATA/mr"; mkdir -p "$MODDIR_RG/bin"; for x in rgsut rgpin; do printf "#!/bin/sh\n" > "$MODDIR_RG/bin/$x"; command chmod 755 "$MODDIR_RG/bin/$x"; done; test_sugate' </dev/null 2>&1); rc=$?; ck "test sugate không có bàn phím: bỏ qua, không mở app xác thực" '[ $rc = 0 ] && grep -q "BỎ QUA. Bài này cần bạn gõ" <<<"$o" && ! grep -q MO_APP <<<"$o"'
+  ck "app Root Guard đúng chữ ký: không báo như app lạ" '[ "$(lib "app_sig_now() { echo \$RG_APP_SIG; }; printf \"a.b\n\$APP_PKG\n\n\" | su_la")" = a.b ] && [ -z "$(lib "app_sig_now() { echo \$RG_APP_SIG; }; echo \$APP_PKG | su_la")" ]'
+  ck "app Root Guard sai chữ ký: vẫn báo" 'lib "app_sig_now() { echo 0bad; }; echo \$APP_PKG | su_la" | grep -q rootguard'
+  ck "lần chặn do Khám nhân được ghi là diễn tập" 'grep -q "tb_run kpm_test_run" "$RG_MOD/bin/rg"'
   # môi trường shell root của Tools: gỡ app thì dọn, tệp người dùng để trong đó thì chuyển đi chứ không xoá
   mkdir -p "$D/term_tools/home/viec" "$D/term_tools/bin"; echo x > "$D/term_tools/home/viec/a"; : > "$D/term_tools/home/.gitconfig"; lib tl_sync; ck "Tools còn cài: giữ term_tools" '[ -f "$D/term_tools/home/viec/a" ]'
   cp "$W/pkgl.b" "$W/pkgl"; lib tl_sync; ck "Tools đã gỡ: dọn term_tools, giữ tệp của người dùng" '[ ! -e "$D/term_tools" ] && [ "$(cat "$D/term/home/tu-tools/viec/a")" = x ]'
