@@ -4452,6 +4452,8 @@ usage() {
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
   rguard kernel           Khám nhân: thiếu gì, móc nào không chạy, người dựng nhân cần bật gì (chưa nạp RootGuardK cũng chạy được)
+  rguard part             Phân vùng: cỡ, mức nguy hiểm, bootloader khoá hay mở, cờ vbmeta, nạp tệp tuỳ biến thì máy này ra sao
+  rguard part save|export <tên> | part write <tên> <tệp>  Sao lưu vào kho riêng | xuất ra Download | nạp tệp (tự kiểm, tự sao lưu, đọc lại; bạn tự chịu trách nhiệm)
   rguard kernel xuat [boot.img]  Lấy nhân gốc ra Download để đính kèm bài GitHub: tự kiểm boot đã vá APatch chưa, gỡ phần vá (có superkey)
   rguard device           Thông tin máy để nhờ hỗ trợ (nhân chưa được thử)
   rguard kpm              Trạng thái: tự nạp / đang bị cất / nạp tay
@@ -4583,6 +4585,8 @@ usage_en() {
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
   rguard kernel           Kernel check-up: what is missing, which hooks never run, what kernel builders should enable (works without RootGuardK)
+  rguard part             Partitions: size, danger level, bootloader state, vbmeta flags, what custom files would do on this phone
+  rguard part save|export <name> | part write <name> <file>  Private backup | export to Download | flash a file (checked, backed up, read back; at your own risk)
   rguard kernel export [boot.img]  Save the stock kernel to Download for a GitHub post: checks for an APatch patch and removes it (superkey)
   rguard device           Device details for asking support (untested kernels)
   rguard kpm              Status: auto-load / parked / manual load
@@ -4779,6 +4783,215 @@ cmd_job() {
   job_follow
 }
 
+# ---------------- PHÂN VÙNG: xem, sao lưu, nạp tệp ----------------
+# Chỉ làm khi người dùng bấm / gõ; không bao giờ tự ghi. RootGuardK vẫn khoá phân vùng: muốn ghi phải mở "maint het".
+# pt_set = độ nguy hiểm vốn có: 1 chỉ là hình ảnh, 2 nhóm khởi động, 3 hệ thống / dữ liệu / sóng, 4 ghi sai là chết hẳn hoặc mất IMEI (kể cả phân vùng lạ).
+PT_DIR="$RG_DATA/part"; PT_SYS=${PT_SYS:-/sys}; PT_PROC=${PT_PROC:-/proc}
+pt_dirs() { if [ -n "$PT_BN" ]; then echo "$PT_BN"; else for d_ in /dev/block/by-name /dev/block/bootdevice/by-name; do [ -d "$d_" ] && { echo "$d_"; return; }; done; fi; }
+pt_blk() { [ -b "$1" ] || { [ -n "$PT_BN" ] && [ -f "$1" ]; }; }
+pt_name_ok() { case "$1" in ''|*[!A-Za-z0-9._-]*|.*) return 1;; esac; [ ${#1} -le 48 ]; }
+pt_dev() { pt_name_ok "$1" || return 1; p_="$(pt_dirs)/$1"; [ -e "$p_" ] || return 1; p_=$(readlink -f "$p_"); pt_blk "$p_" && echo "$p_"; }
+# cỡ tính bằng KB: phép tính của mksh chỉ có 32 bit, tính byte sẽ tràn từ 2 GB
+pt_kb() { if [ -f "$1" ]; then s_=$(int0 "$(stat -c %s "$1" 2>/dev/null)"); echo $((s_ / 1024)); return; fi
+  s_=; read -r s_ 2>/dev/null < "$PT_SYS/class/block/${1##*/}/size"
+  case "$s_" in ''|*[!0-9]*) echo 0;; ??????????*) awk -v s="$s_" 'BEGIN{printf "%d\n", s/2}';; *) echo $((s_ / 2));; esac; }
+pt_mb() { if [ "$1" -ge 1048576 ]; then echo "$(($1 / 1048576)).$(($1 % 1048576 * 10 / 1048576)) GB"; elif [ "$1" -ge 1024 ]; then echo "$(($1 / 1024)) MB"; else echo "$1 KB"; fi; }
+pt_slot() { s_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$s_" in _a|_b) echo "$s_";; esac; }
+pt_base() { case "$1" in *_a|*_b) echo "${1%_?}";; *) echo "$1";; esac; }
+pt_set() { # tên gốc -> CLS_, NOTE_
+  case "$1" in
+    splash*|logo*|bootlogo*|cache) CLS_=1; NOTE_=$(M "Ảnh khởi động / bộ đệm: ghi sai thường chỉ hỏng hình" "Boot picture / cache: a bad write usually only spoils the picture");;
+    boot) CLS_=2; NOTE_=$(M "Nhân Linux, nơi APatch nằm: ghi sai là không khởi động được" "Linux kernel, where APatch lives: a bad write means no boot");;
+    init_boot|vendor_boot|vendor_kernel_boot|recovery|dtbo) CLS_=2; NOTE_=$(M "Nhóm khởi động: ghi sai là không khởi động được" "Boot group: a bad write means no boot");;
+    vbmeta*) CLS_=2; NOTE_=$(M "Chữ ký xác minh khởi động: sai cờ là không khởi động được" "Verified-boot signatures: wrong flags mean no boot");;
+    system*|vendor*|product*|odm*|my_*|mi_ext*|super|cust|preload|opproduct|hidden|prism|optics) CLS_=3; NOTE_=$(M "Hệ điều hành: sai là treo ở logo, phải nạp lại cả ROM" "Operating system: a bad write hangs at the logo and needs a full ROM flash");;
+    userdata|metadata) CLS_=3; NOTE_=$(M "Dữ liệu của bạn và khoá mã hoá: ghi vào là mất sạch" "Your data and its encryption keys: writing here wipes everything");;
+    misc) CLS_=3; NOTE_=$(M "Lệnh cho bootloader: sai có thể kẹt ở recovery hoặc xoá máy" "Commands for the bootloader: a bad value can trap you in recovery or wipe the phone");;
+    modem|dsp|bluetooth|md1img|md1dsp|mdm*|radio|NON-HLOS) CLS_=3; NOTE_=$(M "Phần mềm sóng, âm thanh, Bluetooth: sai bản là mất sóng tới khi nạp lại" "Modem, audio, Bluetooth firmware: the wrong version kills signal until restored");;
+    modemst*|fsg*|fsc|efs*|sec_efs|nvram|nvdata|nvcfg|protect*|proinfo|persist*) CLS_=4; NOTE_=$(M "IMEI, cân chỉnh sóng và cảm biến riêng của máy này: mất là không ROM nào trả lại được" "This phone's own IMEI, radio and sensor calibration: once lost, no ROM can bring it back");;
+    xbl*|abl*|aboot*|sbl*|lk*|preloader*|tz*|tee*|trustzone*|hyp*|gz*|rpm*|aop*|sspm*|scp*|spmfw*|mcupm*|pmic*|devcfg*|shrm*|cpucp*|uefi*|imagefv*|multiimg*|qupfw*|bl[0-9]*|ddr|cdt|PrimaryGPT*|pgpt|sgpt|partition*) CLS_=4; NOTE_=$(M "Phần mềm bật máy: ghi sai là máy chết hẳn, thường phải mang ra tiệm" "Power-on firmware: a bad write kills the phone, usually a repair-shop job");;
+    keymaster*|keystore*|km*|cmnlib*|frp|devinfo|sec*|apdp|msadp|oeminfo*|param*|para) CLS_=4; NOTE_=$(M "Khoá bảo mật, trạng thái khoá máy: sai là mất vân tay, mất dữ liệu hoặc không bật được" "Security keys and lock state: a bad write loses fingerprint, data or the ability to boot");;
+    *) CLS_=4; NOTE_=$(M "Chưa rõ công dụng, coi như nguy hiểm nhất" "Unknown purpose, treated as the most dangerous");;
+  esac; }
+pt_word() { case "$1" in 1) M "Thấp" "Low";; 2) M "Vừa" "Medium";; 3) M "Cao" "High";; *) M "Rất nguy hiểm" "Very dangerous";; esac; }
+pt_hex() { od -An -v -tx1 -j "$2" -N "$3" "$1" 2>/dev/null | tr -d ' \n'; }   # tệp, từ byte, mấy byte
+pt_vbf() { # cờ trong đầu vbmeta -> VF_: 0 xác minh đủ, 1 tắt dm-verity, 2/3 tắt hẳn xác minh, x = không đọc được
+  VF_=x; [ "$(pt_hex "$1" 0 4)" = 41564230 ] || return 1
+  case "$(pt_hex "$1" 123 1)" in ?[048c]) VF_=0;; ?[159d]) VF_=1;; ?[26ae]) VF_=2;; ?[37bf]) VF_=3;; esac; }
+# Chữ ký của vbmeta -> VK_ (sha1 khoá công khai, trống = không ký) VI_ (1 = băm đúng, 0 = bị sửa sau khi ký)
+pt_num() { nx_=$(pt_hex "$1" "$2" 4); case "$nx_" in 0000[0-9a-f][0-9a-f][0-9a-f][0-9a-f]) echo $((0x$nx_));; *) echo 0;; esac; }
+pt_vbk() { VK_=; VI_=; [ "$(pt_hex "$1" 0 4)" = 41564230 ] || return 1
+  case "$(pt_hex "$1" 28 4)" in 0000000[123]) ha_=sha256sum;; 0000000[456]) ha_=sha512sum;; *) return 0;; esac
+  au_=$(pt_num "$1" 16); ax_=$(pt_num "$1" 24); ko_=$(pt_num "$1" 68); kl2_=$(pt_num "$1" 76); hl_=$(pt_num "$1" 44)
+  [ "$au_" -gt 0 ] && [ "$ax_" -gt 0 ] && [ "$kl2_" -gt 0 ] && [ "$hl_" -gt 0 ] || return 0
+  VK_=$(head -c $((256 + au_ + ko_ + kl2_)) "$1" | tail -c "$kl2_" | sha1sum | cut -c1-40)
+  if [ "$({ head -c 256 "$1"; head -c $((256 + au_ + ax_)) "$1" | tail -c "$ax_"; } | $ha_ | cut -d' ' -f1)" = "$(pt_hex "$1" $((256 + $(pt_num "$1" 36))) "$hl_")" ]; then VI_=1; else VI_=0; fi; }
+# khoá thử đi kèm mã nguồn Android: ai cũng có, nên "khoá bootloader" không còn chứng minh boot là của hãng (vài đời nubia/Red Magic ký bằng khoá này)
+pt_testkey() { case "$1" in 2597c218aae470a130f61162feaae70afd97f011|cdbb77177f731920bbe0a0f94f84d9038ae0617d) return 0;; esac; return 1; }
+pt_boot_arg() { # giá trị bootloader đưa cho nhân; thuộc tính ro.boot.* có thể đã bị module sửa nên chỉ dùng khi không có
+  v_=$(sed -n "s/^androidboot\.$1 = \"\([^\"]*\)\".*/\1/p" "$PT_PROC/bootconfig" 2>/dev/null | head -n 1)
+  [ -n "$v_" ] || v_=$(tr ' ' '\n' < "$PT_PROC/cmdline" 2>/dev/null | sed -n "s/^androidboot\.$1=//p" | head -n 1)
+  [ -n "$v_" ] || v_=$(getprop "ro.boot.$1" 2>/dev/null); printf '%s' "$v_" | tr -cd 'A-Za-z0-9_.-' | cut -c1-32; }
+# Bootloader và vbmeta của máy này -> LK_ (1 khoá, 0 mở, x không rõ) VB_ (cờ) MD_ (1 = boot đang dùng là boot đã sửa) PT_V (kết luận 1-6)
+pt_state() {
+  LK_=x; VB_=x; VK_=; MD_=0; VS_=$(pt_boot_arg verifiedbootstate); DS_=$(pt_boot_arg vbmeta.device_state); FL_=$(pt_boot_arg flash.locked)
+  case "$DS_" in locked) LK_=1;; unlocked) LK_=0;; *) case "$FL_" in 1) LK_=1;; 0) LK_=0;; *) case "$VS_" in orange) LK_=0;; green|yellow|red) LK_=1;; esac;; esac;; esac
+  sl_=$(pt_slot); b_=$(pt_dev "vbmeta$sl_" || pt_dev vbmeta) && { pt_vbf "$b_"; VB_=$VF_; pt_vbk "$b_"; }; VKN_=$VK_
+  # APatch chỉ chạy được khi boot đã vá, nên có APatch đang hoạt động là bằng chứng bootloader đã nhận boot sửa. Root tạm bằng lỗ hổng thì không chứng minh gì.
+  b_=$(pt_dev "boot$sl_" || pt_dev boot) && grep -qaF KP1158 "$b_" 2>/dev/null && MD_=1
+  [ $MD_ = 1 ] || { [ -f "$ADB/ap/version" ] && [ -x "$ADB/apd" ] && MD_=1; }
+  if [ $LK_ = x ]; then PT_V=6
+  elif [ $LK_ = 0 ]; then case "$VB_" in 2|3) PT_V=1;; *) PT_V=2;; esac
+  elif [ $MD_ = 1 ]; then PT_V=3
+  else case "$VB_" in 2|3) PT_V=4;; *) PT_V=5;; esac; fi; }
+pt_verdict() { case "$PT_V" in
+  1) M "Bootloader mở, xác minh đã tắt: tệp tuỳ biến thường chạy được. Hỏng thì còn nạp lại được bằng fastboot trên máy tính." "Bootloader unlocked and verification off: custom files usually work. If it breaks, fastboot on a computer can still restore it.";;
+  2) M "Bootloader mở, xác minh còn bật: boot tuỳ biến thường chạy được (có màn hình cảnh báo lúc bật máy); sửa system/vendor thì dễ treo ở logo. Hỏng thì còn nạp lại được bằng fastboot trên máy tính." "Bootloader unlocked, verification still on: a custom boot usually works (with a warning screen at power-on); a modified system/vendor is likely to hang at the logo. If it breaks, fastboot on a computer can still restore it.";;
+  3) M "Máy báo bootloader KHOÁ nhưng đang chạy boot đã vá: bootloader của máy này hiện không chặn boot tuỳ biến. Boot tuỳ biến đúng máy nhiều khả năng chạy được. Hai điều phải nhớ: đừng nạp vbmeta gốc hay cập nhật ROM khi còn dùng boot vá, vì máy có thể xác minh trở lại và không lên; và khi đang khoá, fastboot thường từ chối ghi, nên hỏng là rất khó cứu." "The phone reports a LOCKED bootloader yet runs a patched boot: this phone's bootloader is not blocking a custom boot right now. A custom boot made for this model will probably run. Remember two things: do not flash a stock vbmeta or update the ROM while using a patched boot, because verification may come back and the phone will not start; and fastboot normally refuses to write while locked, so a failure is very hard to recover from.";;
+  4) M "Bootloader KHOÁ, vbmeta ghi là đã tắt xác minh, nhưng chưa có bằng chứng máy chịu chạy tệp tuỳ biến. Đừng thử nếu không có cách cứu máy: khi khoá, fastboot thường từ chối ghi." "Bootloader LOCKED; vbmeta says verification is off, but there is no proof that this phone will run custom files. Do not try without a way to recover: fastboot normally refuses to write while locked.";;
+  5) M "Bootloader KHOÁ và không thấy dấu hiệu tắt xác minh: nạp tệp tuỳ biến gần như chắc chắn làm máy KHÔNG khởi động được, và fastboot thường không cho nạp lại. Chỉ nên nạp đúng tệp gốc của bản ROM đang dùng." "Bootloader LOCKED with no sign that verification is off: a custom file will almost certainly stop the phone from booting, and fastboot normally will not let you restore it. Only flash the original file of the ROM you are running.";;
+  *) M "Không đọc được trạng thái bootloader: hãy coi như đang khoá." "Could not read the bootloader state: treat it as locked.";;
+  esac; }
+pt_lv() { # CLS_ + máy này -> LV_: khoá bootloader thì nhóm khởi động khó cứu hơn nên lên mức; $1 = 1 khi là khe đang dùng (hoặc máy không chia khe)
+  LV_=$CLS_; [ "$CLS_" = 2 ] && [ "$1" = 1 ] || return 0
+  case "$PT_V" in 1|2) ;; 5) LV_=4;; *) LV_=3;; esac; }
+pt_say_state() {
+  case "$LK_" in 1) say "Bootloader: KHOÁ" "Bootloader: LOCKED";; 0) say "Bootloader: MỞ" "Bootloader: UNLOCKED";; *) say "Bootloader: không đọc được" "Bootloader: unknown";; esac
+  case "$VS_" in green) say "Xác minh lúc bật máy: xanh (nguyên bản)" "Verified boot: green (stock)";; yellow) say "Xác minh lúc bật máy: vàng (khoá ký riêng)" "Verified boot: yellow (custom key)";; orange) say "Xác minh lúc bật máy: cam (không kiểm)" "Verified boot: orange (not checked)";; red) say "Xác minh lúc bật máy: đỏ (sai chữ ký)" "Verified boot: red (bad signature)";; *) say "Xác minh lúc bật máy: không đọc được" "Verified boot: unknown";; esac
+  case "$VB_" in 0) say "Cờ vbmeta: 0 (xác minh đầy đủ)" "vbmeta flags: 0 (full verification)";; 1) say "Cờ vbmeta: 1 (đã tắt dm-verity)" "vbmeta flags: 1 (dm-verity off)";; 2|3) say "Cờ vbmeta: $VB_ (đã tắt xác minh)" "vbmeta flags: $VB_ (verification off)";; *) say "Cờ vbmeta: không đọc được" "vbmeta flags: unknown";; esac
+  pt_testkey "$VKN_" && say "Chữ ký vbmeta: khoá thử công khai của Android (ai cũng ký được), nên chữ \"khoá\" ở trên không bảo vệ được phần khởi động" "vbmeta signature: Android's public test key (anyone can sign with it), so the \"locked\" state above does not protect the boot chain"
+  if [ "$MD_" = 1 ]; then say "Boot đang dùng: đã vá (APatch)" "Boot in use: patched (APatch)"; else say "Boot đang dùng: không thấy dấu APatch" "Boot in use: no sign of APatch"; fi
+  sl_=$(pt_slot); [ -n "$sl_" ] && say "Khe đang dùng: ${sl_#_}" "Active slot: ${sl_#_}"
+  p2_=$(getprop ro.boot.verifiedbootstate 2>/dev/null); [ -n "$VS_" ] && [ -n "$p2_" ] && [ "$p2_" != "$VS_" ] && say "Lưu ý: có phần mềm đang đổi giá trị này khi app hỏi (báo $p2_, bootloader đưa $VS_)" "Note: some software changes this value when apps ask (reports $p2_, the bootloader said $VS_)"
+  return 0; }
+pt_mnt() { MNT_=" $(awk '{print $3}' "$PT_PROC/self/mountinfo" 2>/dev/null | sort -u | tr '\n' ' ')"; }
+pt_busy() { # $1 = thiết bị. 0 = đang được hệ thống dùng (gắn làm ổ, hoặc nằm dưới dm)
+  [ -f "$1" ] && return 1; nb_=${1##*/}; for hb_ in "$PT_SYS/class/block/$nb_/holders/"*; do [ -e "$hb_" ] && return 0; done
+  mm_=; read -r mm_ 2>/dev/null < "$PT_SYS/class/block/$nb_/dev"; [ -n "$mm_" ] || return 1
+  case "$MNT_" in *" $mm_ "*) return 0;; esac; return 1; }
+pt_active() { # tên -> AC_: 1 khe đang dùng, 0 khe kia, 2 không chia khe
+  AC_=2; case "$1" in *_a|*_b) sa_=$(pt_slot); [ -n "$sa_" ] || return 0; if [ "_${1##*_}" = "$sa_" ]; then AC_=1; else AC_=0; fi;; esac; }
+pt_head() { # trạng thái + kết luận; may = cho app: S<TAB>dòng, V<TAB>mã<TAB>kết luận
+  if [ "$1" = may ]; then pt_say_state | sed "s/^/S$TB/"; printf 'V\t%s\t%s\n' "$PT_V" "$(pt_verdict)"
+  else say "== Phân vùng ==" "== Partitions =="; pt_say_state; echo; pt_verdict; echo; echo; fi
+}
+pt_list() { # may = cho app: P<TAB>tên<TAB>KB<TAB>mức<TAB>cờ<TAB>ghi chú   cờ: a khe đang dùng, m đang được dùng, r chỉ đọc, s nằm trong super, x chỉ nhận bản sao của máy
+  D_=$(pt_dirs); [ -n "$D_" ] || { say "Không thấy danh sách phân vùng (/dev/block/by-name)." "Partition list not found (/dev/block/by-name)."; return 1; }
+  pt_state; pt_mnt
+  pt_head "$1"
+  for f_ in "$D_"/* /dev/block/mapper/*; do
+    n_=${f_##*/}; pt_name_ok "$n_" || continue; g_=
+    case "$f_" in /dev/block/mapper/*) [ -z "$PT_BN" ] || continue; case "$n_" in *-verity|*-cow*) continue;; system|vendor|product|odm|system_*|vendor_*|product_*|odm_*|my_*|mi_ext*) g_=sm;; *) continue;; esac;; esac
+    dv_=$(readlink -f "$f_"); pt_blk "$dv_" || continue
+    k_=$(pt_kb "$dv_"); pt_set "$(pt_base "$n_")"; pt_active "$n_"; pt_lv $((AC_ > 0)); [ $AC_ = 1 ] && g_="${g_}a"
+    [ -n "$g_" ] && [ "${g_#sm}" != "$g_" ] || { pt_busy "$dv_" && g_="${g_}m"; }
+    r_=0; read -r r_ 2>/dev/null < "$PT_SYS/class/block/${dv_##*/}/ro"; [ "$r_" = 1 ] && g_="${g_}r"; [ $CLS_ = 4 ] && g_="${g_}x"
+    if [ "$1" = may ]; then printf 'P\t%s\t%s\t%s\t%s\t%s\n' "$n_" "$k_" "$LV_" "${g_:--}" "$NOTE_"
+    else printf '%-22s %9s  [%s] %s\n' "$n_" "$(pt_mb "$k_")" "$(pt_word $LV_)" "$NOTE_"; fi
+  done; }
+pt_free() { int0 "$(df -k "$1" 2>/dev/null | awk 'END{print $(NF-2)}')"; }
+pt_room() { [ "$(pt_free "$RG_DATA")" -gt "$1" ] || { say "[DỪNG] Không đủ chỗ trống (cần $(pt_mb "$1"))." "[STOP] Not enough free space (needs $(pt_mb "$1"))."; return 1; }; }
+pt_copy() { # thiết bị, tệp đích -> SH_ ; chép rồi so lại với phân vùng
+  ( umask 077; dd if="$1" of="$2" bs=1048576 2>/dev/null ) || return 1
+  SH_=$(sha256sum "$2" 2>/dev/null | cut -c1-64); [ ${#SH_} = 64 ] && [ "$(sha256sum "$1" 2>/dev/null | cut -c1-64)" = "$SH_" ]; }
+pt_home() { [ -L "$PT_DIR" ] && rm -f "${PT_DIR:?}"; mkdir -p "$PT_DIR" && chmod 700 "$PT_DIR"; }
+pt_backup() { # tên, thiết bị -> BK_ : bản sao riêng của máy, chỉ root đọc được. Đã có bản giống hệt thì dùng lại
+  pt_home || return 1; kb_=$(pt_kb "$2"); hk_=$(sha256sum "$2" 2>/dev/null | cut -c1-64)
+  BK_=$(awk -v n="$1" -v h="$hk_" '$1==n && $2==h{print $3}' "$PT_DIR/index" 2>/dev/null | tail -n 1); [ -n "$BK_" ] && [ -f "$PT_DIR/$BK_" ] && [ "$(sha256sum "$PT_DIR/$BK_" | cut -c1-64)" = "$hk_" ] && return 0
+  pt_room $((kb_ + 102400)) || return 1
+  BK_="$1-$(date '+%Y%m%d-%H%M%S').img"; pt_copy "$2" "$PT_DIR/$BK_" || { rm -f "${PT_DIR:?}/${BK_:?}"; say "Sao lưu không khớp với phân vùng: dừng lại." "The backup does not match the partition: stopping."; return 1; }
+  printf '%s %s %s\n' "$1" "$SH_" "$BK_" >> "$PT_DIR/index"; sync; }
+pt_save() { # tên [xuat]
+  dv_=$(pt_dev "$1") || { say "Không có phân vùng: $1" "No such partition: $1"; return 1; }; n1_=$1
+  k_=$(pt_kb "$dv_"); { [ "$n1_" = userdata ] || [ "$k_" -gt 8388608 ]; } && { say "Phân vùng này quá lớn hoặc là vùng dữ liệu đã mã hoá, sao lưu không dùng được." "This partition is too large or is encrypted user data; a backup would be useless."; return 1; }
+  plan "Chép và so lại" "Copy and verify"; prog 0 1 "chép $n1_" "copying $n1_"
+  if [ "$2" != xuat ]; then
+    pt_backup "$n1_" "$dv_" || return 1
+    log "phân vùng: sao lưu $n1_"; prog 1 1 "Xong" "Done"; say "[ĐẠT] Đã sao lưu $n1_ vào kho riêng của Root Guard (chỉ root đọc được): $BK_" "[PASS] $n1_ backed up to Root Guard's private store (root only): $BK_"
+    say "Bản này nằm trên chính máy: máy không lên được thì không lấy ra được. Nên xuất ra Download rồi chép sang nơi khác." "It lives on this phone: if the phone will not boot you cannot reach it. Export it to Download and copy it somewhere else."; return 0; fi
+  pt_room $((k_ + 102400)) || return 1
+  o_="$RG_DL/RootGuard_phan_vung"; mkdir -p "$o_" || return 1; f_="$n1_-$(date '+%Y%m%d-%H%M%S').img"
+  pt_copy "$dv_" "$o_/$f_" || { rm -f "${o_:?}/${f_:?}"; say "Chép không khớp với phân vùng, đã xoá tệp dở." "The copy does not match the partition; removed the partial file."; return 1; }
+  log "phân vùng: xuất $n1_ ra Download"; prog 1 1 "Xong" "Done"; say "[ĐẠT] Đã lưu: Download/RootGuard_phan_vung/$f_ ($(pt_mb "$k_"))" "[PASS] Saved: Download/RootGuard_phan_vung/$f_ ($(pt_mb "$k_"))"
+  pt_set "$(pt_base "$n1_")"; grep -qaF KP1158 "$o_/$f_" 2>/dev/null && say "[CHÚ Ý] Tệp này là boot đã vá APatch, bên trong có thể có superkey: giữ cho riêng bạn, không gửi hay đăng cho ai." "[WARN] This is an APatch-patched boot and may contain your superkey: keep it to yourself, never send or post it."
+  [ $CLS_ = 4 ] && say "[CHÚ Ý] Tệp này có thể chứa IMEI hoặc khoá riêng của máy: không gửi cho ai." "[WARN] This file may contain the phone's IMEI or private keys: do not send it to anyone."
+  return 0; }
+pt_files() { # tên: tệp có thể nạp -> F<TAB>byte<TAB>đường dẫn<TAB>nguồn (sao = bản sao của máy này)
+  pt_dev "$1" >/dev/null || return 1; awk -v n="$1" '$1==n{print $3}' "$PT_DIR/index" 2>/dev/null | while IFS= read -r f_; do case "$f_" in */*|.*) continue;; esac; [ -f "$PT_DIR/$f_" ] && printf 'F\t%s\t%s\tsao\n' "$(stat -c %s "$PT_DIR/$f_")" "$PT_DIR/$f_"; done
+  find "$RG_DL/" -maxdepth 3 -type f \( -name '*.img' -o -name '*.IMG' -o -name '*.bin' -o -name '*.mbn' -o -name '*.elf' \) 2>/dev/null | head -n 200 | while IFS= read -r f_; do case "$f_" in *"$TB"*) continue;; esac; printf 'F\t%s\t%s\ttai\n' "$(stat -c %s "$f_" 2>/dev/null)" "$f_"; done; return 0; }
+pt_del() { case "$1" in ''|*/*|.*|index) return 1;; esac; [ -f "$PT_DIR/$1" ] || { say "Không có bản sao: $1" "No such backup: $1"; return 1; }
+  rm -f "${PT_DIR:?}/${1:?}" && { grep -vF " $1" "$PT_DIR/index" > "$PT_DIR/.i"; mv "$PT_DIR/.i" "$PT_DIR/index"; say "Đã xoá bản sao $1" "Deleted backup $1"; }; }
+pt_drop() { rm -f "${PT_DIR:?}/.cho.img" "${PT_DIR:?}/.cho.meta"; }
+pt_no() { pt_drop; say "$@"; }
+pt_check() { # tên, tệp: chép tệp vào chỗ riêng, soi, chưa ghi gì. Đạt thì in PART_READY <tên> <sha256> <mức>
+  dv_=$(pt_dev "$1") || { say "Không có phân vùng: $1" "No such partition: $1"; return 1; }; n1_=$1; q_=$(readlink -f "$2" 2>/dev/null)
+  [ -f "$q_" ] || { say "Không thấy tệp: $2" "File not found: $2"; return 1; }
+  pt_state; pt_mnt; pt_set "$(pt_base "$n1_")"; pt_active "$n1_"; pt_lv $((AC_ > 0))
+  pt_busy "$dv_" && { say "[DỪNG] $n1_ đang được Android sử dụng: ghi lúc máy đang chạy là hỏng ngay. Chỉ ghi được từ recovery hoặc máy tính." "[STOP] $n1_ is in use by Android: writing it while the phone runs breaks it at once. It can only be written from recovery or a computer."; return 1; }
+  sz_=$(stat -c %s "$q_" 2>/dev/null); case "$sz_" in ''|*[!0-9]*|0) say "[DỪNG] Tệp rỗng." "[STOP] The file is empty."; return 1;; ??????????*) say "[DỪNG] Tệp lớn hơn 1 GB: không nạp bằng cách này." "[STOP] The file is over 1 GB: not supported here."; return 1;; esac
+  k_=$(pt_kb "$dv_"); [ $(((sz_ + 1023) / 1024)) -le "$k_" ] || { say "[DỪNG] Tệp ($(pt_mb $((sz_ / 1024)))) lớn hơn phân vùng ($(pt_mb "$k_"))." "[STOP] The file ($(pt_mb $((sz_ / 1024)))) is larger than the partition ($(pt_mb "$k_"))."; return 1; }
+  pt_room $((k_ + sz_ / 1024 + 102400)) || return 1
+  pt_home || return 1; plan "Chép tệp vào chỗ riêng|Soi tệp" "Copy the file to a private place|Inspect it"; prog 0 2 "chép tệp" "copying"
+  c_="$PT_DIR/.cho"; pt_drop; ( umask 077; cat "$q_" > "$c_.img" ) || { pt_drop; return 1; }
+  [ "$(stat -c %s "$c_.img")" = "$sz_" ] || { pt_no "[DỪNG] Tệp thay đổi trong lúc chép." "[STOP] The file changed while being copied."; return 1; }
+  prog 1 2 "soi tệp" "inspecting"; hc_=$(sha256sum "$c_.img" | cut -c1-64); m1_=$(pt_hex "$c_.img" 0 4); m0_=$(pt_hex "$dv_" 0 4); own_=0; grep -q "^$n1_ $hc_ " "$PT_DIR/index" 2>/dev/null && own_=1
+  if [ $own_ = 0 ]; then
+    [ $CLS_ = 4 ] && { pt_no "[DỪNG] $n1_: ghi sai là máy chết hẳn hoặc mất IMEI. Ở đây Root Guard chỉ nhận bản sao do chính máy này sao lưu ra." "[STOP] $n1_: a bad write kills the phone or loses the IMEI. Here Root Guard only accepts a backup made by this same phone."; return 1; }
+    case "$m1_" in 504b0304) pt_no "[DỪNG] Đây là tệp nén zip, không phải ảnh phân vùng." "[STOP] This is a zip archive, not a partition image."; return 1;; 43724155) pt_no "[DỪNG] Đây là payload.bin của gói cập nhật, phải tách ra trước." "[STOP] This is an update payload.bin; extract it first."; return 1;; 3aff26ed) pt_no "[DỪNG] Ảnh dạng sparse (dùng cho fastboot): phải đổi sang ảnh thô trước." "[STOP] This is a sparse image (for fastboot): convert it to a raw image first."; return 1;; esac
+    case "$(pt_base "$n1_")" in boot|init_boot|recovery) w_=414e4452;; vendor_boot|vendor_kernel_boot) w_=564e4452;; vbmeta*) w_=41564230;; dtbo) w_=d7b7ab1e;; *) case "$m0_" in 00000000|ffffffff|'') w_=;; *) w_=$m0_;; esac;; esac
+    # vài hãng có kiểu riêng: giống kiểu đang có trong phân vùng thì cũng nhận
+    [ -z "$w_" ] || [ "$m1_" = "$w_" ] || [ "$m1_" = "$m0_" ] || { pt_no "[DỪNG] Tệp này không đúng kiểu của phân vùng $n1_ (đầu tệp $m1_, cần $w_). Có thể bạn chọn nhầm tệp." "[STOP] This file is not the right kind for $n1_ (starts with $m1_, expected $w_). You may have picked the wrong file."; return 1; }
+  fi
+  printf '%s %s %s\n' "$n1_" "$hc_" "$sz_" > "$c_.meta"; prog 2 2 "Xong" "Done"
+  say "Phân vùng: $n1_ ($(pt_mb "$k_")) · mức nguy hiểm: $(pt_word $LV_)" "Partition: $n1_ ($(pt_mb "$k_")) · danger: $(pt_word $LV_)"; say "Tệp: ${q_##*/} ($(pt_mb $((sz_ / 1024))))" "File: ${q_##*/} ($(pt_mb $((sz_ / 1024))))"
+  if [ $own_ = 1 ]; then say "[ĐẠT] Đây là bản sao do chính máy này sao lưu ra" "[PASS] This is a backup made by this phone"; else pt_verdict; echo; fi
+  [ $AC_ = 0 ] && say "Đây là khe đang KHÔNG dùng: máy vẫn khởi động bằng khe kia cho tới khi đổi khe." "This slot is NOT in use: the phone keeps booting from the other one until the slot is switched."
+  if [ "$(pt_base "$n1_")" = boot ]; then if grep -qaF KP1158 "$c_.img"; then say "[ĐẠT] Boot này đã vá APatch: root vẫn còn" "[PASS] This boot is patched with APatch: root stays"
+    elif [ $MD_ = 1 ] && [ $AC_ != 0 ]; then say "[CHÚ Ý] Không thấy phần vá APatch trong tệp: khởi động lại có thể mất root" "[WARN] No APatch patch found in this file: root may be gone after the reboot"; fi; fi
+  case "$n1_" in vbmeta*) pt_vbk "$c_.img"; if [ "$LK_" != 0 ] && [ $AC_ != 0 ]; then
+      if [ "$VI_" != 1 ]; then say "[NGUY HIỂM] vbmeta này không có chữ ký, hoặc bị sửa sau khi ký: bootloader đang khoá sẽ không nhận, máy không khởi động được" "[DANGER] This vbmeta is unsigned or was changed after signing: a locked bootloader will reject it and the phone will not boot"
+      elif [ "$n1_" = "vbmeta$(pt_slot)" ] && [ -n "$VKN_" ] && [ "$VK_" != "$VKN_" ]; then say "[NGUY HIỂM] vbmeta này ký bằng khoá khác với bản đang dùng: bootloader đang khoá nhiều khả năng không nhận" "[DANGER] This vbmeta is signed with a different key than the current one: a locked bootloader will probably reject it"; fi; fi
+    pt_vbf "$c_.img"; case "$VF_" in 0|1) [ $MD_ = 1 ] && [ $AC_ != 0 ] && say "[NGUY HIỂM] vbmeta này BẬT xác minh trong khi máy đang chạy boot đã vá: rất có thể máy không khởi động được nữa" "[DANGER] This vbmeta turns verification ON while the phone runs a patched boot: the phone will very likely stop booting";; esac
+    [ "$VF_" != "$VB_" ] && say "[CHÚ Ý] Cờ vbmeta: đang là $VB_, tệp này là $VF_" "[WARN] vbmeta flags: now $VB_, this file has $VF_";; esac
+  echo "PART_READY $n1_ $hc_ $LV_"; }
+pt_open() { # 0 = ghi được. Hỏi nhân trước để không tự gây cảnh báo
+  d_=$(kpm_dump); if [ -n "$d_" ] && [ $CLS_ -gt 1 ] && ! printf '%s\n' "$d_" | grep -q '^mode THEO_DOI' && ! printf '%s\n' "$d_" | grep -q '^lock3 lv=2 ' && printf '%s\n' "$d_" | grep -qE '^lock (KHOA|MO) '; then
+    say "[DỪNG] RootGuardK đang khoá phân vùng. Mở APatch > KPModule > RootGuardK > Điều khiển, gõ: maint het (mở 5 phút), rồi quay lại nạp. Xong thì gõ: seal" "[STOP] RootGuardK is locking the partitions. Open APatch > KPModule > RootGuardK > Control, type: maint het (opens for 5 minutes), then come back and flash. When done, type: seal"; echo "PART_LOCKED"; return 1; fi
+  r_=0; read -r r_ 2>/dev/null < "$PT_SYS/class/block/${1##*/}/ro"; [ "$r_" = 1 ] && blockdev --setrw "$1" >/dev/null 2>&1
+  ( : <> "$1" ) 2>/dev/null || { say "[DỪNG] Máy không cho mở phân vùng này để ghi." "[STOP] The system refuses to open this partition for writing."; return 1; }; }
+pt_put() { # tệp, thiết bị, byte, mã -> ghi rồi đọc lại từ bộ nhớ thật
+  dd if="$1" of="$2" bs=1048576 conv=notrunc 2>/dev/null; sync; ( echo 3 > /proc/sys/vm/drop_caches ) 2>/dev/null
+  [ "$(head -c "$3" "$2" 2>/dev/null | sha256sum | cut -c1-64)" = "$4" ]; }
+pt_write() { # tên, sha256 (của lần pt_check vừa xong)
+  dv_=$(pt_dev "$1") || { say "Không có phân vùng: $1" "No such partition: $1"; return 1; }; c_="$PT_DIR/.cho"; n1_=$1
+  [ -f "$c_.meta" ] && [ -f "$c_.img" ] && read -r nm_ hw_ sz_ < "$c_.meta" && [ "$nm_" = "$n1_" ] && [ -n "$2" ] && [ "$hw_" = "$2" ] || { say "Chưa kiểm tệp, hoặc tệp đã đổi: chọn lại tệp." "The file has not been checked, or it changed: pick it again."; return 1; }
+  sz_=$(int0 "$sz_"); [ "$sz_" -gt 0 ] && [ "$(stat -c %s "$c_.img")" = "$sz_" ] && [ "$(sha256sum "$c_.img" | cut -c1-64)" = "$hw_" ] || { pt_no "Tệp đã đổi sau khi kiểm: dừng." "The file changed after the check: stopping."; return 1; }
+  pt_set "$(pt_base "$n1_")"; pt_mnt; pt_busy "$dv_" && { say "[DỪNG] $n1_ đang được Android sử dụng." "[STOP] $n1_ is in use by Android."; return 1; }
+  # điều kiện "chỉ nhận bản sao của máy" kiểm lại ở đây: .cho có thể không phải do pt_check để vào
+  [ $CLS_ != 4 ] || grep -q "^$n1_ $hw_ " "$PT_DIR/index" 2>/dev/null || { pt_no "[DỪNG] $n1_ chỉ nhận bản sao do chính máy này sao lưu ra." "[STOP] $n1_ only accepts a backup made by this same phone."; return 1; }
+  bt_=; read -r bt_ 2>/dev/null < "$PT_SYS/class/power_supply/battery/capacity"; bt_=$(int0 "$bt_"); [ "$bt_" = 0 ] || [ "$bt_" -ge 30 ] || { say "[DỪNG] Pin còn $bt_%: sạc trên 30% rồi làm, tắt máy giữa chừng là hỏng." "[STOP] Battery is at $bt_%: charge above 30% first; losing power midway breaks the phone."; return 1; }
+  pt_open "$dv_" || return 1
+  plan "Sao lưu bản đang có|Ghi|Đọc lại so từng byte" "Back up the current content|Write|Read back and compare"; prog 0 3 "sao lưu $n1_" "backing up $n1_"
+  pt_backup "$n1_" "$dv_" || { say "[DỪNG] Chưa sao lưu được thì không ghi." "[STOP] No backup, no write."; return 1; }
+  trap '' HUP INT TERM; prog 1 3 "đang ghi, đừng tắt máy" "writing, do not power off"; log "phân vùng: bắt đầu ghi $n1_ (sha256 $hw_), bản cũ: $BK_"
+  if pt_put "$c_.img" "$dv_" "$sz_" "$hw_" || pt_put "$c_.img" "$dv_" "$sz_" "$hw_"; then prog 3 3 "Xong" "Done"; pt_drop; log "phân vùng: đã ghi $n1_, đọc lại khớp"
+    say "[ĐẠT] Đã ghi $n1_, đọc lại khớp từng byte. Bản cũ: $BK_" "[PASS] $n1_ written, read back byte for byte. Old content: $BK_"
+    say "Nếu đã mở maint het: vào APatch gõ seal để khoá lại. Lần kiểm tra tới sẽ báo phân vùng đã đổi; đúng là bạn làm thì ghi mốc lại." "If you opened maint het: go to APatch and type seal to lock again. The next check will report that the partition changed; if it was you, record the baseline again."; echo "PART_DONE $n1_"; return 0; fi
+  log "phân vùng: ghi $n1_ KHÔNG khớp, đang trả bản cũ"; pt_drop; so_=$(stat -c %s "$PT_DIR/$BK_"); ho_=$(awk -v f="$BK_" '$3==f{print $2}' "$PT_DIR/index" | tail -n 1)
+  if pt_put "$PT_DIR/$BK_" "$dv_" "$so_" "$ho_"; then say "[TRƯỢT] Ghi không khớp, đã trả lại nguyên bản cũ." "[FAIL] The write did not match; the old content has been restored."
+  else say "[NGUY HIỂM] Ghi không khớp và chưa trả lại được bản cũ. ĐỪNG tắt hay khởi động lại máy: nạp lại bản sao $BK_ ngay." "[DANGER] The write did not match and the old content could not be restored. Do NOT power off or reboot: flash the backup $BK_ again now."; fi; return 1; }
+cmd_part() {
+  [ -n "$PT_BN" ] || [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  case "$1" in
+    ''|list) pt_list "$2";; state) pt_state; pt_head "$2";; save) pt_save "$2";; export|xuat) pt_save "$2" xuat;; files) pt_files "$2";; del) pt_del "$2";; check) pt_check "$2" "$3";;
+    write) if [ -n "$JOB_" ]; then pt_write "$2" "$3"; return $?; fi
+      # gõ tay: kiểm tệp, đọc kết quả, gõ lại tên phân vùng rồi mới ghi
+      [ -t 0 ] || { say "Gõ lệnh này trong terminal." "Type this command in a terminal."; return 1; }
+      pt_check "$2" "$3" || return 1; printf '%s' "$(M "Bạn tự chịu trách nhiệm. Gõ lại tên phân vùng để ghi: " "This is at your own risk. Type the partition name to write: ")"; IFS= read -r an_; [ "$an_" = "$2" ] || { pt_no "Đã huỷ, chưa ghi gì." "Cancelled, nothing written."; return 1; }
+      pt_write "$2" "$hc_";;
+    *) say "Dùng: rguard part [list] | part save <tên> | part export <tên> | part write <tên> <tệp> | part files <tên> | part del <bản sao>" "Usage: rguard part [list] | part save <name> | part export <name> | part write <name> <file> | part files <name> | part del <backup>"; return 1;;
+  esac; }
+
 [ "$1" = _orph ] && [ -n "$RG_ORPH" ] && { shift; cmd_orph "$@"; exit $?; }
 if job_wants "$@"; then job_term "$@"; exit $?; fi
 case "$1" in
@@ -4819,6 +5032,7 @@ case "$1" in
   fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;
   kernel|nhan) shift; case "$1" in '') kernel_save;; xuat|export) shift; kernel_export "$@";; *) say "Dùng: rguard kernel [xuat [boot.img]]" "Usage: rguard kernel [export [boot.img]]"; exit 1;; esac;;
+  part) shift; cmd_part "$@"; exit $?;;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;
   help|-h|--help) shift; usage "$1";;

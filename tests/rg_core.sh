@@ -314,6 +314,62 @@ P
   o=$(RG_MOD="$W/m2" $SH "$W/m2/bin/rg" job check 2>&1 | sed -n 's/^CHA //p')
   ck "việc chạy từ app không thành mồ côi (cha: ${o:-?})" '[ "$(int_ "$o")" -gt 1 ] && [ "$o" != "$(init_)" ]'
 
+  # phân vùng: chỉ dùng tệp giả làm phân vùng, không đụng thiết bị thật
+  P="$W/pv"; rm -rf "${W:?}/pv"; mkdir -p "$P/bn" "$P/sys/class/power_supply/battery" "$P/proc/self" "$P/dl"; : > "$P/proc/self/mountinfo"; echo 80 > "$P/sys/class/power_supply/battery/capacity"
+  mk_() { { printf "$2"; head -c "$3" /dev/zero | tr '\0' "$4"; } > "$1"; truncate -s %1024 "$1"; }   # tệp, đầu tệp, số byte, chữ lấp
+  mk_ "$P/bn/boot" 'ANDROID!' 300000 A; mk_ "$P/bn/modemst1" 'IMEI' 200000 M; mk_ "$P/bn/splash" 'DDPH' 100000 S; mk_ "$P/bn/la_hoac" 'XYZ1' 5000 Z
+  vb_() { { printf 'AVB0'; head -c 119 /dev/zero; printf "\\$2"; head -c 65412 /dev/zero; } > "$1"; }; vb_ "$P/bn/vbmeta" 000
+  bl_() { echo "console=x androidboot.vbmeta.device_state=$1 androidboot.verifiedbootstate=$2 quiet" > "$P/proc/cmdline"; }; bl_ locked green
+  export PT_BN="$P/bn" PT_SYS="$P/sys" PT_PROC="$P/proc" RG_DL="$P/dl"
+  v_() { rg part list may | sed -n 's/^V	\([0-9]\).*/\1/p'; }; l_() { rg part list may | awk -F'\t' -v n="$1" '$1=="P" && $2==n{print $4 $5}'; }
+  ck "phân vùng: khoá + xác minh đủ -> tệp tuỳ biến không chạy, boot thành mức đỏ" '[ "$(v_)" = 5 ] && [ "$(l_ boot)" = 4- ] && [ "$(l_ splash)" = 1- ]'
+  ck "phân vùng: sóng/IMEI và tên lạ đều ở mức đỏ, chỉ nhận bản sao" '[ "$(l_ modemst1)" = 4x ] && [ "$(l_ la_hoac)" = 4x ]'
+  vb_ "$P/bn/vbmeta" 003; ck "khoá + tắt xác minh, chưa có bằng chứng -> kết luận 4" '[ "$(v_)" = 4 ] && rg part | grep -q "Cờ vbmeta: 3"'
+  mkdir -p "$W/adb/ap"; echo 11307 > "$W/adb/ap/version"; : > "$W/adb/apd"; chmod 755 "$W/adb/apd"
+  ck "khoá nhưng đang chạy APatch -> kết luận 3, boot mức cao" '[ "$(v_)" = 3 ] && [ "$(l_ boot)" = 3- ]'
+  bl_ unlocked orange; ck "mở khoá + tắt xác minh -> kết luận 1, boot mức vừa" '[ "$(v_)" = 1 ] && [ "$(l_ boot)" = 2- ]'
+  vb_ "$P/bn/vbmeta" 001; ck "mở khoá, chỉ tắt dm-verity -> kết luận 2" '[ "$(v_)" = 2 ]'
+  sha_() { sha256sum "$1" | cut -c1-64; }; g0=$(sha_ "$P/bn/boot")
+  mk_ "$P/dl/moi it's.img" 'ANDROID!' 200000 B; h=$(sha_ "$P/dl/moi it's.img")
+  ck "kiểm tệp: đúng kiểu thì sẵn sàng, chưa ghi gì" 'rg part check boot "$P/dl/moi it'"'"'s.img" | grep -q "^PART_READY boot $h 2$" && [ "$(sha_ "$P/bn/boot")" = "$g0" ]'
+  ck "ghi với mã khác: từ chối" '! RG_JOB=1 rg part write boot 00 >/dev/null && ! RG_JOB=1 rg part write splash "$h" >/dev/null && [ "$(sha_ "$P/bn/boot")" = "$g0" ]'
+  echo 12 > "$P/sys/class/power_supply/battery/capacity"; ck "pin yếu: không ghi" '! RG_JOB=1 rg part write boot "$h" >/dev/null && [ "$(sha_ "$P/bn/boot")" = "$g0" ]'
+  echo 80 > "$P/sys/class/power_supply/battery/capacity"; o=$(RG_JOB=1 rg part write boot "$h")
+  ck "ghi: đọc lại khớp, phần đuôi giữ nguyên, có bản cũ, dọn tệp chờ" 'echo "$o" | grep -q "^PART_DONE boot" && [ "$(head -c 200704 "$P/bn/boot" | sha256sum | cut -c1-64)" = "$h" ] && [ "$(stat -c %s "$P/bn/boot")" = 300032 ] && grep -q "^boot $g0 " "$D/part/index" && [ ! -e "$D/part/.cho.img" ] && [ "$(stat -c %a "$D/part")" = 700 ]'
+  b=$(awk '$1=="boot"{print $3}' "$D/part/index"); r=$(rg part check boot "$D/part/$b" | sed -n 's/^PART_READY boot \([0-9a-f]*\) .*/\1/p'); RG_JOB=1 rg part write boot "$r" >/dev/null
+  ck "nạp lại bản sao: y nguyên như ban đầu" '[ "$(sha_ "$P/bn/boot")" = "$g0" ]'
+  mk_ "$P/dl/m.img" 'IMEI' 200000 X; ck "sóng/IMEI: tệp ngoài bị từ chối kể cả đúng kiểu" '! rg part check modemst1 "$P/dl/m.img" >/dev/null'
+  rg part save modemst1 >/dev/null; m0=$(sha_ "$P/bn/modemst1"); f=$(awk '$1=="modemst1"{print $3}' "$D/part/index"); mk_ "$P/bn/modemst1" 'HONG' 200000 H
+  RG_JOB=1 rg part write modemst1 "$(rg part check modemst1 "$D/part/$f" | sed -n 's/^PART_READY modemst1 \([0-9a-f]*\) .*/\1/p')" >/dev/null
+  ck "sóng/IMEI: bản sao của chính máy thì nạp lại được" '[ "$(sha_ "$P/bn/modemst1")" = "$m0" ]'
+  ck "bản sao của phân vùng khác: từ chối" '! rg part check la_hoac "$D/part/$f" >/dev/null'
+  cp "$P/dl/m.img" "$D/part/.cho.img"; echo "modemst1 $(sha_ "$P/dl/m.img") 200704" > "$D/part/.cho.meta"
+  ck "nhét tệp chờ bằng tay để lách: lúc ghi vẫn từ chối" '! RG_JOB=1 rg part write modemst1 "$(sha_ "$P/dl/m.img")" >/dev/null && [ "$(sha_ "$P/bn/modemst1")" = "$m0" ]'
+  printf 'PK\003\004abcdef' > "$P/dl/a.img"; mk_ "$P/dl/b.img" 'ANDROID!' 400000 C; : > "$P/dl/c.img"; mk_ "$P/dl/d.img" 'NOPE' 100 C
+  ck "zip, quá cỡ, rỗng, sai kiểu, tên lạ: từ chối" 'n=0; for x in a b c d; do rg part check boot "$P/dl/$x.img" >/dev/null && n=1; done; [ $n = 0 ] && ! rg part check ../boot "$P/dl/m.img" >/dev/null && ! rg part check "boot;id" "$P/dl/m.img" >/dev/null'
+  mk_ "$P/bn/boot" 'ANDROID!KP1158' 300000 A; rg part export boot > "$W/o"
+  ck "xuất boot đã vá: có tệp và nhắc superkey" 'grep -q superkey "$W/o" && ls "$P/dl/RootGuard_phan_vung/" | grep -q "^boot-"'
+  vb_ "$P/dl/vb0.img" 000; ck "vbmeta bật lại xác minh khi boot đã vá: cảnh báo đỏ" 'rg part check vbmeta "$P/dl/vb0.img" | grep -q "^\[NGUY HIỂM\]"'
+  # vbmeta ký thật bằng khoá tự tạo: nhận đúng khoá, phát hiện bị sửa sau khi ký
+  python3 - "$P" <<'PY'
+import struct,hashlib,sys
+P=sys.argv[1]
+def vb(f,cờ,k,sửa=False):
+    pk=struct.pack('>II',2048,1)+k*256+b'\0'*256; aux=pk+b'\0'*(576-len(pk)%576 if len(pk)%576 else 0); auth=320
+    h=b'AVB0'+struct.pack('>IIQQIQQQQQQQQQQQII',1,0,auth,len(aux),1,0,32,32,256,0,len(pk),len(pk),0,0,0,0,cờ,0); h+=b'\0'*(256-len(h))
+    d=hashlib.sha256(h+aux).digest(); b=h+d+b'\0'*(auth-32)+aux
+    if sửa: b=b[:123]+b'\2'+b[124:]
+    open(P+f,'wb').write(b+b'\0'*(65536-len(b)))
+vb('/bn/vbmeta',2,b'a'); vb('/dl/k1.img',2,b'a'); vb('/dl/k2.img',2,b'b'); vb('/dl/k3.img',0,b'a',True)
+PY
+  bl_ locked green
+  ck "vbmeta cùng khoá, cùng cờ: không báo nguy hiểm" 'rg part check vbmeta "$P/dl/k1.img" > "$W/o" && ! grep -q "NGUY HIỂM" "$W/o" && grep -q "^PART_READY" "$W/o"'
+  ck "vbmeta khác khoá / bị sửa sau khi ký trên máy khoá: cảnh báo đỏ" 'rg part check vbmeta "$P/dl/k2.img" | grep -q "khoá khác" && rg part check vbmeta "$P/dl/k3.img" | grep -q "sửa sau khi ký"'
+  if [ -f "${VBMETA_MAU:-/khong}" ]; then cp "$VBMETA_MAU" "$P/bn/vbmeta"; ck "vbmeta thật ký bằng khoá thử: nhận ra" 'rg part | grep -q "khoá thử công khai"'; fi
+  ck "danh sách tệp: bản sao của máy và tệp trong Download" 'rg part files boot | grep -q "sao$" && rg part files boot | grep -q "it'"'"'s.img	tai$"'
+  ck "gõ write khi không có bàn phím: không ghi" '! rg part write boot "$P/dl/moi it'"'"'s.img" </dev/null >/dev/null'
+  unset PT_BN PT_SYS PT_PROC; rm -rf "${W:?}/adb/ap" "${W:?}/adb/apd"; unset RG_DL
+
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'
   ck "rguard log chữ: báo cách dùng" 'rg log abc | grep -q "Dùng:"'

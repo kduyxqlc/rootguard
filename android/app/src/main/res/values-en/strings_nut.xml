@@ -6,7 +6,9 @@
     <string name="n_apps">Apps</string>
     <string name="n_fw">Firewall</string>
     <string name="n_scan">Virus scan</string>
-    <string name="n_sys">Device info</string>
+    <string name="n_sys">Background</string>
+    <string name="n_may">Device info</string>
+    <string name="n_pv">Partitions</string>
     <string name="n_jank">Jank test</string>
     <string name="n_app">App check</string>
     <string name="n_apk">APK check</string>

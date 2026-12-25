@@ -6,7 +6,9 @@
     <string name="n_apps">Quản lý app</string>
     <string name="n_fw">Tường lửa</string>
     <string name="n_scan">Quét virus</string>
-    <string name="n_sys">Thông tin máy</string>
+    <string name="n_sys">Tiến trình nền</string>
+    <string name="n_may">Thông tin máy</string>
+    <string name="n_pv">Phân vùng</string>
     <string name="n_jank">Đo giật</string>
     <string name="n_app">Kiểm tra app</string>
     <string name="n_apk">Kiểm tra APK</string>

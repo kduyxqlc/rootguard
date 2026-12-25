@@ -22,7 +22,7 @@ mục hiện thành nút trong Cài đặt).
 
 * **Terminal**, **Tệp**, **Nhật ký máy**
 * **Quản lý app**, **Tường lửa**, **Gói lệnh**
-* **Thông tin máy**, **Đo giật**
+* **Thông tin máy**, **Tiến trình nền**, **Đo giật**, **Phân vùng**
 * **Kiểm tra app**, **Kiểm tra APK**, **Sửa lỗi**
 
 Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ máy, log của chính app.
@@ -37,15 +37,28 @@ Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ 
   thôi. Lúc rảnh không chạy gì, trừ khi bật **Luôn giữ phiên**.
 * Hàng ký hiệu, Home/End/PgUp/PgDn, F1 – F12, CTRL, ALT.
 
-## Nhật ký máy, Thông tin máy, Đo giật
+## Nhật ký máy, Tiến trình nền, Thông tin máy, Đo giật
 
 * **Nhật ký máy**: log Android hoặc log nhân, lọc theo chữ, mức, app; nhảy tới lỗi trước/sau. Chép hay gửi thì mật khẩu, mã, email, số dài được che; vẫn
   nên đọc lại. Dòng có superkey không bao giờ hiện. **Giải thích lỗi** tìm lỗi đã biết trong các dòng đang hiện.
-* **Thông tin máy**: app nào ngốn CPU, bộ nhớ; nhiệt độ, pin; app nào đang nối tới địa chỉ nào, cổng nào mở ra mạng; app nào giữ máy thức.
+* **Thông tin máy**: chip, từng cụm nhân và xung đang chạy, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin (dung lượng còn lại, số lần sạc), camera, cảm biến; bootloader
+  khoá hay mở, cờ vbmeta và máy này nạp tệp tuỳ biến thì ra sao. Không đọc IMEI, số máy, địa chỉ MAC.
+* **Tiến trình nền** (trước 0.26 tên là Thông tin máy): app nào ngốn CPU, bộ nhớ; nhiệt độ, pin; app nào đang nối tới địa chỉ nào, cổng nào mở ra mạng; app nào giữ máy thức.
 * **Đo giật**: chọn app, dùng như thường 30 giây rồi quay lại. Cho biết bao nhiêu khung hình bị trễ, app nào ăn CPU đúng lúc đó, máy có nóng, hãm xung hay
   thiếu bộ nhớ không, và riêng Root Guard dùng bao nhiêu. Hình trong video phát bằng lớp riêng nên không tính vào số khung trễ.
 
 Các trang này chỉ đọc khi đang mở.
+
+## Phân vùng
+
+Danh sách mọi phân vùng, cỡ, công dụng và mức nguy hiểm theo màu: xanh (chỉ hỏng hình), vàng (nhóm khởi động), cam (hệ thống, sóng, dữ liệu), đỏ (chết máy hoặc mất IMEI).
+Bootloader đang khoá thì nhóm khởi động lên một mức, vì hỏng là fastboot thường không cho nạp lại.
+
+* **Sao lưu**: vào kho riêng chỉ root đọc được. **Xuất ra Download**: để chép sang nơi khác. Boot đã vá APatch có thể chứa superkey, phân vùng sóng có IMEI: không gửi ai.
+* **Nạp tệp**: chọn tệp trong Download hoặc bản sao. Root Guard kiểm cỡ, kiểu tệp, chữ ký vbmeta; tự sao lưu bản đang có; bắt gõ lại tên phân vùng; ghi xong đọc lại so
+  từng byte, sai thì trả bản cũ. **Bạn tự chịu trách nhiệm**, và bản sao nằm trong máy không giúp được khi máy không lên.
+* Phân vùng mức **đỏ** chỉ nhận lại bản sao do chính máy này tạo. Phân vùng Android đang dùng (system, userdata…) không ghi được khi máy đang chạy.
+* Có RootGuardK thì phải mở `maint het` trong APatch trước khi ghi, xong gõ `seal`. Root Guard không bao giờ tự ghi phân vùng nào.
 
 ## Kiểm tra app, Kiểm tra APK
 

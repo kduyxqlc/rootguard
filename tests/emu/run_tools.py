@@ -67,7 +67,7 @@ for _ in range(4):   # kéo về đầu hàng: một lần có thể chưa tới
     if find(r"^(Log Android|Android log)$", 1): break
     hang(False)
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
-ck("trang Thông tin máy: có % CPU", nut("Thông tin máy") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
+ck("trang Tiến trình nền: có % CPU", nut("Tiến trình nền") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
 ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")
 ck("trang Giữ thức", tap(r"^(Giữ thức|Awake)$") and find(r"(không cho máy ngủ|keeping the device awake)", 15)); shot("tools-giu-thuc")
 ck("trang Tệp", nut("Tệp") and find(r"^(Download|Tải xuống)", 15)); shot("tools-tep")

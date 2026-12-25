@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
 
-/** Trang Thông tin máy: ai đang ngốn CPU / bộ nhớ, máy nóng chỗ nào, app nào giữ máy thức, app nào đang nối đi đâu. Chỉ đọc khi trang đang mở. */
+/** Trang Tiến trình nền: ai đang ngốn CPU / bộ nhớ, máy nóng chỗ nào, app nào giữ máy thức, app nào đang nối đi đâu. Chỉ đọc khi trang đang mở. */
 final class SysPane extends LinearLayout {
     private static final int EVERY = 3000;
     private final ToolsActivity a;

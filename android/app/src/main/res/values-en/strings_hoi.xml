@@ -11,7 +11,7 @@
     <string name="h_guess">Not certain, only a guess</string>
     <string name="h_app">Pick an app to read its error</string>
     <string name="h_log">Pick an app to see its log</string>
-    <string name="h_sys">See Device info</string>
+    <string name="h_sys">See Background</string>
     <string name="h_explain">Explain errors</string>
     <string name="h_reading">Checking known errors…</string>
     <string name="h_log_none">No known error in the lines shown. Clear the filter, or repeat what fails and try again.</string>

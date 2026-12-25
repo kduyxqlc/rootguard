@@ -182,7 +182,7 @@ shot("nut-mo")
 back()
 ck("nút Quay lại đóng bánh xe, không rời trang", find(r"^(Mở bảng chức năng|Open functions)$", 5) and find(r"^Trang chủ$", 3))
 for ten, dau, tep, trong in (("Terminal", r"^Xoá màn$", "terminal", True), ("Tệp", r"^Lọc trong thư mục$", "tep", True), ("Nhật ký máy", r"^Lọc theo chữ trong log$", "nhat-ky", True),
-                             ("Thông tin máy", r"^Phần này cần quyền root", "may", True), ("Kiểm tra APK", r"^Lọc trong thư mục$", "apk", True), ("Kiểm tra app", r"^Tìm app$", "chon-app", False),
+                             ("Tiến trình nền", r"^Phần này cần quyền root", "nen", True), ("Thông tin máy", r"^Số nhân$", "may", True), ("Phân vùng", r"^Phần này cần quyền root", "pv", True), ("Kiểm tra APK", r"^Lọc trong thư mục$", "apk", True), ("Kiểm tra app", r"^Tìm app$", "chon-app", False),
                              ("Đo giật", r"^Tìm app$", "do-giat", False), ("Sửa lỗi", r"^Gõ điều đang gặp", "sua-loi", False), ("Quản lý app", r"^Quản lý ứng dụng$", "quan-ly-app", False),
                              ("Tường lửa", r"^Tường lửa theo app$", "tuong-lua", False), ("Gói lệnh", r"^Gói lệnh cho terminal root$", "goi", False)):
     ok = nut(ten) and find(dau, 15)

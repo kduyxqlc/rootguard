@@ -74,6 +74,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.26.0**: trang **Thông tin máy** mới: chip, từng cụm nhân, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin, camera, cảm biến, bootloader và vbmeta. Trang **Phân vùng** mới: tô màu theo mức nguy hiểm, sao lưu, nạp tệp.
+  Trang Thông tin máy cũ đổi tên thành **Tiến trình nền** cho đúng việc nó làm. Cần module 2.49.
 * **0.25.0**: **gộp Root Guard Tools vào app này**, chỉ còn một app. Terminal nhiều phiên, tệp, nhật ký máy, thông tin máy, đo giật, kiểm tra app và APK, sửa lỗi mở từ **nút nổi**: chạm để mở bánh xe, hoặc giữ,
   vuốt vòng rồi thả ở mục cần mở; đổi bên, xếp thứ tự hoặc tắt trong Cài đặt. Thanh dưới còn Trang chủ, Kiểm tra, Cài đặt. Nút mang tên chức năng thay vì câu hỏi. Còn cài app Tools cũ thì Trang chủ nhắc chép
   tệp rồi gỡ. Đánh đổi về an toàn: terminal và nơi nhập PIN nay chung một app ([chi tiết](../THREAT_MODEL.md#một-app-quyền-internet-và-tường-lửa)).
@@ -159,6 +161,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.49.0**: lệnh mới **`rguard part`**: xem mọi phân vùng (cỡ, công dụng, mức nguy hiểm), sao lưu, xuất, nạp tệp. Cho biết bootloader khoá hay mở, cờ vbmeta, vbmeta ký bằng khoá thử công khai hay không, và
+  kết luận máy này nạp tệp tuỳ biến thì ra sao dựa trên bằng chứng (vd báo khoá mà vẫn chạy boot APatch). Nạp tệp: kiểm kiểu tệp và chữ ký, tự sao lưu, đọc lại so từng byte; phân vùng mức đỏ chỉ nhận bản
+  sao của chính máy. Chưa thử ghi trên máy thật.
 * **2.48.1**: sửa theo log đầu tiên của bản gộp trên máy thật. "Test toàn bộ" bỏ qua `test sugate` (bài này phải gõ mã và PIN) thay vì tự mở app xác thực rồi báo hỏng. Lần chặn do **Khám nhân** được ghi là diễn tập, không còn bị kể là "tiến trình lạ". App Root Guard đúng chữ ký chính thức không bị báo như app lạ khi vừa được cấp root.
 * **2.48.0**: đi cùng app gộp. `rguard update` không còn cài hay cập nhật Root Guard Tools. **Dọn danh sách cổng root**: uid của app đã gỡ được bỏ ra khi mở bảo trì (`rguard sugate clean`), vì Android có thể cấp
   lại uid đó cho app khác; uid còn được APatch cấp root thì giữ. Gỡ Tools thì dọn môi trường shell root của nó, tệp trong thư mục nhà được chuyển sang `term/home/tu-tools`. `rguard check` báo lệnh chạy ngầm dưới quyền
