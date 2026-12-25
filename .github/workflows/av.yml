@@ -24,7 +24,7 @@ jobs:
     env:
       NDK_VER: '26.3.11579264'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cài NDK + autotools
         run: |
           sudo apt-get update -q && sudo apt-get install -yq automake autoconf libtool pkg-config flex bison
@@ -50,7 +50,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
       - name: Chứng thực nguồn gốc
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'tools/av/out/*'
       - name: Đưa vào Release

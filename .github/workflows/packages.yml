@@ -24,7 +24,7 @@ jobs:
     env:
       NDK_VER: '26.3.11579264'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cài NDK + công cụ dựng
         run: |
@@ -55,11 +55,11 @@ jobs:
 
       - name: Chứng thực nguồn gốc
         if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'tools/android/out-pkgs/*'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rg-packages
           path: tools/android/out-pkgs

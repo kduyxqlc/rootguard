@@ -792,7 +792,7 @@ public class UiShotTest {
             assertTrue(ln[i], ln[i].startsWith("if /system/bin/env -i PATH=/data/adb/ap/bin:/system/bin") && ln[i].contains(" /system/bin/sh /data/adb/modules/root_guard/bin/rg term ") && !ln[i].contains(home));
             assertTrue(ln[i], ln[i].contains(String.valueOf(a.getApplicationInfo().nativeLibraryDir)));
         }
-        Process p = new ProcessBuilder("sh", "-n").redirectErrorStream(true).start();
+        Process p = new ProcessBuilder("/bin/sh", "-n").redirectErrorStream(true).start();
         p.getOutputStream().write(sc.getBytes(StandardCharsets.UTF_8));
         p.getOutputStream().close();
         String o = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -887,7 +887,7 @@ public class UiShotTest {
         if (!new File(mod, "bin/rg").isFile()) return null;
         java.nio.file.Path d = java.nio.file.Files.createTempDirectory("rgmotd");
         java.nio.file.Files.write(d.resolve("lang"), (lang + "\n").getBytes(StandardCharsets.UTF_8));
-        ProcessBuilder pb = new ProcessBuilder("sh", new File(mod, "bin/rg").getPath(), "term", "motd", "show");
+        ProcessBuilder pb = new ProcessBuilder("/bin/sh", new File(mod, "bin/rg").getPath(), "term", "motd", "show");
         pb.environment().put("RG_DATA", d.toString());
         pb.environment().put("RG_MOD", mod.getPath());
         pb.redirectErrorStream(true);
