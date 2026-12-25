@@ -451,7 +451,7 @@ public class UiShotTest {
             shotView(ed.getWindow().getDecorView(), lg + "-files-f-editor");
             ed.dismiss();
         }
-        new ProcessBuilder("rm", "-rf", d).start().waitFor();
+        new ProcessBuilder("/bin/rm", "-rf", d).start().waitFor();
         report();
         assertTrue(problems.toString(), !problems.toString().contains("files-"));
     }

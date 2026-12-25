@@ -260,7 +260,7 @@ public class AppMgrShotTest {
             sv.scrollTo(0, 100000);
             shotFull(a.getWindow().getDecorView(), lg + "-home-appmgr-card");
         }
-        new ProcessBuilder("rm", "-rf", d).start().waitFor();
+        new ProcessBuilder("/bin/rm", "-rf", d).start().waitFor();
         assertTrue(problems.toString(), problems.length() == 0);
     }
 }
