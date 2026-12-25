@@ -159,6 +159,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.48.1**: sửa theo log đầu tiên của bản gộp trên máy thật. "Test toàn bộ" bỏ qua `test sugate` (bài này phải gõ mã và PIN) thay vì tự mở app xác thực rồi báo hỏng. Lần chặn do **Khám nhân** được ghi là diễn tập, không còn bị kể là "tiến trình lạ". App Root Guard đúng chữ ký chính thức không bị báo như app lạ khi vừa được cấp root.
 * **2.48.0**: đi cùng app gộp. `rguard update` không còn cài hay cập nhật Root Guard Tools. **Dọn danh sách cổng root**: uid của app đã gỡ được bỏ ra khi mở bảo trì (`rguard sugate clean`), vì Android có thể cấp
   lại uid đó cho app khác; uid còn được APatch cấp root thì giữ. Gỡ Tools thì dọn môi trường shell root của nó, tệp trong thư mục nhà được chuyển sang `term/home/tu-tools`. `rguard check` báo lệnh chạy ngầm dưới quyền
   app Root Guard (sẽ có root khi bạn mở cổng). `rguard sugate add` báo khi cổng đã đủ 8 uid thay vì nói là đã thêm. Shell root của app báo mã thoát của lệnh vừa xong.

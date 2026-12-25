@@ -584,7 +584,7 @@ kernel_save() { # một lần là đủ: khám nhân + thử thật + chi tiết
   if [ -n "$(kpm_dump)" ]; then
     # đang "maint het" thì mọi bài đều trượt oan: đóng lại rồi mới thử (chỉ đóng, không mở)
     kpm_dump | grep -q '^lock3 lv=2 ' && { cat /dev/.rgk_mtclose >/dev/null 2>&1; say "Đã đóng bảo trì (maint het) để thử cho đúng." "Closed maintenance (maint het) so the test is valid."; }
-    say "-- 5. Thử tấn công thật (vô hại) --" "-- 5. Real attack test (harmless) --"; kpm_test_run
+    say "-- 5. Thử tấn công thật (vô hại) --" "-- 5. Real attack test (harmless) --"; tb_run kpm_test_run
   fi
   prog 2 3 "Ghi chi tiết để gửi" "Collecting details"
   say "-- 6. Chi tiết cho người sửa lỗi --" "-- 6. Details for the developers --"; kn_diag | tee -a "$RG_DATA/kernel.txt"; app_sync; prog 3 3 "Xong" "Done"
@@ -985,7 +985,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && ! su_uid_ok "$u_" && uid_name "$u_"; done | tr ',' '\n' | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
   [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của APatch: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT" "[WARN] RootGuardK: uid granted root after boot that is not in APatch's list: $(echo $sukp) - see: rguard kpm log | grep SU_GRANT"; }
   if [ -f "$RG_DATA/su_allowed" ]; then
-    sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep .)
+    sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | su_la)
+    ! echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep -qx "$APP_PKG" || echo "$sunew" | grep -qx "$APP_PKG" || add "[THÔNG TIN] App Root Guard (chữ ký chính thức) đã được cấp root, chưa có trong mốc: ghi mốc mới ở app > Kiểm tra" "[INFO] The Root Guard app (official signature) has been granted root and is not in the baseline yet: record a new baseline in app > Check"
     if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong APatch > Siêu người dùng. Nếu đúng là bạn: rguard baseline" "[WARN] App NEWLY granted root: $(echo $sunew) - if you did not grant it, revoke now in APatch > Superuser. If it was you: rguard baseline"
     else add "[OK] Danh sách app có root không đổi ($(echo "$sucur" | grep -c .) app)" "[OK] List of apps with root unchanged ($(echo "$sucur" | grep -c .) apps)"; fi
   elif [ "$RG_LOCKED" != 1 ] && ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi" "[INFO] Recorded the list of apps with root for monitoring"
@@ -1841,6 +1842,8 @@ uid_name() { a_=$(( $1 % 100000 )); u_=$(( $1 / 100000 ))
   [ -n "$p_" ] || p_="uid $1"; [ "$u_" -gt 0 ] && p_="$(M "$p_ (người dùng $u_)" "$p_ (user $u_)")"; echo "$p_"; }
 # "seq uid" của các lần RootGuardK thấy uid mới vào danh sách su sau khi máy lên
 su_kpm_grants() { kpm_dump | sed -n 's/^#\([0-9]*\) SU_GRANT .* uid=\([0-9]*\) x=.*/\1 \2/p'; }
+# lọc (đọc từ stdin) bỏ dòng trống và chính app Root Guard khi chữ ký đúng bản chính thức: cấp root cho nó là bước cài đặt, đừng báo như app lạ
+su_la() { sl_l=$(grep .); if echo "$sl_l" | grep -qx "$APP_PKG" && [ "$(app_sig_now)" = "$RG_APP_SIG" ]; then echo "$sl_l" | grep -vx "$APP_PKG"; else echo "$sl_l"; fi | grep .; }
 su_scan() {
   mkdir -p "$SU_ST"; b_=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
   [ "$(cat "$SU_ST/boot" 2>/dev/null)" = "$b_" ] || { echo "$b_" > "$SU_ST/boot"; echo 0 > "$SU_ST/seq"; : > "$SU_ST/seen"; }
@@ -1851,7 +1854,7 @@ su_scan() {
   hi_=$(echo "$kg_" | awk -v m="$ls_" '$1+0>m{m=$1+0} END{print m}')
   # app đã báo nhưng nay bị thu hồi thì bỏ khỏi danh sách đã báo (cấp lại sẽ báo lại)
   echo "$cur_" | grep -xF -f "$SU_ST/seen" > "$SU_ST/seen.k" 2>/dev/null
-  new_=$(printf '%s\n%s\n' "$cur_" "$kp_" | grep . | sort -u | grep -vxF -f "$base_" | grep -vxF -f "$SU_ST/seen.k")
+  new_=$(printf '%s\n%s\n' "$cur_" "$kp_" | grep . | sort -u | grep -vxF -f "$base_" | grep -vxF -f "$SU_ST/seen.k" | su_la)
   { cat "$SU_ST/seen.k"; echo "$new_"; } | grep . | sort -u > "$SU_ST/seen"; rm -f "$SU_ST/seen.k"
   echo "${hi_:-$ls_}" > "$SU_ST/seq"
   [ -n "$new_" ] || return 0
@@ -3562,6 +3565,8 @@ test_sugate() {
   [ -x "$H" ] && [ -x "$RP" ] || { say "Thiếu rgsut/rgpin - cài lại Root Guard." "rgsut/rgpin missing - reinstall Root Guard."; return 1; }
   mode=$(sed -n 's/^mode=//p' "$SGF" 2>/dev/null); th=$(sed -n 's/^totp=//p' "$SGF" 2>/dev/null)
   [ "$mode" = pin+totp ] && [ -n "$th" ] || { say "[BỎ QUA] Bài này dành cho chế độ Bảo mật cao (PIN + mã TOTP) - bạn đang dùng chế độ khác." "[SKIP] This test is for High security mode (PIN + TOTP code) - you use another mode."; return 0; }
+  # bài này phải gõ mã và PIN: chạy trong "Test toàn bộ" thì không có chỗ gõ, đừng tự mở app xác thực rồi báo hỏng
+  [ -t 0 ] || { say "[BỎ QUA] Bài này cần bạn gõ mã 6 số và PIN: mở Terminal trong app Root Guard, gõ rguard test sugate" "[SKIP] This test needs you to type the 6-digit code and the PIN: open Terminal in the Root Guard app and type rguard test sugate"; return 0; }
   tu=$(grep -m1 '^com.termux ' /data/system/packages.list | cut -d' ' -f2); tu=${tu:-2000}
   f() { kpm_dump | grep '^sugate' | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }
   hexs() { pin_out "$1" | tr -d '\n' | od -v -An -tx1 | tr -d ' \n'; }
