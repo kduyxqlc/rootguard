@@ -35,6 +35,8 @@ final class Sessions implements TermClient.Host {
     private int next = 1;
     /** số phiên liền nhau vừa mở đã chết: 1 = lần sau dùng shell có sẵn của máy, từ 3 = thôi tự mở (kẻo mở mãi không dừng) */
     int fails;
+    /** loại phiên nào vừa chết ngay: shell thường hỏng thì không vì thế mà bỏ môi trường của shell root, và ngược lại */
+    private boolean hongRoot, hongThuong;
     private Context app;
     private TermClient bg;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -57,13 +59,14 @@ final class Sessions implements TermClient.Host {
         File rc = new File(c.getFilesDir(), ".rg_norootrc");
         Tools.writeNoRootRc(rc, c.getString(R.string.t_rguard_hint), Tools.motd("en".equals(Lang.current(c)), BuildConfigInfo.version(c), RgFiles.kv(c, "gate.txt").get("rg")));
         String bash = Tools.hasBash(c) ? new File(Tools.bin(c), "bash").getAbsolutePath() : null;
-        if (fails > 0) bash = null;
+        if (fails == 0) hongRoot = hongThuong = false;
+        if (hongThuong) bash = null;
         String shell = bash != null ? Fs.sq(bash) + " --rcfile " + Fs.sq(rc.getPath()) + " -i" : "/system/bin/sh -i";
         // Shell root KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc: app ghi được, mã độc cùng uid có thể cài sẵn). rguard (tệp của root)
         // dựng môi trường sạch từ nativeLibraryDir + base.apk, xem cmd_term. Module trước 2.20 hay không có module: shell root tối giản.
         String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
         String lib = Fs.sq(c.getApplicationInfo().nativeLibraryDir), mod = "/data/adb/modules/root_guard/bin/rg";
-        String in = (fails > 0 ? "" : "grep -q '^cmd_term()' " + mod + " 2>/dev/null && exec " + clean + " /system/bin/sh " + mod + " term " + lib + "; ")
+        String in = (hongRoot ? "" : "grep -q '^cmd_term()' " + mod + " 2>/dev/null && exec " + clean + " /system/bin/sh " + mod + " term " + lib + "; ")
                 + "exec " + clean + " HOME=/ /system/bin/sh -i";
         // --no-pty: su của APatch mặc định đẻ thêm một "apd" đứng giữa để bơm chữ, RootGuardK coi mọi thứ dưới apd là script module nên không cho đổi gì
         // lúc bảo trì. Bản su không có lựa chọn này thì dùng như cũ.
@@ -236,7 +239,7 @@ final class Sessions implements TermClient.Host {
     @Override public void onSessionEnded(TerminalSession t) {
         Sess s = find(t);
         if (s == null) return;
-        fails = System.currentTimeMillis() - s.born < 2500 ? fails + 1 : 0;
+        if (System.currentTimeMillis() - s.born < 2500) { fails++; if (s.root) hongRoot = true; else hongThuong = true; } else fails = 0;
         setBusy(s, false);
         all.remove(s);
         settle.remove(s.id);

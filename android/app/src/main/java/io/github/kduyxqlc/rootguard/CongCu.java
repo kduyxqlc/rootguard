@@ -68,20 +68,13 @@ final class CongCu {
         /** đóng bánh xe (nút Quay lại); false = vốn đang đóng */
         boolean dong() { return v.back(); }
         private int gom;
-        private boolean ne;
         /** trang cuộn thêm d điểm ảnh, đang ở vị trí y: cuộn xuống thì nút né đi để không che nội dung, cuộn lên hoặc về đầu trang thì hiện lại */
         void cuon(int y, int d) {
             gom = d > 0 == gom > 0 ? gom + d : d;
             int m = Ui.px(v.getContext(), 24);
             if (y <= m || gom < -m) neDi(false); else if (gom > m) neDi(true);
         }
-        void neDi(boolean n) {
-            if (ne == n || n && v.dangMo()) return;
-            ne = n; gom = 0;
-            float toi = n ? Ui.px(v.getContext(), 96) + v.cachDay : 0;
-            v.animate().cancel();
-            if (android.animation.ValueAnimator.areAnimatorsEnabled()) v.animate().translationY(toi).setDuration(n ? 160 : 220).start(); else v.setTranslationY(toi);
-        }
+        void neDi(boolean n) { if (v.ne(n)) gom = 0; }
         /** bàn phím rời, điều khiển: xoay và chọn mục khi bánh xe đang mở */
         boolean phim(android.view.KeyEvent e) { return v.phim(e); }
     }

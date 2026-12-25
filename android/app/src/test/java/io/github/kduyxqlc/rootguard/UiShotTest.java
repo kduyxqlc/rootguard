@@ -1148,8 +1148,16 @@ public class UiShotTest {
         for (int y = 20; y <= 400; y += 20) sv.scrollTo(0, y);
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue("phải né: " + v.getTranslationY(), v.getTranslationY() > 200);
+        // đang né thì công cụ đọc màn hình không được chỉ vào chỗ trống
+        assertTrue(!v.getAccessibilityNodeProvider().createAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeProvider.HOST_VIEW_ID).isVisibleToUser());
         for (int y = 400; y >= 280; y -= 20) sv.scrollTo(0, y);
         ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue(v.getTranslationY() == 0);
+        // hiện lại rồi thì chạm phải mở được, và tâm nút không bị lệch vì lúc né
+        NutNoi nn = (NutNoi) v;
+        long t = android.os.SystemClock.uptimeMillis();
+        v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, nn.cx(), nn.cy(), 0));
+        v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, nn.cx(), nn.cy(), 0));
+        assertTrue(nn.dangMo());
     }
 }

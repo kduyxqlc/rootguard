@@ -199,6 +199,8 @@ for ten, dau, tep, trong in (("Terminal", r"^Xoá màn$", "terminal", True), ("T
 ck("mũi tên góc trên: về Root Guard", ve())
 # mục mở ngay tại Root Guard, không sang màn công cụ
 ck("nút nổi ở Trang chủ: Quản lý app mở tại chỗ", nut("Quản lý app") and find(r"^Quản lý ứng dụng$", 15))
+if phim_ao():
+    back()
 back()
 ck("đóng hộp thoại: vẫn ở Root Guard", find(r"^Trang chủ$", 5))
 # tệp app khác gửi tới / lệnh fm đi qua EntryActivity
@@ -208,7 +210,7 @@ shot("fm")
 ck("từ trang Tệp về Root Guard", ve())
 # tắt nút nổi: công cụ hiện thành nút trong Cài đặt
 tap(r"^Cài đặt$")
-ck("tắt nút nổi", tap(r"^Hiện nút nổi$", 5, scroll=12) and not find(r"^(Mở bảng chức năng|Open functions)$", 2))
+ck("tắt nút nổi", tap(r"(?i)^Hiện nút nổi( BẬT| TẮT)?$", 5, scroll=12) and not find(r"^(Mở bảng chức năng|Open functions)$", 2))
 tap(r"^Trang chủ$"); tap(r"^Cài đặt$")
 for _ in range(12):   # về đầu trang
     if find(r"^Công cụ$", 1):
@@ -219,7 +221,7 @@ shot("tat-nut-noi")
 ck("tắt nút nổi: vẫn chuyển được giữa các công cụ", tap(r"^Công cụ$", 5) and tap(r"^Nhật ký máy$", 5) and find(r"^Lọc theo chữ trong log$", 10))
 ve()
 tap(r"^Cài đặt$")
-ck("bật lại nút nổi", tap(r"^Hiện nút nổi$", 5, scroll=12) and find(r"^(Mở bảng chức năng|Open functions)$", 5))
+ck("bật lại nút nổi", tap(r"(?i)^Hiện nút nổi( BẬT| TẮT)?$", 5, scroll=12) and find(r"^(Mở bảng chức năng|Open functions)$", 5))
 
 # ---- không văng
 c = crashes()

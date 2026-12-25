@@ -40,6 +40,7 @@ final class NutNoiTro extends AccessibilityNodeProvider {
                 i.setClassName("android.widget.Button");
                 v.cx();
                 dat(i, v.o(34));
+                if (v.dangNe()) i.setVisibleToUser(false);      // đang né dưới màn hình: không có gì để chạm
             }
             return i;
         }
@@ -66,7 +67,7 @@ final class NutNoiTro extends AccessibilityNodeProvider {
             i.addAction(AccessibilityAction.ACTION_SHOW_ON_SCREEN);
             hien = v.oMuc(id, r);                 // mục nằm ngoài màn hình vẫn có mặt, bấm bằng ACTION_CLICK được
         }
-        i.setVisibleToUser(hien && v.isShown());
+        i.setVisibleToUser(hien && v.isShown() && !v.dangNe());
         dat(i, r);
         return i;
     }

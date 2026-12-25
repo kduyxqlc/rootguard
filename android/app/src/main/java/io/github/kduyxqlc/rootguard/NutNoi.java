@@ -273,6 +273,19 @@ final class NutNoi extends View {
         performHapticFeedback(k);
     }
 
+    private boolean ne;
+    boolean dangNe() { return ne; }
+    /** né xuống dưới màn hình khi trang cuộn, rồi hiện lại. Người dùng trình đọc màn hình hay phím rời thì không né: họ không thấy nút trở lại. true = vừa đổi */
+    boolean ne(boolean n) {
+        if (ne == n || n && (dangMo || isFocused() && !isInTouchMode() || am != null && am.isTouchExplorationEnabled())) return false;
+        ne = n;
+        float toi = n ? 96 * d + Math.max(cachDay, leDuoi) : 0;
+        animate().cancel();
+        if (ValueAnimator.areAnimatorsEnabled() && isAttachedToWindow()) animate().translationY(toi).setDuration(n ? 160 : 220).start(); else setTranslationY(toi);
+        baoDoi();
+        return true;
+    }
+
     /** mục chọn theo bánh xe; phải lấn hẳn qua ranh giới mới đổi */
     private void capChon() {
         int k = hinh.gan(xoay);
@@ -290,6 +303,7 @@ final class NutNoi extends View {
         // thanh hệ thống chỉ tính phần thật sự đè lên view này
         int[] v = new int[2];
         getLocationInWindow(v);
+        v[1] -= Math.round(getTranslationY());                    // đang né: tính như lúc đứng đúng chỗ
         View g = getRootView();
         int l = Math.max(0, leTrai - v[0]), t = Math.max(0, leTren - v[1]);
         int r = Math.max(0, lePhai - (g.getWidth() - v[0] - w)), b = Math.max(0, leDuoi - (g.getHeight() - v[1] - h));
@@ -739,7 +753,7 @@ final class NutNoi extends View {
     @Override public boolean onKeyUp(int k, KeyEvent e) { return phim(e) || super.onKeyUp(k, e); }
     @Override public boolean performClick() { super.performClick(); if (!dangMo) moRa(); return true; }
     @Override public void getFocusedRect(Rect r) { chuanBi(); r.set(o(NUT)); }
-    @Override protected void onFocusChanged(boolean f, int h, Rect r) { super.onFocusChanged(f, h, r); invalidate(); }
+    @Override protected void onFocusChanged(boolean f, int h, Rect r) { super.onFocusChanged(f, h, r); if (f && !isInTouchMode()) ne(false); invalidate(); }
 
     // ---- trợ năng ----
 
