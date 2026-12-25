@@ -387,7 +387,7 @@ boot_ok() { echo 0 > "$RG_DATA/boot_count"; kpm_sig > "$RG_DATA/kpm_good"; }
 # audioserver (dịch vụ âm thanh của Android) hay văng: chỉ ra thư viện gây văng, hiệu ứng âm thanh đang nạp và module đụng tới âm thanh. Không in tên tệp nhạc hay app.
 aud_diag() {
   ap_=$(pidof audioserver 2>/dev/null | cut -d' ' -f1); TB_=${RG_TOMB:-/data/tombstones}
-  if [ -n "$ap_" ]; then ae_=$(ps -o etimes= -p "$ap_" 2>/dev/null | tr -d ' '); case "$ae_" in ''|*[!0-9]*) ;; *) as_=$(( $(cut -d. -f1 /proc/uptime) - ae_ ))
+  if [ -n "$ap_" ]; then ae_=$(sed 's/.*) //' "/proc/$ap_/stat" 2>/dev/null | cut -d' ' -f20); case "$ae_" in ''|*[!0-9]*) ;; *) as_=$((ae_ / 100))
     say "audioserver chạy từ giây $as_ sau khi bật máy$([ "$as_" -gt 60 ] && echo ' <== đã văng và chạy lại')" "audioserver running since second $as_ after boot$([ "$as_" -gt 60 ] && echo ' <== it crashed and restarted')";; esac; fi
   na_=0; for t_ in $(ls -t "$TB_"/tombstone_* 2>/dev/null | head -n 40); do case "$t_" in *.pb) continue;; esac
     grep -m1 -E '^pid: .*>>> ' "$t_" 2>/dev/null | grep -qE '[/ ]audioserver <<<' || continue
@@ -395,6 +395,11 @@ aud_diag() {
     say "lần văng $na_: ${t_##*/}, luồng $(sed -n 's/^pid: .*name: \([^ ]*\) .*/\1/p' "$t_" | head -n 1)" "crash $na_: ${t_##*/}, thread $(sed -n 's/^pid: .*name: \([^ ]*\) .*/\1/p' "$t_" | head -n 1)"
     grep -m1 -E '^(signal|Abort message)' "$t_" | cut -c1-140; grep -E '^ +#[0-9]+ pc' "$t_" | head -n 7 | sed -E 's/ +/ /g; s/ \(BuildId.*//' | cut -c1-150; done
   [ $na_ -gt 0 ] || say "không thấy lần văng nào còn lưu" "no saved crash found"
+  # lúc văng audioserver đang làm gì: vài dòng cuối của chính nó mà Android đã cất trong tombstone mới nhất (chỉ thẻ của tầng âm thanh, không có tên bài hay app)
+  tn_=$(grep -lE '^pid: .*[/ ]audioserver <<<' $(ls -t "$TB_"/tombstone_* 2>/dev/null | grep -v '\.pb$' | head -n 40) /dev/null 2>/dev/null | head -n 1)
+  [ -z "$tn_" ] || { say "ngay trước lần văng mới nhất:" "just before the latest crash:"; grep -E '^[0-9-]+ [0-9:.]+ .* (AudioFlinger|AudioPolicy[A-Za-z]*|APM[_A-Za-z:]*|AF::[A-Za-z]*|audio_hw[_a-z]*|AudioStreamOut|BufferProvider)' "$tn_" | tail -n 14 | cut -c1-170 | sed 's/^/  /'; }
+  say "các đầu ra đang mở (tên luồng, loại, thiết bị):" "open outputs (thread, type, device):"
+  dumpsys -t 5 media.audio_flinger 2>/dev/null | grep -E '^ *(Output thread|Output devices?:|AudioStreamOut:)' | sed -E 's/0x[0-9a-f]{8,}//g; s/ +/ /g' | cut -c1-140 | head -n 24
   [ -n "$ap_" ] && grep -oE '/[^ ]+\.so' "/proc/$ap_/maps" 2>/dev/null | sort -u | grep -iE 'soundfx|/data/|dolby|dirac|viper|dts|jamesdsp|audioeffect' | head -n 12 | sed 's/^/  /'
   for m_ in "$MODS"/*/; do [ -e "$m_/disable" ] && continue
     x_=$(find "$m_" -maxdepth 7 \( -path '*/soundfx/*' -o -name 'audio_effects*' -o -name 'audio_policy*' -o -name 'mixer_paths*' -o -name 'libaudio*' \) 2>/dev/null | head -n 3 | sed "s#^$m_/*##" | tr '\n' ' ')
