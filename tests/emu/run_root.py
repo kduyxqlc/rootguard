@@ -83,7 +83,10 @@ if co_bn:
         t = nho[0][1]; dv = f"/dev/block/by-name/{t}"; h0 = sh(f"sha256sum {dv}")[:64]
         o = rg(f"part save {t} 2>&1"); f = sh(f"awk '$1==\"{t}\"{{print $3}}' /data/adb/root_guard/part/index").strip().splitlines()
         o2 = rg(f"part check {t} /data/adb/root_guard/part/{f[-1] if f else 'x'} 2>&1"); m = re.search(r"PART_READY (\S+) ([0-9a-f]{64})", o2)
-        o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
+        for _ in range(3):   # việc kiểm tra bấm ở bước 4 có thể còn chạy: rguard từ chối bằng "@B <việc>" (đúng ý, không chạy hai việc một lúc)
+            wait(lambda: not ps(r"rg job _run"), 90); o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
+            if not o3.startswith("@B"): break
+            time.sleep(5)
         print(o, o2, o3)
         ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
 ck("trang Phân vùng mở được", nut("Phân vùng") and find(r"^(Rất nguy hiểm · \d+|Không thấy danh sách phân vùng.*)$" if not co_bn else r"^Thấp · \d+$", 30)); shot("goc-phan-vung")
