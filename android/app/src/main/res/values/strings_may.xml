@@ -59,8 +59,7 @@
     <string name="pv_k_chua_ro">Chưa rõ máy có nhận tệp tuỳ biến không</string>
     <string name="pv_k_chan">Máy này sẽ chặn tệp tuỳ biến</string>
     <string name="pv_k_khong_doc">Không đọc được trạng thái khoá</string>
-    <string name="pv_khe">khe đang dùng</string>
-    <string name="pv_dang_dung">Android đang dùng</string>
+    <string name="pv_khe">Đây là khe máy đang dùng để khởi động</string>
     <string name="pv_chi_tiet">Cỡ: %1$s (%2$s byte)\nMức nguy hiểm: %3$s</string>
     <string name="pv_khong_ghi">Android đang dùng phân vùng này nên không ghi được khi máy đang chạy.</string>
     <string name="pv_chi_ban_sao">Chỉ nạp lại được bản sao do chính máy này sao lưu ra, vì ghi tệp khác vào đây có thể làm máy chết hẳn hoặc mất IMEI.</string>

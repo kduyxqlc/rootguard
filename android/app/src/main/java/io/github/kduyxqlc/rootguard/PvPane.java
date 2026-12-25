@@ -115,24 +115,20 @@ final class PvPane extends LinearLayout {
         for (Chip.Pv p : b.l) if (loc == 0 || loc == p.muc) body.addView(hang(p));
     }
 
+    /** một dòng: tên tô theo màu nguy hiểm, cỡ bên phải. Công dụng và mức nguy hiểm bằng chữ nằm trong hộp mở ra khi chạm */
     private View hang(Chip.Pv p) {
         LinearLayout r = new LinearLayout(a);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(Ui.px(a, 14), Ui.px(a, 8), Ui.px(a, 18), Ui.px(a, 8));
-        View mau = new View(a);
-        mau.setBackground(Ui.round(a, MAU[p.muc], 2));
-        r.addView(mau, new LayoutParams(Ui.px(a, 5), Ui.px(a, 40)));
-        LinearLayout c = Ui.col(a);
-        c.setPadding(Ui.px(a, 12), 0, Ui.px(a, 8), 0);
-        TextView n = Ui.text(a, 15, Ui.TEXT), s = Ui.text(a, 12.5f, Ui.DIM), z = Ui.text(a, 14, Ui.TEXT);
-        n.setText(p.ten + (p.co('a') ? " · " + S(R.string.pv_khe) : ""));
-        s.setText(S(TEN[p.muc]) + (p.co('m') ? " · " + S(R.string.pv_dang_dung) : "") + "\n" + p.ghi);
-        c.addView(n);
-        c.addView(s);
-        r.addView(c, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.setMinimumHeight(Ui.px(a, 46));
+        r.setPadding(Ui.px(a, 18), 0, Ui.px(a, 18), 0);
+        TextView n = Ui.text(a, 16, MAU[p.muc]), z = Ui.text(a, 14, Ui.DIM);
+        n.setText(p.ten);
+        n.setTypeface(Ui.MEDIUM);
+        r.addView(n, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         z.setText(Chip.co(p.kb));
         z.setTypeface(Ui.MONO);
         r.addView(z);
+        r.setContentDescription(p.ten + ", " + S(TEN[p.muc]) + ", " + Chip.co(p.kb));   // không phân biệt được màu thì trình đọc màn hình vẫn nói mức
         r.setBackground(Ui.pressable(a, null));
         r.setOnClickListener(v -> mo(p));
         return r;
@@ -140,6 +136,7 @@ final class PvPane extends LinearLayout {
 
     private void mo(Chip.Pv p) {
         StringBuilder m = new StringBuilder(S(R.string.pv_chi_tiet, Chip.co(p.kb), String.format(java.util.Locale.ROOT, "%,d", p.kb * 1024), S(TEN[p.muc]))).append("\n\n").append(p.ghi).append('.');
+        if (p.co('a')) m.append("\n\n").append(S(R.string.pv_khe)).append('.');
         if (p.co('m')) m.append("\n\n").append(S(R.string.pv_khong_ghi));
         else if (p.co('x')) m.append("\n\n").append(S(R.string.pv_chi_ban_sao));
         LinearLayout c = Ui.col(a);

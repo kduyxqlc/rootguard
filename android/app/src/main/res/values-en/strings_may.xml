@@ -59,8 +59,7 @@
     <string name="pv_k_chua_ro">Unclear whether custom files would run</string>
     <string name="pv_k_chan">This phone will block custom files</string>
     <string name="pv_k_khong_doc">Lock state unknown</string>
-    <string name="pv_khe">active slot</string>
-    <string name="pv_dang_dung">in use by Android</string>
+    <string name="pv_khe">This is the slot the phone boots from</string>
     <string name="pv_chi_tiet">Size: %1$s (%2$s bytes)\nDanger: %3$s</string>
     <string name="pv_khong_ghi">Android is using this partition, so it cannot be written while the phone is running.</string>
     <string name="pv_chi_ban_sao">Only a backup made by this same phone can be written back here, because any other file could kill the phone or lose the IMEI.</string>
