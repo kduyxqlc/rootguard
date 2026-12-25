@@ -81,7 +81,7 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 🆘 [Lối thoát khi máy treo](docs/rescue.md) · 🔐 [Cổng root](docs/root-gate.md) · ⌨️ [Lệnh điều khiển](docs/commands.md) ·
 🔑 [Khi mất mã](docs/lost-codes.md) · 🛡️ [Mô hình bảo mật](THREAT_MODEL.md) · 📜 [Lịch sử vá](docs/changelog.md) ·
 🛠️ [Tự dựng](docs/build.md) · 📱 [App Root Guard](docs/app.md) · 🦠 [Quét virus](docs/virus-scan.md) ·
-🧰 [Root Guard Tools](docs/tools.md)
+🧰 [Công cụ trong app](docs/tools.md)
 
 ## Làm được gì
 
@@ -100,8 +100,8 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
   khởi động lại).
 * 📦 **Gói thêm cho terminal root** (tree, zstd, xz, sqlite3, tmux): chỉ từ Release `pkgs-v*` do CI của kho dựng,
   kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
-* 🧰 **[Root Guard Tools](docs/tools.md)** (app thứ hai, tuỳ chọn): nhiều phiên terminal không mất việc khi cổng đóng, tệp root, log trực tiếp, xem app nào ngốn máy và
-  nối mạng đi đâu.
+* 🧰 **[Công cụ trong app](docs/tools.md)**, mở từ nút nổi: nhiều phiên terminal, tệp root, nhật ký máy, đo giật, kiểm tra app, sửa lỗi.
+  App Root Guard Tools cũ đã gộp vào đây.
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
 
 ## Cách hoạt động
@@ -160,7 +160,7 @@ và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì
 * **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
 * **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
-* **Gói terminal** (tree, zstd, tmux…): mở cổng root → Cài đặt › Công cụ › **Gói terminal** › Cài / Cập nhật tất cả.
+* **Gói terminal** (tree, zstd, tmux…): mở cổng root → nút nổi › **Gói lệnh** › Cài / Cập nhật tất cả.
 
 Người rành: `rguard update install`, `rguard rules update`, `rguard pkg update` ([lệnh](docs/commands.md)).
 
@@ -217,7 +217,7 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 ## Ghi công
 
 Ý tưởng và thử nghiệm: [kduyxqlc](https://github.com/kduyxqlc). Phần lớn mã được viết với sự hỗ trợ của **Claude**
-(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Tools](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
+(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Trợ lý](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
 [APatch](https://github.com/bmax121/APatch). Issue và pull request đều được chào đón.
 
 ---

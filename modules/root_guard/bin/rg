@@ -2668,8 +2668,8 @@ sg_prune() { SPD_=; SPK_=
   gk_=$(sed -n 's/^uids=//p' "$SGF" | tr ',' '\n' | awk -v d=",$SPD_," '/^[0-9]+$/ && !index(d, "," $0 ",")' | tr '\n' ',' | sed 's/,$//')
   gw_="$SGF.rg$$"; gn_=$(printf '%s\n' "$gb_" | sed "s/^uids=.*/uids=$gk_/")
   ( printf '%s\n' "$gn_" > "$gw_" ) 2>/dev/null || return 1
-  # tệp này giữ cả PIN: đối chiếu bản mới (mọi dòng khác y nguyên) rồi mới thay
-  if [ "$(cat "$gw_")" = "$gn_" ] && [ "$(grep -v '^uids=' "$gw_")" = "$(printf '%s\n' "$gb_" | grep -v '^uids=')" ] && chmod 600 "$gw_" && mv -f "$gw_" "$SGF" 2>/dev/null; then
+  # tệp này giữ cả PIN: đối chiếu bản mới (mọi dòng khác y nguyên), tệp gốc chưa ai đổi trong lúc đó, rồi mới thay
+  if [ "$(cat "$gw_")" = "$gn_" ] && [ "$(grep -v '^uids=' "$gw_")" = "$(printf '%s\n' "$gb_" | grep -v '^uids=')" ] && chmod 600 "$gw_" && [ "$(cat "$SGF")" = "$gb_" ] && mv -f "$gw_" "$SGF" 2>/dev/null; then
     tl_gone && rm -f "$RG_DATA/tools_uid"; log "cổng root: bỏ uid của app đã gỡ ($SPD_)"
   else rm -f "$gw_"; return 1; fi; }
 sg_left_note() { gl_=$(sg_gone | tr '\n' ' '); [ -z "$gl_" ] || say "Danh sách cổng còn uid của app đã gỡ: $gl_- app cài sau có thể nhận lại uid này. Mở bảo trì (maint) rồi: rguard sugate clean" "The gate list still holds the uid of an uninstalled app: $gl_- a later app may get this uid. Open maintenance (maint), then: rguard sugate clean"; }
@@ -2717,7 +2717,7 @@ app_sync_() {
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
-# tools= app Tools cũ: ok (còn cài, nằm sau cổng) · out (còn cài, có root cả khi cổng đóng) · noroot (còn cài, chưa được cấp root)
+    # tools= app Tools cũ: ok (còn cài, nằm sau cổng) · out (còn cài, có root cả khi cổng đóng) · noroot (còn cài, chưa được cấp root)
     #        left (đã gỡ, uid cũ còn trong danh sách cổng, cần maint để bỏ) · không có dòng này = không còn gì
     tu_=$(fw_pkg_uid "$TOOLS_PKG"); if [ -z "$tu_" ]; then tk_=$(int0 "$(head -n 1 "$RG_DATA/tools_uid" 2>/dev/null)"); [ "$tk_" = 0 ] || ! sg_gone | grep -qx "$tk_" || echo "tools=left"; elif ! su_allowed | grep -qx "$TOOLS_PKG"; then echo "tools=noroot"; elif sg_set && ! sg_has_uid "$tu_"; then echo "tools=out"; else echo "tools=ok"; fi
     echo "time=$(date +%s)"

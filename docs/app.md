@@ -5,7 +5,7 @@
 App Android đi kèm module Root Guard: xem trạng thái, nhận thông báo, duyệt module và **terminal riêng** thay cho
 Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
 
-> 🧰 Làm việc lâu với terminal, tệp, log? Xem app đi kèm **[Root Guard Tools](tools.md)**. Đã cài Tools thì thanh dưới của app này bỏ Terminal và Tệp (gỡ Tools là hiện lại); lệnh cần bảo trì: Cài đặt › Nâng cao › **Terminal bảo trì**.
+> 🧰 Terminal, tệp, nhật ký máy, đo giật… mở từ **nút nổi**: [Công cụ trong app](tools.md). App Root Guard Tools đã gộp vào đây từ bản 0.25.0.
 
 ## Cài lần đầu
 
@@ -29,27 +29,19 @@ nào); lệnh chạy **sau** khi đổi sẽ theo ngôn ngữ mới. Muốn xem 
 App, module, KPM, cổng root, công cụ terminal chạy **độc lập**: thiếu phần nào thì phần còn lại vẫn chạy, thẻ ghi rõ
 chức năng nào đang tắt vì thiếu phần đó. `rguard selftest` có mục `### thành phần` tương tự (phía module).
 
-## Các tab (thanh dưới)
+## Thanh dưới và nút nổi
 
+* **Nút nổi**: chạm hoặc giữ rồi vuốt vòng để mở Terminal, Tệp, Quản lý app, Tường lửa… ([danh sách](tools.md#nút-nổi)).
 * **Trang chủ** (chỉ thông tin): trạng thái máy (nguy hiểm hiện trước), cổng root (**Mở bằng PIN**, **Đóng cổng**),
   Thành phần, nhật ký gần nhất. Góc trên: nút nhật ký (con bọ) và nút cập nhật (đỏ khi có bản mới).
-* **Terminal**: terminal đầy đủ (thư viện terminal của Termux, Apache-2.0). Chữ bắt đầu ở đầu màn như Termux. Hàng lệnh
-  nhanh (check, kpm log, log verify, redteam…) và hàng phím 2 dòng (mũi tên xếp như bàn phím, mỗi phím một ô).
-  **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép; **Xoá màn** xoá cả phần đã cuộn. Vuốt không trôi quá ~3 màn;
-  thanh cuộn bên phải kéo được, nút ↓ về cuối. Cổng mở thì vào thẳng shell root;
-  cổng đóng thì vào shell thường và báo lý do. Chụm/xoè hai ngón để đổi cỡ chữ. Nút chạy lệnh bấm lúc terminal mới mở:
-  lệnh chờ tới khi shell sẵn sàng (dải "Đang khởi động terminal…"). Đổi ngôn ngữ không ngắt lệnh đang chạy.
-  Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng, link tài liệu/báo lỗi). Ẩn: shell
-  root `rguard term motd off`; shell thường `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
-* **Tệp**: trình quản lý tệp (xem mục dưới).
 * **Kiểm tra** (mọi việc quét):
   * **Máy**: kiểm tra máy, ghi mốc mới, diễn tập tấn công.
   * **Virus**: chọn app, chọn tệp, quét mọi app, **Thêm…** ([hướng dẫn](virus-scan.md)).
   * **Module và script lạ**: soát tệp trước khi cài, cập nhật luật soát, duyệt module đang bị cách ly (cần `maint`).
 * **Cài đặt** (mọi chức năng):
-  * **Công cụ**: Quản lý app, Tường lửa, Camera & mic, Gói terminal.
+  * **Nút nổi**: hiện/ẩn, bên trái hay phải, xếp thứ tự các mục.
   * **Cổng root và RootGuardK**: thiết lập cổng, vân tay, mã 6 số tự động, bảo trì, bảo vệ bộ nhớ app.
-  * **Giám sát và thông báo**: mức giám sát, danh sách bỏ qua, bật/tắt từng mục rà soát tự động (`rguard passive`).
+  * **Giám sát và thông báo**: mức giám sát, app tin tưởng, Camera & mic, bật/tắt từng mục rà soát tự động (`rguard passive`).
   * **Giao diện**, **Báo lỗi**, **Giới thiệu**.
   * **Nâng cao** (cho người rành, mục nào cũng có giải thích và hỏi lại): giữ mọi bản cập nhật module chờ duyệt, đổi cách mở
     cổng, đổi PIN/tắt cổng, tạm cất RootGuardK, logo khởi động, độ sáng lúc tắt/mở máy, diễn tập từng phần.
@@ -82,6 +74,15 @@ mờ, dòng vàng dưới nói rõ thiếu gì; chạm dòng đó để tới đ
 **Mã 6 số tự động** (chế độ có mã): app tự tạo mã sau khi chạm vân tay, có sao lưu tệp `.rgbak` mã hoá bằng mật
 khẩu - xem [Cổng root](root-gate.md#mã-6-số-do-app-root-guard-tạo-không-cần-app-xác-thực).
 
+## Terminal
+
+Nhiều phiên, giữ lệnh chạy khi rời app, khoá phiên root khi cổng đóng: xem [Công cụ trong app](tools.md#terminal).
+
+* Cổng mở thì vào thẳng shell root; cổng đóng thì vào shell thường và báo lý do.
+* **Chọn chữ** (hoặc chạm giữ) để bôi đen rồi Sao chép. Chụm/xoè hai ngón để đổi cỡ chữ.
+* Đầu mỗi phiên có lời chào ngắn (phiên bản, shell root hay thường, lệnh hay dùng). Ẩn: shell root `rguard term motd off`; shell thường
+  `touch ~/.hushlogin`; hoặc `RG_NOMOTD=1`.
+
 ## Bộ công cụ trong terminal
 
 bash, nano, less, curl, jq, git, vim, htop và busybox, dựng từ mã nguồn trong CI của dự án (ghim phiên bản và mã băm,
@@ -89,11 +90,11 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 
 * **Shell thường** (cổng đóng): dùng thư mục của app.
 * **Shell root** (cổng mở): `rguard` dựng môi trường riêng trong `/data/adb/root_guard/term`, lấy công cụ thẳng từ APK
-  đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app, nên mã độc chạy dưới quyền app không cài sẵn được gì
-  để chờ bạn mở cổng.
+  đã ký. Không đọc `.bashrc`, PATH hay cấu hình trong thư mục app. Lệnh chạy ngầm từ shell **thường** vẫn dùng được quyền của app:
+  xem [phần an toàn](tools.md#an-toàn).
 * **Mạng**: shell thường của app nay có mạng (app có quyền Internet); `curl`/`git` dùng được ở cả hai shell.
 
-## Tab Tệp
+## Trang Tệp
 
 * **Thường**: bộ nhớ trong, cần quyền "Quản lý mọi tệp" (app hỏi kèm giải thích). **ROOT** (bấm nút chế độ, cần cổng
   mở): cả máy qua `su`. Đường dẫn bấm từng đoạn để lên; lọc, sắp xếp, hiện tệp ẩn, dấu trang (Download, `/data/adb`,
@@ -108,7 +109,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
 * Vùng RootGuardK khoá ngoài bảo trì báo "cần bảo trì" thay vì lỗi khó hiểu.
 
 Cùng tiện ích trong **cả hai** shell của terminal: `x <tệp nén> [thư mục]`, `pack <ra.tar.gz|.tar|.zip> <tệp…>`,
-`sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở tab Tệp tại đó).
+`sha <tệp>`, `scan <tệp>` (= `rguard scan`), `fm [đường]` (mở trang Tệp tại đó).
 
 ## Tường lửa
 
@@ -126,7 +127,7 @@ Trong **Cài đặt**, có trong mọi bản:
 * **Kiểm tra cập nhật**: chạy `rguard update` trong terminal; có bản mới thì hiện nút **Cài cập nhật**
   (`rguard update install`).
 * **Kiểm app**: tự kiểm phía app (Keystore, vân tay, PIN vân tay/khoá mã 6 số có lưu không - không bao giờ nội dung,
-  quyền bộ nhớ, tab Tệp ở chế độ root, chặn chụp màn, thông báo, phiên bản app/module/KPM, bộ công cụ terminal, cập
+  quyền bộ nhớ, trang Tệp ở chế độ root, chặn chụp màn, thông báo, phiên bản app/module/KPM, bộ công cụ terminal, cập
   nhật). Tự chạy khi Test toàn bộ xong; dòng trượt hiện ngay trên thẻ. Thành phần `### app` trong log và báo lỗi.
 * **Gửi tệp log**: soạn log thành tệp rồi mở bảng chia sẻ (Messenger, Zalo, email…). Gửi riêng cho tác giả, đừng đăng công khai.
   Chưa dùng GitHub: Cài đặt › Giới thiệu › **Liên hệ tác giả qua Facebook**.
@@ -149,4 +150,4 @@ gửi được: bộ nhận đòi một quyền mà app thường không có.
 
 Quyền Internet chỉ dùng để hỏi số phiên bản mới và cho lệnh bạn gõ trong terminal; app không gửi dữ liệu đi đâu. Trình duyệt trong app đã bỏ từ
 0.21 (WebView bị tắt hẳn); dấu trang cũ được xuất ra `Download/RootGuard/dau-trang.html`. Trạng thái do `rguard` (root) chép vào thư mục riêng của app; app không tự đọc
-`/data/adb` (trừ tab Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).
+`/data/adb` (trừ trang Tệp ở chế độ ROOT, khi chính bạn mở cổng và bấm vào). Lệnh: `rguard app` (xem tình trạng), `rguard app sync` (gửi lại trạng thái).
