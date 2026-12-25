@@ -94,7 +94,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Quyền ghi khi bảo trì: trong `rg` hỏi bằng `kl_shut` (nhân trả lời cho CHÍNH tiến trình gọi), không tự đọc `lock MO/KHOA`. Diễn tập phải chạy qua `as_stranger`.
 * `int0` cắt số từ 10 chữ số trở lên thành 0: mốc giờ (epoch) dùng `sec0`.
 * Superkey nằm dạng chữ thường trong boot đã vá (`kptools -l` in ra): không bao giờ in/ghi đầu ra của `kptools -l`; nhân gửi lên GitHub chỉ qua `kernel_export` (gỡ vá + kiểm lại). Nhận tệp của người khác: chạy `kcheck.py` trước, thấy dấu KernelPatch thì xoá và báo họ đổi superkey.
-* `boot-check.yml` + `tools/ci/boot_check.py`: soi tệp đính kèm trong bài mới, boot đã vá thì gỡ link và nhắc đổi superkey. Ảnh hướng dẫn trong README: chạy `UiShotTest` rồi `tools/guide/make_guide.py`.
+* `boot-check.yml` + `tools/ci/boot_check.py`: soi tệp đính kèm trong bài mới, boot đã vá thì gỡ link và nhắc đổi superkey. Ảnh hướng dẫn trong README: chạy `UiShotTest` rồi `tools/guide/make_guide.py`. Ảnh giao diện: `UiShotTest.readmeShots` (cần `RG_README`, `RG_VER`) rồi `tools/guide/make_preview.py`; làm lại mỗi khi có trang mới.
 * **Không hỏi lại người dùng để lấy log** (chốt 23/12/2026): cần gì để sửa lỗi thì cho `kn_diag` / Khám nhân tự ghi, một nút là đủ. Kết quả thử phải đúng bản KPM đang chạy mới đưa vào bài.
 * `cap_task_fix_setuid` trên máy thật NX659J móc được mà không chạy (máy ảo cùng nhân thì chạy), chưa rõ vì sao: xem `fs=` ở `lock4`. Chỉ cần một trong ba chốt uid chạy.
 * `rguard kernel` (khám nhân): móc mới trong KPM phải có `hit(u)` + `hku(nhóm, bit)`; thêm bit thì sửa cả `cmd_kernel` (phần 4) và bài 4b trong `tests/kvm/init.c`.

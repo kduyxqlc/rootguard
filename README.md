@@ -2,9 +2,9 @@
 
 <h1 align="center">Root Guard</h1>
 
-<p align="center"><b>Lớp bảo vệ cho máy Android root bằng APatch: KPM chạy trong nhân và module cảnh báo sớm.</b></p>
+<p align="center"><b>Bảo vệ máy Android root bằng APatch: khoá trong nhân, cảnh báo sớm,<br>và bộ công cụ root bấm nút là dùng.</b></p>
 
-<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="Giao diện app Root Guard"></p>
+<p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="App Root Guard: Trang chủ, Nút nổi, Phân vùng, Gói lệnh"></p>
 
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><b>Tải bản mới</b></a> ·
@@ -91,13 +91,18 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 * 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
   mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
 * 🧪 **Tự kiểm chứng** bằng các bài diễn tập `rguard test …`.
-* 🔄 **Cập nhật trong app**: kiểm tra và cài bản mới của module, RootGuardK và app (đối chiếu SHA256, không tự
-  khởi động lại).
-* 📦 **Gói thêm cho terminal root** (22 gói: ssh, rsync, 7zip, tmux, strace…): chỉ từ Release `pkgs-v*` do CI của kho dựng,
-  kiểm SHA256 trước khi cài – [docs/packages.md](docs/packages.md).
-* 🧰 **[Công cụ trong app](docs/tools.md)**, mở từ nút nổi: nhiều phiên terminal, tệp root, nhật ký máy, đo giật, kiểm tra app, sửa lỗi.
-  App Root Guard Tools cũ đã gộp vào đây.
+* 🔄 **Cập nhật trong app**: cài bản mới của app và module (đối chiếu SHA256, không tự khởi động lại); RootGuardK chỉ tải về, bạn tự Load.
 * 🌐 **Tiếng Việt / English** cho app, `rguard`, WebUI (theo máy, đổi bằng `rguard lang`).
+
+**Công cụ, mở từ nút nổi trong app** ([chi tiết](docs/tools.md)):
+
+* 📱 **Thông tin máy**: chip, từng cụm nhân, RAM, độ mòn chip nhớ, màn hình, pin, cảm biến; bootloader khoá hay mở, cờ vbmeta.
+* 🎨 **Phân vùng**: tô màu theo mức nguy hiểm, ghi rõ nạp sai thì máy ra sao; sao lưu, xuất, nạp tệp.
+  ⚠️ Nạp phân vùng chưa thử trên máy thật, bạn tự chịu trách nhiệm.
+* 📦 **Gói lệnh**: 22 gói cho terminal (ssh, rsync, 7zip, tmux, strace…), chọn nhiều rồi cài một lượt, kiểm SHA256 trước khi cài
+  ([danh sách](docs/packages.md)).
+* 🧰 **Và**: terminal root nhiều phiên, tệp root, nhật ký máy, quản lý app, tường lửa theo app, tiến trình nền, đo giật,
+  kiểm tra app và APK, tra lỗi.
 
 ## Cách hoạt động
 
@@ -168,8 +173,10 @@ rootguard/
 ├─ modules/root_guard/
 │    lệnh rguard, WebUI,
 │    luật quét (bin/rules.txt)
+├─ android/
+│    app Root Guard (Java)
 ├─ tools/
-│    tạo PIN, logo khởi động
+│    tạo PIN, công cụ terminal
 ├─ docs/
 │    hướng dẫn chi tiết
 ├─ update/
@@ -184,19 +191,24 @@ rootguard/
 
 ## Ảnh giao diện
 
-> Bản **v0.44** (app 0.25.0). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
+> Bản **v0.45** (app 0.27.0). Ảnh dựng từ bài thử giao diện của app (dữ liệu mẫu, không phải máy thật).
 
 <p align="center">
 <img src="docs/screenshots/home.jpg" width="250" alt="Trang chủ: trạng thái máy, cổng root, thành phần">
-<img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: máy, virus, module và script lạ">
 <img src="docs/screenshots/wheel.jpg" width="250" alt="Nút nổi: vuốt vòng để chọn chức năng">
+<img src="docs/screenshots/scan.jpg" width="250" alt="Kiểm tra: máy, virus, module và script lạ">
+</p>
+<p align="center">
+<img src="docs/screenshots/device.jpg" width="250" alt="Thông tin máy: bootloader, chip, nhân">
+<img src="docs/screenshots/parts.jpg" width="250" alt="Phân vùng tô màu theo mức nguy hiểm">
+<img src="docs/screenshots/pkgs.jpg" width="250" alt="Gói lệnh: chọn nhiều gói cài một lượt">
 </p>
 <p align="center">
 <img src="docs/screenshots/files.jpg" width="250" alt="Tệp kiểu ls -l">
 <img src="docs/screenshots/firewall.jpg" width="250" alt="Tường lửa theo app">
 <img src="docs/screenshots/terminal.jpg" width="250" alt="Terminal root có sẵn công cụ">
 </p>
-<p align="center"><sub>Trang chủ · Kiểm tra · Nút nổi · Tệp · Tường lửa · Terminal</sub></p>
+<p align="center"><sub>Trang chủ · Nút nổi · Kiểm tra<br>Thông tin máy · Phân vùng · Gói lệnh<br>Tệp · Tường lửa · Terminal</sub></p>
 
 ## Ủng hộ tác giả
 
@@ -219,7 +231,8 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 
 <a id="english-summary"></a>**English summary:** Root Guard hardens APatch-rooted Android: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
 protects chosen apps' memory even from root, locks boot/KernelPatch files outside a maintenance window; a module scans
-modules/scripts and warns about risky permission changes. It does not protect against superkey holders, physical access,
+modules/scripts and warns about risky permission changes. The app adds a root terminal with 22 optional packages, file manager,
+per-app firewall, device info and a colour-coded partition viewer. It does not protect against superkey holders, physical access,
 authorized ADB, malicious Zygisk modules or non-root trojans. Docs are in Vietnamese ([docs/](docs/)); the app, `rguard`
 and the WebUI also speak English (`rguard lang en`, or follows the device language). Not independently
 audited. GPL-3.0.

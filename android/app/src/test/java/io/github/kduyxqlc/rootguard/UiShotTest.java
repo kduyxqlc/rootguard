@@ -667,6 +667,79 @@ public class UiShotTest {
     }
 
     /** trang Thông tin máy và Phân vùng: có dữ liệu, chưa có root, từng hộp thoại */
+    /** ảnh cho README (tools/guide/make_preview.py gọi): RG_README = thư mục có pkgs.txt, RG_VER = "v2.50.0 0.23.0" */
+    @Test
+    public void readmeShots() throws Exception {
+        String d = System.getenv("RG_README"), ver = System.getenv("RG_VER");
+        org.junit.Assume.assumeTrue(d != null && ver != null);
+        String[] v = ver.split(" ");
+        lang("vi");
+        String gate = gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=" + v[0]).replaceAll("kpm=[^\\n]*", "kpm=" + v[1]);
+        put("gate.txt", gate);
+        put("passive.txt", "boot=1\nnotify=1\nsuwatch=1\nscreen=0\nnet=1\n");
+        put("status.txt", "== 26/12 05:19 Root Guard: 0 nguy hiểm, 0 chú ý ==\n[OK] RootGuardK " + v[1] + " đang nạp\n");
+        Sessions.I.rootNow = true;
+        MainActivity a = start();
+        shot(a, "readme-home");
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
+        shot(a, "readme-scan");
+        call(a, "show", new Class<?>[]{int.class}, 0);
+        NutNoi n = find(a.getWindow().getDecorView(), NutNoi.class);
+        n.dat(1, 2 * n.hinh.buoc);
+        shot(a, "readme-wheel");
+
+        org.robolectric.shadows.ShadowBuild.setManufacturer("nubia");
+        org.robolectric.shadows.ShadowBuild.setModel("NX659J");
+        org.robolectric.shadows.ShadowBuild.setDevice("NX659J");
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "BOARD", "kona");
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "DISPLAY", "NX659J (dữ liệu mẫu)");
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SUPPORTED_ABIS", new String[]{"arm64-v8a", "armeabi-v7a", "armeabi"});
+        System.setProperty("os.version", "4.19.113");
+        ToolsActivity t = tools(CongCu.PV);
+        Runnable mo = () -> { Sessions.I.setGate("open", 1440, v[0], true); ShadowLooper.idleMainLooper(); };
+        Thread.sleep(300);
+        ShadowLooper.idleMainLooper();
+        Object pv = field(t, "pv"), may = field(t, "may");
+        call(pv, "stop", new Class<?>[]{});
+        Field f = PvPane.class.getDeclaredField("b");
+        f.setAccessible(true);
+        Chip.Bang b = Chip.bang(ChipTest.MAU);
+        f.set(pv, b);
+        call(pv, "ve", new Class<?>[]{});
+        mo.run();
+        shot(t, "readme-parts");
+        put("pkgs.txt", new String(java.nio.file.Files.readAllBytes(new File(d, "pkgs.txt").toPath()), StandardCharsets.UTF_8));
+        org.robolectric.shadows.ShadowDialog.reset();
+        PkgUi.show(t);
+        View w = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+        Thread.sleep(300);
+        ShadowLooper.idleMainLooper();
+        nut(w, t.getString(R.string.pkg_chon_tat)).performClick();
+        w.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY));
+        w.layout(0, 0, 1080, 2200);
+        ShadowLooper.idleMainLooper();
+        Bitmap m = Bitmap.createBitmap(1080, 2340, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(m);
+        mo.run();
+        t.getWindow().getDecorView().draw(c);
+        c.drawColor(0xB0000000);
+        c.translate(0, 60);
+        w.draw(c);
+        try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("rg.shots", "build/ui-shots"), "readme-pkgs.png"))) { m.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        t.show(ToolsActivity.MAY);
+        call(may, "stop", new Class<?>[]{});
+        java.util.Map<String, String> r = Chip.kv("soc=SM8250\ngpu=Adreno650v3\ngpumax=670000000\nufsv=SAMSUNG\nufsm=KLUDG4UHDB-B2D1\nmon=0x03\nday=4012000\ntk=4500000\nvong=812\nddr=00000007\nman=dsi_nx659_boe_1080p");
+        java.util.List<?> ph = (java.util.List<?>) call(may, "doc", new Class<?>[]{java.util.Map.class}, r);
+        @SuppressWarnings("unchecked") java.util.List<String[]> cp = (java.util.List<String[]>) field(ph.get(1), "d");
+        cp.removeIf(x -> x[0].endsWith("×") || x[0].equals("ABI"));   // máy dựng không có nhân ARM: điền số liệu công bố của Snapdragon 865
+        cp.get(2)[1] = "8";
+        cp.add(new String[]{"1 ×", "Cortex-A77 · 2.84 GHz"}); cp.add(new String[]{"3 ×", "Cortex-A77 · 2.42 GHz"}); cp.add(new String[]{"4 ×", "Cortex-A55 · 1.80 GHz"});
+        call(may, "ve", new Class<?>[]{java.util.List.class, boolean.class, Chip.Bang.class}, ph, true, b);
+        mo.run();
+        shot(t, "readme-device");
+        Sessions.I.rootNow = null;
+    }
+
     @Test
     public void packages() throws Exception {
         put("gate.txt", gate("open", "pin"));
