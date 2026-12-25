@@ -101,6 +101,38 @@ def back():
     time.sleep(1)
 
 
+def phim_ao():
+    return "mInputShown=true" in sh("dumpsys input_method")
+
+
+def nut(ten, t=20):
+    """mở một mục của nút nổi: chạm nút, bánh xe đứng yên, bấm đúng tên. Mục nằm khuất thì xoay bằng phím mũi tên tới khi thấy"""
+    if phim_ao():   # nút nổi ẩn khi có bàn phím
+        back()
+    if not tap(r"^(Mở bảng chức năng|Open functions)$", t):
+        return False
+    for _ in range(26):   # tối đa hai vòng (phím đầu có thể chỉ để máy thoát chế độ chạm)
+        for n in nodes():
+            # mục của bánh xe có chữ và lời mô tả giống nhau; chữ cùng tên trên trang thì không có mô tả
+            if n[0] == ten and n[1] == ten and n[2][0] >= 0 and n[2][1] >= 0:
+                b = n[2]
+                sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+                time.sleep(2)
+                return True
+        sh("input keyevent 19")
+        time.sleep(0.4)
+    print("   nút nổi không có mục:", ten, "|", [x[0] or x[1] for x in nodes() if x[0] or x[1]][:40])
+    back()
+    return False
+
+
+def ve():
+    """từ màn công cụ về Root Guard (mũi tên ở góc trên)"""
+    if phim_ao():
+        back()
+    return tap(r"^(Quay lại|Back)$", 10) and bool(find(r"^(Trang chủ|Home)$", 15))
+
+
 def ck(name, ok):
     res.append((name, bool(ok)))
     print(("  [ĐẠT] " if ok else "  [TRƯỢT] ") + name, flush=True)
@@ -126,8 +158,7 @@ sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 sh(f"am start -W -n {PKG}/.MainActivity")
 ck("app mở được, có thanh dưới", find(r"^(Trang chủ|Home)$", 40))
 shot("trang-chu")
-for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("Tệp", r"^Lọc trong thư mục$", "tep"),
-                      ("Cài đặt", r"^Tường lửa$", "cai-dat"), ("Terminal", r"^Xoá màn$", "terminal")):
+for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("Cài đặt", r"^CỔNG ROOT VÀ ROOTGUARDK$", "cai-dat"), ("Trang chủ", r"^Thành phần$", "trang-chu-2")):
     ok = tap(f"^{ten}$") and find(dau, 8)
     if not ok:
         os.replace(OUT + "/ui.xml", f"{OUT}/cham-{tep}.xml")
@@ -137,6 +168,50 @@ for ten, dau, tep in (("Kiểm tra", r"^Kiểm tra an toàn$", "kiem-tra"), ("T�
         print("   phải bấm lại lần hai:", ten, bool(ok))
     ck(f"mở trang {ten}", ok and not crashes())
     shot("trang-" + tep)
+ck("thanh dưới chỉ có ba mục", not {"Terminal", "Tệp", "Files"} & {n[0] for n in nodes()})
+
+# ---- nút nổi: từng mục mở đúng chỗ. Chưa có root nên các phần cần root chỉ hiện lời nhắc
+ck("chạm nút nổi: bánh xe đứng yên", tap(r"^(Mở bảng chức năng|Open functions)$") and find(r"^(Đóng bảng chức năng|Close functions)$", 5))
+shot("nut-mo")
+back()
+ck("nút Quay lại đóng bánh xe, không rời trang", find(r"^(Mở bảng chức năng|Open functions)$", 5) and find(r"^Trang chủ$", 3))
+for ten, dau, tep, trong in (("Terminal", r"^Xoá màn$", "terminal", True), ("Tệp", r"^Lọc trong thư mục$", "tep", True), ("Nhật ký máy", r"^Lọc theo chữ trong log$", "nhat-ky", True),
+                             ("Thông tin máy", r"^Phần này cần quyền root", "may", True), ("Kiểm tra APK", r"^Lọc trong thư mục$", "apk", True), ("Kiểm tra app", r"^Tìm app$", "chon-app", False),
+                             ("Đo giật", r"^Tìm app$", "do-giat", False), ("Sửa lỗi", r"^Gõ điều đang gặp", "sua-loi", False), ("Quản lý app", r"^Quản lý ứng dụng$", "quan-ly-app", False),
+                             ("Tường lửa", r"^Tường lửa theo app$", "tuong-lua", False), ("Gói lệnh", r"^Gói lệnh cho terminal root$", "goi", False)):
+    ok = nut(ten) and find(dau, 15)
+    if trong:
+        ok = ok and find(f"^{ten}$" if ten != "Kiểm tra APK" else r"^Tệp$", 5)   # tên trang ở đầu màn
+    ck(f"nút nổi: {ten}", ok and not crashes())
+    shot("nut-" + tep)
+    if not trong:   # hộp thoại: đóng để tới mục sau
+        if phim_ao():
+            back()
+        back()
+ck("mũi tên góc trên: về Root Guard", ve())
+# mục mở ngay tại Root Guard, không sang màn công cụ
+ck("nút nổi ở Trang chủ: Quản lý app mở tại chỗ", nut("Quản lý app") and find(r"^Quản lý ứng dụng$", 15))
+back()
+ck("đóng hộp thoại: vẫn ở Root Guard", find(r"^Trang chủ$", 5))
+# tệp app khác gửi tới / lệnh fm đi qua EntryActivity
+sh(f"am start -n {PKG}/.EntryActivity -a {PKG}.FILES --es rg_fm_path /system/etc")
+ck("lệnh fm mở trang Tệp", find(r"^Lọc trong thư mục$", 10) and find(r"^etc$", 10))
+shot("fm")
+ck("từ trang Tệp về Root Guard", ve())
+# tắt nút nổi: công cụ hiện thành nút trong Cài đặt
+tap(r"^Cài đặt$")
+ck("tắt nút nổi", tap(r"^Hiện nút nổi$", 5, scroll=12) and not find(r"^(Mở bảng chức năng|Open functions)$", 2))
+tap(r"^Trang chủ$"); tap(r"^Cài đặt$")
+for _ in range(12):   # về đầu trang
+    if find(r"^Công cụ$", 1):
+        break
+    sh("input swipe 500 700 500 1500 200")
+ck("tắt nút nổi: Cài đặt có thẻ Công cụ", find(r"^Công cụ$", 3) and tap(r"^Tệp$", 5) and find(r"^Lọc trong thư mục$", 10))
+shot("tat-nut-noi")
+ck("tắt nút nổi: vẫn chuyển được giữa các công cụ", tap(r"^Công cụ$", 5) and tap(r"^Nhật ký máy$", 5) and find(r"^Lọc theo chữ trong log$", 10))
+ve()
+tap(r"^Cài đặt$")
+ck("bật lại nút nổi", tap(r"^Hiện nút nổi$", 5, scroll=12) and find(r"^(Mở bảng chức năng|Open functions)$", 5))
 
 # ---- không văng
 c = crashes()
