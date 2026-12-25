@@ -36,7 +36,7 @@ Chưa thử được nghĩa là **chưa biết**, không phải là không chạ
 
 * **Nhân đòi phần cứng thật, không khởi động nổi trong máy ảo:** Redmi K40 Gaming, 12C, Note 10S (MediaTek đời cũ) · Galaxy A05s, A14, A16, A34, A54, A55 · vivo V2027. Phải có người thử trên máy thật.
 * **Có ROM nhưng chưa tải được** (nơi chứa hết lượt tải): nubia Neo 5G, Neo 2. Sẽ thử lại.
-* **Chưa lấy được nhân gốc:** nubia Neo 5 và các bản cùng dòng · Redmi K70 Ultra, K90 Ultra, K100 Pro Max · ROG Phone 5, 6, 9 · Black Shark · HONOR WIN. Có link ROM gốc thì [gửi giúp](#gửi-nhân-của-máy-giúp-nhiều-nhất-không-phải-liều).
+* **Chưa lấy được nhân gốc:** nubia Neo 5 (chip Unisoc) và Neo 5 GT (Z2570N, chip MediaTek): hai ROM khác nhau, phải thử riêng · Redmi K70 Ultra, K90 Ultra, K100 Pro Max · ROG Phone 5, 6, 9 · Black Shark · HONOR WIN. Có link ROM gốc thì [gửi giúp](#gửi-nhân-của-máy-giúp-nhiều-nhất-không-phải-liều).
 * **Hãng có lớp bảo vệ nhân riêng, dễ không chạy:** Samsung, Huawei, Honor đời Kirin (xem mục dưới).
 * **Nhân 6.5, 6.7 – 6.11, 6.13 – 6.17:** chưa có máy nào để thử. RootGuardK tự tắt phần khoá tệp trên các nhân này.
 

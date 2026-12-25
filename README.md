@@ -36,7 +36,7 @@
 
 * ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307.
 * 🧪 **Đạt trong máy ảo:** toàn bộ Red Magic từ Mars đến 12 Pro và nhiều máy Redmi, Poco, OnePlus, realme, Legion, ROG → [xem danh sách](docs/compat.md#đã-đạt-trong-máy-ảo)
-* ❔ **Chưa thử được:** Samsung, vivo, một số máy MediaTek, nubia Neo 2, Neo 5… → [xem máy nào, vì sao](docs/compat.md#chưa-thử-được-và-vì-sao)
+* ❔ **Chưa thử được:** Samsung, vivo, một số máy MediaTek, nubia Neo 2, Neo 5, Neo 5 GT… → [xem máy nào, vì sao](docs/compat.md#chưa-thử-được-và-vì-sao)
 
 Có máy trong danh sách 🧪? Làm theo thẻ **RootGuardK mới** trong app, thử, rồi bấm **Gửi kết quả** để máy đó lên ✅.
 
