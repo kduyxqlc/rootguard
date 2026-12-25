@@ -1,12 +1,18 @@
 # Gói thêm cho terminal root (`rguard pkg`)
 
-Ngoài bộ công cụ có sẵn trong app (bash, nano, curl, git, vim…), terminal root tải thêm được vài công cụ nhỏ:
-**tree, zstd, xz, sqlite3, tmux** (tmux cần Android 9+).
+Ngoài bộ công cụ có sẵn trong app (bash, nano, curl, git, vim…), terminal root cài thêm được:
+
+* **Tệp, nén:** tree, nnn, ncdu, file, rsync, 7zip, zstd, xz, lz4
+* **Chữ, mã:** diffutils, patch, gawk, lua, tig, sqlite3
+* **Mạng:** ssh và scp (dropbear), iperf3, socat, tcpdump
+* **Hệ thống:** tmux, strace, fastfetch
+
+tmux, tig, fastfetch cần Android 9 trở lên. Gói SSH chỉ có phần kết nối đi, không có máy chủ: không mở cổng nào vào máy.
 
 ## Dùng
 
-* App › nút nổi › **Gói lệnh**: Làm mới / Cài / Gỡ / Cập nhật tất cả (mở cổng root trước;
-  nút chạy lệnh dưới đây trong terminal).
+* App › nút nổi › **Gói lệnh** (mở cổng root trước): đánh dấu những gói cần, hoặc **Chọn tất cả**, rồi bấm Cài. Tiến độ hiện ngay tại đó; gói có bản mới cũng chọn chung ở đây.
+  Một gói lỗi không làm dừng các gói còn lại.
 * Lệnh (terminal của app khi cổng root mở, hoặc `sudo rguard pkg …`):
 
 ```
@@ -64,5 +70,5 @@ gói không che được lệnh hệ thống. Shell thường của app (uid app
 1. Thêm dòng `src` + `pkg` vào `tools/android/packages.txt` và hàm `p_<tên>` vào `tools/android/pkgs.sh`
    (chỉ C, liên kết tĩnh, chỉ `libc/libm/libdl` động).
 2. Thử: `cd tools/android && ./pkgs.sh <tên>` → `out-pkgs/`.
-3. Gắn tag `pkgs-v<N>` (vd `pkgs-v1`) trên web: CI dựng lại, chứng thực, tạo Release dạng **pre-release** (để không
+3. Tăng số trong `.github/pkgs-version` (vd `pkgs-v3`) rồi gộp vào `main`: CI tạo tag, dựng lại, chứng thực, tạo Release dạng **pre-release** (để không
    thành "latest" của `rguard update`) và tải tệp lên. Chạy tay workflow chỉ dựng artifact.

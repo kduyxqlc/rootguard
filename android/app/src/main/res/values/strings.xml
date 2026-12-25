@@ -61,6 +61,7 @@
     <string name="btn_approve">Duyệt</string>
     <string name="mod_none">Không có module nào bị cách ly.</string>
     <string name="mod_hint">Duyệt cần cổng root đang mở và mở bảo trì (APatch › KPModule › RootGuardK › Control: maint).</string>
+    <string name="btn_copy_this">Sao chép nhật ký</string>
     <string name="btn_verify_log">Kiểm nhật ký</string>
     <string name="log_empty">(chưa có: mở cổng root rồi bấm Kiểm tra máy)</string>
     <string name="lang_pushed">Đã đổi ngôn ngữ cho cả rguard.</string>

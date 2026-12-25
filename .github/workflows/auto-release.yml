@@ -4,7 +4,7 @@ name: Auto release
 on:
   push:
     branches: [main]
-    paths: ['.github/version']
+    paths: ['.github/version', '.github/pkgs-version']
 
 permissions:
   contents: write   # tạo tag
@@ -26,6 +26,13 @@ jobs:
         run: |
           T=$(tr -d '[:space:]' < .github/version)
           printf '%s' "$T" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Số phiên bản sai dạng: $T"; exit 1; }
+          # kho gói lệnh có số riêng (pkgs-v<N>), là pre-release nên không bao giờ thành bản mới nhất
+          P=$(tr -d '[:space:]' < .github/pkgs-version)
+          printf '%s' "$P" | grep -qE '^pkgs-v[0-9]{1,4}$' || { echo "::error::Số kho gói sai dạng: $P"; exit 1; }
+          if ! git rev-parse -q --verify "refs/tags/$P" >/dev/null; then
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$P" -f sha="$GITHUB_SHA" --jq .ref
+            gh workflow run packages.yml --ref "$P"
+          fi
           if git rev-parse -q --verify "refs/tags/$T" >/dev/null; then echo "$T đã có, không làm gì"; exit 0; fi
           L=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -1)
           [ "$(printf '%s\n%s\n' "$L" "$T" | sort -V | tail -1)" = "$T" ] || { echo "::error::$T cũ hơn bản đã phát hành $L"; exit 1; }

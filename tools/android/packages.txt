@@ -9,9 +9,44 @@ src xz       5.6.3   https://github.com/tukaani-project/xz/releases/download/v5.
 src sqlite   3.47.2  https://www.sqlite.org/2024/sqlite-autoconf-3470200.tar.gz                                        f1b2ee412c28d7472bc95ba996368d6f0cdcf00362affdadb27ed286c179540b
 src libevent 2.1.12  https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/libevent-2.1.12-stable.tar.gz 92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb
 src tmux     3.5a    https://github.com/tmux/tmux/releases/download/3.5a/tmux-3.5a.tar.gz                              16216bd0877170dfcc64157085ba9013610b12b082548c7c9542cc0103198951
+src rsync     3.4.1    https://download.samba.org/pub/rsync/src/rsync-3.4.1.tar.gz 2924bcb3a1ed8b551fc101f740b9f0fe0a202b115027647cf69850d65fd88c52
+src strace    6.12     https://github.com/strace/strace/releases/download/v6.12/strace-6.12.tar.xz c47da93be45b6055f4dc741d7f20efaf50ca10160a5b100c109b294fd9c0bdfe
+src libpcap   1.10.5   https://www.tcpdump.org/release/libpcap-1.10.5.tar.gz 37ced90a19a302a7f32e458224a00c365c117905c2cd35ac544b6880a81488f0
+src tcpdump   4.99.5   https://www.tcpdump.org/release/tcpdump-4.99.5.tar.gz 8c75856e00addeeadf70dad67c9ff3dd368536b2b8563abf6854d7c764cd3adb
+src iperf3    3.18     https://github.com/esnet/iperf/releases/download/3.18/iperf-3.18.tar.gz c0618175514331e766522500e20c94bfb293b4424eb27d7207fb427b88d20bab
+src socat     1.8.0.3  http://www.dest-unreach.org/socat/download/socat-1.8.0.3.tar.gz a9f9eb6cfb9aa6b1b4b8fe260edbac3f2c743f294db1e362b932eb3feca37ba4
+src ncdu      1.21     https://dev.yorhel.nl/download/ncdu-1.21.tar.gz a894d3a9b46bce578a6039bef48f54533ec402fb589b0769bfbb1d1edf9601a6
+src 7zip      24.09    https://github.com/ip7z/7zip/releases/download/24.09/7z2409-src.tar.xz 49c05169f49572c1128453579af1632a952409ced028259381dac30726b6133a
+src file      5.46     https://astron.com/pub/file/file-5.46.tar.gz c9cc77c7c560c543135edc555af609d5619dbef011997e988ce40a3d75d86088
+src patch     2.7.6    https://ftp.gnu.org/gnu/patch/patch-2.7.6.tar.xz ac610bda97abe0d9f6b7c963255a11dcb196c25e337c61f94e4778d632f1d8fd
+src diffutils 3.10     https://ftp.gnu.org/gnu/diffutils/diffutils-3.10.tar.xz 90e5e93cc724e4ebe12ede80df1634063c7a855692685919bfe60b556c9bd09e
+src gawk      5.3.1    https://ftp.gnu.org/gnu/gawk/gawk-5.3.1.tar.xz 694db764812a6236423d4ff40ceb7b6c4c441301b72ad502bb5c27e00cd56f78
+src lua       5.4.7    https://www.lua.org/ftp/lua-5.4.7.tar.gz 9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30
+src dropbear  2024.86  https://matt.ucc.asn.au/dropbear/releases/dropbear-2024.86.tar.bz2 e78936dffc395f2e0db099321d6be659190966b99712b55c530dd0a1822e0a5e
+src tig       2.5.10   https://github.com/jonas/tig/releases/download/tig-2.5.10/tig-2.5.10.tar.gz f655cc1366fc10058a2bd505bb88ca78e653ff7526c1b81774c44b9d841210e3
+src lz4       1.10.0   https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz 537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b
+src nnn       5.0      https://github.com/jarun/nnn/releases/download/v5.0/nnn-v5.0.tar.gz ba82d6c685bb3687521de2f576244f82558a4af9afeeedda434d5ecb1c029520
+src fastfetch 2.34.1   https://github.com/fastfetch-cli/fastfetch/archive/refs/tags/2.34.1.tar.gz 856920a6484a324088bbbcaf608555c74168078fd34cdbde4d3e4af88bc5cb5f
 
 pkg tree    -  Hiện cây thư mục / Directory tree listing
 pkg zstd    -  Nén/giải nén zstd / Zstandard compressor
 pkg xz      -  Nén/giải nén xz, lzma / xz and lzma compressor
 pkg sqlite  -  Mở CSDL SQLite (sqlite3) / SQLite database shell
 pkg tmux    -  Chia cửa sổ, giữ phiên (Android 9+) / Terminal multiplexer (Android 9+)
+pkg rsync     -  Đồng bộ, chép thư mục / Sync and copy folders
+pkg dropbear  -  Kết nối SSH, chép tệp qua mạng (ssh, scp) / SSH client (ssh, scp)
+pkg 7zip      -  Nén, giải nén 7z, zip, rar và nhiều kiểu khác / 7-Zip archiver (7z, zip, rar…)
+pkg lz4       -  Nén rất nhanh / Very fast compressor
+pkg nnn       -  Quản lý tệp trong terminal / Terminal file manager
+pkg ncdu      -  Xem thư mục nào chiếm chỗ / Disk usage viewer
+pkg file      -  Nhận ra kiểu tệp / Detect file types
+pkg fastfetch -  Thông tin máy trong terminal / System information
+pkg tig       -  Xem lịch sử git / Browse git history
+pkg diffutils -  So sánh tệp (diff, cmp) / Compare files (diff, cmp)
+pkg patch     -  Áp bản vá / Apply patches
+pkg gawk      -  Xử lý văn bản awk đầy đủ / Full GNU awk
+pkg lua       -  Ngôn ngữ lập trình Lua / Lua language
+pkg strace    -  Xem chương trình gọi gì vào nhân / Trace system calls
+pkg tcpdump   -  Bắt gói tin mạng của máy này / Capture network packets
+pkg iperf3    -  Đo tốc độ mạng nội bộ / Measure network speed
+pkg socat     -  Nối hai kết nối bất kỳ / Relay between two connections

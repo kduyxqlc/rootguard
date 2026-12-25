@@ -60,6 +60,7 @@
     <string name="btn_approve">Approve</string>
     <string name="mod_none">No quarantined modules.</string>
     <string name="mod_hint">Approving needs the root gate open and maintenance open (APatch › KPModule › RootGuardK › Control: maint).</string>
+    <string name="btn_copy_this">Copy this log</string>
     <string name="btn_verify_log">Verify log</string>
     <string name="log_empty">(nothing yet: open the root gate, then tap Check device)</string>
     <string name="lang_pushed">Language changed for rguard too.</string>

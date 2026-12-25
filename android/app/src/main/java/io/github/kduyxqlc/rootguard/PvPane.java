@@ -94,25 +94,45 @@ final class PvPane extends LinearLayout {
         body.removeAllViews();
         LinearLayout.LayoutParams k = Ui.cardLp(a);
         body.addView(ketLuan(a, b), k);
-        // chú giải màu cũng là nút lọc
-        LinearLayout r = null;
+        body.addView(chuGiai(), Ui.cardLp(a));
+        for (Chip.Pv p : b.l) if (loc == 0 || loc == p.muc) body.addView(hang(p));
+    }
+
+    /** chấm màu nghĩa là gì, nạp sai thì máy ra sao: câu chữ theo trạng thái khoá của chính máy này. Chạm một dòng để chỉ xem mức đó */
+    private LinearLayout chuGiai() {
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.title(a, S(R.string.pv_cg_ten), 15));
+        boolean mo = b.ketLuan == 1 || b.ketLuan == 2;
+        int[] giai = {0, R.string.pv_cg_1, mo ? R.string.pv_cg_2_mo : R.string.pv_cg_2, mo ? R.string.pv_cg_3_mo : R.string.pv_cg_3, b.ketLuan == 5 ? R.string.pv_cg_4_chan : R.string.pv_cg_4};
         for (int i = 1; i <= 4; i++) {
             final int m = i;
             int n = 0;
             for (Chip.Pv p : b.l) if (p.muc == i) n++;
-            if (i % 2 == 1) {
-                r = new LinearLayout(a);
-                r.setPadding(Ui.px(a, 11), Ui.px(a, i == 1 ? 12 : 6), Ui.px(a, 11), Ui.px(a, i == 1 ? 0 : 6));
-                body.addView(r);
-            }
-            Button f = Ui.chip(a, S(TEN[i]) + " · " + n);
-            f.setBackground(Ui.pressable(a, Ui.outlined(a, Ui.alpha(MAU[i], loc == i ? 90 : 26), MAU[i], Ui.R_CHIP)));
-            f.setOnClickListener(v -> { loc = loc == m ? 0 : m; ve(); });
-            LayoutParams lp = new LayoutParams(0, Ui.px(a, 44), 1);
-            lp.setMargins(Ui.px(a, 3), 0, Ui.px(a, 3), 0);
-            r.addView(f, lp);
+            LinearLayout r = new LinearLayout(a);
+            r.setPadding(Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 8), Ui.px(a, 8));
+            r.setMinimumHeight(Ui.px(a, 48));
+            View o = new View(a);
+            o.setBackground(Ui.round(a, MAU[i], 7));
+            LayoutParams ol = new LayoutParams(Ui.px(a, 14), Ui.px(a, 14));
+            ol.setMargins(0, Ui.px(a, 4), Ui.px(a, 12), 0);
+            r.addView(o, ol);
+            LinearLayout t = Ui.col(a);
+            TextView u = Ui.text(a, 15, MAU[i]), v = Ui.text(a, 14, Ui.TEXT);
+            u.setText(S(TEN[i]) + " · " + n);
+            u.setTypeface(Ui.MEDIUM);
+            v.setText(S(giai[i]));
+            t.addView(u);
+            t.addView(v);
+            r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            r.setBackground(Ui.pressable(a, loc == i ? Ui.outlined(a, Ui.alpha(MAU[i], 36), MAU[i], Ui.R_CHIP) : null));
+            r.setContentDescription(S(TEN[i]) + ", " + n + ". " + S(giai[i]));
+            r.setOnClickListener(x -> { loc = loc == m ? 0 : m; ve(); });
+            c.addView(r, lp(4));
         }
-        for (Chip.Pv p : b.l) if (loc == 0 || loc == p.muc) body.addView(hang(p));
+        TextView g = Ui.text(a, 13, Ui.DIM);
+        g.setText(S(R.string.pv_cg_ghi));
+        c.addView(g, lp(8));
+        return c;
     }
 
     /** một dòng: tên tô theo màu nguy hiểm, cỡ bên phải. Công dụng và mức nguy hiểm bằng chữ nằm trong hộp mở ra khi chạm */

@@ -25,7 +25,11 @@ def kernel_of(d):
     ks, = struct.unpack_from("<I", d, 8)
     ver, = struct.unpack_from("<I", d, 40)
     ps = 4096 if ver >= 3 else struct.unpack_from("<I", d, 36)[0]
-    return d[ps:ps + ks]
+    k = d[ps:ps + ks]
+    if k[:16] == b"UNCOMPRESSED_IMG":   # vài máy Snapdragon 855 (Red Magic 3): nhân không nén, có 20 byte đầu kèm cỡ
+        n, = struct.unpack_from("<I", k, 16)
+        k = k[20:20 + n]
+    return k
 
 def lz4_block(b):
     o = bytearray(); i = 0; n = len(b)

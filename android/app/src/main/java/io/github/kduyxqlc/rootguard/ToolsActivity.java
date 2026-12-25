@@ -172,7 +172,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
             case CongCu.PV: show(PV); break;
             case CongCu.APPS: new AppManager(this, this::checkGate).open(); break;
             case CongCu.FW: NetUi.firewall(this); break;
-            case CongCu.PKG: PkgUi.show(this, c -> run(c, true)); break;
+            case CongCu.PKG: PkgUi.show(this); break;
             case CongCu.JANK: Giat.mo(this); break;
             case CongCu.APP: Apps2.pick(this, p -> AppCheck2.app(this, p)); break;
             case CongCu.APK: show(FILES); Tip.makeText(this, S(R.string.apk_hint), Tip.LENGTH_LONG).show(); break;

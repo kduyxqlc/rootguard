@@ -1,7 +1,7 @@
 # RootGuardK - KPM cho APatch / KernelPatch
 # Cần: mã nguồn KernelPatch (KP_DIR) và Arm GNU Toolchain aarch64-none-elf 12.2.rel1 trong PATH.
 #   make KP_DIR=/đường/dẫn/KernelPatch
-MYKPM_VERSION := 0.22.0
+MYKPM_VERSION := 0.23.0
 ifndef KP_DIR
 $(error Hãy đặt KP_DIR=<thư mục mã nguồn KernelPatch>)
 endif
@@ -14,6 +14,7 @@ INCLUDE_FLAGS := $(foreach dir,$(INCLUDE_DIRS),-I$(KP_DIR)/kernel/$(dir))
 all: RootGuardK.kpm
 RootGuardK.kpm: rootguardk.o
 > $(CC) -r -o $@ $^
+> @! $(TARGET_COMPILE)nm -u $@ | grep -wE 'mem(set|cpy|move|cmp)' || { echo "KernelPatch không có các hàm trên: KPM sẽ không nạp được (mã -2)"; rm -f $@; exit 1; }
 %.o: %.c Makefile
 > $(CC) $(CFLAGS) $(INCLUDE_FLAGS) -c -o $@ $<
 clean:

@@ -79,4 +79,13 @@
     <string name="pv_ghi">Write</string>
     <string name="pv_thu_lai">Try again</string>
     <string name="pv_mo_apatch">Open APatch</string>
+    <string name="pv_cg_ten">What the dots mean</string>
+    <string name="pv_cg_1">A bad write usually only spoils the boot picture. The phone still starts; writing it again fixes it.</string>
+    <string name="pv_cg_2_mo">Boot parts. A bad write means no boot or endless restarts (bootloop). Your bootloader is unlocked, so fastboot on a computer can still restore it.</string>
+    <string name="pv_cg_2">Boot parts of the slot not in use. Nothing breaks right away, but the phone may not start once it switches to that slot.</string>
+    <string name="pv_cg_3_mo">System, data, radio. A bad write hangs at the logo, kills signal or sound, or wipes your data; it usually takes a full ROM flash.</string>
+    <string name="pv_cg_3">Boot parts, system, data, radio. A bad write easily causes a bootloop, a hang at the logo, no signal or lost data. The bootloader is not unlocked, so fastboot normally refuses to restore it: very hard to recover.</string>
+    <string name="pv_cg_4">Bootloader, IMEI, security keys. A bad write can kill the phone (black screen, no fastboot) or lose the IMEI for good. Only this phone\'s own backup is accepted.</string>
+    <string name="pv_cg_4_chan">Boot parts (this phone blocks foreign files), bootloader, IMEI, security keys. A bad write can kill the phone or lose the IMEI for good. Only this phone\'s own backup is accepted.</string>
+    <string name="pv_cg_ghi">Colours are worked out for this phone: bootloader locked or not, which slot is in use. The same name may have another colour on another phone. This is an estimate, not a guarantee. Tap a row to see only that level.</string>
 </resources>

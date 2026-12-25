@@ -28,7 +28,7 @@ pbin() {   # pbin <gói> <tệp> [tên]
     mkdir -p "$d"; "$STRIP" --strip-all -o "$d/$n" "$2"; chmod 755 "$d/$n"
     bad=$("$READELF" -d "$d/$n" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | grep -Ev '^lib(c|m|dl)\.so$' || true)
     [ -z "$bad" ] || { echo "LỖI: $n phụ thuộc thêm: $bad" >&2; exit 1; }
-    "$READELF" -h "$d/$n" | grep -q 'AArch64' || { echo "LỖI: $n không phải aarch64" >&2; exit 1; }
+    "$READELF" -h "$d/$n" | grep 'AArch64' >/dev/null || { echo "LỖI: $n không phải aarch64" >&2; exit 1; }
     log "$1: bin/$n $(stat -c %s "$d/$n") byte"
 }
 plink() { ln -sf "$2" "$ST/$1/bin/$3"; }   # plink <gói> <đích cùng thư mục> <tên>
@@ -79,6 +79,125 @@ p_tmux() {
     conf --disable-utf8proc --disable-systemd --disable-sixel LIBS="-lncursesw"
     make -j"$JOBS" >/dev/null
     pbin tmux tmux
+}
+
+p_rsync() {
+    local s; s=$(fetch rsync); cd "$s"
+    conf --disable-openssl --disable-xxhash --disable-zstd --disable-lz4 --disable-md2man --disable-iconv --disable-locale \
+        --disable-acl-support --disable-xattr-support --disable-roll-simd --with-included-popt --with-included-zlib --disable-debug
+    make -j"$JOBS" rsync >/dev/null; pbin rsync rsync
+}
+p_strace() {
+    local s; s=$(fetch strace); cd "$s"
+    # bionic khai báo epoll_event.data là một số, không có epoll_data_t như glibc: khai báo lại trong đúng tệp này
+    sed -i 's|^#include <sys/epoll.h>|&\ntypedef union { void *ptr; int fd; uint32_t u32; uint64_t u64; } epoll_data_t;\nstruct rg_epoll_event { uint32_t events; epoll_data_t data; };\n#define epoll_event rg_epoll_event|' src/epoll.c
+    CPPFLAGS="$CPPFLAGS -D_GNU_SOURCE -Din_addr_t=__UINT32_TYPE__ -Dfputs_unlocked=fputs" conf --enable-mpers=no --without-libdw --without-libunwind --without-libiberty --without-libselinux --disable-gcc-Werror
+    make -j"$JOBS" >/dev/null; pbin strace src/strace
+}
+p_libpcap() {
+    done_mark libpcap && return; local s; s=$(fetch libpcap); cd "$s"
+    conf --prefix="$PREFIX" --with-pcap=linux --disable-shared --without-libnl --disable-usb --disable-netmap --disable-bluetooth --disable-dbus --disable-rdma
+    make -j"$JOBS" >/dev/null && make install >/dev/null; mark libpcap
+}
+p_tcpdump() {
+    p_libpcap; local s; s=$(fetch tcpdump); cd "$s"
+    PATH="$PREFIX/bin:$PATH" conf --without-crypto --without-smi --without-cap-ng
+    make -j"$JOBS" >/dev/null; pbin tcpdump tcpdump
+}
+p_iperf3() {
+    local s; s=$(fetch iperf3); cd "$s"
+    conf --without-openssl --without-sctp --disable-shared --enable-static
+    make -j"$JOBS" >/dev/null; pbin iperf3 src/iperf3
+}
+p_socat() {
+    local s; s=$(fetch socat); cd "$s"
+    export ac_cv_header_resolv_h=no   # bionic không công khai struct __res_state; bỏ tuỳ chọn chỉnh DNS, tra tên vẫn chạy
+    conf --disable-openssl --disable-readline --disable-libwrap --disable-posixmq --disable-sctp --disable-dccp
+    make -j"$JOBS" socat >/dev/null; pbin socat socat
+}
+p_ncdu() {
+    b_ncurses; local s; s=$(fetch ncdu); cd "$s"
+    conf --with-ncursesw LIBS="-lncursesw"
+    make -j"$JOBS" >/dev/null; pbin ncdu ncdu
+}
+p_7zip() {
+    local s; s=$(fetch 7zip); cd "$s"/CPP/7zip/Bundles/Alone2
+    # timespec_get() chỉ có trong bionic từ API 29
+    sed -i '/#define ZIP7_USE_timespec_get/d' ../../../Windows/TimeUtils.cpp
+    # hàm AES/SHA của 7zip chỉ chạy sau khi nó hỏi chip có hỗ trợ; -march ở đây để trình dịch chịu dựng các hàm đó
+    make -j"$JOBS" -f ../../cmpl_clang.mak O=o CC="$CC" CXX="$CXX -static-libstdc++" CFLAGS_BASE_LIST="-c" LOCAL_FLAGS="-fPIE -march=armv8-a+aes+sha2+crc -DZ7_AFFINITY_DISABLE -Wno-everything" \
+        LDFLAGS="-pie" LDFLAGS_STATIC="-pie -static-libstdc++ -s" LIB2="" MY_LIBS="" CFLAGS_WARN="" >/dev/null
+    pbin 7zip o/7zz; plink 7zip 7zz 7z
+}
+p_file() {   # bảng nhận dạng (magic.mgc) phải do đúng bản file này trên máy dựng tạo ra
+    local s; s=$(fetch file); mkdir -p "$s/host"
+    ( cd "$s/host"; env -u CC -u CXX -u CFLAGS -u CPPFLAGS -u LDFLAGS -u LD -u AR -u RANLIB -u NM -u STRIP -u OBJCOPY \
+        ../configure --disable-shared --enable-static --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib --disable-libseccomp >/dev/null; make -j"$JOBS" >/dev/null )
+    cd "$s"; mkdir -p dich; cd dich
+    ../configure --host=$HOST --disable-shared --enable-static --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib --disable-libseccomp \
+        --datadir="$RGDATA/pkgs/file/share" >/dev/null
+    make -j"$JOBS" FILE_COMPILE="$s/host/src/file" >/dev/null
+    pbin file src/file; mkdir -p "$ST/file/share/misc"; cp "$s/host/magic/magic.mgc" "$ST/file/share/misc/"
+}
+p_patch() { local s; s=$(fetch patch); cd "$s"; conf --disable-xattr; make -j"$JOBS" >/dev/null; pbin patch src/patch; }
+p_diffutils() {
+    local s n; s=$(fetch diffutils); cd "$s"; conf; make -j"$JOBS" -C lib >/dev/null; make -j"$JOBS" -C src >/dev/null
+    for n in diff cmp diff3 sdiff; do pbin diffutils src/$n; done
+}
+p_gawk() { local s; s=$(fetch gawk); cd "$s"; conf --disable-extensions --without-readline --without-mpfr --disable-pma; make -j"$JOBS" -C support >/dev/null; make -j"$JOBS" gawk >/dev/null; pbin gawk gawk; }
+p_lua() {
+    local s; s=$(fetch lua); cd "$s/src"
+    make -j"$JOBS" CC="$CC -std=gnu99" AR="$AR rcu" RANLIB="$RANLIB" MYCFLAGS="$CFLAGS -DLUA_USE_POSIX -DLUA_USE_DLOPEN" MYLDFLAGS="$LDFLAGS" MYLIBS="-ldl" lua luac >/dev/null
+    pbin lua lua; pbin lua luac
+}
+p_dropbear() {   # chỉ phần khách: ssh, scp, tạo khoá. Không dựng máy chủ: gói này không được mở cổng vào máy
+    local s; s=$(fetch dropbear); cd "$s"
+    printf '#define DROPBEAR_SVR_PASSWORD_AUTH 0\n#define DROPBEAR_SVR_PAM_AUTH 0\n#define DROPBEAR_CLI_PASSWORD_AUTH 1\n#define DROPBEAR_PATH_SSH_PROGRAM "%s/pkgs/bin/ssh"\n' "$RGDATA" > localoptions.h
+    conf --disable-zlib --disable-syslog --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx --disable-shadow --disable-harden
+    # getpass() chỉ có trong bionic từ API 35: hỏi mật khẩu qua /dev/tty, tắt hiện chữ
+    cat > src/rg_getpass.h <<'EOF'
+#include <stdio.h>
+#include <string.h>
+#include <termios.h>
+#include <unistd.h>
+#include <fcntl.h>
+static inline char *rg_getpass(const char *p) {
+	static char b[256]; struct termios o, n; ssize_t k = 0; char c; int f = open("/dev/tty", O_RDWR | O_CLOEXEC), t;
+	if (f < 0) return NULL;
+	t = tcgetattr(f, &o) == 0;
+	if (t) { n = o; n.c_lflag &= ~(ECHO | ISIG); tcsetattr(f, TCSAFLUSH, &n); }
+	(void)!write(f, p, strlen(p));
+	while (read(f, &c, 1) == 1 && c != '\n' && c != '\r') { if (c == 3) { k = -1; break; } if (k < (ssize_t)sizeof b - 1) b[k++] = c; }
+	if (t) tcsetattr(f, TCSAFLUSH, &o);
+	(void)!write(f, "\n", 1); close(f);
+	if (k < 0) return NULL;
+	b[k] = 0; return b;
+}
+#define getpass rg_getpass
+EOF
+    sed -i 's/^#include "includes.h"/&\n#include "rg_getpass.h"/' src/cli-auth.c
+    grep -q rg_getpass src/cli-auth.c || die "không chèn được getpass"
+    make -j"$JOBS" PROGRAMS="dbclient dropbearkey scp" >/dev/null
+    pbin dropbear dbclient; pbin dropbear dropbearkey; pbin dropbear scp; plink dropbear dbclient ssh; plink dropbear dropbearkey ssh-keygen
+}
+p_tig() {
+    b_ncurses; local s; s=$(fetch tig); cd "$s"
+    local CC="$TC/bin/${HOST}28-clang"; export CC   # iconv() chỉ có trong bionic từ API 28 (Android 9), như tmux
+    conf --with-ncursesw --without-readline --without-pcre --without-pcre2 LIBS="-lncursesw" --sysconfdir="$RGDATA/pkgs/tig/share"
+    make -j"$JOBS" >/dev/null; pbin tig src/tig; mkdir -p "$ST/tig/share"; cp tigrc "$ST/tig/share/"
+}
+p_lz4() { local s n; s=$(fetch lz4); cd "$s"; make -C programs -j"$JOBS" CC="$CC" AR="$AR" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" lz4 >/dev/null; pbin lz4 programs/lz4; for n in unlz4 lz4cat; do plink lz4 lz4 "$n"; done; }
+p_nnn() {
+    b_ncurses; local s; s=$(fetch nnn); cd "$s"
+    make CC="$CC" O_NORL=1 O_NOMOUSE=0 CFLAGS="$CFLAGS $CPPFLAGS -D_GNU_SOURCE" LDFLAGS="$LDFLAGS" LDLIBS="-lncursesw" CFLAGS_CURSES="" LDLIBS_CURSES="-lncursesw" nnn >/dev/null
+    pbin nnn nnn
+}
+p_fastfetch() {   # glob() cần API 28 (Android 9)
+    local s; s=$(fetch fastfetch); cd "$s"
+    sed -i 's|__has_include(<EGL/egl.h>)|0|' src/detection/opengl/opengl_linux.c   # NDK có EGL nhưng không có GL/gl.h
+    env -u CC -u CXX -u CFLAGS -u CPPFLAGS -u LDFLAGS cmake -B dung -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_FLASHFETCH=OFF -DBUILD_TESTS=OFF -DENABLE_SYSTEM_YYJSON=OFF -DENABLE_EGL=OFF -DENABLE_GLX=OFF -DENABLE_OSMESA=OFF -DENABLE_VULKAN=OFF -DENABLE_OPENCL=OFF >/dev/null
+    cmake --build dung -j"$JOBS" --target fastfetch >/dev/null; pbin fastfetch dung/fastfetch
 }
 
 # đóng gói tất định: tên sắp xếp, chủ 0:0, giờ 0, gzip không ghi tên/giờ

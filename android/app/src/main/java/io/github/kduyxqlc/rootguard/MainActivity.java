@@ -1842,7 +1842,7 @@ public class MainActivity extends Activity {
         switch (id) {
             case CongCu.APPS: new AppManager(this, this::refreshAll).open(); return true;
             case CongCu.FW: NetUi.firewall(this); return true;
-            case CongCu.PKG: PkgUi.show(this, this::runInTerm); return true;
+            case CongCu.PKG: PkgUi.show(this); return true;
             default: return false;
         }
     }
@@ -1981,12 +1981,22 @@ public class MainActivity extends Activity {
         a.setOnClickListener(x -> { logShowKpm = false; fillLog(); });
         b.setOnClickListener(x -> { logShowKpm = true; fillLog(); });
         v.setOnClickListener(x -> runInTerm("rguard log verify"));
-        for (Button btn : new Button[]{a, b, v}) {
+        Button cp = Ui.secondary(this, S(R.string.btn_copy_this));
+        cp.setOnClickListener(x -> {   // chép đúng tệp đang xem, đủ từ đầu tới cuối
+            String t = RgFiles.read(this, logShowKpm ? "kpm.txt" : "log.txt");
+            if (t == null || t.isEmpty()) { Tip.makeText(this, S(R.string.log_empty), Tip.LENGTH_LONG).show(); return; }
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Root Guard log", t));
+            Tip.makeText(this, S(R.string.toast_copied, t.length()), Tip.LENGTH_LONG).show();
+        });
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setPadding(p, 0, p, Ui.px(this, 8));
+        for (Button btn : new Button[]{a, b, cp, v}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.px(this, 44), 1);
             lp.setMargins(Ui.px(this, 3), 0, Ui.px(this, 3), 0);
-            row.addView(btn, lp);
+            (btn == a || btn == b ? row : row2).addView(btn, lp);
         }
         col.addView(row);   // hàng nút ở trên cùng: dưới đáy là chỗ của nút nổi
+        col.addView(row2);
         col.addView(logScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return col;
     }

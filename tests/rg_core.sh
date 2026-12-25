@@ -107,6 +107,17 @@ for SH in ${SHELLS:-mksh dash}; do
   mkdir -p "$W/data/update"; printf 'UPDATE_NONE\ntime=%s\n' "$ev" > "$W/data/update/status"; lib term_upd_box >/dev/null 2>&1
   mkdir -p "$W/data/pkgs"; printf 'goi 1 00 %s -\n' "$ev" > "$W/data/pkgs/index.txt"; lib 'int0 "$(pk_f goi 4)"; int0 "$(printf "x[\$(touch '"$W"'/pwn)]")"' >/dev/null 2>&1
   ck "độ sáng, trạng thái cập nhật, danh mục gói có lệnh giấu: không chạy" '[ ! -e "$W/pwn" ]'
+  mkdir -p "$W/tomb" "$MODS/nhac/system/vendor/lib64/soundfx"; : > "$MODS/nhac/system/vendor/lib64/soundfx/libv4a.so"
+  printf 'pid: 9, tid: 10, name: FastMixer  >>> /system/bin/audioserver <<<\nsignal 11 (SIGSEGV), code 1\n      #00 pc 0000000000012340  /vendor/lib64/soundfx/libv4a.so (foo+12) (BuildId: aa)\n' > "$W/tomb/tombstone_03"; printf 'pid: 1, tid: 1, name: x  >>> com.app.x <<<\n' > "$W/tomb/tombstone_04"
+  o=$(RG_TOMB="$W/tomb" lib aud_diag 2>&1); ck "audioserver văng: chỉ ra thư viện và module đụng tới âm thanh" 'grep -q "tombstone_03, luồng FastMixer" <<<"$o" && grep -q "libv4a.so (foo+12)$" <<<"$o" && grep -q "module đụng tới âm thanh: nhac" <<<"$o" && ! grep -q tombstone_04 <<<"$o"'
+  rm -rf "$W/tomb" "$MODS/nhac"
+  # gói lệnh: một gói hỏng không chặn các gói sau, gói cần nó thì bỏ qua; bảng cho app đủ cột
+  h_=$(printf '%064d' 0); printf 'a 1 %s 2048 - Gói a / Package a\nb 2 %s 10 - Gói b\nc 3 %s 10 b Gói c\nd 4 %s 5000 a Gói d / Package d\n' $h_ $h_ $h_ $h_ > "$W/data/pkgs/index.txt"
+  o=$(lib 'app_sync() { :; }; pk_install1() { n_=x; [ "$1" != b ]; }; pk_order a b c d && pk_batch; echo "ma=$? bo=$PK_BAD"' 2>&1)
+  ck "gói lệnh: gói hỏng không chặn gói sau, gói cần nó thì bỏ qua" 'grep -q "ma=1 bo= b c" <<<"$o" && ! grep -q "cần a" <<<"$o"'
+  mkdir -p "$W/data/pkgs/.db"; echo "1 $h_ - pkgs-v1" > "$W/data/pkgs/.db/a"; echo "9 $h_ - pkgs-v1" > "$W/data/pkgs/.db/cu"; lib 'app_sync() { :; }; pk_app'
+  ck "gói lệnh: bảng cho app (đã cài, mô tả, cỡ KB, gói không còn trong kho)" 'grep -qx "a	1	1	Gói a	2" "$W/data/pkgs/app.txt" && grep -qx "d	4		Gói d	5" "$W/data/pkgs/app.txt" && grep -qx "cu	-	9	-	0" "$W/data/pkgs/app.txt"'
+  rm -rf "$W/data/pkgs"
   o=$(lib 'int0 12; int0 ""; int0 -1; int0 1a; int0 99999999999')
   ck "int0 chỉ cho số thật đi qua" '[ "$(echo $o)" = "12 0 0 0 0" ]'
   o=$(for k in 4.19.113-perf 4.14.1 5.10.198-android12 6.1.75 6.4.0 6.5.0 6.12.23 7.0 la 6 5.4.1 6.6.9; do lib "kn_level $k"; done)

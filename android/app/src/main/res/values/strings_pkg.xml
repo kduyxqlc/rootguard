@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nút/hộp "Gói thêm" (PkgUi). Bản tiếng Anh: values-en/strings_pkg.xml -->
+<!-- Hộp "Gói lệnh" (PkgUi). Bản tiếng Anh: values-en/strings_pkg.xml -->
 <resources>
     <string name="pkg_title">Gói lệnh cho terminal root</string>
-    <string name="pkg_hint">Gói do CI của kho Root Guard dựng từ mã nguồn công khai; Root Guard kiểm SHA256 trước khi cài. Chỉ dùng được trong terminal khi cổng root mở.</string>
-    <string name="pkg_empty">Chưa có danh sách. Mở cổng root rồi bấm Làm mới: terminal sẽ chạy rguard pkg list.</string>
-    <string name="pkg_state_installed">" · đã cài"</string>
-    <string name="pkg_state_update">" · đang cài %1$s, có bản mới"</string>
+    <string name="pkg_trong">Chưa có danh sách gói.</string>
+    <string name="pkg_dang_hoi">Đang hỏi kho gói…</string>
+    <string name="pkg_dem">%1$d / %2$d gói đã cài</string>
+    <string name="pkg_co_moi">%1$d gói có bản mới</string>
+    <string name="pkg_can_root">Mở cổng root rồi vào lại mục này để cài gói.</string>
+    <string name="pkg_module_cu">Cần module Root Guard 2.50 trở lên: cập nhật module rồi khởi động lại máy.</string>
+    <string name="pkg_chon_tat">Chọn tất cả</string>
+    <string name="pkg_bo_chon">Bỏ chọn</string>
+    <string name="pkg_nut_cai">Cài %1$d gói (%2$s)</string>
+    <string name="pkg_nut_moi">Cập nhật %1$d gói (%2$s)</string>
     <string name="pkg_install">Cài</string>
-    <string name="pkg_update_one">Cập nhật</string>
     <string name="pkg_remove">Gỡ</string>
     <string name="pkg_remove_q">Gỡ gói %1$s?</string>
-    <string name="pkg_refresh">Làm mới</string>
-    <string name="pkg_update_all">Cập nhật tất cả</string>
+    <string name="pkg_dang_go">Đang gỡ…</string>
+    <string name="pkg_tien_do">%1$s (%2$d/%3$d)</string>
 </resources>

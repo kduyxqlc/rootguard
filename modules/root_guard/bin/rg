@@ -384,10 +384,26 @@ kpm_sig() { for f_ in "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && { sha256sum "$f_" 2>
 boot_ok() { echo 0 > "$RG_DATA/boot_count"; kpm_sig > "$RG_DATA/kpm_good"; }
 
 # Đọc sự kiện từ RootGuardK: mở /dev/.rgk_status_<mã> khiến KPM in bản kết xuất vào dmesg
+# audioserver (dịch vụ âm thanh của Android) hay văng: chỉ ra thư viện gây văng, hiệu ứng âm thanh đang nạp và module đụng tới âm thanh. Không in tên tệp nhạc hay app.
+aud_diag() {
+  ap_=$(pidof audioserver 2>/dev/null | cut -d' ' -f1); TB_=${RG_TOMB:-/data/tombstones}
+  if [ -n "$ap_" ]; then ae_=$(ps -o etimes= -p "$ap_" 2>/dev/null | tr -d ' '); case "$ae_" in ''|*[!0-9]*) ;; *) as_=$(( $(cut -d. -f1 /proc/uptime) - ae_ ))
+    say "audioserver chạy từ giây $as_ sau khi bật máy$([ "$as_" -gt 60 ] && echo ' <== đã văng và chạy lại')" "audioserver running since second $as_ after boot$([ "$as_" -gt 60 ] && echo ' <== it crashed and restarted')";; esac; fi
+  na_=0; for t_ in $(ls -t "$TB_"/tombstone_* 2>/dev/null | head -n 40); do case "$t_" in *.pb) continue;; esac
+    grep -m1 -E '^pid: .*>>> ' "$t_" 2>/dev/null | grep -qE '[/ ]audioserver <<<' || continue
+    na_=$((na_+1)); [ $na_ -le 3 ] || break
+    say "lần văng $na_: ${t_##*/}, luồng $(sed -n 's/^pid: .*name: \([^ ]*\) .*/\1/p' "$t_" | head -n 1)" "crash $na_: ${t_##*/}, thread $(sed -n 's/^pid: .*name: \([^ ]*\) .*/\1/p' "$t_" | head -n 1)"
+    grep -m1 -E '^(signal|Abort message)' "$t_" | cut -c1-140; grep -E '^ +#[0-9]+ pc' "$t_" | head -n 7 | sed -E 's/ +/ /g; s/ \(BuildId.*//' | cut -c1-150; done
+  [ $na_ -gt 0 ] || say "không thấy lần văng nào còn lưu" "no saved crash found"
+  [ -n "$ap_" ] && grep -oE '/[^ ]+\.so' "/proc/$ap_/maps" 2>/dev/null | sort -u | grep -iE 'soundfx|/data/|dolby|dirac|viper|dts|jamesdsp|audioeffect' | head -n 12 | sed 's/^/  /'
+  for m_ in "$MODS"/*/; do [ -e "$m_/disable" ] && continue
+    x_=$(find "$m_" -maxdepth 7 \( -path '*/soundfx/*' -o -name 'audio_effects*' -o -name 'audio_policy*' -o -name 'mixer_paths*' -o -name 'libaudio*' \) 2>/dev/null | head -n 3 | sed "s#^$m_/*##" | tr '\n' ' ')
+    [ -z "$x_" ] || say "module đụng tới âm thanh: $(basename "$m_") ($x_)" "module touching audio: $(basename "$m_") ($x_)"; done; return 0; }
+
 # nhân này đã thử với RootGuardK tới đâu (khớp KernelInfo.java của app): 0 = đã thử trên máy thật (4.19), 3 = mới đạt trong máy ảo
 # (nhân Google hoặc nhân của vài máy), 1 = chưa thử, 2 = chưa khoá được tệp (đời nhân mà bố cục bộ nhớ chưa được đo)
 kn_level() { k_=${1:-$(uname -r)}; k1_=$(int0 "${k_%%.*}"); k2_=; case "$k_" in *.*) k2_=${k_#*.};; esac; k2_=$(int0 "${k2_%%[!0-9]*}")
-  case "$k1_.$k2_" in 4.19) echo 0; return;; 4.14|5.4|5.10|5.15|6.1|6.6|6.12) echo 3; return;; esac
+  case "$k1_.$k2_" in 4.19) echo 0; return;; 4.14|5.4|5.10|5.15|6.1|6.6|6.12|6.18) echo 3; return;; esac
   if [ "$k1_" -gt 6 ] || { [ "$k1_" = 6 ] && [ "$k2_" -ge 5 ]; }; then echo 2; else echo 1; fi; }
 KN_URL="https://github.com/kduyxqlc/rootguard/issues/5"
 # lần khởi động trước bị sập: trích phần lỗi của nhân (hãng giữ lại trong pstore). Chỉ lấy dòng kỹ thuật theo khuôn cho phép: không có số máy, MAC, tên app
@@ -3220,6 +3236,9 @@ st_perf() {
   sfr_=$(timeout 10 logcat -b events -d 2>/dev/null | grep -ciE 'surfaceflinger.*(died|restart)')
   [ "${sfr_:-0}" -gt 0 ] 2>/dev/null && say "logcat events: surfaceflinger chết/khởi động lại $sfr_ lần" "logcat events: surfaceflinger died/restarted $sfr_ times"
 
+  echo; say "-- âm thanh: audioserver văng ở đâu, có gì chen vào" "-- audio: where audioserver crashed, what is loaded into it"
+  aud_diag
+
   echo; say "-- chi phí móc nhân (µs/lần, 3000 lần, gồm vòng lặp của shell)" "-- kernel hook cost (µs/call, 3000 calls, including shell loop)"
   N_=3000; f_="$RG_MOD/module.prop"
   # CPU còn ngủ thì lần đo đầu chậm gấp đôi (vòng rỗng > vòng có việc, ra 0.0): chạy nóng trước, đo xen kẽ, lấy lần nhanh nhất
@@ -3466,7 +3485,7 @@ test_kpm() {
 # mồ côi (cha đã thoát, về tay init) nên không còn dòng dõi, rồi in lại kết quả.
 as_stranger() { # $1 = tên hàm
   { [ -z "$RG_ORPH" ] && kpm_dump | grep -q '^lock3 lv=[0-9] me=[12] '; } || { "$1"; return $?; }
-  o_="$RG_DATA/.orph.$$"; rm -f "$o_"; date +%s > "$RG_DATA/baseline/.drill" 2>/dev/null
+  o_="$RG_DATA/.orph.$$"; rm -f "$o_"; { date +%s > "$RG_DATA/baseline/.drill"; } 2>/dev/null
   ( RG_ORPH=1 RG_JOB= setsid sh "$RG_MOD/bin/rg" _orph "$1" "$o_" </dev/null >/dev/null 2>&1 & )
   i_=0; while [ $i_ -lt 600 ] && ! tail -n 1 "$o_" 2>/dev/null | grep -qE '^@E [0-9]+$'; do sleep 0.1; i_=$((i_+1)); done
   grep -vE '^@[A-Z]( |$)' "$o_"; c_=$(tail -n 1 "$o_" | sed -n 's/^@E //p'); rm -f "$o_"; [ -z "$c_" ] && say "[?] Bài diễn tập không chạy xong" "[?] The drill did not finish"; return "$(int0 "${c_:-1}")"
@@ -4366,19 +4385,32 @@ pk_install1() {
 }
 pk_unlink() { for l_ in "$PKG_D"/bin/*; do [ -L "$l_" ] || continue; case "$(readlink "$l_")" in "../$1/bin/"*) rm -f "$l_";; esac; done; }
 pk_inst_list() { ls "$PKG_D/.db" 2>/dev/null | while read -r n_; do pk_ok "$n_" && echo "$n_"; done; }
-# tệp cho app (nút Gói thêm): tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả
+# tệp cho app (nút Gói lệnh): tên<TAB>bản-trong-kho<TAB>bản-đang-cài<TAB>mô-tả<TAB>cỡ KB. Một lượt awk: kho hai chục gói mà gọi pk_f từng ô thì mất vài giây
 pk_app() {
-  { awk '!/^#/ {print $1}' "$PKG_D/index.txt" 2>/dev/null | while read -r pa_; do
-      printf '%s\t%s\t%s\t%s\n' "$pa_" "$(pk_f "$pa_" 2)" "$(pk_iv "$pa_")" "$(pk_desc "$pa_")"; done
-    for pa_ in $(pk_inst_list); do [ -n "$(pk_f "$pa_" 1)" ] || printf '%s\t-\t%s\t-\n' "$pa_" "$(pk_iv "$pa_")"; done
-  } > "$PKG_D/app.txt"; app_sync
+  { for pa_ in $(pk_inst_list); do echo "@ $pa_ $(pk_iv "$pa_")"; done; cat "$PKG_D/index.txt" 2>/dev/null; } | awk -v en="$RG_LANG" 'BEGIN {OFS="\t"}
+    $1 == "@" {iv[$2] = $3; next} /^#/ {next}
+    { n = $1; v = $2; kb = int(($4 + 1023) / 1024); d = $0; for (i = 0; i < 5; i++) sub(/^[^ ]+ +/, "", d)
+      k = index(d, " / "); if (k) d = en == "en" ? substr(d, k + 3) : substr(d, 1, k - 1)
+      print n, v, iv[n], d, kb; delete iv[n] }
+    END {for (n in iv) print n, "-", iv[n], "-", 0}' > "$PKG_D/app.txt"; app_sync
+}
+# cài lần lượt các gói trong PK_ORDER. Gói hỏng thì bỏ qua nó và gói nào cần nó, các gói còn lại vẫn cài tiếp. Trả 1 nếu có gói hỏng (tên ở PK_BAD)
+pk_batch() {
+  PK_BAD=; pki_=0; pkt_=$(echo $PK_ORDER | wc -w)
+  for n_ in $PK_ORDER; do
+    prog $pki_ $pkt_ "Đang cài $n_" "Installing $n_"; pki_=$((pki_+1)); m_=
+    for d_ in $(pk_deps "$n_"); do case " $PK_BAD " in *" $d_ "*) m_=$d_;; esac; done
+    if [ -n "$m_" ]; then say "  [--] Bỏ qua $n_: cần $m_ mà gói đó chưa cài được." "  [--] Skipped $n_: it needs $m_, which failed."; PK_BAD="$PK_BAD $n_"; continue; fi
+    pg_=$n_; if pk_install1 "$pg_"; then [ -z "$JOB_" ] || echo "PKG_OK $pg_"; else PK_BAD="$PK_BAD $pg_"; [ -z "$JOB_" ] || echo "PKG_BAD $pg_"; fi
+  done
+  [ -z "$PK_BAD" ] || { say "Chưa cài được:$PK_BAD. Các gói khác đã xong." "Could not install:$PK_BAD. The other packages are done."; return 1; }
 }
 pk_row() { iv_=$(pk_iv "$1"); m_=
   [ -n "$iv_" ] && { if [ "$iv_" = "$(pk_f "$1" 2)" ]; then m_=" [$(M "đã cài" "installed")]"; else m_=" [$(M "đang cài" "installed") $iv_, $(M "có bản mới" "update available")]"; fi; }
   printf '  %-10s %-9s %s%s\n' "$1" "$(pk_f "$1" 2)" "$(pk_desc "$1")" "$m_"; }
 cmd_pkg() {
   a_=$1; [ $# -gt 0 ] && shift
-  case "$a_" in list|ds|search|tim|info|install|cai|remove|go|update|capnhat) ;;
+  case "$a_" in list|ds|search|tim|info|install|cai|remove|go|update|capnhat|may) ;;
     *) say "Dùng: rguard pkg list | search <chữ> | info <gói> | install <gói...> | remove <gói> | update" \
          "Usage: rguard pkg list | search <text> | info <pkg> | install <pkg...> | remove <pkg> | update"
        say "Gói do CI của kho Root Guard dựng từ mã nguồn ghim, kiểm SHA256 trước khi cài; chỉ có trong terminal root của app (chi tiết: docs/packages.md)." \
@@ -4388,6 +4420,9 @@ cmd_pkg() {
   [ "$(id -u)" = 0 ] || { say "Cần quyền root: chạy trong terminal của app (cổng root mở) hoặc sudo rguard pkg ..." "Needs root: run it in the app terminal (root gate open) or sudo rguard pkg ..."; return 1; }
   pk_prep || { PERR=dir; pk_err; return 1; }
   case "$a_" in
+    may) # cho app: hỏi kho (không được thì dùng danh sách cũ), in bảng máy đọc
+      pk_fetch || { printf 'E\t%s\n' "$(pk_err)"; [ -s "$PKG_D/index.txt" ] || return 1; }
+      pk_app; awk '{print "K\t" $0}' "$PKG_D/app.txt";;
     list|ds|search|tim|info)
       if [ "$a_" = list ] || [ "$a_" = ds ] || [ ! -s "$PKG_D/index.txt" ]; then
         say "Đang hỏi GitHub..." "Asking GitHub..."
@@ -4418,7 +4453,7 @@ cmd_pkg() {
       pk_order "$@" || { case "$PERR" in missing:*) say "Không có gói '${PERR#missing:}' trong kho $PK_TAG." "No package '${PERR#missing:}' in repository $PK_TAG.";;
           *) say "Phụ thuộc vòng tròn trong index - không cài." "Circular dependencies in the index - not installing.";; esac; pk_unlock; echo "PKG_ERROR deps"; return 1; }
       say "Kho $PK_TAG - thứ tự cài:$PK_ORDER" "Repository $PK_TAG - install order:$PK_ORDER"
-      rc_=0; for n_ in $PK_ORDER; do pk_install1 "$n_" || { rc_=1; say "Dừng ở gói $n_: các gói sau chưa cài." "Stopped at $n_: the remaining packages were not installed."; break; }; done
+      rc_=0; pk_batch || rc_=1
       pk_unlock; pk_app
       if [ $rc_ = 0 ]; then say "Xong. Lệnh mới có ngay trong terminal root." "Done. New commands are available in the root terminal right away."; echo "PKG_DONE"
       else echo "PKG_ERROR install"; fi
@@ -4440,7 +4475,7 @@ cmd_pkg() {
         [ "$(cut -d' ' -f1-2 "$PKG_D/.db/$n_")" = "$(pk_f "$n_" 2) $(pk_f "$n_" 3)" ] || u_="$u_ $n_"; done
       if [ -z "$u_" ]; then pk_unlock; pk_app; say "Mọi gói đã là bản mới nhất ($PK_TAG)." "All packages are up to date ($PK_TAG)."; echo "PKG_DONE"; return 0; fi
       pk_order $u_ || { pk_unlock; say "Index lỗi phụ thuộc - không cập nhật." "Index has broken dependencies - not updating."; echo "PKG_ERROR deps"; return 1; }
-      rc_=0; for n_ in $PK_ORDER; do pk_install1 "$n_" || rc_=1; done
+      rc_=0; pk_batch || rc_=1
       pk_unlock; pk_app; if [ $rc_ = 0 ]; then echo "PKG_DONE"; else echo "PKG_ERROR install"; fi; return $rc_;;
   esac
 }

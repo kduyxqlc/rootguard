@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Packages" button/dialog (PkgUi). Vietnamese: values/strings_pkg.xml -->
+<!-- "Packages" dialog (PkgUi). Vietnamese: values/strings_pkg.xml -->
 <resources>
     <string name="pkg_title">Packages for the root terminal</string>
-    <string name="pkg_hint">Packages are built by the Root Guard repo CI from public sources; Root Guard checks SHA256 before installing. Usable only in the terminal while the root gate is open.</string>
-    <string name="pkg_empty">No list yet. Open the root gate, then tap Refresh: the terminal runs rguard pkg list.</string>
-    <string name="pkg_state_installed">" · installed"</string>
-    <string name="pkg_state_update">" · %1$s installed, update available"</string>
+    <string name="pkg_trong">No package list yet.</string>
+    <string name="pkg_dang_hoi">Asking the package repository…</string>
+    <string name="pkg_dem">%1$d / %2$d packages installed</string>
+    <string name="pkg_co_moi">%1$d can be updated</string>
+    <string name="pkg_can_root">Open the root gate, then come back here to install packages.</string>
+    <string name="pkg_module_cu">Needs Root Guard module 2.50 or later: update the module, then reboot.</string>
+    <string name="pkg_chon_tat">Select all</string>
+    <string name="pkg_bo_chon">Clear</string>
+    <string name="pkg_nut_cai">Install %1$d (%2$s)</string>
+    <string name="pkg_nut_moi">Update %1$d (%2$s)</string>
     <string name="pkg_install">Install</string>
-    <string name="pkg_update_one">Update</string>
     <string name="pkg_remove">Remove</string>
     <string name="pkg_remove_q">Remove package %1$s?</string>
-    <string name="pkg_refresh">Refresh</string>
-    <string name="pkg_update_all">Update all</string>
+    <string name="pkg_dang_go">Removing…</string>
+    <string name="pkg_tien_do">%1$s (%2$d/%3$d)</string>
 </resources>
