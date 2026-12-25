@@ -12,4 +12,7 @@
     <string name="n_apk">Kiểm tra APK</string>
     <string name="n_fix">Sửa lỗi</string>
     <string name="n_pkg">Gói lệnh</string>
+    <string name="n_mo">Mở bảng chức năng</string>
+    <string name="n_dong">Đóng bảng chức năng</string>
+    <string name="n_ten">Chức năng</string>
 </resources>

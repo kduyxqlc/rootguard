@@ -12,4 +12,7 @@
     <string name="n_apk">APK check</string>
     <string name="n_fix">Troubleshoot</string>
     <string name="n_pkg">Packages</string>
+    <string name="n_mo">Open functions</string>
+    <string name="n_dong">Close functions</string>
+    <string name="n_ten">Functions</string>
 </resources>
