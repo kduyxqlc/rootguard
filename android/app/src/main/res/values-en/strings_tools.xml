@@ -82,4 +82,41 @@
     <string name="t_dead_sub">The shell exited right away three times in a row. Try again, or reboot and reopen the app.</string>
     <string name="t_retry">Try again</string>
     <string name="apk_hint">Tap an .apk file, then choose APK check</string>
+    <string name="s_muon_ten">This process calls itself “%1$s”, like a system component, but it really belongs to %2$s. Android allows this, so it does not prove the app is bad; if you do not remember installing it, check it.</string>
+    <string name="s_ten_tu_dat">process name chosen by the app, not a system part</string>
+    <string name="s_tron_nhan">uses about a whole CPU core or more</string>
+    <string name="s_tu">Installed from</string>
+    <string name="s_tu_may">Came with the phone</string>
+    <string name="s_tu_play">Google Play</string>
+    <string name="s_tu_khong_ro">Unknown (sideloaded APK, computer or restore app)</string>
+    <string name="s_tu_khac">%1$s (not Google Play)</string>
+    <string name="s_ngay">Installed</string>
+    <string name="s_ngay_2">%1$s · updated %2$s</string>
+    <string name="s_dang_dung">Using now</string>
+    <string name="s_da_dung">What it read about you in the last 7 days (recorded by Android)</string>
+    <string name="s_da_dung_khong">Nothing recorded.</string>
+    <string name="s_dang_noi">Internet connections now</string>
+    <string name="s_noi_khong">Not connected to anything right now.</string>
+    <string name="s_noi_so">%1$d addresses:</string>
+    <string name="s_vua_xong">just now</string>
+    <string name="s_phut_truoc">%1$d min ago</string>
+    <string name="s_gio_truoc">%1$d h ago</string>
+    <string name="s_ngay_truoc">%1$d days ago</string>
+    <string name="s_quan_ly">Permissions</string>
+    <string name="s_can_root">Open the root gate to see this.</string>
+    <string-array name="s_ops">
+        <item>Location</item>
+        <item>Camera</item>
+        <item>Microphone</item>
+        <item>Contacts</item>
+        <item>SMS messages</item>
+        <item>Call log</item>
+        <item>Phone number, SIM details</item>
+        <item>Clipboard (what you just copied)</item>
+        <item>Which apps you use and for how long</item>
+        <item>Photos and files</item>
+        <item>Nearby Wi-Fi, Bluetooth, cell towers</item>
+        <item>Movement, body sensors</item>
+        <item>Drawing over other apps</item>
+    </string-array>
 </resources>

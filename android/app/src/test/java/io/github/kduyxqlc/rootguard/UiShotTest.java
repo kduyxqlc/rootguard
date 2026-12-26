@@ -771,6 +771,51 @@ public class UiShotTest {
         throw new AssertionError("không thấy nút " + chu);
     }
 
+    /** Tiến trình nền: app ngốn CPU tự đặt tên giống hệ thống (trường hợp thật 26/12/2026), chạm vào ra chi tiết */
+    @Test
+    public void processDetail() throws Exception {
+        android.content.pm.PackageInfo pi = new android.content.pm.PackageInfo();
+        pi.packageName = "vi.du.app";
+        pi.versionName = "1.2";
+        pi.firstInstallTime = 1764000000000L;
+        pi.lastUpdateTime = 1766600000000L;
+        pi.applicationInfo = new android.content.pm.ApplicationInfo();
+        pi.applicationInfo.packageName = pi.packageName;
+        pi.applicationInfo.uid = 10282;
+        pi.applicationInfo.nonLocalizedLabel = pi.applicationInfo.name = "App ví dụ";
+        org.robolectric.shadows.ShadowPackageManager sp = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        sp.installPackage(pi);
+        sp.setPackagesForUid(10282, "vi.du.app");
+        for (String l : new String[]{"vi", "en"}) {
+            lang(l);
+            Sessions.I.rootNow = true;
+            ToolsActivity a = tools(CongCu.SYS);
+            Object sys = field(a, "sys");
+            call(sys, "stop", new Class<?>[]{});
+            SysInfo.Sample s = new SysInfo.Sample();
+            s.cpu = 19; s.memTotal = 7844904; s.memFree = 3300000; s.hot = 41; s.hotName = "cpu-1-7";
+            int n = Runtime.getRuntime().availableProcessors();
+            for (int k = 0; k < 2; k++) { SysInfo.Proc p = new SysInfo.Proc(); p.pid = 29195 + k; p.uid = k == 0 ? 10282 : 1000; p.name = k == 0 ? "com.android.launcher" : "system_server"; p.cpu = k == 0 ? 103.0 / n : 0.9; p.rss = 90000; s.procs.put(p.pid, p); }
+            call(sys, "procs", new Class<?>[]{SysInfo.Sample.class, boolean.class}, s, false);
+            StringBuilder t = new StringBuilder();
+            texts((View) sys, t);
+            assertTrue(t.toString(), t.toString().contains(a.getString(R.string.s_ten_tu_dat)) && t.toString().contains(a.getString(R.string.s_tron_nhan)));
+            shot(a, l + "-tien-trinh");
+            org.robolectric.shadows.ShadowDialog.reset();
+            call(sys, "proc", new Class<?>[]{SysInfo.Proc.class}, s.procs.get(29195));
+            View v = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            t.setLength(0);
+            texts(v, t);
+            assertTrue(t.toString(), t.toString().contains("vi.du.app · 1.2") && t.toString().contains(a.getString(R.string.s_tu_khong_ro)) && t.toString().contains(a.getString(R.string.s_muon_ten, "com.android.launcher", "App ví dụ")));
+            assertTrue(((SysPane) sys).daDung("FINE_LOCATION: allow; time=+2h3m0s ago").contains(l.equals("vi") ? "Vị trí · 2 giờ trước" : "Location · 2 h ago"));
+            java.util.ArrayList<TextView> cho = new java.util.ArrayList<>();
+            for (View x : new View[]{v}) { java.util.ArrayList<View> r = new java.util.ArrayList<>(); x.findViewsWithText(r, a.getString(R.string.m_dang_doc), View.FIND_VIEWS_WITH_TEXT); for (View y : r) cho.add((TextView) y); }
+            if (cho.size() == 2) { cho.get(0).setText(((SysPane) sys).daDung("FINE_LOCATION: allow; time=+2h3m0s ago\nREAD_CONTACTS: allow; time=+3d ago\nREAD_CLIPBOARD: allow; time=+5m ago")); cho.get(1).setText(a.getString(R.string.s_noi_so, 2) + "\n203.0.113.7:443\n203.0.113.9:443"); }
+            shotView(v, l + "-chi-tiet-app");
+        }
+        Sessions.I.rootNow = null;
+    }
+
     /** mở cổng xong quay lại: thẻ "cần quyền root" phải biến mất ngay, trang tự đọc lại (gặp trên máy thật 26/12/2026) */
     @Test
     public void partitionsReloadWhenGateOpens() throws Exception {

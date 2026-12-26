@@ -129,4 +129,18 @@ public class ToolsTest {
         for (byte[] b : new byte[][]{new byte[0], new byte[7], "not an xml at all".getBytes(), new byte[]{3, 0, 8, 0, 8, 0, 0, 0, 1, 0, 28, 0, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x7f}})
             try { Axml.parse(b); fail(); } catch (IllegalArgumentException | IndexOutOfBoundsException e) { assertNotNull(e); }
     }
+
+    @Test public void chiTietApp() {
+        String[] v = {"com.viettel.appviettel"};
+        assertTrue(SysInfo.muonTen("com.android.launcher", v, false, n -> false));
+        assertTrue(SysInfo.muonTen("com.nganhang.app", v, false, n -> true));        // trùng app khác đang cài
+        assertFalse(SysInfo.muonTen("com.viettel.appviettel:push", v, false, n -> true));
+        assertFalse(SysInfo.muonTen("ten.rieng.nao.do", v, false, n -> false));
+        assertFalse(SysInfo.muonTen("com.android.launcher", v, true, n -> true));    // app của máy
+        assertFalse(SysInfo.muonTen("com.google.process.gapps", new String[]{"com.google.android.gms"}, false, n -> false));
+        java.util.Map<Integer, Long> m = SysInfo.daDung("Uid mode: COARSE_LOCATION: foreground\nFINE_LOCATION: allow; time=+2h3m0s5ms ago; duration=+1s\nCOARSE_LOCATION: allow; time=+5m0s0ms ago\n"
+                + "CAMERA: ignore; rejectTime=+1h0m0s0ms ago\nREAD_CONTACTS: allow; time=+9d1h0m0s0ms ago\nREAD_CLIPBOARD: allow; time=+30s12ms ago; rejectTime=+1d ago\nVIBRATE: allow; time=+1s ago\n");
+        assertEquals("{0=300000, 7=30012}", m.toString());
+        assertTrue(SysPane.nang(12.9, 8)); assertFalse(SysPane.nang(8, 8)); assertTrue(SysPane.nang(16, 1));
+    }
 }

@@ -82,6 +82,41 @@ final class SysInfo {
         return l.size() > n ? l.subList(0, n) : l;
     }
 
+    // ---------- chi tiết một app ----------
+    /**
+     * App đặt tên tiến trình giống thành phần hệ thống (hoặc trùng app khác đang cài) dù không phải nó. Android cho phép đặt tên tuỳ ý nên đây
+     * chỉ là điều người dùng cần biết để khỏi nhầm, KHÔNG phải bằng chứng app xấu (đã gặp ở một app chính chủ trên CH Play, 26/12/2026).
+     */
+    static boolean muonTen(String name, String[] pkgs, boolean system, java.util.function.Predicate<String> daCai) {
+        if (system || pkgs == null || pkgs.length == 0 || name == null) return false;
+        String n = name.contains(":") ? name.substring(0, name.indexOf(':')) : name;
+        if (!n.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) return false;
+        String nha = n.startsWith("com.google.") ? "com.google." : n.startsWith("com.android.") ? "com.android." : n.startsWith("android.") ? "android." : null;
+        for (String p : pkgs) if (p.equals(n) || n.startsWith(p + ".") || p.startsWith(n + ".") || nha != null && p.startsWith(nha)) return false;
+        return nha != null || daCai.test(n);
+    }
+
+    /** nhóm quyền riêng tư (tên op của Android) -> số thứ tự trong R.array.s_ops */
+    private static final String[][] OPS = {{"FINE_LOCATION", "COARSE_LOCATION", "MONITOR_LOCATION", "GPS"}, {"CAMERA"}, {"RECORD_AUDIO"}, {"READ_CONTACTS"}, {"READ_SMS", "RECEIVE_SMS"},
+            {"READ_CALL_LOG"}, {"READ_PHONE_STATE", "READ_PHONE_NUMBERS", "READ_DEVICE_IDENTIFIERS"}, {"READ_CLIPBOARD"}, {"GET_USAGE_STATS"},
+            {"READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "MANAGE_EXTERNAL_STORAGE"}, {"WIFI_SCAN", "BLUETOOTH_SCAN", "NEIGHBORING_CELLS"}, {"ACTIVITY_RECOGNITION", "BODY_SENSORS"}, {"SYSTEM_ALERT_WINDOW"}};
+    private static final java.util.regex.Pattern OP = java.util.regex.Pattern.compile("^\\s*([A-Z_]+): .*?\\btime=\\+?([0-9a-z]+) ago"), DV = java.util.regex.Pattern.compile("([0-9]+)(ms|d|h|m|s)");
+
+    /** "cmd appops get": nhóm -> đã dùng cách đây bao lâu (ms), chỉ trong 7 ngày. Lần bị từ chối (rejectTime) không tính. */
+    static java.util.TreeMap<Integer, Long> daDung(String out) {
+        java.util.TreeMap<Integer, Long> r = new java.util.TreeMap<>();
+        for (String l : out.split("\n")) {
+            java.util.regex.Matcher m = OP.matcher(l);
+            if (!m.find()) continue;
+            long t = 0;
+            java.util.regex.Matcher d = DV.matcher(m.group(2));
+            while (d.find()) { long v = Long.parseLong(d.group(1)); String u = d.group(2); t += u.equals("d") ? v * 86400000 : u.equals("h") ? v * 3600000 : u.equals("m") ? v * 60000 : u.equals("s") ? v * 1000 : v; }
+            if (t > 7 * 86400000L) continue;
+            for (int i = 0; i < OPS.length; i++) for (String o : OPS[i]) if (o.equals(m.group(1))) r.merge(i, t, Math::min);
+        }
+        return r;
+    }
+
     // ---------- mạng ----------
     static final class Conn { String proto, local, remote, state; int lport, rport, uid; }
     private static final String[] ST = {"", "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING"};

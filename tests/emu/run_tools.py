@@ -68,6 +68,7 @@ for _ in range(4):   # kéo về đầu hàng: một lần có thể chưa tới
     hang(False)
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
 ck("trang Tiến trình nền: có % CPU", nut("Tiến trình nền") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
+tap(r"^(system_server|surfaceflinger|init|adbd)$", 5); ck("Tiến trình nền: chạm dòng ra chi tiết app", find(r"^Đang dùng$", 10)); time.sleep(3); shot("tools-chi-tiet-app"); tap(r"^(ĐÓNG|Đóng)$", 5); time.sleep(1)
 ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")
 ck("trang Giữ thức", tap(r"^(Giữ thức|Awake)$") and find(r"(không cho máy ngủ|keeping the device awake)", 15)); shot("tools-giu-thuc")
 ck("trang Tệp", nut("Tệp") and find(r"^(Download|Tải xuống)", 15)); shot("tools-tep")

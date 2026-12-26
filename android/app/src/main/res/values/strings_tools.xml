@@ -82,4 +82,41 @@
     <string name="t_dead_sub">Shell vừa mở đã thoát ngay, ba lần liền. Thử lại, hoặc khởi động lại máy rồi mở app.</string>
     <string name="t_retry">Thử lại</string>
     <string name="apk_hint">Chạm vào một tệp .apk rồi chọn Kiểm tra APK</string>
+    <string name="s_muon_ten">Tiến trình này tự đặt tên “%1$s”, giống tên của hệ thống, nhưng thật ra là của %2$s. Android cho phép đặt tên như vậy nên chưa nói lên app xấu; nếu bạn không nhớ đã cài app này thì nên kiểm tra.</string>
+    <string name="s_ten_tu_dat">tên tiến trình do app tự đặt, không phải của hệ thống</string>
+    <string name="s_tron_nhan">chiếm gần trọn một nhân CPU trở lên</string>
+    <string name="s_tu">Cài từ</string>
+    <string name="s_tu_may">Có sẵn trong máy</string>
+    <string name="s_tu_play">CH Play</string>
+    <string name="s_tu_khong_ro">Không rõ (tệp APK cài ngoài, máy tính, hoặc app khôi phục)</string>
+    <string name="s_tu_khac">%1$s (không phải CH Play)</string>
+    <string name="s_ngay">Ngày cài</string>
+    <string name="s_ngay_2">%1$s · cập nhật %2$s</string>
+    <string name="s_dang_dung">Đang dùng</string>
+    <string name="s_da_dung">Đã đọc gì của bạn trong 7 ngày qua (Android ghi lại)</string>
+    <string name="s_da_dung_khong">Không thấy lần nào.</string>
+    <string name="s_dang_noi">Đang nối ra Internet</string>
+    <string name="s_noi_khong">Lúc này không nối đi đâu.</string>
+    <string name="s_noi_so">%1$d địa chỉ:</string>
+    <string name="s_vua_xong">vừa xong</string>
+    <string name="s_phut_truoc">%1$d phút trước</string>
+    <string name="s_gio_truoc">%1$d giờ trước</string>
+    <string name="s_ngay_truoc">%1$d ngày trước</string>
+    <string name="s_quan_ly">Quyền và mạng</string>
+    <string name="s_can_root">Cần mở cổng root mới xem được.</string>
+    <string-array name="s_ops">
+        <item>Vị trí</item>
+        <item>Camera</item>
+        <item>Micro</item>
+        <item>Danh bạ</item>
+        <item>Tin nhắn SMS</item>
+        <item>Nhật ký cuộc gọi</item>
+        <item>Số máy, thông tin SIM</item>
+        <item>Bộ nhớ tạm (thứ bạn vừa chép)</item>
+        <item>Bạn dùng app nào, bao lâu</item>
+        <item>Ảnh và tệp</item>
+        <item>Wi-Fi, Bluetooth, trạm sóng quanh máy</item>
+        <item>Vận động, cảm biến cơ thể</item>
+        <item>Vẽ lên trên app khác</item>
+    </string-array>
 </resources>
