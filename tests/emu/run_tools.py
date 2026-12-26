@@ -113,17 +113,15 @@ sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off")
 # đóng gói: về Root Guard, thẻ Terminal và nút nổi ở Cài đặt, biểu tượng app đưa về đúng chỗ đang làm
 sh(f"am start -W -n {ACT}"); time.sleep(2)
 ck("về Root Guard", ve() and tap(r"^(Cài đặt|Settings)$")); shot("goc-cai-dat-cuoi")
-ck("Cài đặt có thẻ Terminal", find(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 2) or tap(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 3, scroll=12)); shot("tools-cai-dat")
 def dang_chon():
     """ô nào đang nhận phím"""
     print("   nhận phím:", re.findall(r'class="([^"]+)"[^>]*focused="true"', open(OUT + "/ui.xml").read())); return True
 
 
 # giao diện terminal: chọn ở Cài đặt, thấy ngay ở Terminal; vuốt trôi, tìm, chạm hai lần không văng
-for k in range(9): sh("input swipe 500 700 500 1500 100")   # về đầu trang Cài đặt
-time.sleep(1)
 ck("chọn giao diện kirb", tap(r"^(Giao diện|Theme): ", 3, scroll=12) and tap(r"(?s)^kirb", 5, scroll=4) and find(r"^(Giao diện|Theme): kirb$", 8)); shot("tools-chon-theme")
 ck("chọn phông", tap(r"^(Phông|Font): JetBrains Mono", 5) and tap(r"^Inconsolata Condensed$", 5, scroll=3) and not shot("tools-chon-phong") and tap(r"^(Đóng|Close)$", 5) and find(r"^(Phông|Font): Inconsolata Condensed", 8))
+ck("Cài đặt có thẻ Terminal", find(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 2) or tap(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 3, scroll=12)); shot("tools-cai-dat")
 tap(r"^(Trang chủ|Home)$"); nut("Terminal"); time.sleep(4)
 if real_bash:   # có shell chạy được lệnh thì thử đủ: in dài, vuốt, tìm, chọn
     tap(r"^(Mở phiên mới|New session)$", 5); time.sleep(8); sh("input tap 500 500"); time.sleep(1)
