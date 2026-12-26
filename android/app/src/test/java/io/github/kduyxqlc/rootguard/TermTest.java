@@ -140,6 +140,46 @@ public class TermTest {
         assertEquals("a\rb", sent());
     }
 
+    /** Gboard Telex: mỗi phím một commitText, bỏ dấu bằng cách xoá rồi chèn lại, và phải đọc được chữ đứng trước con trỏ */
+    @Test public void gboardTelex() throws Exception {
+        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean(TermTheme.VI, true).commit();
+        open();
+        InputConnection c = v.onCreateInputConnection(new EditorInfo());
+        for (String x : new String[]{"e", "c", "h", "o", " ", "c", "h", "a", "o"}) c.commitText(x, 1);
+        assertEquals("echo chao", c.getTextBeforeCursor(50, 0).toString());
+        c.deleteSurroundingText(2, 0);
+        c.commitText("ào", 1);
+        assertEquals("echo chào", c.getTextBeforeCursor(50, 0).toString());
+        c.commitText(" ", 1);
+        // xoá lùi bằng phím, sửa lại cả từ bằng setComposingRegion
+        c.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL));
+        c.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DEL));
+        c.setComposingRegion(5, 9);
+        c.setComposingText("cháo", 1);
+        c.finishComposingText();
+        assertEquals("echo cháo", line(sent()));
+        c.commitText("e\u0302\u0301", 1);   // bàn phím gửi dấu rời: gộp lại
+        assertEquals("ế", sent());
+        c.commitText("\n", 1);
+        assertEquals("\r", sent());
+        assertEquals("", c.getTextBeforeCursor(50, 0).toString());
+        c.deleteSurroundingText(1, 0);   // đầu dòng mới vẫn xoá được thứ bàn phím không biết
+        assertEquals("\u007f", sent());
+    }
+
+    /** bấm phím phụ giữa chừng: chữ gõ sau không được xoá nhầm chữ trước */
+    @Test public void helperKeyForgetsWord() throws Exception {
+        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean(TermTheme.VI, true).commit();
+        open();
+        InputConnection c = v.onCreateInputConnection(new EditorInfo());
+        c.setComposingText("tie", 1);
+        p.type("/");
+        c = v.onCreateInputConnection(new EditorInfo());   // restartInput
+        c.setComposingText("a", 1);
+        c.setComposingText("â", 1);
+        assertEquals("tie/â", line(sent()));
+    }
+
     /** kiểu bàn phím sửa bằng deleteSurroundingText + commitText: xoá phải tới trước chữ mới */
     @Test public void deleteThenCommitKeepsOrder() throws Exception {
         open();
@@ -268,5 +308,18 @@ public class TermTest {
             layout();
             shot("term-" + t.id);
         }
+    }
+
+    /** bảng chọn giao diện */
+    @Test public void pickerShot() throws Exception {
+        open();
+        android.widget.LinearLayout l = Ui.col(a);
+        l.setBackgroundColor(Ui.BG);
+        for (TermTheme t : TermTheme.ALL) { android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-1, -2); lp.setMargins(40, 14, 40, 14); l.addView(t.preview(a, t.id.equals("kirb")), lp); }
+        l.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        l.layout(0, 0, 1233, l.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(1233, l.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        l.draw(new Canvas(b));
+        try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("rg.shots", "build/ui-shots"), "term-chon.png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
 }

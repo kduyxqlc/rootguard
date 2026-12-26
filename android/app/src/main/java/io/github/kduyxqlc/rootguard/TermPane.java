@@ -270,6 +270,7 @@ final class TermPane extends LinearLayout {
         k.setMinimumHeight(0);
         k.setPadding(0, 0, 0, 0);
         k.setOnClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);   // theo cài đặt rung khi chạm của máy
             if (session == null || session.getEmulator() == null) return;
             l.onClick(v);
             if (v != ctrlKey && v != altKey && (termClient.ctrl || termClient.alt)) { termClient.ctrl = termClient.alt = false; paintModifiers(); }

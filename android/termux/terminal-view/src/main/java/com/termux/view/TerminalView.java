@@ -353,8 +353,9 @@ public final class TerminalView extends View {
         // and the alternate view was the one selected the last time.
         if (mClient.isTerminalViewSelected()) {
             if (mVietnamese) {
-                // Root Guard: bàn phím chỉ mở Telex/VNI khi ô nhập là chữ thường; loại URI không tự viết hoa, không tự thêm dấu cách
-                outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                // Root Guard: bàn phím chỉ mở Telex/VNI khi ô nhập là chữ thường
+                outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                outAttrs.initialSelStart = outAttrs.initialSelEnd = 0;
             } else if (mClient.shouldEnforceCharBasedInput()) {
                 // Some keyboards seems do not reset the internal state on TYPE_NULL.
                 // Affects mostly Samsung stock keyboards.
@@ -389,9 +390,14 @@ public final class TerminalView extends View {
 
             @Override
             public boolean setComposingText(CharSequence text, int newCursorPosition) {
-                if (mVietnamese && mEmulator != null) composeTo(text);
-                return super.setComposingText(text, newCursorPosition);
+                boolean ok = super.setComposingText(text, newCursorPosition);
+                if (mVietnamese) sync();
+                return ok;
             }
+
+            /** cả dòng chỉ thêm bớt ở cuối: bàn phím không dời con trỏ vào giữa được */
+            @Override
+            public boolean setSelection(int start, int end) { return mVietnamese || super.setSelection(start, end); }
 
             /** Root Guard: phím gửi kèm chữ phải tới shell đúng thứ tự (Android đưa sendKeyEvent vào hàng đợi, còn commitText thì ghi ngay). */
             @Override
@@ -399,7 +405,17 @@ public final class TerminalView extends View {
                 switch (e.getKeyCode()) {
                     case KeyEvent.KEYCODE_DEL: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_TAB:
                     case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
-                        mImeSent = "";
+                        if (mVietnamese && getEditable().length() > 0) {
+                            if (e.getKeyCode() == KeyEvent.KEYCODE_DEL) {
+                                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                                    Editable ed = getEditable();
+                                    ed.delete(Character.offsetByCodePoints(ed, ed.length(), -1), ed.length());
+                                    sync();
+                                }
+                                return true;
+                            }
+                            forget();
+                        }
                         if (e.getAction() == KeyEvent.ACTION_DOWN) onKeyDown(e.getKeyCode(), e);
                         else if (e.getAction() == KeyEvent.ACTION_UP) onKeyUp(e.getKeyCode(), e);
                         return true;
@@ -414,7 +430,7 @@ public final class TerminalView extends View {
             public boolean finishComposingText() {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) mClient.logInfo(LOG_TAG, "IME: finishComposingText()");
                 super.finishComposingText();
-                if (mVietnamese) { mImeSent = ""; getEditable().clear(); return true; }   // chữ đã tới shell từ lúc đang ghép
+                if (mVietnamese) { sync(); return true; }
 
                 sendTextToTerminal(getEditable());
                 getEditable().clear();
@@ -426,13 +442,7 @@ public final class TerminalView extends View {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
                     mClient.logInfo(LOG_TAG, "IME: commitText(\"" + text + "\", " + newCursorPosition + ")");
                 }
-                if (mVietnamese && mEmulator != null) {
-                    composeTo(text);
-                    mImeSent = "";
-                    super.commitText(text, newCursorPosition);
-                    getEditable().clear();
-                    return true;
-                }
+                if (mVietnamese) { super.commitText(text, newCursorPosition); sync(); return true; }
                 super.commitText(text, newCursorPosition);
 
                 if (mEmulator == null) return true;
@@ -449,20 +459,44 @@ public final class TerminalView extends View {
                     mClient.logInfo(LOG_TAG, "IME: deleteSurroundingText(" + leftLength + ", " + rightLength + ")");
                 }
                 // The stock Samsung keyboard with 'Auto check spelling' enabled sends leftLength > 1.
-                mImeSent = "";
+                if (mVietnamese) {
+                    int have = Math.max(0, android.text.Selection.getSelectionStart(getEditable()));
+                    super.deleteSurroundingText(leftLength, 0);
+                    sync();
+                    leftLength -= have;   // phần dư nằm trước chỗ bàn phím biết: vẫn phải xoá ở shell
+                    rightLength = 0;
+                }
                 if (mEmulator != null && mTermSession != null) for (int i = 0; i < leftLength; i++) handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
                 return super.deleteSurroundingText(leftLength, rightLength);
             }
 
-            /** Root Guard: chữ đang ghép hiện ngay ở shell; bàn phím sửa chữ ("a" thành "â") thì xoá đúng phần khác rồi gõ lại. */
-            private void composeTo(CharSequence text) {
-                String now = text == null ? "" : text.toString();
-                int[] d = imeDiff(mImeSent, now);
-                mImeSent = "";   // xoá lùi và gõ dưới đây không được đụng vào chữ đang ghép
-                for (int i = 0; i < d[1]; i++) handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
+            /**
+             * Root Guard: chế độ tiếng Việt. Bàn phím sửa chữ theo nhiều kiểu (ghép tạm, xoá rồi chèn lại, thay cả từ) và cần đọc được chữ
+             * đứng trước con trỏ mới biết đường bỏ dấu. Nên giữ nguyên dòng đang gõ ở đây, sau mỗi thay đổi thì xoá và gõ đúng phần khác ở shell.
+             */
+            private void sync() {
+                Editable ed = getEditable();
+                if (mEmulator == null || mTermSession == null) { ed.clear(); mImeSent = ""; return; }
+                String now = java.text.Normalizer.normalize(ed, java.text.Normalizer.Form.NFC), was = mImeSent;
+                int[] d = imeDiff(was, now);
                 boolean mod = mClient.readControlKey() || mClient.readAltKey();
+                mImeSent = "";   // các hàm gõ dưới đây gọi imeReset thì không được tính là còn chữ đang ghép
+                for (int i = 0; i < d[1]; i++) handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
                 if (d[0] < now.length()) sendTextToTerminal(now.substring(d[0]));
-                if (mod) restartIme(); else mImeSent = now;
+                mImeSent = now;
+                if (mod) { ed.clear(); mImeSent = ""; restartIme(); }
+                else if (now.indexOf('\n') >= 0 || now.length() > 400 && now.endsWith(" ")) forget();
+                else tell();
+            }
+
+            /** sang dòng mới, phím mũi tên, TAB…: chữ cũ không còn nằm ngay trước con trỏ */
+            private void forget() { getEditable().clear(); mImeSent = ""; tell(); }
+
+            /** báo bàn phím vị trí con trỏ; không báo thì nó tưởng chữ đã khác và ngừng bỏ dấu */
+            private void tell() {
+                Editable ed = getEditable();
+                android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (im != null) im.updateSelection(TerminalView.this, ed.length(), ed.length(), getComposingSpanStart(ed), getComposingSpanEnd(ed));
             }
 
             void sendTextToTerminal(CharSequence text) {
@@ -526,7 +560,7 @@ public final class TerminalView extends View {
 
     /** Root Guard: chế độ gõ tiếng Việt (Telex/VNI của bàn phím). */
     private boolean mVietnamese;
-    /** chữ đang ghép đã gửi tới shell */
+    /** dòng đang gõ đã gửi tới shell (chỉ chế độ tiếng Việt) */
     private String mImeSent = "";
 
     public void setVietnamese(boolean on) {
