@@ -58,4 +58,10 @@ Gốc: commit `e61a5bec` (19/12/2026). Chỗ sửa trong mã có ghi `Root Guard
 
 12 bộ màu của [NewTerm](https://github.com/hbang/NewTerm) (terminal quen thuộc trên iOS jailbreak, Apache-2.0), giữ nguyên tên gốc. Bộ nào không ghi 16 màu thì dùng
 màu hệ thống của iOS như bản gốc. Khác bản gốc: màu nào chìm vào nền thì được đẩy sáng hoặc tối thêm (tương phản tối thiểu 3:1), và "trắng" lùi một chút để chữ trên nền trắng còn thấy.
-Phông DejaVu Sans Mono cùng gốc với Menlo của Apple và đủ chữ tiếng Việt.
+
+**Phông**: danh sách theo NewTerm, chỉ giữ phông đủ chữ tiếng Việt: JetBrains Mono, Cascadia Code, Source Code Pro, Inconsolata (thường, hẹp, rộng), Fixedsys Excelsior. Không đưa vào Fira Code, Hack,
+Anonymous Pro, Ubuntu Mono (thiếu khoảng 50 chữ có dấu) và SF Mono, Menlo, Courier (phông riêng của Apple, Monotype). Cài thêm được từ tệp `.ttf`, `.otf` (tối đa 16 MB); phông hỏng làm app văng thì lần
+mở sau tự bỏ. Chữ dính (`!=` thành một ký hiệu) bị tắt để thấy đúng ký tự đang gõ. Giấy phép: `assets/fonts/LICENSES.txt`.
+
+**Cài đặt của NewTerm không đưa sang**: số khung hình (app chỉ vẽ khi có thay đổi, Android tự lo tần số quét), đồng bộ iCloud, ngôn ngữ hệ thống (công cụ trên Android không dùng), kiểu mũi tên và
+phím chữ/biểu tượng (hàng phím ở đây đã có cụm mũi tên riêng).

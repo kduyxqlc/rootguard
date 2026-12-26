@@ -13,7 +13,7 @@ import com.termux.view.TerminalRenderer;
  * Bộ không ghi 16 màu ANSI thì NewTerm dùng màu hệ thống của iOS, ở đây cũng vậy.
  */
 final class TermTheme {
-    static final String KEY = "term_theme", FONT = "term_ios_font", VI = "term_vi", COPY = "term_osc52";
+    static final String KEY = "term_theme", VI = "term_vi", COPY = "term_osc52", RUNG = "term_bell_rung", BIP = "term_bell_bip";
 
     final String id, name;
     final int bg, fg, bold, cursor;
@@ -129,16 +129,6 @@ final class TermTheme {
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x22000000), l, null);
     }
 
-    // ---- phông ----
-    private static Typeface iosFont;
-    static boolean iosFont(Context c) { return prefs(c).getBoolean(FONT, saved(c).ios()); }
-
-    /** DejaVu Sans Mono: cùng gốc với Menlo của Apple, đủ chữ tiếng Việt, giấy phép tự do */
-    static Typeface font(Context c) {
-        if (!iosFont(c)) return Ui.MONO;
-        return iosFontOr(c);
-    }
-
     // ---- chọn ----
     /** danh sách xem trước, mỗi dòng vẽ bằng chính màu của nó */
     static void pick(android.app.Activity a, Runnable done) {
@@ -170,7 +160,7 @@ final class TermTheme {
         put(s, "root", k[9], true); put(s, ":", fg, false); put(s, "~", k[12], true); put(s, "# ls  ", fg, false);
         put(s, "Android ", k[4], true); put(s, "gh.sh ", k[2], true); put(s, "tiếng Việt", k[3], false);
         android.widget.TextView v = Ui.text(c, 13, fg);
-        v.setTypeface(ios() ? iosFontOr(c) : Ui.MONO);
+        v.setTypeface(TermFont.load(c, ios() ? "jetbrains" : "system"));
         v.setText(s);
         v.setSingleLine(false);
         int p = Ui.px(c, 12);
@@ -178,10 +168,6 @@ final class TermTheme {
         v.setBackground(Ui.pressable(c, Ui.outlined(c, bg, on ? Ui.RED : Ui.LINE, 12)));
         v.setContentDescription(name + (on ? ", " + c.getString(R.string.tt_on) : ""));
         return v;
-    }
-    private static Typeface iosFontOr(Context c) {
-        if (iosFont == null) try { iosFont = Typeface.createFromAsset(c.getApplicationContext().getAssets(), "fonts/DejaVuSansMono.ttf"); } catch (RuntimeException e) { return Ui.MONO; }
-        return iosFont;
     }
     private static void put(android.text.SpannableStringBuilder s, String t, int color, boolean b) {
         int i = s.length();

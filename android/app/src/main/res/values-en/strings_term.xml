@@ -3,7 +3,6 @@
     <string name="tt_title">Terminal theme</string>
     <string name="tt_btn">Theme: %1$s</string>
     <string name="tt_on">in use</string>
-    <string name="tt_font">iOS-style font (DejaVu Sans Mono)</string>
     <string name="tt_vi">Vietnamese typing in the terminal</string>
     <string name="tt_vi_sub">Turn on if your keyboard will not type Telex/VNI in the terminal. Turn off if commands come out wrong.</string>
     <string name="tt_copy">Let programs write to the clipboard</string>
@@ -26,4 +25,20 @@
     <string name="tt_keyboard">Show or hide the keyboard</string>
     <string name="copy_text">Copy</string>
     <string name="paste_text">Paste</string>
+    <string name="tt_font_btn">Font: %1$s, size %2$d</string>
+    <string name="tt_font_title">Terminal font</string>
+    <string name="tt_font_system">Phone font</string>
+    <string name="tt_font_add">Install a font from a file (.ttf, .otf)</string>
+    <string name="tt_font_note">Every built-in font covers Vietnamese. You can also pinch in the terminal to change the size.</string>
+    <string name="tt_font_del">Delete font %1$s</string>
+    <string name="tt_font_ok">Font installed and in use.</string>
+    <string name="tt_font_bad">This file is not a usable .ttf or .otf font.</string>
+    <string name="tt_font_big">File too large (16 MB at most).</string>
+    <string name="tt_font_uneven">Installed. This font is not monospaced, so columns may not line up.</string>
+    <string name="tt_font_novi">Installed. This font lacks Vietnamese letters; they will use the phone font.</string>
+    <string name="tt_smaller">Smaller text</string>
+    <string name="tt_bigger">Larger text</string>
+    <string name="tt_rung">Bell: vibrate</string>
+    <string name="tt_bip">Bell: beep</string>
+    <string name="tt_bell_sub">The bell rings when a program wants your attention, for example TAB with nothing to complete.</string>
 </resources>

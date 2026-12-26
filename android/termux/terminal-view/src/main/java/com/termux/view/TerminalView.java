@@ -395,9 +395,15 @@ public final class TerminalView extends View {
                 return ok;
             }
 
-            /** cả dòng chỉ thêm bớt ở cuối: bàn phím không dời con trỏ vào giữa được */
+            /** giữ phím cách rồi kéo (Gboard và nhiều bàn phím khác): con trỏ ở shell đi theo */
             @Override
-            public boolean setSelection(int start, int end) { return mVietnamese || super.setSelection(start, end); }
+            public boolean setSelection(int start, int end) {
+                if (!mVietnamese) return super.setSelection(start, end);
+                if (start != end || start < 0 || start > getEditable().length()) return true;   // không bôi đen trong shell được
+                super.setSelection(start, end);
+                sync();
+                return true;
+            }
 
             /** Root Guard: phím gửi kèm chữ phải tới shell đúng thứ tự (Android đưa sendKeyEvent vào hàng đợi, còn commitText thì ghi ngay). */
             @Override
@@ -406,15 +412,19 @@ public final class TerminalView extends View {
                     case KeyEvent.KEYCODE_DEL: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_TAB:
                     case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
                         if (mVietnamese && getEditable().length() > 0) {
-                            if (e.getKeyCode() == KeyEvent.KEYCODE_DEL) {
-                                if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                                    Editable ed = getEditable();
-                                    ed.delete(Character.offsetByCodePoints(ed, ed.length(), -1), ed.length());
-                                    sync();
-                                }
+                            Editable ed = getEditable();
+                            int at = Math.max(0, android.text.Selection.getSelectionEnd(ed)), k = e.getKeyCode();
+                            boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+                            if (k == KeyEvent.KEYCODE_DEL && at > 0) {
+                                if (down) { ed.delete(Character.offsetByCodePoints(ed, at, -1), at); sync(); }
                                 return true;
                             }
-                            forget();
+                            if (k == KeyEvent.KEYCODE_DPAD_LEFT && at > 0 || k == KeyEvent.KEYCODE_DPAD_RIGHT && at < ed.length()) {
+                                int to = Character.offsetByCodePoints(ed, at, k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                                if (down) setSelection(to, to);
+                                return true;
+                            }
+                            if (k != KeyEvent.KEYCODE_DEL) forget();
                         }
                         if (e.getAction() == KeyEvent.ACTION_DOWN) onKeyDown(e.getKeyCode(), e);
                         else if (e.getAction() == KeyEvent.ACTION_UP) onKeyUp(e.getKeyCode(), e);
@@ -461,7 +471,7 @@ public final class TerminalView extends View {
                 // The stock Samsung keyboard with 'Auto check spelling' enabled sends leftLength > 1.
                 if (mVietnamese) {
                     int have = Math.max(0, android.text.Selection.getSelectionStart(getEditable()));
-                    super.deleteSurroundingText(leftLength, 0);
+                    super.deleteSurroundingText(leftLength, rightLength);
                     sync();
                     leftLength -= have;   // phần dư nằm trước chỗ bàn phím biết: vẫn phải xoá ở shell
                     rightLength = 0;
@@ -477,16 +487,31 @@ public final class TerminalView extends View {
             private void sync() {
                 Editable ed = getEditable();
                 if (mEmulator == null || mTermSession == null) { ed.clear(); mImeSent = ""; return; }
-                String now = java.text.Normalizer.normalize(ed, java.text.Normalizer.Form.NFC), was = mImeSent;
-                int[] d = imeDiff(was, now);
+                int at = Math.max(0, Math.min(ed.length(), android.text.Selection.getSelectionEnd(ed)));
+                String head = nfc(ed.subSequence(0, at)), now = head + nfc(ed.subSequence(at, ed.length())), was = mImeSent;
+                int cur = head.length(), was0 = Math.min(mImeCur, was.length());
                 boolean mod = mClient.readControlKey() || mClient.readAltKey();
                 mImeSent = "";   // các hàm gõ dưới đây gọi imeReset thì không được tính là còn chữ đang ghép
-                for (int i = 0; i < d[1]; i++) handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
-                if (d[0] < now.length()) sendTextToTerminal(now.substring(d[0]));
+                int[] d = imeDiff(was, was0, now, cur);   // {đầu giống nhau, cuối giống nhau}
+                int end = was.length() - d[1], end2 = now.length() - d[1];
+                if (d[0] < end || d[0] < end2) {
+                    move(was, was0, end);
+                    for (int i = was.codePointCount(d[0], end); i > 0; i--) handleKeyCode(KeyEvent.KEYCODE_DEL, 0);
+                    if (d[0] < end2) sendTextToTerminal(now.substring(d[0], end2));
+                    move(now, end2, cur);
+                } else move(now, was0, cur);
                 mImeSent = now;
+                mImeCur = cur;
                 if (mod) { ed.clear(); mImeSent = ""; restartIme(); }
                 else if (now.indexOf('\n') >= 0 || now.length() > 400 && now.endsWith(" ")) forget();
                 else tell();
+            }
+
+            private String nfc(CharSequence x) { return java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFC); }
+
+            /** dời con trỏ ở shell từ vị trí a tới b trong chuỗi t */
+            private void move(String t, int a, int b) {
+                for (int i = t.codePointCount(Math.min(a, b), Math.max(a, b)); i > 0; i--) handleKeyCode(b < a ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT, 0);
             }
 
             /** sang dòng mới, phím mũi tên, TAB…: chữ cũ không còn nằm ngay trước con trỏ */
@@ -496,7 +521,8 @@ public final class TerminalView extends View {
             private void tell() {
                 Editable ed = getEditable();
                 android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (im != null) im.updateSelection(TerminalView.this, ed.length(), ed.length(), getComposingSpanStart(ed), getComposingSpanEnd(ed));
+                int at = Math.max(0, android.text.Selection.getSelectionEnd(ed));
+                if (im != null) im.updateSelection(TerminalView.this, at, at, getComposingSpanStart(ed), getComposingSpanEnd(ed));
             }
 
             void sendTextToTerminal(CharSequence text) {
@@ -562,6 +588,8 @@ public final class TerminalView extends View {
     private boolean mVietnamese;
     /** dòng đang gõ đã gửi tới shell (chỉ chế độ tiếng Việt) */
     private String mImeSent = "";
+    /** con trỏ đang ở đâu trong dòng đó */
+    private int mImeCur;
 
     public void setVietnamese(boolean on) {
         if (mVietnamese == on) return;
@@ -582,12 +610,15 @@ public final class TerminalView extends View {
         if (im != null && im.isActive(this)) im.restartInput(this);
     }
 
-    /** {số char giống nhau ở đầu, số ký tự cũ phải xoá} */
-    static int[] imeDiff(String old, String now) {
-        int k = 0, n = Math.min(old.length(), now.length());
+    /** {số char giống nhau ở đầu, số char giống nhau ở cuối}; phần cuối chỉ tính chữ nằm sau con trỏ của cả hai bên */
+    static int[] imeDiff(String old, int oldCur, String now, int cur) {
+        int m = 0, mm = Math.min(old.length() - oldCur, now.length() - cur);
+        while (m < mm && old.charAt(old.length() - 1 - m) == now.charAt(now.length() - 1 - m)) m++;
+        if (m > 0 && Character.isLowSurrogate(old.charAt(old.length() - m))) m--;
+        int k = 0, n = Math.min(old.length(), now.length()) - m;
         while (k < n && old.charAt(k) == now.charAt(k)) k++;
         if (k > 0 && Character.isHighSurrogate(old.charAt(k - 1))) k--;
-        return new int[]{k, old.codePointCount(k, old.length())};
+        return new int[]{k, m};
     }
 
     /** Root Guard: chỉ cuộn theo điểm ảnh ở màn hình thường; chuột và màn hình phụ (vim, less) vẫn theo dòng. */
@@ -689,6 +720,13 @@ public final class TerminalView extends View {
 
         invalidate();
         if (mAccessibility != null && mAccessibility.isTouchExplorationEnabled()) setContentDescription(getText());
+    }
+
+    /** Root Guard: trình đọc màn hình (và máy thử) hỏi tới mới dựng chữ của màn hình, không dựng mỗi lần có chữ mới. */
+    @Override
+    public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        if (mEmulator != null) info.setContentDescription(getText());
     }
 
     /** This must be called by the hosting activity in {@link Activity#onContextMenuClosed(Menu)}

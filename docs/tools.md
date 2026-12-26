@@ -37,10 +37,12 @@ Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ 
   thôi. Lúc rảnh không chạy gì, trừ khi bật **Luôn giữ phiên**.
 * Hàng ký hiệu, Home/End/PgUp/PgDn, F1 – F12, CTRL, ALT. Giữ phím mũi tên thì lặp lại.
 * **Giao diện**: Cài đặt › Terminal › **Giao diện**. Có đủ 12 bộ màu của NewTerm (terminal trên iOS jailbreak): Basic, Basic (Dark), Grass, Homebrew, kirb, Man Page, Novel,
-  Ocean, Pro, Red Sands, Silver Aerogel, VSCode; hàng phím và thẻ đổi theo kiểu iOS. Phông kiểu iOS bật tắt riêng.
+  Ocean, Pro, Red Sands, Silver Aerogel, VSCode; hàng phím và thẻ đổi theo kiểu iOS.
+* **Phông**: cũng ở đó. 7 kiểu có sẵn, đều đủ chữ tiếng Việt, hoặc **cài phông từ tệp** `.ttf`, `.otf`. Phông hẹp (Inconsolata Condensed) cho nhiều cột hơn trên màn hình điện thoại.
+* **Chuông**: rung, tiếng bíp khi chương trình cần bạn chú ý (vd bấm TAB mà không có gì để điền).
 * **Tìm** chữ trong mọi thứ đã in ra. **Chạm một liên kết**: hiện đủ địa chỉ rồi mới hỏi mở hay chép. **Chạm hai lần**: chọn một từ. Chụm hai ngón: đổi cỡ chữ, nhớ cho lần sau.
 * Đang xem lại phía trên thì đứng yên, kể cả khi lệnh còn in ra; gõ phím hoặc bấm **↓** để về cuối.
-* **Gõ tiếng Việt**: bật trong Cài đặt nếu bàn phím không cho gõ Telex/VNI ở terminal.
+* **Gõ tiếng Việt**: bật trong Cài đặt nếu bàn phím không cho gõ Telex/VNI ở terminal. Bật rồi thì giữ phím cách và kéo để dời con trỏ (Gboard).
 * Dán nhiều dòng vào shell chạy ngay từng dòng thì app hỏi trước. Chương trình không tự ghi được bộ nhớ tạm trừ khi bạn cho phép.
 * Muốn biết bên trong: [Terminal hoạt động thế nào](terminal.md).
 

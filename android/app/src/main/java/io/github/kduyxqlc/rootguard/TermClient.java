@@ -90,7 +90,20 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
         copyTold = now;
         Tip.makeText(ctx, ctx.getString(R.string.tt_copy_blocked), Tip.LENGTH_LONG).show();
     }
-    @Override public void onBell(TerminalSession s) {}
+    private long bell;
+    private android.media.ToneGenerator tone;
+    /** chuông (vd bấm TAB mà không có gì để điền): rung nhẹ, bíp nếu bật; theo mức rung và âm lượng của máy */
+    @Override public void onBell(TerminalSession s) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!mine(s) || !view.isShown() || now - bell < 300) return;
+        bell = now;
+        android.content.SharedPreferences p = TermTheme.prefs(ctx);
+        if (p.getBoolean(TermTheme.RUNG, true)) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        if (p.getBoolean(TermTheme.BIP, false)) try {
+            if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60);
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 80);
+        } catch (RuntimeException ignored) { }   // máy hết kênh âm thanh
+    }
     @Override public void onColorsChanged(TerminalSession s) { if (mine(s)) view.invalidate(); }
     @Override public void onTerminalCursorStateChange(boolean state) {}
     @Override public void setTerminalShellPid(TerminalSession s, int pid) {}

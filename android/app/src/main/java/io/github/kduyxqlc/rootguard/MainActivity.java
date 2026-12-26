@@ -892,6 +892,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, android.content.Intent data) {
         if (totpUi != null && totpUi.onResult(req, res, data)) return;
+        if (TermFont.onResult(this, req, res, data, this::fillSettings)) return;
         super.onActivityResult(req, res, data);
     }
 
@@ -1606,30 +1607,14 @@ public class MainActivity extends Activity {
         Button th = Ui.secondary(this, S(R.string.tt_btn, TermTheme.saved(this).name));
         th.setOnClickListener(v -> TermTheme.pick(this, this::fillSettings));
         tc.addView(th, fullLp(8));
-        tc.addView(Ui.toggle(this, S(R.string.tt_font), TermTheme.iosFont(this), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.FONT, on).apply()));
-        LinearLayout fr = new LinearLayout(this);
-        fr.setGravity(Gravity.CENTER_VERTICAL);
-        TextView fl = Ui.text(this, 15, Ui.TEXT);
-        fl.setText(S(R.string.set_term_font));
-        fr.addView(fl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView fv = Ui.text(this, 15, Ui.TEXT);
-        fv.setText(String.valueOf(ToolsActivity.sp(this)));
-        fv.setGravity(Gravity.CENTER);
-        fv.setTypeface(Ui.MEDIUM);
-        for (int d : new int[]{-1, 1}) {
-            Button b = Ui.chip(this, d < 0 ? "−" : "+");
-            b.setOnClickListener(v -> {
-                tp.edit().putInt("term_sp", Math.max(8, Math.min(28, ToolsActivity.sp(this) + d))).apply();
-                fv.setText(String.valueOf(ToolsActivity.sp(this)));
-            });
-            if (d > 0) fr.addView(fv, new LinearLayout.LayoutParams(Ui.px(this, 44), ViewGroup.LayoutParams.WRAP_CONTENT));
-            fr.addView(b, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
-        }
-        LinearLayout.LayoutParams frl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        frl.setMargins(0, Ui.px(this, 6), 0, 0);
-        tc.addView(fr, frl);
+        Button fo = Ui.secondary(this, S(R.string.tt_font_btn, TermFont.name(this, TermFont.id(this)), ToolsActivity.sp(this)));
+        fo.setOnClickListener(v -> TermFont.pick(this, this::fillSettings));
+        tc.addView(fo, fullLp(8));
         tc.addView(Ui.toggle(this, S(R.string.tt_vi), tp.getBoolean(TermTheme.VI, false), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.VI, on).apply()));
         tc.addView(note(S(R.string.tt_vi_sub), Ui.DIM, 0));
+        tc.addView(Ui.toggle(this, S(R.string.tt_rung), tp.getBoolean(TermTheme.RUNG, true), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.RUNG, on).apply()));
+        tc.addView(Ui.toggle(this, S(R.string.tt_bip), tp.getBoolean(TermTheme.BIP, false), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.BIP, on).apply()));
+        tc.addView(note(S(R.string.tt_bell_sub), Ui.DIM, 0));
         tc.addView(Ui.toggle(this, S(R.string.tt_copy), tp.getBoolean(TermTheme.COPY, false), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.COPY, on).apply()));
         tc.addView(note(S(R.string.tt_copy_sub), Ui.DIM, 0));
         tc.addView(Ui.toggle(this, S(R.string.t_keep), KeepService.always(this), null, null, (v, on) -> tp.edit().putBoolean("term_keep", on).apply()));

@@ -76,6 +76,9 @@ public final class TerminalRenderer {
         mTextPaint.setTypeface(typeface);
         mTextPaint.setAntiAlias(true);
         mTextPaint.setTextSize(textSize);
+        // Root Guard: tắt chữ dính ("!=" thành một ký hiệu): trong shell phải thấy đúng ký tự đang gõ
+        mTextPaint.setFontFeatureSettings("'liga' 0, 'calt' 0, 'dlig' 0");
+        mMeasurePaint.setFontFeatureSettings("'liga' 0, 'calt' 0, 'dlig' 0");
         mMeasurePaint.setTypeface(typeface);
         mMeasurePaint.setAntiAlias(true);
         mMeasurePaint.setTextSize(textSize);

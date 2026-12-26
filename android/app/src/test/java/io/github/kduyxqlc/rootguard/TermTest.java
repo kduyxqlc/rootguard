@@ -91,7 +91,13 @@ public class TermTest {
     /** shell xử lý xoá lùi như readline: mỗi 0x7f bỏ một ký tự */
     private static String line(String sent) {
         StringBuilder o = new StringBuilder();
-        for (int i = 0; i < sent.length(); i++) if (sent.charAt(i) == 0x7f) o.setLength(Math.max(0, o.length() - 1)); else o.append(sent.charAt(i));
+        int c = 0;
+        for (int i = 0; i < sent.length(); i++) {
+            char x = sent.charAt(i);
+            if (x == 0x7f) { if (c > 0) o.deleteCharAt(--c); }
+            else if (x == 0x1b && i + 2 < sent.length()) { i += 2; if (sent.charAt(i) == 'D') c--; else if (sent.charAt(i) == 'C') c++; }
+            else o.insert(c++, x);
+        }
         return o.toString();
     }
 
@@ -108,7 +114,7 @@ public class TermTest {
     }
 
     @Test public void themeReachesOpenSessions() throws Exception {
-        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putString(TermTheme.KEY, "kirb").putBoolean(TermTheme.FONT, false).commit();
+        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putString(TermTheme.KEY, "kirb").putString(TermFont.KEY, "system").commit();
         open();
         p.applyTheme();
         assertEquals(0xFF0F0F0F, e.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]);
@@ -165,6 +171,69 @@ public class TermTest {
         assertEquals("", c.getTextBeforeCursor(50, 0).toString());
         c.deleteSurroundingText(1, 0);   // đầu dòng mới vẫn xoá được thứ bàn phím không biết
         assertEquals("\u007f", sent());
+    }
+
+    /** giữ phím cách rồi kéo: con trỏ vào giữa dòng, sửa ở đó, rồi về cuối gõ tiếp */
+    @Test public void spaceTrackpadEditsMiddle() throws Exception {
+        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean(TermTheme.VI, true).commit();
+        open();
+        InputConnection c = v.onCreateInputConnection(new EditorInfo());
+        c.commitText("ls anh meo", 1);
+        for (int i = 9; i >= 6; i--) c.setSelection(i, i);
+        c.deleteSurroundingText(3, 0);
+        c.commitText("ảnh", 1);
+        String all = sent();
+        assertEquals("ls ảnh meo", line(all));
+        c.setSelection(10, 10);
+        c.deleteSurroundingText(2, 0);
+        c.commitText("èo", 1);
+        c.commitText(".", 1);
+        all += sent();
+        assertEquals("ls ảnh mèo.", line(all));
+        c.setSelection(0, 0);
+        c.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+        c.deleteSurroundingText(0, 1);
+        assertEquals("l ảnh mèo.", line(all + sent()));
+    }
+
+    private static byte[] asset(String n) throws Exception {
+        try (java.io.InputStream in = org.robolectric.RuntimeEnvironment.getApplication().getAssets().open("fonts/" + n)) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            for (int k; (k = in.read(b)) > 0; ) o.write(b, 0, k);
+            return o.toByteArray();
+        }
+    }
+
+    @Test public void bundledFontsCoverVietnamese() throws Exception {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        for (TermFont f : TermFont.ALL) {
+            if (f.id.equals("system")) continue;
+            android.graphics.Typeface t = TermFont.load(c, f.id);
+            assertNotSame(f.id, Ui.MONO, t);
+            android.graphics.Paint q = new android.graphics.Paint();
+            q.setTypeface(t);
+            q.setTextSize(100);
+            float w = q.measureText("W");
+            for (char x = 0x1EA0; x <= 0x1EF9; x++) assertEquals(f.id + " " + x, w, q.measureText(String.valueOf(x)), 1);
+            for (char x : "ơưđƠƯĐi.─│".toCharArray()) assertEquals(f.id + " " + x, w, q.measureText(String.valueOf(x)), 1);
+        }
+    }
+
+    @Test public void installFont() throws Exception {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals("a b.ttf", TermFont.safe("../../a b.TTF", false));
+        assertEquals("phong.otf", TermFont.safe("///.otf", true));
+        assertEquals(R.string.tt_font_bad, TermFont.install(c, new java.io.ByteArrayInputStream(new byte[5000]), "x.ttf"));
+        assertEquals("system", TermFont.id(c));
+        assertEquals(R.string.tt_font_ok, TermFont.install(c, new java.io.ByteArrayInputStream(asset("SourceCodePro.otf")), "../của tôi.otf"));
+        assertEquals("tep:của tôi.otf", TermFont.id(c));
+        assertEquals("của tôi", TermFont.name(c, TermFont.id(c)));
+        // lần trước văng khi đọc phông này: tự về phông của máy
+        TermTheme.prefs(c).edit().putString(TermFont.TRY, "tep:hong.ttf").putString(TermFont.KEY, "tep:hong.ttf").commit();
+        assertTrue(new File(TermFont.dir(c), "của tôi.otf").renameTo(new File(TermFont.dir(c), "hong.ttf")));
+        assertSame(Ui.MONO, TermFont.get(c));
+        assertEquals("system", TermFont.id(c));
     }
 
     /** bấm phím phụ giữa chừng: chữ gõ sau không được xoá nhầm chữ trước */
@@ -272,7 +341,7 @@ public class TermTest {
         java.util.List<Integer> before = new java.util.ArrayList<>();
         for (Object x : k) before.add(((android.widget.Button) x).getCurrentTextColor());
         for (String id : new String[]{"basic", "rootguard"}) {
-            TermTheme.prefs(a).edit().putString(TermTheme.KEY, id).putBoolean(TermTheme.FONT, false).commit();
+            TermTheme.prefs(a).edit().putString(TermTheme.KEY, id).putString(TermFont.KEY, "system").commit();
             p.applyTheme();
         }
         for (int i = 0; i < k.size(); i++) assertEquals((int) before.get(i), ((android.widget.Button) k.get(i)).getCurrentTextColor());
@@ -321,5 +390,19 @@ public class TermTest {
         Bitmap b = Bitmap.createBitmap(1233, l.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
         l.draw(new Canvas(b));
         try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("rg.shots", "build/ui-shots"), "term-chon.png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+    }
+
+    @Test public void fontPickerShot() throws Exception {
+        TermFont.install(org.robolectric.RuntimeEnvironment.getApplication(), new java.io.ByteArrayInputStream(asset("Inconsolata.ttf")), "Phông của tôi.ttf");
+        open();
+        android.widget.LinearLayout l = Ui.col(a);
+        l.setBackgroundColor(Ui.CARD);
+        l.setPadding(40, 40, 40, 40);
+        TermFont.fill(a, l, new android.app.AlertDialog[1]);
+        l.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        l.layout(0, 0, 1233, l.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(1233, l.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        l.draw(new Canvas(b));
+        try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("rg.shots", "build/ui-shots"), "term-phong.png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
 }

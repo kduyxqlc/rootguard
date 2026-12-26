@@ -40,7 +40,7 @@ final class TermPane extends LinearLayout {
         termView = new TerminalView(a, null);
         termView.setTerminalViewClient(termClient);
         termView.setTextSize(ts);
-        termView.setTypeface(font = TermTheme.font(a));
+        termView.setTypeface(font = TermFont.get(a));
         termView.setFocusable(true);
         termView.setFocusableInTouchMode(true);
         termClient.view = termView;
@@ -128,7 +128,7 @@ final class TermPane extends LinearLayout {
         theme.apply(Sessions.I.all);
         termView.setBackgroundColor(theme.bg);
         screen.setBackgroundColor(theme.bg);
-        android.graphics.Typeface tf = TermTheme.font(a);
+        android.graphics.Typeface tf = TermFont.get(a);
         if (tf != font) termView.setTypeface(font = tf);
         termView.setVietnamese(TermTheme.prefs(a).getBoolean(TermTheme.VI, false));
         termThumb.setBackground(Ui.round(a, Ui.alpha(theme.ios() ? theme.fg : Ui.TEXT, 0x70), 3));
