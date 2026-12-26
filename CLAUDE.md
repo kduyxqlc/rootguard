@@ -129,6 +129,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
   phím: thêm vào `Job.FITS`, `JobUi.title`; trong `rg` báo bước bằng `prog <xong> <tổng> 'vi' 'en'` (chỉ in khi chạy từ app).
 * `rguard check` từng treo mãi trên máy ảo Android 14 (hiếm, chưa rõ lệnh nào): `job_watch` tự dừng sau 5 phút và ghi lệnh đang chờ vào `guard.log`. Đừng viết vòng lặp đẻ lệnh con cho từng tiến trình trong `/proc`: hỏi `ps` một lần.
 * Đừng kết luận app là mã độc chỉ vì tên tiến trình lạ và ngốn CPU (26/12/2026 đã báo nhầm một app chính chủ): tra tên gói trên CH Play trước. App chỉ nêu số liệu (`SysPane.proc`).
+* `app_sync` tráo cả thư mục `files/rg.*`: app đọc đúng lúc đó sẽ thấy "không có tệp". `RgFiles.read` đọc lại, `MainActivity.rgVer` nhớ bản module; đừng coi thiếu `rg=` là module cũ (từng làm nút Cập nhật nhảy sang Terminal).
+* `/proc/uid_cputime/show_uid_stat` có nhân trả gần như 0 (Android 10 ảo): so với `/proc/stat` rồi mới tin (`cpu_doc`, `SysInfo.tich`).
 * Vân tay module v2 = `2:<băm>` (có nội dung mã); bản duyệt v1 khớp thì tự chuyển lúc khởi động.
 * Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
 * Bài thử giao diện phải kiểm NỘI DUNG trang vừa mở, không chỉ "thấy nút": nút có vị trí rỗng vẫn được tìm thấy và cú chạm rơi vào (0,0).
