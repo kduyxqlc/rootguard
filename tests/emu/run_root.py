@@ -87,7 +87,12 @@ if co_bn:
             wait(lambda: not ps(r"rg job _run"), 90); o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
             if not o3.startswith("@B"): break
             # việc cũ không chịu xong: ghi lại nó kẹt ở đâu (cây tiến trình, chờ gì trong nhân)
-            print("KẸT:", sh("cat /data/adb/root_guard/job/pid; tail -n 4 /data/adb/root_guard/job/out; ps -A -o PID,PPID,STAT,ETIME,WCHAN,ARGS | grep -E 'rg |grep|awk|sed|dumpsys|cmd |crash_dump|timeout|sort' | grep -v kworker")[:6000])
+            print("KẸT:", sh(r"""J=$(cat /data/adb/root_guard/job/pid); tail -n 2 /data/adb/root_guard/job/out
+ps -A -o PID,PPID,STAT,ETIME,WCHAN,ARGS > /data/local/tmp/ps.txt
+con() { grep -E "^ *[0-9]+ +$1 " /data/local/tmp/ps.txt | while read -r p r; do echo "$p $r" | cut -c1-260; con "$p"; done; }
+con "$J"
+for p in $J $(con "$J" | cut -d' ' -f1); do for f in /proc/$p/fd/0 /proc/$p/fd/3 /proc/$p/fd/4 /proc/$p/fd/1[0-9]; do l=$(readlink $f); case "$l" in pipe:*) echo "$f $l: $(ls -l /proc/[0-9]*/fd/* 2>/dev/null | grep -F "$l" | grep -oE '/proc/[0-9]+/fd/[0-9]+' | tr '\n' ' ')";; esac; done; done
+cat /proc/locks | head -n 20""")[:7000])
             time.sleep(5)
         print(o, o2, o3)
         ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
