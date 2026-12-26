@@ -24,7 +24,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
 * `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
 * `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
-* `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
+* `android/` — app Root Guard (Java). Terminal: `android/termux/` là mã nguồn Termux đã vá (Apache-2.0, `docs/terminal.md`; chỗ sửa ghi `Root Guard:`), giao diện `TermTheme`, bài thử `RgTest` + `TermTest`. Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
 * **Một app** (người dùng chốt 25/12/2026: gộp lại, bỏ quyết định hai app 23/12): chỉ còn `android/app`. Terminal nhiều phiên (`Sessions`, `KeepService`, `TermPane`), `LogPane`, `SysPane`… nằm trong
   `ToolsActivity`, mở bằng **nút nổi bánh xe** (`NutNoi`, danh sách mục ở `CongCu`). Thanh dưới 3 mục: Trang chủ, Kiểm tra, Cài đặt. Nhãn là **tên chức năng**, không phải câu hỏi. Giữ đủ mọi chức năng.
@@ -151,5 +151,8 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * **Phân vùng** (`rguard part`, `PvPane`; người dùng chốt 25/12/2026: hiện sẵn cho mọi người, phủ mọi phân vùng, tô màu mức nguy hiểm): chỉ ghi khi người dùng chọn tệp và gõ đúng tên. Mức đỏ (bootloader, tz, IMEI, khoá,
   tên lạ) chỉ nhận bản sao của chính máy. Phép tính của mksh có 32 bit: cỡ phân vùng tính bằng KB. Kết luận `PT_V` dựa trên bằng chứng (máy báo khoá mà chạy APatch = không chặn), không viết cách ký lại vbmeta để giữ máy khoá.
   `Tiến trình nền` = `SysPane` (tên cũ Thông tin máy); `Thông tin máy` = `MayPane`; bảng tên chip ở `Chip`.
+* **Terminal** (0.29): `restartInput` tạo kết nối bàn phím mới rồi mới đóng cái cũ và gọi `finishComposingText` trên cái cũ: kết nối cũ không được gửi gì (từng làm dòng lệnh vào shell hai lần). Gboard Telex xoá rồi chèn lại, cần
+  `getTextBeforeCursor` và `updateSelection` đúng. Ghi vào shell: một hàng đợi, một luồng, không chờ trên luồng giao diện. Mọi chữ in ra coi là của người lạ. Phông mới phải đủ chữ Việt (`bundledFontsCoverVietnamese`); DejaVu, Hack thiếu.
+* Máy CI: AGP tự cài NDK 26.3 cho lõi terminal, nên `ls ndk/* | head -1` không còn là bản cũ. Android 9 trở xuống viết nút hộp thoại IN HOA.
 * **Quy tắc an toàn máy (người dùng đặt 22/12/2026):** Root Guard không tự nạp boot/init_boot/vendor_boot, không thay hay gỡ root đang có.
   Bản `.ko` cho GKI (nếu làm) do root sẵn có nạp lúc máy đã chạy. Chặn gì trong nhân cũng nghĩ tới dịch vụ hãng trên máy khác trước.

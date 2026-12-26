@@ -234,10 +234,16 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         coRoot = r;
         if (page == TERM && ss.all.isEmpty() && ss.fails < 3) { h.removeCallbacks(reopen); h.postDelayed(reopen, 300); }   // vừa đóng phiên cuối: luôn có một phiên sẵn
         tabRow.removeAllViews();
+        TermTheme tt = term.theme;
+        if (tabRow.getParent() instanceof View) ((View) tabRow.getParent()).setBackgroundColor(tt.ios() ? tt.bg : 0);
         for (Sess s : ss.all) {
             boolean lk = ss.locked(s);
             Button b = Ui.chip(this, (lk ? "🔒 " : s.busy ? "● " : s.code > 0 ? "✕ " : "") + (s.root ? "# " : "$ ") + s.name);
             b.setTextColor(s == ss.cur ? Ui.RED : s.busy ? Ui.OK : Ui.TEXT);
+            if (tt.ios()) {   // thẻ kiểu iOS: phẳng, thẻ đang mở có nền mờ
+                b.setBackground(Ui.pressable(this, Ui.round(this, s == ss.cur ? Ui.alpha(tt.fg, 0x33) : 0, 9)));
+                b.setTextColor(s == ss.cur || !s.busy ? tt.fg : TermTheme.readable(Ui.OK, tt.bg, 3));
+            }
             b.setOnClickListener(v -> { if (ss.cur == s) menu(s); else { ss.cur = s; changed(); } });
             b.setOnLongClickListener(v -> { menu(s); return true; });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(this, 44));
@@ -246,6 +252,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         }
         Button add = Ui.chip(this, "＋");
         add.setContentDescription(S(R.string.t_new));
+        if (tt.ios()) { add.setBackground(Ui.pressable(this, Ui.round(this, 0, 9))); add.setTextColor(tt.fg); }
         add.setOnClickListener(v -> { if (ss.fails >= 3) ss.fails = 1; if (ss.open(this) == null) Tip.makeText(this, S(R.string.t_max, Sessions.MAX), Tip.LENGTH_LONG).show(); });
         tabRow.addView(add, new LinearLayout.LayoutParams(Ui.px(this, 48), Ui.px(this, 44)));
         term.show(ss.cur == null ? null : ss.cur.term);
@@ -397,6 +404,8 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         KeepService.daXem(this);
         int f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         if (getSharedPreferences(ThemeSpec.PREFS, 0).getBoolean("term_screen", false)) getWindow().addFlags(f); else getWindow().clearFlags(f);
+        term.applyTheme();
+        changed();
         if (spNow != sp(this)) term.setTextSp(spNow = sp(this));   // đổi ở Cài đặt; cỡ chữ vừa chụm hai ngón thì giữ
         nut = CongCu.gan(this, all, nut);
         menu.setVisibility(nut == null ? View.VISIBLE : View.GONE);
@@ -424,6 +433,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         App.stopped(this);
     }
     @Override protected void onDestroy() {
+        if (term != null) term.termClient.release();
         dead = true;
         ss.detach(this);
         log.stop();
@@ -436,6 +446,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
     }
     @Override public void onBackPressed() {
         if (nut != null && nut.dong()) return;
+        if (page == TERM && term.finding()) { term.showFind(false); return; }
         if (page == FILES && files.back()) return;
         home();
     }

@@ -42,7 +42,7 @@ jobs:
           (cd android && ./gradlew -q --no-daemon assembleDebug)
           (cd modules/root_guard && zip -qr "$RUNNER_TEMP/module.zip" .)
           # busybox đóng vai busybox của trình root: phải là bản dựng cho Android (bản glibc của Ubuntu tự sập ở awk trên Android 8, 9)
-          HOST=x86_64-linux-android NDK="$(ls -d "$ANDROID_HOME"/ndk/* | head -n 1)" OUT="$RUNNER_TEMP/bb" WORK="$RUNNER_TEMP/bbw" DL="$RUNNER_TEMP/bbd" bash tools/android/build.sh busybox
+          HOST=x86_64-linux-android NDK="$(ls -d "$ANDROID_HOME"/ndk/* | grep -v '/26[.]' | head -n 1)" OUT="$RUNNER_TEMP/bb" WORK="$RUNNER_TEMP/bbw" DL="$RUNNER_TEMP/bbd" bash tools/android/build.sh busybox
           cp "$RUNNER_TEMP/bb/jniLibs/arm64-v8a/libbusybox.so" "$RUNNER_TEMP/busybox"
       - name: Bật KVM
         run: |
