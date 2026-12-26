@@ -170,6 +170,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.52.1**: Terminal root hiểu `sudo`, `pkg`, `apt`: lệnh chép từ hướng dẫn Termux dán vào chạy được (gói lấy từ kho của Root Guard).
 * **2.52.0**: hai lần đưa trạng thái sang app chồng nhau không còn xoá mất của nhau. `rguard cpu`: app nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy. Test toàn bộ ghi kèm.
 * **2.51.1**: Test toàn bộ: hết báo nhầm “máy không giữ nhật ký nhân”; giải thích lý do khởi động lại bằng chữ dễ hiểu.
 * **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Liệt kê phân vùng nhanh hơn trên máy A/B. `rguard check` nhanh hơn vài giây trên máy nhiều tiến trình; bị kẹt quá 5 phút thì tự dừng và ghi lại lệnh nào kẹt (trước đây treo mãi, việc khác bị báo đang bận).
