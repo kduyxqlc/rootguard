@@ -3294,7 +3294,8 @@ st_perf() {
 # rguard cpu: app nào làm nặng máy. Nhân Android tự cộng sẵn CPU của từng uid (cả tiến trình đã chết): đọc hai lần cách nhau vài giây, không chạy nền.
 cmd_cpu() { # $1 số giây đo
   cu_="${UIDCPU:-/proc/uid_cputime/show_uid_stat}"; cn_=$(int0 "${1:-10}"); [ "$cn_" -ge 1 ] && [ "$cn_" -le 120 ] || cn_=10
-  [ -r "$cu_" ] || { say "Nhân máy này không cộng sẵn CPU theo app. Xem trong app: nút nổi > Tiến trình nền." "This kernel does not total CPU per app. See the app: floating button > Background processes."; return 1; }
+  # có nhân để tệp này nhưng toàn số 0 (gặp trên Android 10 ảo): cũng coi như không có, đừng kết luận "không có app nào"
+  awk '{t+=$2+$3} END{exit t>0?0:1}' "$cu_" 2>/dev/null || { say "Nhân máy này không cộng sẵn CPU theo app. Xem trong app: nút nổi > Tiến trình nền." "This kernel does not total CPU per app. See the app: floating button > Background processes."; return 1; }
   c1_=$(cat "$cu_"); u1_=$(cut -d' ' -f1 /proc/uptime); sleep "$cn_"; c2_=$(cat "$cu_"); u2_=$(cut -d' ' -f1 /proc/uptime)
   cr_=$( { printf '%s\n' "$c1_" | sed 's/^/1 /'; printf '%s\n' "$c2_" | sed 's/^/2 /'; } | awk -v d="$u1_ $u2_" 'BEGIN{split(d,t," ")} {sub(":","",$2); if($2+0<10000) next; v=($3+$4)/1000000; if($1==1) a[$2]=v; else b[$2]=v}
     END{for(u in b){ if(t[2]>t[1] && (u in a)) printf "L %.2f %s\n", (b[u]-a[u])/(t[2]-t[1]), u; printf "T %.0f %s\n", b[u], u }}')
