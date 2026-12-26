@@ -114,6 +114,11 @@ sh("input keyevent 224; wm dismiss-keyguard"); sh(f"{RGS} watch off")
 sh(f"am start -W -n {ACT}"); time.sleep(2)
 ck("về Root Guard", ve() and tap(r"^(Cài đặt|Settings)$")); shot("goc-cai-dat-cuoi")
 ck("Cài đặt có thẻ Terminal", find(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 2) or tap(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 3, scroll=12)); shot("tools-cai-dat")
+def dang_chon():
+    """ô nào đang nhận phím"""
+    print("   nhận phím:", re.findall(r'class="([^"]+)"[^>]*focused="true"', open(OUT + "/ui.xml").read())); return True
+
+
 # giao diện terminal: chọn ở Cài đặt, thấy ngay ở Terminal; vuốt trôi, tìm, chạm hai lần không văng
 ck("chọn giao diện kirb", tap(r"^(Giao diện|Theme): ", 3, scroll=12) and tap(r"(?s)^kirb", 5, scroll=4) and find(r"^(Giao diện|Theme): kirb$", 8)); shot("tools-chon-theme")
 ck("chọn phông", tap(r"^(Phông|Font): JetBrains Mono", 5) and tap(r"^Inconsolata Condensed$", 5, scroll=3) and not shot("tools-chon-phong") and tap(r"^(Đóng|Close)$", 5) and find(r"^(Phông|Font): Inconsolata Condensed", 8))
@@ -123,7 +128,7 @@ if real_bash:   # có shell chạy được lệnh thì thử đủ: in dài, vu
     key("i=0; while [ $i -lt 300 ]; do echo dong$i; i=$((i+1)); done"); ck("in 300 dòng", find(r"(?s).*dong299.*", 15))
     for k in range(3): sh("input swipe 500 500 500 900 80"); time.sleep(0.3)
     ck("vuốt lên: hiện nút về cuối, đứng yên", find(r"^(Xuống cuối|To bottom)$", 5)); shot("tools-theme-kirb")
-    ck("tìm trong terminal", tap(r"^(Tìm|Find)$", 5) and find(r"(Tìm trong terminal|Search the terminal)", 5) and not sh("input text dong77; input keyevent 66") and find(r"(?s).*dong77\n.*", 8)); shot("tools-tim")
+    ck("tìm trong terminal", tap(r"^(Tìm|Find)$", 5) and find(r"(Tìm trong terminal|Search the terminal)", 5) and not sh("input text dong77") and find(r"^dong77$", 8) and dang_chon() and not sh("input keyevent 66") and find(r"(?s).*dong77\n.*", 8)); shot("tools-tim")
     tap(r"^(Đóng tìm kiếm|Close search)$", 3)
 sh("input tap 200 500; input tap 200 500"); time.sleep(1); shot("tools-chon-tu"); sh("input keyevent 4"); time.sleep(1)
 ck("Terminal còn sống sau khi vuốt, tìm, chọn", sh("pidof " + PKG).strip() != "")

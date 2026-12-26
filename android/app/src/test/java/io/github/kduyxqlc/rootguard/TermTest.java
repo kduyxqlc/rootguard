@@ -198,6 +198,28 @@ public class TermTest {
         assertEquals("", c.getTextBeforeCursor(9, 0).toString());
     }
 
+    /** Enter trong ô Tìm chỉ tìm: không rời ô, không gửi gì vào shell */
+    @Test public void findBoxEnter() throws Exception {
+        open();
+        for (int i = 0; i < 300; i++) out("dong" + i + "\r\n");
+        v.requestFocus();
+        f(TerminalSession.class, "mShellPid").setInt(s, -1);   // đổi cỡ không gọi mã C
+        p.showFind(true);
+        layout();
+        f(TerminalSession.class, "mShellPid").setInt(s, 4242);
+        android.widget.EditText b = (android.widget.EditText) f(TermPane.class, "findBox").get(p);
+        assertTrue(b.isFocused());
+        b.setText("dong77");
+        for (int act = 0; act < 2; act++) a.dispatchKeyEvent(new android.view.KeyEvent(act, android.view.KeyEvent.KEYCODE_ENTER));
+        ShadowLooper.idleMainLooper();
+        System.out.println("mark " + java.util.Arrays.toString(v.getMark()) + " top " + v.getTopRow() + " focus " + a.getCurrentFocus());
+        assertTrue(b.isFocused());
+        assertEquals("", sent());
+        assertNotNull(v.getMark());
+        assertTrue(com.termux.terminal.RgText.at(e, v.getMark()[0]).text.startsWith("dong77"));
+        assertTrue(v.getTopRow() < 0);
+    }
+
     /** tệp hỏng trùng tên không được làm mất phông đang tốt */
     @Test public void badFontKeepsGoodOne() throws Exception {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();

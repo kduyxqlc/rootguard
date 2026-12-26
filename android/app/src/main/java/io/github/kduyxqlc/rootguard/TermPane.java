@@ -176,7 +176,13 @@ final class TermPane extends LinearLayout {
         findBox.setHintTextColor(Ui.DIM);
         findBox.setHint(R.string.tt_find_hint);
         findBox.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        findBox.setOnEditorActionListener((v, id, e) -> { find(true); return true; });
+        findBox.setOnEditorActionListener((v, id, e) -> { if (e == null || e.getAction() == KeyEvent.ACTION_DOWN) find(true); return true; });
+        // Enter của bàn phím rời: tự xử lý trọn cả nhấn lẫn nhả, không để Android chuyển ô rồi phím rơi vào shell
+        findBox.setOnKeyListener((v, k, e) -> {
+            if (k != KeyEvent.KEYCODE_ENTER && k != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) find(!e.isShiftPressed());
+            return true;
+        });
         f.addView(findBox, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         String[] t = {"↑", "↓", "✕"};
         int[] d = {R.string.tt_find_up, R.string.tt_find_down, R.string.tt_find_close};
@@ -211,6 +217,7 @@ final class TermPane extends LinearLayout {
         if (m == null && from != null) m = com.termux.terminal.RgText.find(termView.mEmulator, q, null, up);   // hết thì vòng lại
         if (m == null) Tip.makeText(a, S(R.string.tt_find_none), Tip.LENGTH_SHORT).show();
         termView.setMark(m);
+        findBox.requestFocus();
     }
 
     /** chiều cao hai hàng phím + hàng ký hiệu: nút nổi đứng trên phần này */
