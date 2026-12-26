@@ -416,6 +416,24 @@ PY
   ck "gõ write khi không có bàn phím: không ghi" '! rg part write boot "$P/dl/moi it'"'"'s.img" </dev/null >/dev/null'
   unset PT_BN PT_SYS PT_PROC; rm -rf "${W:?}/adb/ap" "${W:?}/adb/apd"; unset RG_DL
 
+  # SukiSU: danh sách cho phép nhị phân (bản 3 và 4), chỗ để KPM, cất/trả RootGuardK. APatch cũ còn sót không được làm nhầm
+  mkdir -p "$W/adb/ksu/bin" "$W/adb/kpm" "$W/adb/ap"; printf 'pkg,exclude,allow,uid,to_uid,sctx\ncom.cu,0,1,10999,0,x\n' > "$W/adb/ap/package_config"
+  for V in 3 4; do python3 - "$W/adb/ksu/.allowlist" $V <<'P'
+import struct,sys
+v=int(sys.argv[2]); z=776 if v<4 else 784
+def rec(k,u,a,t=b''): return (struct.pack('<I',v)+k.ljust(256,b'\0')+struct.pack('<iB',u,a)+b'\0'*7+b'\1'+t).ljust(z,b'\0')
+open(sys.argv[1],'wb').write(struct.pack('<II',0x7f4b5355,v)+rec(b'com.termux',10123,1,b'com.gia.mao')+rec(b'com.bi.cam',10200,0)+rec(b'a;$(touch x)b.c',1010345,1)+rec(b'com.termux2\0rac',10124,1))
+P
+    ck "SukiSU bản $V: đọc đúng app được cấp root" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows" | tr "\n" "|")" = "com.termux 10123|atouchxb.c 1010345|com.termux2 10124|" ]'; done
+  ck "SukiSU: hỏi theo uid" 'RT=ksu $SH -c ". $W/lib.sh; su_uid_ok 10123 && ! su_uid_ok 10200 && ! su_uid_ok 10999"'
+  ck "APatch: vẫn đọc danh sách của APatch" '[ "$(RT=ap $SH -c ". $W/lib.sh; su_rows")" = "com.cu 10999" ]'
+  ck "tệp danh sách lạ: coi như trống" 'echo rac > "$W/adb/ksu/.allowlist"; [ -z "$(RT=ksu $SH -c ". $W/lib.sh; su_rows")" ]'
+  echo k > "$W/adb/kpm/RootGuardK-0.24.0.kpm"
+  ck "SukiSU: cất RootGuardK khi khởi động hỏng" 'RT=ksu $SH -c ". $W/lib.sh; park_kpm thu"; [ ! -e "$W/adb/kpm/RootGuardK-0.24.0.kpm" ] && [ -f "$W/adb/kpm/RootGuardK/RootGuardK-0.24.0.kpm" ] && [ -f "$W/adb/kpm/RootGuardK/disable" ]'
+  ck "SukiSU: trả RootGuardK về tự nạp" 'RT=ksu rg kpm restore >/dev/null; [ -f "$W/adb/kpm/RootGuardK-0.24.0.kpm" ] && [ ! -e "$W/adb/kpm/RootGuardK/disable" ]'
+  ck "tự nhận ra SukiSU dù còn thư mục APatch cũ" '[ "$(KSU=true $SH -c ". $W/lib.sh; echo \$RT \$SGF")" = "ksu $W/adb/kpm/RootGuardK/sugate" ] && [ "$($SH -c ". $W/lib.sh; echo \$RT")" = ap ]'
+  rm -rf "${W:?}/adb/ksu" "${W:?}/adb/kpm" "${W:?}/adb/ap"
+
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'
   ck "rguard log chữ: báo cách dùng" 'rg log abc | grep -q "Dùng:"'

@@ -26,10 +26,11 @@ sh "$MODDIR/bin/rg" app sync >/dev/null 2>&1
 # giữ lựa chọn tắt nhắc cập nhật (bản cập nhật mới mang lại dòng updateJson)
 [ -f "$R/update_off" ] && grep -q '^updateJson=' "$MODDIR/module.prop" && { np=$(grep -v '^updateJson=' "$MODDIR/module.prop") && printf '%s\n' "$np" > "$MODDIR/module.prop"; }
 # lệnh tắt rguard (APatch có thể dọn thư mục bin khi khởi động)
-if [ -d /data/adb/ap/bin ]; then
-  rm -f /data/adb/ap/bin/rguard
-  printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n' > /data/adb/ap/bin/rguard
-  chmod 755 /data/adb/ap/bin/rguard
+RB=/data/adb/ap/bin; [ "$KSU" = true ] && [ "$APATCH" != true ] && RB=/data/adb/ksu/bin
+if [ -d "$RB" ]; then
+  rm -f "$RB/rguard"
+  printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n' > "$RB/rguard"
+  chmod 755 "$RB/rguard"
 fi
 # độ sáng: chờ lúc tắt máy để giữ đúng mức sáng (tắt mặc định: phải nghe nhật ký; bật: rguard bl on)
 [ -f "$R/bl_on" ] && nohup sh "$MODDIR/bin/rg" bl watch >/dev/null 2>&1 &
