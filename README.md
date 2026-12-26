@@ -101,7 +101,8 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
   ⚠️ Nạp phân vùng chưa thử trên máy thật, bạn tự chịu trách nhiệm.
 * 📦 **Gói lệnh**: 22 gói cho terminal (ssh, rsync, 7zip, tmux, strace…), chọn nhiều rồi cài một lượt, kiểm SHA256 trước khi cài
   ([danh sách](docs/packages.md)).
-* 🧰 **Và**: terminal root nhiều phiên, tệp root, nhật ký máy, quản lý app, tường lửa theo app, tiến trình nền, đo giật,
+* ⌨️ **Terminal root**: nhiều phiên, 12 giao diện kiểu iOS jailbreak (của [NewTerm](https://github.com/hbang/NewTerm)), 7 kiểu phông đủ chữ Việt, tìm chữ, cài phông riêng
+* 🧰 **Và**: tệp root, nhật ký máy, quản lý app, tường lửa theo app, tiến trình nền, đo giật,
   kiểm tra app và APK, tra lỗi.
 
 ## Cách hoạt động
@@ -224,7 +225,7 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 ## Ghi công
 
 Ý tưởng và thử nghiệm: [kduyxqlc](https://github.com/kduyxqlc). Phần lớn mã được viết với sự hỗ trợ của **Claude**
-(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Trợ lý](docs/tools.md#trợ-lý)), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
+(Anthropic). Giấy phép **GPL-3.0** (trừ kho lỗi của trợ lý, xem [Trợ lý](docs/tools.md#trợ-lý)), lõi terminal của [Termux](android/termux/README.md) (Apache-2.0), dựng trên [KernelPatch](https://github.com/bmax121/KernelPatch) /
 [APatch](https://github.com/bmax121/APatch). Issue và pull request đều được chào đón.
 
 ---
