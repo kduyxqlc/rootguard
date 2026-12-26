@@ -166,9 +166,16 @@ public class ToolsTest {
     }
     @Test public void cpuTuLucBatMay() {
         String o = "12000.5 80000.1\n0: 5000000000 1\n10282: 660000000 6000000 \n10151: 90000000 1000000\n99012: 800000000 1\n10220: 900000000 1\n10300: 10 10\nrac\n";
-        java.util.List<long[]> l = SysInfo.tich(o, 8, 10220, 5);
+        SysInfo.Sample s = new SysInfo.Sample();
+        s.total = 9600000; s.idle = 9000000;   // máy đã dùng 6000 giây CPU
+        SysInfo.Proc p = new SysInfo.Proc(); p.pid = 9; p.uid = 10300; p.ticks = 45000; s.procs.put(9, p);
+        java.util.List<long[]> l = SysInfo.tich(o, s, 8, 10220, 5);
         assertEquals(3, l.size()); assertEquals(12000, l.get(0)[1]); assertEquals(10282, l.get(1)[0]); assertEquals(666, l.get(1)[1]); assertEquals(10151, l.get(2)[0]);
-        assertTrue(SysInfo.tich("100 1\n10282: 99000000000 1\n", 8, 0, 5).isEmpty());   // đơn vị lạ
-        assertTrue(SysInfo.tich("100 1\n", 8, 0, 5).isEmpty()); assertTrue(SysInfo.tich("", 8, 0, 5).isEmpty());
+        // số gần 0 (nhân Android 10 ảo), đơn vị lạ, hoặc không có tệp: cộng từ tiến trình đang sống
+        for (String x : new String[]{"12000 1\n10282: 5000 1\n1000: 9000 1\n", "12000 1\n10282: 99000000000000 1\n", "12000 1\n"}) {
+            l = SysInfo.tich(x, s, 8, 0, 5);
+            assertEquals(2, l.size()); assertEquals(10300, l.get(1)[0]); assertEquals(450, l.get(1)[1]);
+        }
+        assertTrue(SysInfo.tich("", s, 8, 0, 5).isEmpty());
     }
 }

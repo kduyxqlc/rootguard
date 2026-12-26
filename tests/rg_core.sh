@@ -122,10 +122,15 @@ for SH in ${SHELLS:-mksh dash}; do
   o=$(PSTORE="$W/ps" lib boot_why 2>&1); ck "lý do khởi động lại: có nhật ký nhân mà chỉ một loại tệp vẫn nhận, cold có giải thích" 'grep -q "không có dấu sập" <<<"$o" && grep -q "cold (máy bật lên từ chỗ mất nguồn" <<<"$o"'
   printf '#!/bin/sh\nexit 0\n' > "$W/bin/getprop"
   printf '10282: 660000000 6000000\n10151: 90000000 1000000\n1000: 999000000 1\n' > "$W/uc"; printf 'vi.du.app 10282 0 x\nvi.du.nhac 10151 0 x\n' > "$W/ucp"
-  o=$(lib "UIDCPU='$W/uc'; FW_PKGL='$W/ucp'; sleep() { command sleep 1; printf '10282: 661000000 6000000\n10151: 90000000 1000000\n1000: 999000000 1\n' > '$W/uc'; }; cmd_cpu 1")
+  o=$(lib "UIDCPU='$W/uc'; CPUSTAT=/dev/null; FW_PKGL='$W/ucp'; sleep() { command sleep 1; printf '10282: 661000000 6000000\n10151: 90000000 1000000\n1000: 999000000 1\n' > '$W/uc'; }; cmd_cpu 1")
   ck "rguard cpu: đúng app đang nặng và app dùng nhiều nhất" 'sed -n 2p <<<"$o" | grep -qE "^  (1\.0|0\.9)[0-9]  vi.du.app$" && grep -qx "  11m7s  vi.du.app" <<<"$o" && grep -qx "  1m31s  vi.du.nhac" <<<"$o" && ! grep -q 1000 <<<"$o"'
-  printf '10282: 0 0\n1000: 0 0\n' > "$W/uc"; ck "rguard cpu: số liệu toàn 0 thì coi như không có" '! lib "UIDCPU=\"$W/uc\"; cmd_cpu 1" > "$W/uo" && ! grep -q "0m0s" "$W/uo" && grep -q "Nhân máy này" "$W/uo"'
-  ck "rguard cpu: nhân không có số liệu thì nói rõ" '! lib "UIDCPU=/khong/co; cmd_cpu 1" >/dev/null'
+  # nhân trả số gần 0: tự cộng từ tiến trình đang sống
+  printf '10282: 100 0\n1000: 0 0\n' > "$W/uc"; printf 'cpu 900000 0 1 5 5 0 0\n' > "$W/us"
+  python3 -c 'import os,time
+os.setuid(10282); e=time.time()+9
+while time.time()<e: pass' & zp=$!; sleep 1.5
+  o=$(lib "UIDCPU='$W/uc'; CPUSTAT='$W/us'; FW_PKGL='$W/ucp'; cmd_cpu 2"); kill $zp 2>/dev/null; wait $zp 2>/dev/null
+  ck "rguard cpu: nhân không cộng đúng thì tự cộng từ tiến trình" 'sed -n 2p <<<"$o" | grep -qE "^  (1[.]0|0[.][4-9])[0-9]  vi.du.app$" && tail -n 1 <<<"$o" | grep -qE "^  0m[1-9]s  vi.du.app$"'
   rm -f "$W/data/.sync"; ln -s 999999 "$W/data/.sync"; t0=$(date +%s); lib 'app_sync_() { : > "$RG_DATA/.t3"; }; app_sync'; ck "đưa trạng thái sang app: khoá cũ của tiến trình đã chết không chặn" '[ -e "$W/data/.t3" ] && [ ! -L "$W/data/.sync" ] && [ $(( $(date +%s) - t0 )) -le 1 ]'
   sleep 30 & zp=$!; ln -s $zp "$W/data/.sync"; ( sleep 1; rm -f "$W/data/.sync" ) & t0=$(date +%s%N); lib 'app_sync_() { :; }; app_sync'; ck "đưa trạng thái sang app: lần sau chờ lần trước xong" '[ $(( ($(date +%s%N) - t0) / 1000000 )) -ge 700 ]'; kill $zp; wait $zp 2>/dev/null; rm -f "$W/data/.t"*
   # gói lệnh: một gói hỏng không chặn các gói sau, gói cần nó thì bỏ qua; bảng cho app đủ cột

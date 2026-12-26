@@ -3291,14 +3291,20 @@ st_perf() {
   cmd_cpu 3
   mv -f "$P_" "$RG_DATA/.perf.last" 2>/dev/null
 }
-# rguard cpu: app nào làm nặng máy. Nhân Android tự cộng sẵn CPU của từng uid (cả tiến trình đã chết): đọc hai lần cách nhau vài giây, không chạy nền.
+# rguard cpu: app nào làm nặng máy. Nhân Android cộng sẵn CPU của từng uid (cả tiến trình đã chết): đọc hai lần cách nhau vài giây, không chạy nền.
+# Có nhân để tệp đó nhưng số gần như bằng 0 (Android 10 ảo): so với tổng CPU máy đã dùng, thiếu quá nhiều thì tự cộng từ các tiến trình đang sống.
+cpu_doc() {
+  [ "$1" = 1 ] && { cat "$cu_"; return; }
+  { ps -A -o PID,UID; echo @; cat /proc/[0-9]*/stat; } 2>/dev/null | awk '/^@/{m=1; next} !m{u[$1]=$2; next} {p=$1; sub(/^.*[)] /,""); if(p in u) t[u[p]]+=($12+$13)*10000} END{for(x in t) if(x ~ /^[0-9]+$/) printf "%s: %.0f 0\n", x, t[x]}'
+}
 cmd_cpu() { # $1 số giây đo
   cu_="${UIDCPU:-/proc/uid_cputime/show_uid_stat}"; cn_=$(int0 "${1:-10}"); [ "$cn_" -ge 1 ] && [ "$cn_" -le 120 ] || cn_=10
-  # có nhân để tệp này nhưng toàn số 0 (gặp trên Android 10 ảo): cũng coi như không có, đừng kết luận "không có app nào"
-  awk '{t+=$2+$3} END{exit t>0?0:1}' "$cu_" 2>/dev/null || { say "Nhân máy này không cộng sẵn CPU theo app. Xem trong app: nút nổi > Tiến trình nền." "This kernel does not total CPU per app. See the app: floating button > Background processes."; return 1; }
-  c1_=$(cat "$cu_"); u1_=$(cut -d' ' -f1 /proc/uptime); sleep "$cn_"; c2_=$(cat "$cu_"); u2_=$(cut -d' ' -f1 /proc/uptime)
+  cb_=$(awk '$1=="cpu"{printf "%.0f", ($2+$3+$4+$7+$8)/100; exit}' "${CPUSTAT:-/proc/stat}" 2>/dev/null)
+  cq_=0; awk -v b="${cb_:-0}" '{t+=$2+$3} END{exit (t>0 && t/1000000*4>=b)?0:1}' "$cu_" 2>/dev/null && cq_=1
+  c1_=$(cpu_doc $cq_); u1_=$(cut -d' ' -f1 /proc/uptime); sleep "$cn_"; c2_=$(cpu_doc $cq_); u2_=$(cut -d' ' -f1 /proc/uptime)
+  [ -n "$c2_" ] || { say "Không đọc được số liệu CPU của máy này." "Could not read this phone's CPU figures."; return 1; }
   cr_=$( { printf '%s\n' "$c1_" | sed 's/^/1 /'; printf '%s\n' "$c2_" | sed 's/^/2 /'; } | awk -v d="$u1_ $u2_" 'BEGIN{split(d,t," ")} {sub(":","",$2); if($2+0<10000) next; v=($3+$4)/1000000; if($1==1) a[$2]=v; else b[$2]=v}
-    END{for(u in b){ if(t[2]>t[1] && (u in a)) printf "L %.2f %s\n", (b[u]-a[u])/(t[2]-t[1]), u; printf "T %.0f %s\n", b[u], u }}')
+    END{for(u in b){ if(t[2]>t[1] && (u in a) && b[u]>=a[u]) printf "L %.2f %s\n", (b[u]-a[u])/(t[2]-t[1]), u; if(b[u]>=1) printf "T %.0f %s\n", b[u], u }}')
   say "== Đang làm nặng máy (trung bình $cn_ giây, 1.00 = trọn một nhân CPU) ==" "== Heavy right now (average of $cn_ s, 1.00 = one whole CPU core) =="
   cl_=$(printf '%s\n' "$cr_" | grep '^L ' | sort -k2,2nr | awk '$2>=0.2' | head -n 6)
   if [ -n "$cl_" ]; then printf '%s\n' "$cl_" | while read -r _ cv_ cx_; do cg_=$(fw_uid_pkg "$cx_"); echo "  $cv_  ${cg_:-uid $cx_}"; done; else say "  không có app nào" "  no app"; fi

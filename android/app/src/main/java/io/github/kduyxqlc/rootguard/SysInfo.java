@@ -120,23 +120,38 @@ final class SysInfo {
         }
     }
 
-    /** đọc TICH: phần tử đầu {-1, giây máy đã bật}, rồi {uid, giây CPU} nhiều trước, chỉ app. Số vô lý (đơn vị lạ của nhân hãng) thì bỏ cả bảng. */
-    static List<long[]> tich(String out, int nhan, int minh, int n) {
+    /** đọc TICH: phần tử đầu {-1, giây máy đã bật}, rồi {uid, giây CPU} nhiều trước, chỉ app. Số vô lý (đơn vị lạ của nhân hãng)
+     *  hay thiếu quá nhiều so với tổng CPU máy đã dùng (nhân Android 10 ảo trả gần như 0) thì cộng từ các tiến trình đang sống trong `s`. */
+    static List<long[]> tich(String out, Sample s, int nhan, int minh, int n) {
+        long[] up = {0};
+        Map<Integer, Long> m = theoUid(out, nhan, up);
+        long co = 0, ban = (s.total - s.idle) / 100;
+        for (long v : m.values()) co += v;
+        if (co == 0 || co * 4 < ban) {
+            m = new HashMap<>();
+            for (Proc p : s.procs.values()) m.merge(p.uid, p.ticks, Long::sum);
+            for (Map.Entry<Integer, Long> e : m.entrySet()) e.setValue(e.getValue() / 100);
+        }
         List<long[]> r = new ArrayList<>();
-        long up = 0;
+        for (Map.Entry<Integer, Long> e : m.entrySet()) if (e.getKey() >= 10000 && e.getKey() % 100000 < 90000 && e.getKey() != minh && e.getValue() >= 1) r.add(new long[]{e.getKey(), e.getValue()});
+        if (r.isEmpty() || up[0] == 0) return new ArrayList<>();
+        r.sort((x, y) -> Long.compare(y[1], x[1]));
+        if (r.size() > n) r = new ArrayList<>(r.subList(0, n));
+        r.add(0, new long[]{-1, up[0]});
+        return r;
+    }
+    private static Map<Integer, Long> theoUid(String out, int nhan, long[] up) {
+        Map<Integer, Long> r = new HashMap<>();
         for (String l : out.split("\n")) try {
-            if (up == 0) { up = (long) Double.parseDouble(l.trim().split("\\s+")[0]); continue; }
+            if (up[0] == 0) { up[0] = (long) Double.parseDouble(l.trim().split("\\s+")[0]); continue; }
             int k = l.indexOf(':');
             if (k < 0) continue;
             String[] f = l.substring(k + 1).trim().split("\\s+");
-            long uid = Long.parseLong(l.substring(0, k).trim()), s = (Long.parseLong(f[0]) + Long.parseLong(f[1])) / 1000000;
-            if (s > up * nhan) return new ArrayList<>();
-            if (uid >= 10000 && uid % 100000 < 90000 && uid != minh && s >= 1) r.add(new long[]{uid, s});
+            int uid = Integer.parseInt(l.substring(0, k).trim());
+            long s = (Long.parseLong(f[0]) + Long.parseLong(f[1])) / 1000000;
+            if (s > up[0] * nhan) return new HashMap<>();
+            r.put(uid, s);
         } catch (RuntimeException ignored) { }
-        if (r.isEmpty()) return r;
-        r.sort((x, y) -> Long.compare(y[1], x[1]));
-        if (r.size() > n) r = new ArrayList<>(r.subList(0, n));
-        r.add(0, new long[]{-1, up});
         return r;
     }
 

@@ -82,8 +82,8 @@ final class SysPane extends LinearLayout {
                 if (o == null) { needRoot(); return; }
                 if (t <= 1) {
                     int k = o.indexOf("@@tich\n");
-                    if (k >= 0) { tich = SysInfo.tich(o.substring(k + 7), NHAN, android.os.Process.myUid(), 5); tichLuc = android.os.SystemClock.elapsedRealtime(); }
                     SysInfo.Sample s = SysInfo.parse(k < 0 ? o : o.substring(0, k), last);
+                    if (k >= 0) { tich = SysInfo.tich(o.substring(k + 7), s, NHAN, android.os.Process.myUid(), 5); tichLuc = android.os.SystemClock.elapsedRealtime(); }
                     last = s;
                     tb.them(s, android.os.SystemClock.elapsedRealtime());
                     procs(s, t == 1);
