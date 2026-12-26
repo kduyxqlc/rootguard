@@ -386,7 +386,10 @@ public final class TerminalView extends View {
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
         mImeSent = "";
 
-        return new BaseInputConnection(this, true) {
+        // Root Guard: restartInput tạo kết nối mới rồi mới đóng kết nối cũ, lúc đóng Android gọi finishComposingText trên kết nối cũ
+        // còn đầy chữ. Kết nối cũ không được gửi gì nữa, không thì cả dòng lệnh vào shell hai lần.
+        final boolean vn = mVietnamese;
+        InputConnection ic = new BaseInputConnection(this, true) {
 
             @Override
             public boolean setComposingText(CharSequence text, int newCursorPosition) {
@@ -429,7 +432,10 @@ public final class TerminalView extends View {
                         if (e.getAction() == KeyEvent.ACTION_DOWN) onKeyDown(e.getKeyCode(), e);
                         else if (e.getAction() == KeyEvent.ACTION_UP) onKeyUp(e.getKeyCode(), e);
                         return true;
-                    default: return super.sendKeyEvent(e);
+                    default:
+                        // số, ký hiệu gửi dạng phím: shell đổi mà dòng đang giữ ở đây thì không, nên bỏ dòng đang giữ
+                        if (mVietnamese && e.getAction() == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(e.getKeyCode())) forget();
+                        return super.sendKeyEvent(e);
                 }
             }
 
@@ -439,6 +445,7 @@ public final class TerminalView extends View {
             @Override
             public boolean finishComposingText() {
                 if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) mClient.logInfo(LOG_TAG, "IME: finishComposingText()");
+                if (vn && mIme != this) { getEditable().clear(); return true; }
                 super.finishComposingText();
                 if (mVietnamese) { sync(); return true; }
 
@@ -485,6 +492,7 @@ public final class TerminalView extends View {
              * đứng trước con trỏ mới biết đường bỏ dấu. Nên giữ nguyên dòng đang gõ ở đây, sau mỗi thay đổi thì xoá và gõ đúng phần khác ở shell.
              */
             private void sync() {
+                if (mIme != this) return;
                 Editable ed = getEditable();
                 if (mEmulator == null || mTermSession == null) { ed.clear(); mImeSent = ""; return; }
                 int at = Math.max(0, Math.min(ed.length(), android.text.Selection.getSelectionEnd(ed)));
@@ -582,12 +590,16 @@ public final class TerminalView extends View {
             }
 
         };
+        mIme = ic;
+        return ic;
     }
 
     /** Root Guard: chế độ gõ tiếng Việt (Telex/VNI của bàn phím). */
     private boolean mVietnamese;
     /** dòng đang gõ đã gửi tới shell (chỉ chế độ tiếng Việt) */
     private String mImeSent = "";
+    /** kết nối bàn phím đang dùng; kết nối cũ thì bỏ qua */
+    private InputConnection mIme;
     /** con trỏ đang ở đâu trong dòng đó */
     private int mImeCur;
 
@@ -999,6 +1011,7 @@ public final class TerminalView extends View {
      */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (event.getDeviceId() > KEY_EVENT_SOURCE_SOFT_KEYBOARD) imeReset();   // Root Guard: bàn phím rời gõ xen vào
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
             mClient.logInfo(LOG_TAG, "onKeyDown(keyCode=" + keyCode + ", isSystem()=" + event.isSystem() + ", event=" + event + ")");
         if (mEmulator == null) return true;

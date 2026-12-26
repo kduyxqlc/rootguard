@@ -92,6 +92,7 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     }
     private long bell;
     private android.media.ToneGenerator tone;
+    void release() { if (tone != null) { tone.release(); tone = null; } }
     /** chuông (vd bấm TAB mà không có gì để điền): rung nhẹ, bíp nếu bật; theo mức rung và âm lượng của máy */
     @Override public void onBell(TerminalSession s) {
         long now = android.os.SystemClock.uptimeMillis();

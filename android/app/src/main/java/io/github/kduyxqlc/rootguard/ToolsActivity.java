@@ -433,6 +433,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         App.stopped(this);
     }
     @Override protected void onDestroy() {
+        if (term != null) term.termClient.release();
         dead = true;
         ss.detach(this);
         log.stop();

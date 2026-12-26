@@ -38,7 +38,7 @@ final class TermFont {
             new TermFont("fixedsys", "Fixedsys Excelsior", "FixedsysExcelsior.ttf", null),
     };
 
-    private static final java.util.Map<String, Typeface> da = new java.util.HashMap<>();
+    private static final java.util.Map<String, Typeface> da = new java.util.concurrent.ConcurrentHashMap<>();
 
     static File dir(Context c) { return new File(c.getFilesDir(), "phong"); }
 
@@ -58,7 +58,7 @@ final class TermFont {
 
     static Typeface get(Context c) { return load(c, id(c)); }
 
-    static Typeface load(Context c, String id) {
+    static synchronized Typeface load(Context c, String id) {
         if ("system".equals(id)) return Ui.MONO;
         Typeface t = da.get(id);
         if (t != null) return t;
@@ -209,7 +209,11 @@ final class TermFont {
         String t = safe(ten, otf);
         File tmp = new File(d, ".moi");
         try (FileOutputStream w = new FileOutputStream(tmp)) { w.write(f); }
-        if (!tmp.renameTo(new File(d, t))) return R.string.tt_font_bad;
+        // đọc thử ở tên tạm: tệp hỏng không đè lên phông tốt cùng tên, lỡ văng lúc đọc thì cũng chưa cài gì
+        Typeface thu = null;
+        try { thu = new Typeface.Builder(tmp).build(); if (thu != null) { Paint q = new Paint(); q.setTypeface(thu); q.setTextSize(40); q.measureText("Wiạ"); } } catch (RuntimeException ignored) { }
+        if (thu == null) { tmp.delete(); return R.string.tt_font_bad; }
+        if (!tmp.renameTo(new File(d, t))) { tmp.delete(); return R.string.tt_font_bad; }
         String id = "tep:" + t;
         da.remove(id);
         Typeface tf = load(c, id);

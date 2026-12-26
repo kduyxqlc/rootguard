@@ -173,6 +173,43 @@ public class TermTest {
         assertEquals("\u007f", sent());
     }
 
+    /** Android tạo kết nối mới rồi mới đóng cái cũ (gọi finishComposingText trên cái cũ): dòng lệnh không được vào shell lần nữa */
+    @Test public void oldConnectionSendsNothing() throws Exception {
+        TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean(TermTheme.VI, true).commit();
+        open();
+        InputConnection cu = v.onCreateInputConnection(new EditorInfo());
+        cu.commitText("rm a", 1);
+        InputConnection moi = v.onCreateInputConnection(new EditorInfo());   // bấm Enter ở hàng phím phụ
+        cu.finishComposingText();
+        cu.commitText("x", 1);
+        assertEquals("rm a", sent());
+        moi.commitText("b", 1);   // không xoá nhầm dòng cũ
+        assertEquals("b", sent());
+        // CTRL đang bật, xoá lùi không gửi chữ nào: không được gọi vòng mãi
+        p.termClient.ctrl = true;
+        moi.deleteSurroundingText(1, 0);
+        moi.finishComposingText();
+        p.termClient.ctrl = false;
+        // phím số gửi dạng phím
+        InputConnection c = v.onCreateInputConnection(new EditorInfo());
+        sent();
+        c.commitText("viet", 1);
+        c.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_1));
+        assertEquals("", c.getTextBeforeCursor(9, 0).toString());
+    }
+
+    /** tệp hỏng trùng tên không được làm mất phông đang tốt */
+    @Test public void badFontKeepsGoodOne() throws Exception {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals(R.string.tt_font_ok, TermFont.install(c, new java.io.ByteArrayInputStream(asset("SourceCodePro.otf")), "abc.otf"));
+        byte[] hong = new byte[4000];
+        hong[0] = 'O'; hong[1] = 'T'; hong[2] = 'T'; hong[3] = 'O';
+        assertEquals(R.string.tt_font_bad, TermFont.install(c, new java.io.ByteArrayInputStream(hong), "abc.otf"));
+        assertTrue(new File(TermFont.dir(c), "abc.otf").length() > 100000);
+        assertFalse(new File(TermFont.dir(c), ".moi").exists());
+        assertEquals("tep:abc.otf", TermFont.id(c));
+    }
+
     /** giữ phím cách rồi kéo: con trỏ vào giữa dòng, sửa ở đó, rồi về cuối gõ tiếp */
     @Test public void spaceTrackpadEditsMiddle() throws Exception {
         TermTheme.prefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean(TermTheme.VI, true).commit();
