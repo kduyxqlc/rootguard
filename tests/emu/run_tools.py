@@ -120,15 +120,17 @@ def dang_chon():
 
 
 # giao diện terminal: chọn ở Cài đặt, thấy ngay ở Terminal; vuốt trôi, tìm, chạm hai lần không văng
+for k in range(9): sh("input swipe 500 700 500 1500 100")   # về đầu trang Cài đặt
+time.sleep(1)
 ck("chọn giao diện kirb", tap(r"^(Giao diện|Theme): ", 3, scroll=12) and tap(r"(?s)^kirb", 5, scroll=4) and find(r"^(Giao diện|Theme): kirb$", 8)); shot("tools-chon-theme")
 ck("chọn phông", tap(r"^(Phông|Font): JetBrains Mono", 5) and tap(r"^Inconsolata Condensed$", 5, scroll=3) and not shot("tools-chon-phong") and tap(r"^(Đóng|Close)$", 5) and find(r"^(Phông|Font): Inconsolata Condensed", 8))
 tap(r"^(Trang chủ|Home)$"); nut("Terminal"); time.sleep(4)
 if real_bash:   # có shell chạy được lệnh thì thử đủ: in dài, vuốt, tìm, chọn
     tap(r"^(Mở phiên mới|New session)$", 5); time.sleep(8); sh("input tap 500 500"); time.sleep(1)
-    key("i=0; while [ $i -lt 300 ]; do echo dong$i; i=$((i+1)); done"); ck("in 300 dòng", find(r"(?s).*dong299.*", 15))
+    key("seq 1001 1300"); ck("in 300 dòng", find(r"(?s)1299\n1300\n", 20))
     for k in range(3): sh("input swipe 500 500 500 900 80"); time.sleep(0.3)
     ck("vuốt lên: hiện nút về cuối, đứng yên", find(r"^(Xuống cuối|To bottom)$", 5)); shot("tools-theme-kirb")
-    ck("tìm trong terminal", tap(r"^(Tìm|Find)$", 5) and find(r"(Tìm trong terminal|Search the terminal)", 5) and not sh("input text dong77") and find(r"^dong77$", 8) and dang_chon() and not sh("input keyevent 66") and find(r"(?s).*dong77\n.*", 8)); shot("tools-tim")
+    ck("tìm trong terminal", tap(r"^(Tìm|Find)$", 5) and find(r"(Tìm trong terminal|Search the terminal)", 5) and not sh("input text 1077") and find(r"^1077$", 8) and dang_chon() and not sh("input keyevent 66") and find(r"(?s).*1077\n.*", 8)); shot("tools-tim")
     tap(r"^(Đóng tìm kiếm|Close search)$", 3)
 sh("input tap 200 500; input tap 200 500"); time.sleep(1); shot("tools-chon-tu"); sh("input keyevent 4"); time.sleep(1)
 ck("Terminal còn sống sau khi vuốt, tìm, chọn", sh("pidof " + PKG).strip() != "")
