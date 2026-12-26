@@ -161,6 +161,7 @@ SDK = int(sh("getprop ro.build.version.sdk") or 0)
 # ---- app chính
 adb("logcat", "-c")
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+sh("settings put global heads_up_notifications_enabled 0")   # thông báo nổi của Gboard, Điện thoại từng che nút
 sh(f"am start -W -n {PKG}/.MainActivity")
 ck("app mở được, có thanh dưới", find(r"^(Trang chủ|Home)$", 40))
 shot("trang-chu")
