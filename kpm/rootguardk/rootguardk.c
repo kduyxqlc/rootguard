@@ -31,6 +31,7 @@
 #include <asm/processor.h>
 #include <syscall.h>
 #include <common.h>
+#include <symbol.h>
 
 KPM_NAME("RootGuardK");
 KPM_VERSION(MYKPM_VERSION);
@@ -99,12 +100,28 @@ static int maint_budget;
 #ifdef RGK_TEST_MGR /* chỉ cho máy ảo thử: ở đó không có app APatch thật để KernelPatch nhận ra */
 #define IS_MGR(u) ((u) == RGK_TEST_MGR)
 #else
-#define IS_MGR(u) is_trusted_manager_uid_android(u)
+#define IS_MGR(u) (ksu ? ksu_is_mgr(u) : is_trusted_manager_uid_android(u))
 #endif
+/* 0.24: root do SukiSU / KernelSU quản lý (nhân dựng sẵn, KPM nạp qua bản KernelPatch của SukiSU). Ở đó không có danh sách su của KernelPatch và
+ * không có superkey, nên bốn hàm su của APatch tra lúc nạp thay vì gọi thẳng: gọi thẳng thì thiếu tên là cả KPM bị từ chối. */
+static int ksu;
+static int (*su_ok_fn)(uid_t uid);
+static int (*su_prof_fn)(int is_user, uid_t uid, void* profile);
+static int (*su_add_fn)(uid_t uid, uid_t to_uid, const char* scontext);
+static int (*su_del_fn)(uid_t uid);
+static _Bool (*ksu_mgr_fn)(uid_t uid);
+static _Bool (*ksu_ok_fn)(uid_t uid);
+static uid_t* ksu_mgr_app; /* KernelSU gốc không có hàm hỏi, chỉ có biến */
+static void *ksu_esc_fn, *ksu_prof_fn, *ksu_ioc_fn;
+static inline int ksu_is_mgr(uid_t u) {
+  if (ksu_mgr_fn) return ksu_mgr_fn(u);
+  return ksu_mgr_app && (int)*ksu_mgr_app >= 10000 && *ksu_mgr_app == u % 100000;
+}
 static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
 /* Zygisk (zygiskd) phải chèn mã vào zygote ngay khi zygote vừa chạy. Cho phép can thiệp zygote
  * cho tới khi zygote tạo ra system_server (zygote chuyển sang UID 1000) - sau mốc đó mới khoá. */
 static int zyg_sealed;
+static int64_t sealed_at; /* giây zyg_sealed bật (0 = nạp sau khi máy đã lên) */
 static int lock_active(void);
 static int cur_is_su_dom(void);
 static int cur_pid(void);
@@ -300,7 +317,7 @@ static int lin_walk(void* t, int* anc) {
     uint32_t uid = c ? cred_id(c, cred_offset.uid_offset) : 0;
     if (IS_MGR(uid)) return 1;
     if (sg_app_uid && uid == sg_app_uid) return 2;
-    if (i && !strcmp((const char*)((uintptr_t)t + task_struct_offset.comm_offset), "apd")) *anc = 1;
+    if (i && !strcmp((const char*)((uintptr_t)t + task_struct_offset.comm_offset), ksu ? "ksud" : "apd")) *anc = 1;
     void* p = *(void**)((uintptr_t)t + rp_off);
     if (!kptr((uint64_t)p) || p == t || *(int*)((uintptr_t)p + pid_off) <= 1) break;
     t = p;
@@ -471,6 +488,7 @@ static int cred_check(void* newc, int main) {
     char d0[40];
     if (cur_is_zygote_domain(d0, sizeof(d0)) == 1 && starts(d0, "u:r:zygote:s0")) {
       zyg_sealed = 1;
+      if (ktime_sec_fn) sealed_at = ktime_sec_fn();
       logk("system_server da tao - khoa zygote tu day\n");
     }
   }
@@ -609,6 +627,20 @@ static struct pt_regs* cur_regs(void) {
 static int cur_sysno(void) {
   struct pt_regs* r = cur_regs();
   return r ? *(int*)((uintptr_t)r + 280) : -1; /* user_pt_regs (272), orig_x0, syscallno: như nhau từ 4.4 tới 6.12 */
+}
+/* SukiSU: tiến trình uid 0 nào cũng xin được cửa điều khiển của nó (gọi reboot với số bí mật có sẵn trong mã nguồn) rồi nạp / gỡ KPM, thêm luật
+ * SELinux, tự khai mình là app quản lý. Từ khi máy lên, các lệnh đó chỉ nhận từ app quản lý hoặc shell do nó / app Root Guard mở.
+ * Trong 90 giây đầu ksud còn chạy nốt việc khởi động (cha là init nên không có dòng dõi). */
+static void ksu_ioctl_b(hook_fargs2_t* a, void* u) {
+  uint32_t c = (uint32_t)(kptr(a->arg0 & ~7ull) ? a->arg1 : a->arg0), /* SukiSU: (tệp, mã, …); KernelSU gốc: (mã, …) */
+           n = c & 0xff;
+  if (idle || !enforce || !zyg_sealed || ((c >> 8) & 0xff) != 'K') return;
+  if (n != 4 && n != 12 && n != 14 && n != 44 && n != 103 && n != 200) return; /* sepolicy, hồ sơ app, tính năng, phần mở rộng, hai số cũ */
+  if (!key_thief()) return;
+  if (sealed_at && ktime_sec_fn && ktime_sec_fn() - sealed_at < 90) return;
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)-1;
+  record(EV_LOCK_BLK, current_uid(), n, "(lenh SukiSU tu root la)");
 }
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
   if (idle) return;
@@ -1088,7 +1120,7 @@ static int app_path_protected(const char* p, uint32_t op) {
     if (!*q) return op == 9 || op == 12; /* tráo cả thư mục ngoài */
     q++;
   }
-  return starts(q, "io.github.kduyxqlc.rootguard-") || starts(q, "me.bmax.apatch-");
+  return starts(q, "io.github.kduyxqlc.rootguard-") || starts(q, "me.bmax.apatch-") || (ksu && (starts(q, "com.sukisu.") || starts(q, "me.weishu.kernelsu-")));
 }
 static int is_prot_rdev(uint32_t d) {
   if (!rdev_ok || !d) return 0;
@@ -1117,6 +1149,13 @@ static int zone_of(int k, const char* p, uint32_t op) {
     if (!strcmp(q, "sugate") || starts(q, "sugate.rg") || !strcmp(q, "disable")) return Z_RG; /* .rg<pid>: tệp tạm của rguard */
   }
   if (starts(p, "/adb/ap/") || !strcmp(p, "/adb/apd")) return Z_AP;
+  if (ksu) {
+    if (starts(p, "/adb/kpm/RootGuardK/")) {
+      const char* q = p + 20;
+      if (!strcmp(q, "sugate") || starts(q, "sugate.rg") || !strcmp(q, "disable")) return Z_RG;
+    }
+    if (starts(p, "/adb/kpm") || starts(p, "/adb/ksu")) return Z_AP; /* kể cả /adb/ksud */
+  }
   if (starts(p, "/adb/modules_update/root_guard")) return Z_UPD;
   if (starts(p, "/adb/modules/root_guard/")) {
     const char* q = p + 24;
@@ -1156,6 +1195,15 @@ static int data_path_protected(const char* p, uint32_t op) {
    * này lần sau. Chỉ cho phép trước khi system_server chạy (lúc chốt chặn chạy); sau đó cần "maint". */
   if (!strcmp(p, "/adb/ap/kpm/RootGuardK/disable")) return zyg_sealed;
   if (starts(p, "/adb/ap/kpm")) return 1;
+  if (ksu) {
+    if (!strcmp(p, "/adb/kpm/RootGuardK/disable")) return zyg_sealed;
+    if (!strcmp(p, "/adb/kpm") || starts(p, "/adb/kpm/") || !strcmp(p, "/adb/ksud") || !strcmp(p, "/adb/ksu/bin/busybox") || !strcmp(p, "/adb/ksu/bin/resetprop")) return 1;
+    /* ai được su, app nào là app quản lý, shell su chạy sẵn gì: sửa tệp là lần khởi động sau có hiệu lực. SukiSU ghi các tệp này bằng chính init
+     * (pid 1), app quản lý thì ghi qua shell của nó: hai nơi đó được phép, không cần mở bảo trì */
+    if (zyg_sealed && (starts(p, "/adb/ksu/.allowlist") || starts(p, "/adb/ksu/.dynamic_managers") || starts(p, "/adb/ksu/.feature_config") ||
+                       !strcmp(p, "/adb/ksu/.ksurc")))
+      return cur_pid() != 1 && cur_trusted() != 1;
+  }
   /* tự bảo vệ: sau khi máy lên, không ai sửa/tắt/gỡ được Root Guard và các thư mục script chạy ngầm.
    * Trước mốc đó apd cần cập nhật module và tạo thư mục lúc khởi động. */
   if (zyg_sealed) {
@@ -1184,7 +1232,7 @@ static int data_path_protected(const char* p, uint32_t op) {
     /* 0.22: đổi tên / tráo / gắn đè cả thư mục CHA thì mọi so sánh đường dẫn ở dưới thành vô nghĩa (dời đi, sửa, dời lại) */
     if (op == 9 || op == 12) {
       static const char* const up[] = { "/adb", "/adb/ap", "/adb/ap/bin", "/adb/modules", "/adb/modules_update", "/adb/post-fs-data.d",
-                                        "/adb/service.d", "/adb/post-mount.d", "/adb/boot-completed.d" };
+                                        "/adb/service.d", "/adb/post-mount.d", "/adb/boot-completed.d", "/adb/ksu", "/adb/ksu/bin" };
       for (int i = 0; i < (int)(sizeof(up) / sizeof(up[0])); i++)
         if (!strcmp(p, up[i])) return 1;
     }
@@ -1751,13 +1799,11 @@ static void finit_module_before(hook_fargs4_t* args, void* udata) { kmod_check(a
  * Các UID trong danh sách (mặc định Termux và adb shell) chỉ xin được root khi cổng đang mở.
  * Mở cổng: APatch > KPModule > RootGuardK > Control: "su <PIN> [phút]". Cấu hình (do Root Guard ghi,
  * nằm trong thư mục KPM đang bị khoá): /data/adb/ap/kpm/RootGuardK/sugate  ->  pin=<cksum>  uids=a,b */
-extern int is_su_allow_uid(uid_t uid);
-extern int su_allow_uid_profile(int is_user, uid_t uid, void* profile);
+static int su_has(uint32_t uid) { return ksu ? (ksu_ok_fn && ksu_ok_fn(uid)) : su_ok_fn(uid); }
+#define SG_FILE (ksu ? "/data/adb/kpm/RootGuardK/sugate" : "/data/adb/ap/kpm/RootGuardK/sugate")
 #define SG_MAX 8
 static uint32_t sg_uid[SG_MAX];
 
-extern int su_add_allow_uid(uid_t uid, uid_t to_uid, const char* scontext);
-extern int su_remove_allow_uid(uid_t uid);
 #define RG_SCTX_LEN 0x60
 struct rg_su_profile {
   uint32_t uid, to_uid;
@@ -1793,14 +1839,14 @@ static void sg_load(void) {
   for (int i = 0; i < sg_n; i++)
     if (sg_saved_ok[i] && sg_add_fn) {
       struct rg_su_profile cur;
-      if (su_allow_uid_profile(0, sg_uid[i], &cur) != 0) {
+      if (su_prof_fn(0, sg_uid[i], &cur) != 0) {
         sg_in_apply = 1;
-        su_add_allow_uid(sg_uid[i], sg_saved[i].to_uid, sg_saved[i].sctx);
+        su_add_fn(sg_uid[i], sg_saved[i].to_uid, sg_saved[i].sctx);
         sg_in_apply = 0;
       }
       sg_saved_ok[i] = 0;
     }
-  void* f = filp_open_fn("/data/adb/ap/kpm/RootGuardK/sugate", 0, 0);
+  void* f = filp_open_fn(SG_FILE, 0, 0);
   if (!f || IS_ERRP(f)) {
     sg_lerr = f ? (int)(long)f : -1;
     if (sg_lerr == -2) { /* chưa cài cổng root, hoặc vừa tắt: bỏ hết cấu hình cũ (trước 0.18 còn sót PIN/TOTP/app) */
@@ -1920,13 +1966,13 @@ static void sg_apply(void) {
   for (int i = 0; i < sg_n; i++) {
     uint32_t uid = sg_uid[i];
     struct rg_su_profile cur;
-    int present = su_allow_uid_profile(0, uid, &cur) == 0;
+    int present = su_prof_fn(0, uid, &cur) == 0;
     if (block && present) {
       sg_save(i, uid, cur.to_uid, cur.sctx);
-      su_remove_allow_uid(uid);
+      su_del_fn(uid);
     } else if (!block && !present && sg_saved_ok[i]) {
       sg_in_apply = 1;
-      su_add_allow_uid(uid, sg_saved[i].to_uid, sg_saved[i].sctx);
+      su_add_fn(uid, sg_saved[i].to_uid, sg_saved[i].sctx);
       sg_in_apply = 0;
     }
   }
@@ -1949,13 +1995,32 @@ static void su_add_before(hook_fargs3_t* a, void* u) {
   }
   /* #2: báo ngay app mới được cấp root. Bỏ qua lúc khởi động (apd nạp lại cả danh sách trước khi
    * system_server chạy), uid đã có sẵn (apd ghi lại cấu hình) và uid của cổng root (đã được bạn chọn). */
-  if (zyg_sealed && i < 0 && !is_su_allow_uid(uid))
+  if (zyg_sealed && i < 0 && !su_has(uid))
     record(EV_SU_GRANT, uid, (uint32_t)a->arg1, a->arg2 ? (const char*)a->arg2 : "");
   if (i < 0 || !sg_should_block()) return;
   sg_save(i, uid, (uint32_t)a->arg1, (const char*)a->arg2);
   a->skip_origin = 1;
   a->ret = 0; /* báo thành công nhưng giữ uid ngoài danh sách tới khi mở cổng */
   record(EV_SU_GATED, uid, uid, "giu uid ngoai danh sach su (cong dong)");
+}
+/* SukiSU: không rút uid khỏi danh sách (danh sách nằm trong tệp, sai một nhịp là mất cấu hình của người dùng) mà chặn đúng hàm cấp root. Hàm này chỉ
+ * chạy khi thật sự gọi su hoặc xin root qua cửa điều khiển, không phải mỗi lần mở tệp. Bị từ chối thì su báo "không thấy lệnh". */
+static void ksu_esc_b(hook_fargs0_t* a, void* u) {
+  if (idle) return;
+  uint32_t uid = current_uid();
+  if (sg_idx(uid) < 0) return;
+  if (sg_until && ktime_sec_fn && ktime_sec_fn() >= sg_until) sg_until = 0;
+  if (!sg_should_block()) return;
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)-1;
+  record(EV_SU_GATED, uid, uid, "SukiSU: cong dong");
+}
+/* báo app mới được cấp root: đọc hồ sơ app của SukiSU (bản 4: version, key[256], curr_uid, allow_su) */
+static void ksu_prof_b(hook_fargs1_t* a, void* u) {
+  const uint8_t* p = (const uint8_t*)a->arg0;
+  if (idle || !zyg_sealed || !kptr((uint64_t)p & ~7ull) || *(uint32_t*)p < 2 || *(uint32_t*)p > 4 || !p[264]) return;
+  uint32_t uid = *(uint32_t*)(p + 260);
+  if (sg_idx(uid) < 0 && !su_has(uid)) record(EV_SU_GRANT, uid, 0, "SukiSU");
 }
 /* Control: "su <PIN> [phút]" */
 /* 0.22: gửi hàng nghìn mã CÙNG LÚC thì mã nào cũng được tính xong trước khi bộ đếm sai kịp tăng. Mỗi lúc chỉ xét một mã. */
@@ -2261,9 +2326,12 @@ static void unhook_all(void) {
     /* gỡ KPM: trả lại mọi uid đã rút để Termux không bị mất root vĩnh viễn */
     enforce = 0;
     sg_apply();
-    hook_unwrap((void*)su_add_allow_uid, su_add_before, 0);
+    hook_unwrap((void*)su_add_fn, su_add_before, 0);
     sg_add_fn = 0;
   }
+  if (sg_hooked & 8) hook_unwrap(ksu_esc_fn, ksu_esc_b, 0);
+  if (sg_hooked & 16) hook_unwrap(ksu_prof_fn, ksu_prof_b, 0);
+  if (sg_hooked & 32) hook_unwrap(ksu_ioc_fn, ksu_ioctl_b, 0);
   sg_hooked = 0;
   if (kmod_hooked & 1) unhook_syscalln(RGK_NR_init_module, init_module_before, 0);
   if (kmod_hooked & 2) unhook_syscalln(RGK_NR_finit_module, finit_module_before, 0);
@@ -2309,6 +2377,22 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   if (kpver != RGK_EXPECT_KPVER) {
     logk("tu choi nap: KernelPatch %x khac ban da kiem tra %x (APatch da cap nhat?)\n", kpver, RGK_EXPECT_KPVER);
     return -22;
+  }
+  su_ok_fn = (void*)symbol_lookup_name("is_su_allow_uid");
+  su_prof_fn = (void*)symbol_lookup_name("su_allow_uid_profile");
+  su_add_fn = (void*)symbol_lookup_name("su_add_allow_uid");
+  su_del_fn = (void*)symbol_lookup_name("su_remove_allow_uid");
+  if (!su_ok_fn || !su_prof_fn || !su_add_fn || !su_del_fn) {
+    ksu_ok_fn = (void*)kallsyms_lookup_name("__ksu_is_allow_uid");
+    ksu_mgr_fn = (void*)kallsyms_lookup_name("ksu_manager_uid_authorized");
+    ksu_mgr_app = (void*)kallsyms_lookup_name("ksu_manager_appid");
+    ksu_esc_fn = (void*)kallsyms_lookup_name("escape_with_root_profile");
+    if (!ksu_ok_fn || !ksu_esc_fn || (!ksu_mgr_fn && !ksu_mgr_app)) {
+      logk("tu choi nap: khong thay phan su cua APatch lan SukiSU\n");
+      return -22;
+    }
+    ksu = 1;
+    logk("root do SukiSU/KernelSU quan ly\n");
   }
   if (task_struct_offset.comm_offset <= 0 || cred_offset.uid_offset <= 0 || cred_offset.euid_offset <= 0 ||
       cred_offset.fsuid_offset <= 0) {
@@ -2406,9 +2490,17 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   }
   kernel_read_fn = (void*)kallsyms_lookup_name("kernel_read");
   real_sec_fn = (void*)kallsyms_lookup_name("ktime_get_real_seconds");
-  if (!hook_wrap3((void*)su_add_allow_uid, su_add_before, 0, 0)) {
+  if (ksu) {
+    ksu_prof_fn = real_fn("ksu_set_app_profile");
+    /* KHÔNG móc anon_ksu_ioctl: hàm đó chỉ 5 lệnh và đang nằm trên ngăn xếp (KPM được nạp qua chính nó), đè lên là quay về giữa đoạn móc, sập nhân */
+    ksu_ioc_fn = real_fn("ksu_supercall_handle_ioctl");
+    if (!hook_wrap0(ksu_esc_fn, ksu_esc_b, 0, 0)) sg_hooked |= 8;
+    if (ksu_prof_fn && !hook_wrap1(ksu_prof_fn, ksu_prof_b, 0, 0)) sg_hooked |= 16;
+    if (ksu_ioc_fn && !hook_wrap2(ksu_ioc_fn, ksu_ioctl_b, 0, 0)) sg_hooked |= 32;
+    logk("moc SukiSU: cap_root=%d ho_so=%d cua_dieu_khien=%d\n", !!(sg_hooked & 8), !!(sg_hooked & 16), !!(sg_hooked & 32));
+  } else if (!hook_wrap3((void*)su_add_fn, su_add_before, 0, 0)) {
     sg_hooked |= 4;
-    sg_add_fn = (void*)su_add_allow_uid;
+    sg_add_fn = (void*)su_add_fn;
   }
   sg_load();
   if (!hook_syscalln(RGK_NR_init_module, 3, init_module_before, 0, 0)) kmod_hooked |= 1;
