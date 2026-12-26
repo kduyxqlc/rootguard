@@ -771,6 +771,25 @@ public class UiShotTest {
         throw new AssertionError("không thấy nút " + chu);
     }
 
+    /** mở cổng xong quay lại: thẻ "cần quyền root" phải biến mất ngay, trang tự đọc lại (gặp trên máy thật 26/12/2026) */
+    @Test
+    public void partitionsReloadWhenGateOpens() throws Exception {
+        lang("vi");
+        put("gate.txt", gate("closed", "pin"));
+        ToolsActivity a = tools(CongCu.PV);
+        View pv = (View) field(a, "pv");
+        Sessions.I.setGate("closed", 0, null, false);
+        call(pv, "loi", new Class<?>[]{String.class, boolean.class}, a.getString(R.string.s_need_root), false);
+        StringBuilder t = new StringBuilder();
+        texts(pv, t);
+        assertTrue(t.toString(), t.toString().contains(a.getString(R.string.s_need_root)));
+        Sessions.I.setGate("open", System.currentTimeMillis() + 900000, null, true);
+        t.setLength(0);
+        texts(pv, t);
+        assertTrue(t.toString(), t.toString().contains(a.getString(R.string.m_dang_doc)) && !t.toString().contains(a.getString(R.string.s_need_root)));
+        Sessions.I.rootNow = null;
+    }
+
     @Test
     public void deviceAndPartitions() throws Exception {
         put("gate.txt", gate("open", "pin"));

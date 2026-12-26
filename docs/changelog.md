@@ -76,7 +76,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
-* **0.27.1**: Quản lý app: app quản lý root đang được bảo vệ hiện **Luôn được bảo vệ** thay cho nút tắt.
+* **0.27.1**: Quản lý app: app quản lý root đang được bảo vệ hiện **Luôn được bảo vệ** thay cho nút tắt. Phân vùng, Thông tin máy: mở cổng xong hiện ngay **Đang đọc…** rồi ra bảng, không còn đứng ở thẻ cần quyền root.
 * **0.27.0**: **Gói lệnh** cài nhiều gói một lượt ngay tại chỗ: đánh dấu hoặc Chọn tất cả, tiến độ hiện từng gói, không bị đưa sang Terminal. **Phân vùng** giải thích từng chấm màu: nạp sai thì máy ra sao, theo đúng trạng thái khoá của máy. **Nhật ký** (nút con bọ) có nút Sao chép.
 * **0.26.0**: trang **Thông tin máy** mới: chip, từng cụm nhân, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin, camera, cảm biến, bootloader và vbmeta. Trang **Phân vùng** mới: tô màu theo mức nguy hiểm, sao lưu, nạp tệp.
   Trang Thông tin máy cũ đổi tên thành **Tiến trình nền**, mục Sửa lỗi thành **Tra lỗi**, cho đúng việc chúng làm. **Nút nổi** dừng ở mục đầu và mục cuối nên mỗi mục luôn ở một chỗ (Cài đặt › Nút nổi › Xoay vòng không điểm dừng để về kiểu cũ).
@@ -166,7 +166,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp.
+* **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Liệt kê phân vùng nhanh hơn trên máy A/B.
 * **2.50.1**: **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại (máy tự báo + dấu sập của nhân), và chạy thử từng gói lệnh đã cài.
 * **2.50.0**: `rguard pkg install` nhiều gói: một gói lỗi không làm dừng các gói sau. Kho gói thêm 17 gói (ssh, rsync, 7zip, strace, tcpdump…, xem [danh sách](packages.md)). **Test toàn bộ** ghi thêm vì sao `audioserver` văng (thư viện nào, hiệu ứng và module âm thanh nào đang chen vào); hết dòng `.drill: Permission denied` thừa.
 * **2.49.0**: lệnh mới **`rguard part`**: xem mọi phân vùng (cỡ, công dụng, mức nguy hiểm), sao lưu, xuất, nạp tệp. Cho biết bootloader khoá hay mở, cờ vbmeta, vbmeta ký bằng khoá thử công khai hay không, và

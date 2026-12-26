@@ -2,6 +2,7 @@
 
 * **App quản lý root luôn được bảo vệ bộ nhớ**: đúng trình root máy bạn đang dùng (APatch, KernelSU, SukiSU…), có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Cần RootGuardK đang chạy; SukiSU chưa ai thử.
 * **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại, chạy thử từng gói lệnh đã cài.
+* **Phân vùng, Thông tin máy**: mở cổng root xong là đọc lại ngay, không phải thoát ra vào lại.
 * RootGuardK không đổi: đang dùng 0.23.0 thì không phải Load lại.
 
 **Chưa thử trên máy thật:** ghi phân vùng (đừng dùng trên máy chính nếu không có cách cứu máy).

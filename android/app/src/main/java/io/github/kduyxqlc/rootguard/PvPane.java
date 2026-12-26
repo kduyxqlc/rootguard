@@ -48,7 +48,11 @@ final class PvPane extends LinearLayout {
     void start() { on = true; load(); }
     void stop() { on = false; gen++; }
 
+    /** bảng đang hiện là bảng thật; false = đang hiện thẻ báo lỗi, đọc lại thì phải thay ngay (nếu không, vừa mở cổng xong vẫn thấy "cần quyền root") */
+    private boolean coBang;
+
     private void loi(String s, boolean root) {
+        coBang = false;
         body.removeAllViews();
         LinearLayout c = Ui.card(a);
         TextView t = Ui.text(a, 15, Ui.TEXT);
@@ -61,7 +65,7 @@ final class PvPane extends LinearLayout {
 
     private void load() {
         final int g = ++gen;
-        if (body.getChildCount() == 0) { TextView t = Ui.text(a, 14, Ui.DIM); t.setText(S(R.string.m_dang_doc)); t.setPadding(Ui.px(a, 18), Ui.px(a, 18), Ui.px(a, 18), 0); body.addView(t); }
+        if (!coBang) { body.removeAllViews(); TextView t = Ui.text(a, 14, Ui.DIM); t.setText(S(R.string.m_dang_doc)); t.setPadding(Ui.px(a, 18), Ui.px(a, 18), Ui.px(a, 18), 0); body.addView(t); }
         new Thread(() -> {
             String o = Su.run(Su.CLEAN + " " + Su.RG + " part list may; true", 512 * 1024);
             h.post(() -> {
@@ -70,6 +74,7 @@ final class PvPane extends LinearLayout {
                 Chip.Bang x = Chip.bang(o);
                 if (x.l.isEmpty()) { loi(o.contains("rguard part") || o.trim().isEmpty() ? S(R.string.pv_cu) : o.trim(), true); return; }
                 b = x;
+                coBang = true;
                 ve();
             });
         }, "rg-pv").start();

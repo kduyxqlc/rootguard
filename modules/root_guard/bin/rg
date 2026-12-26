@@ -4870,7 +4870,7 @@ pt_kb() { if [ -f "$1" ]; then s_=$(int0 "$(stat -c %s "$1" 2>/dev/null)"); echo
   s_=; read -r s_ 2>/dev/null < "$PT_SYS/class/block/${1##*/}/size"
   case "$s_" in ''|*[!0-9]*) echo 0;; ??????????*) awk -v s="$s_" 'BEGIN{printf "%d\n", s/2}';; *) echo $((s_ / 2));; esac; }
 pt_mb() { if [ "$1" -ge 1048576 ]; then echo "$(($1 / 1048576)).$(($1 % 1048576 * 10 / 1048576)) GB"; elif [ "$1" -ge 1024 ]; then echo "$(($1 / 1024)) MB"; else echo "$1 KB"; fi; }
-pt_slot() { s_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$s_" in _a|_b) echo "$s_";; esac; }
+pt_slot() { [ -z "${PT_SL+x}" ] || { echo "$PT_SL"; return 0; }; s_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$s_" in _a|_b) echo "$s_";; esac; }
 pt_base() { case "$1" in *_a|*_b) echo "${1%_?}";; *) echo "$1";; esac; }
 pt_set() { # tên gốc -> CLS_, NOTE_
   case "$1" in
@@ -4951,7 +4951,7 @@ pt_head() { # trạng thái + kết luận; may = cho app: S<TAB>dòng, V<TAB>m�
 }
 pt_list() { # may = cho app: P<TAB>tên<TAB>KB<TAB>mức<TAB>cờ<TAB>ghi chú   cờ: a khe đang dùng, m đang được dùng, r chỉ đọc, s nằm trong super, x chỉ nhận bản sao của máy
   D_=$(pt_dirs); [ -n "$D_" ] || { say "Không thấy danh sách phân vùng (/dev/block/by-name)." "Partition list not found (/dev/block/by-name)."; return 1; }
-  pt_state; pt_mnt
+  PT_SL=$(pt_slot); pt_state; pt_mnt   # khe hỏi một lần: máy A/B có cả trăm phân vùng, mỗi cái hỏi lại là trang mở chậm vài giây
   pt_head "$1"
   for f_ in "$D_"/* /dev/block/mapper/*; do
     n_=${f_##*/}; pt_name_ok "$n_" || continue; g_=
