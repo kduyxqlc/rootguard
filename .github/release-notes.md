@@ -8,7 +8,7 @@
 * Đóng thẻ thì việc nền của thẻ đó dừng theo. Muốn chạy tiếp: `nohup` hoặc `setsid`.
 * Module và RootGuardK không đổi: không phải Load lại.
 
-**Chưa thử trên máy thật:** các phần mới ở trên (mới đạt trên Android ảo 8 – 17), ghi phân vùng (đừng dùng trên máy chính nếu không có cách cứu máy).
+**Đã thử:** Red Magic 5G (Android 11) và Android ảo 8 – 17. **Chưa thử trên máy thật:** ghi phân vùng (đừng dùng trên máy chính nếu không có cách cứu máy).
 
 **Cập nhật:** mở `maint` nếu đang dùng RootGuardK, rồi app Root Guard › nút cập nhật, xong **khởi động lại máy**.
 **Cài mới:** xem [README](https://github.com/kduyxqlc/rootguard#cài-đặt).
