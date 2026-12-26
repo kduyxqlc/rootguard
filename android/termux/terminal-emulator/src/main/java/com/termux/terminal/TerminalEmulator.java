@@ -2795,33 +2795,17 @@ public final class TerminalEmulator {
                 // If a "?" is given rather than a name or RGB specification, xterm replies with a control sequence of the
                 // same form which can be used to set the corresponding color. Because more than one pair of color number
                 // and specification can be given in one control sequence, xterm can make more than one reply.
-                int colorIndex = -1;
-                int parsingPairStart = -1;
-                for (int i = 0; i <= textParameter.length(); i++) {
-                    boolean endOfInput = i == textParameter.length();
-                    char b = endOfInput ? ';' : textParameter.charAt(i);
-                    if (b == ';') {
-                        if (parsingPairStart < 0) {
-                            parsingPairStart = i + 1;
-                        } else {
-                            if (colorIndex < 0 || colorIndex > 255) {
-                                unknownSequence(b);
-                                return;
-                            } else {
-                                mColors.tryParseColor(colorIndex, textParameter.substring(parsingPairStart, i));
-                                mSession.onColorsChanged();
-                                colorIndex = -1;
-                                parsingPairStart = -1;
-                            }
-                        }
-                    } else if (parsingPairStart >= 0) {
-                        // We have passed a color index and are now going through color spec.
-                    } else if (parsingPairStart < 0 && (b >= '0' && b <= '9')) {
-                        colorIndex = ((colorIndex < 0) ? 0 : colorIndex * 10) + (b - '0');
-                    } else {
-                        unknownSequence(b);
+                // Root Guard: tách sẵn từng cặp "số;màu" thay cho vòng lặp tự đếm của bản gốc
+                String[] pairs = textParameter.split(";", -1);
+                for (int k = 0; k + 1 < pairs.length; k += 2) {
+                    int colorIndex;
+                    try { colorIndex = Integer.parseInt(pairs[k]); } catch (NumberFormatException e) { colorIndex = -1; }
+                    if (colorIndex < 0 || colorIndex > 255) {
+                        unknownSequence(';');
                         return;
                     }
+                    mColors.tryParseColor(colorIndex, pairs[k + 1]);
+                    mSession.onColorsChanged();
                 }
                 break;
             case 10: // Set foreground color.
