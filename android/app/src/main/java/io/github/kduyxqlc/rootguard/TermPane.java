@@ -134,10 +134,16 @@ final class TermPane extends LinearLayout {
         termThumb.setBackground(Ui.round(a, Ui.alpha(theme.ios() ? theme.fg : Ui.TEXT, 0x70), 3));
         symRow.setBackgroundColor(theme.bar());
         keyRows.setBackgroundColor(theme.bar());
-        for (Button b : keyList) { b.setBackground(theme.key(a, false)); if (theme.ios()) b.setTextColor(theme.keyText()); }
-        for (Button b : symList) { b.setBackground(theme.ios() ? theme.key(a, false) : Ui.pressable(a, Ui.outlined(a, Ui.CARD2, Ui.LINE, Ui.R_CHIP))); if (theme.ios()) b.setTextColor(theme.keyText()); }
+        for (Button b : keyList) { b.setBackground(theme.key(a, false)); paintKey(b); }
+        for (Button b : symList) { b.setBackground(theme.ios() ? theme.key(a, false) : Ui.pressable(a, Ui.outlined(a, Ui.CARD2, Ui.LINE, Ui.R_CHIP))); paintKey(b); }
         paintModifiers();
         termView.invalidate();
+    }
+
+    /** màu chữ gốc của phím (vd Dừng màu đỏ) cất ở tag, để đổi về giao diện Root Guard thì trả lại đúng */
+    private void paintKey(Button b) {
+        if (b.getTag() == null) b.setTag(b.getCurrentTextColor());
+        b.setTextColor(theme.ios() ? theme.keyText() : (Integer) b.getTag());
     }
 
     /** phím phụ, kèm CTRL/ALT đang bật (CTRL+← nhảy một từ) */
@@ -329,6 +335,7 @@ final class TermPane extends LinearLayout {
     /** xoá màn và phần đã cuộn (chỉ phía hiển thị, không gõ lệnh: chạy được cả khi đang có lệnh chạy), rồi vẽ lại dấu nhắc */
     private void clearScreen() {
         if (session == null || session.getEmulator() == null) return;
+        termView.setMark(null);
         com.termux.terminal.TerminalEmulator e = session.getEmulator();
         byte[] b = "\u001b[H\u001b[2J".getBytes(StandardCharsets.UTF_8);
         e.append(b, b.length);

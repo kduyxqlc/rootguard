@@ -14,7 +14,7 @@ final class ByteQueue {
 
     public synchronized void close() {
         mOpen = false;
-        notify();
+        notifyAll();   // Root Guard: có thể vừa có luồng đọc vừa có luồng ghi đang chờ
     }
 
     public synchronized int read(byte[] buffer, boolean block) {
@@ -47,7 +47,7 @@ final class ByteQueue {
             offset += bytesToCopy;
             totalRead += bytesToCopy;
         }
-        if (wasFull) notify();
+        if (wasFull) notifyAll();   // Root Guard: có thể vừa có luồng đọc vừa có luồng ghi đang chờ
         return totalRead;
     }
 
@@ -100,7 +100,7 @@ final class ByteQueue {
                     bytesToWriteBeforeWaiting -= bytesToCopy;
                     mStoredBytes += bytesToCopy;
                 }
-                if (wasEmpty) notify();
+                if (wasEmpty) notifyAll();   // Root Guard: có thể vừa có luồng đọc vừa có luồng ghi đang chờ
             }
         }
         return true;

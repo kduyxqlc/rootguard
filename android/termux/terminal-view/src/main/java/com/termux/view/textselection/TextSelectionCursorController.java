@@ -254,7 +254,7 @@ public class TextSelectionCursorController implements CursorController {
                     }
                 }
 
-                terminalView.setTopRow(topRow);
+                if (topRow != terminalView.getTopRow()) terminalView.setTopRow(topRow);   // Root Guard: giữ phần lẻ khi cuộn theo điểm ảnh
             }
 
             mSelX1 = getValidCurX(screen, mSelY1, mSelX1);
@@ -294,7 +294,7 @@ public class TextSelectionCursorController implements CursorController {
                     }
                 }
 
-                terminalView.setTopRow(topRow);
+                if (topRow != terminalView.getTopRow()) terminalView.setTopRow(topRow);   // Root Guard: giữ phần lẻ khi cuộn theo điểm ảnh
             }
 
             mSelX2 = getValidCurX(screen, mSelY2, mSelX2);

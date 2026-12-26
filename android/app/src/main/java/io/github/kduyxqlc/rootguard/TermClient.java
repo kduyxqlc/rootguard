@@ -75,7 +75,7 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     }
     static boolean runsNow(String t, boolean bracketed) { return !bracketed && (t.indexOf('\n') >= 0 || t.indexOf('\r') >= 0); }
     private void paste(TerminalSession s, String x) {
-        if (s.getEmulator() == null || !s.isRunning()) return;
+        if (s.getEmulator() == null || !s.isRunning() || Sessions.I.locked(Sessions.I.find(s))) return;   // cổng có thể đóng lúc đang hỏi
         if (mine(s)) { view.imeReset(); view.toBottom(); }
         s.getEmulator().paste(x);
     }

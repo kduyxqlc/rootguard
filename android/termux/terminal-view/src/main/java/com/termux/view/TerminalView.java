@@ -1154,6 +1154,9 @@ public final class TerminalView extends View {
         int newRows = Math.max(4, (viewHeight - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
 
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
+            // Root Guard: đổi cỡ (bàn phím hiện/ẩn) thì số dòng tính lại từ đầu màn hình: dời chỗ đang đọc và chỗ đang tô theo
+            TerminalEmulator old = mTermSession.getEmulator();
+            int oldHist = old == null ? 0 : old.getScreen().getActiveTranscriptRows(), oldCols = old == null ? newColumns : old.mColumns;
             mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(), mRenderer.getFontLineSpacing());
             mEmulator = mTermSession.getEmulator();
             mClient.onEmulatorSet();
@@ -1168,9 +1171,10 @@ public final class TerminalView extends View {
             int topRow = 0;
             if (mEmulator != null) {
                 int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
-                int cachedTopRow = mEmulator.getTopRow();
-                if (cachedTopRow >= -rowsInHistory) {
-                    topRow = cachedTopRow;
+                int cachedTopRow = mEmulator.getTopRow(), d = old == null ? 0 : oldHist - rowsInHistory;
+                if (cachedTopRow < 0) topRow = Math.max(-rowsInHistory, Math.min(0, cachedTopRow + d));
+                if (mMark != null) {
+                    if (oldCols == newColumns) { mMark[0] += d; mMark[1] += d; } else mMark = null;
                 }
             }
             setTopRow(topRow);

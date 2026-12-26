@@ -38,7 +38,7 @@ public class TermTest {
     private static Field f(Class<?> c, String n) throws Exception { Field x = c.getDeclaredField(n); x.setAccessible(true); return x; }
 
     @Before public void setUp() {
-        Sessions.I.all.clear(); Sessions.I.cur = null; Sessions.I.fails = 3;
+        Sessions.I.all.clear(); Sessions.I.cur = null; Sessions.I.fails = 3; Sessions.I.rootNow = null;
         org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences(ThemeSpec.PREFS, 0).edit().clear().commit();
     }
 
@@ -195,9 +195,47 @@ public class TermTest {
         p.termClient.onPasteTextFromClipboard(s);
         assertEquals("", sent());
         android.app.AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        Sessions.I.rootNow = false;   // cổng đóng đúng lúc đang hỏi: phiên root đã khoá thì không được dán vào
         d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
         ShadowLooper.idleMainLooper();
+        assertEquals("", sent());
+        Sessions.I.rootNow = true;
+        p.termClient.onPasteTextFromClipboard(s);
+        org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
         assertEquals("ls\rid\r", sent());
+    }
+
+    /** dán đoạn rất dài: đủ chữ, đúng thứ tự, dấu kết thúc khối dán đứng cuối (chen ngang là shell chạy ngay từng dòng) */
+    @Test public void hugePasteKeepsOrder() throws Exception {
+        open();
+        out("\033[?2004h");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 20000; i++) b.append("rm ").append(i).append('\n');
+        java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+        Object q = f(TerminalSession.class, "mTerminalToProcessIOQueue").get(s);
+        java.lang.reflect.Method rd = q.getClass().getDeclaredMethod("read", byte[].class, boolean.class);
+        rd.setAccessible(true);
+        e.paste(b.toString());
+        s.write("x");
+        String want = "\033[200~" + b.toString().replace('\n', '\r') + "\033[201~x";
+        byte[] buf = new byte[3000];
+        long end = System.currentTimeMillis() + 20000;
+        while (got.size() < want.length() && System.currentTimeMillis() < end) { int n = (Integer) rd.invoke(q, buf, false); if (n > 0) got.write(buf, 0, n); else Thread.sleep(1); }
+        assertEquals(want, got.toString("UTF-8"));
+    }
+
+    /** đổi qua giao diện sáng rồi về mặc định: chữ trên phím phải trả lại như cũ */
+    @Test public void keysComeBackAfterIosTheme() throws Exception {
+        open();
+        java.util.List<?> k = (java.util.List<?>) f(TermPane.class, "keyList").get(p);
+        java.util.List<Integer> before = new java.util.ArrayList<>();
+        for (Object x : k) before.add(((android.widget.Button) x).getCurrentTextColor());
+        for (String id : new String[]{"basic", "rootguard"}) {
+            TermTheme.prefs(a).edit().putString(TermTheme.KEY, id).putBoolean(TermTheme.FONT, false).commit();
+            p.applyTheme();
+        }
+        for (int i = 0; i < k.size(); i++) assertEquals((int) before.get(i), ((android.widget.Button) k.get(i)).getCurrentTextColor());
     }
 
     private static final String MAU = "\033[1;31mroot\033[0m:\033[1;34m~\033[0m# rguard check\r\n"

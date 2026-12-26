@@ -52,6 +52,8 @@ public final class TerminalSession extends TerminalOutput {
     final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(64 * 1024);
     /** Root Guard: đang xử lý chữ chương trình in ra (mọi write lúc này là câu trả lời tự động). */
     private boolean mInAppend;
+    /** Root Guard: chữ chờ gửi vì hàng đợi đầy (dán đoạn rất dài, chương trình ngừng đọc), một luồng gửi lần lượt. */
+    private final java.util.ArrayDeque<byte[]> mPending = new java.util.ArrayDeque<>();
     /** Buffer to write translate code points into utf8 before writing to mTerminalToProcessIOQueue */
     private final byte[] mUtf8InputBuffer = new byte[5];
 
@@ -190,10 +192,24 @@ public final class TerminalSession extends TerminalOutput {
     public void write(byte[] data, int offset, int count) {
         // Root Guard: luồng giao diện không bao giờ chờ hàng đợi này. Bản gốc chờ mãi khi chương trình (vd máy chủ ssh xấu) ngừng đọc.
         if (mShellPid <= 0 || count <= 0) return;
-        if (mTerminalToProcessIOQueue.offer(data, offset, count) || mInAppend) return;   // câu trả lời tự động thì bỏ khi đầy
-        final byte[] rest = java.util.Arrays.copyOfRange(data, offset, offset + count);
-        new Thread("TermSessionPaste") {
-            @Override public void run() { mTerminalToProcessIOQueue.write(rest, 0, rest.length); }
+        synchronized (mPending) {
+            if (mPending.isEmpty() && mTerminalToProcessIOQueue.offer(data, offset, count)) return;
+            if (mInAppend) return;   // câu trả lời tự động thì bỏ khi đầy
+            mPending.add(java.util.Arrays.copyOfRange(data, offset, offset + count));
+            if (mPending.size() > 1) return;   // đã có luồng đang ghi: xếp hàng, giữ đúng thứ tự
+        }
+        new Thread("TermSessionPending[pid=" + mShellPid + "]") {
+            @Override public void run() {
+                while (true) {
+                    byte[] b;
+                    synchronized (mPending) { b = mPending.peek(); }
+                    boolean ok = b != null && mTerminalToProcessIOQueue.write(b, 0, b.length);
+                    synchronized (mPending) {
+                        if (ok) mPending.poll(); else mPending.clear();
+                        if (mPending.isEmpty()) return;
+                    }
+                }
+            }
         }.start();
     }
 

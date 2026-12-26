@@ -2797,7 +2797,7 @@ public final class TerminalEmulator {
                 // and specification can be given in one control sequence, xterm can make more than one reply.
                 int colorIndex = -1;
                 int parsingPairStart = -1;
-                for (int i = 0; ; i++) {
+                for (int i = 0; i <= textParameter.length(); i++) {
                     boolean endOfInput = i == textParameter.length();
                     char b = endOfInput ? ';' : textParameter.charAt(i);
                     if (b == ';') {
@@ -2822,7 +2822,6 @@ public final class TerminalEmulator {
                         unknownSequence(b);
                         return;
                     }
-                    if (endOfInput) break;
                 }
                 break;
             case 10: // Set foreground color.
