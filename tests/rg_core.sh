@@ -12,6 +12,11 @@ for c in pm dumpsys cmd settings getprop am logcat apd; do printf '#!/bin/sh\nex
 # su giả: chạy đúng chuỗi -c như su thật; "cmd notification" giả ghi lại đối số nhận được
 printf '#!/bin/sh\nshift; [ "$1" = -c ] && exec sh -c "$2"\n' > "$W/bin/su"
 printf '#!/bin/sh\nprintf "%%s|" "$@" > %s/note\n' "$W" > "$W/bin/cmd"
+# ps của Android (toybox) nhận tên cột chữ hoa, ps của máy dựng thì không
+cat > "$W/bin/ps" <<'P'
+#!/bin/bash
+a=(); for x; do [[ "$x" =~ ^[A-Z,]+$ ]] && x=${x,,}; a+=("$x"); done; exec /bin/ps "${a[@]}"
+P
 chmod 755 "$W"/bin/*
 n=$(grep -n '^case "$1" in$' modules/root_guard/bin/rg | tail -n 1 | cut -d: -f1)
 head -n $((n - 1)) modules/root_guard/bin/rg > "$W/lib.sh"
@@ -250,7 +255,11 @@ P
   printf '#!/bin/sh\nsleep 30\n' > "$W/bin/getprop"; ( rg job check > "$W/j1" ) & jp=$!; sleep 1.5
   ck "job: đang bận thì báo việc đang chạy" 'rg job status | grep -q "^@B check"'
   rg job stop; wait $jp; ck "job: dừng được, có kết thúc" 'tail -n1 "$W/j1" | grep -qx "@E 143"'
+  o=$(RG_JOB_MAX=2 rg job check); ck "job: kiểm tra bị kẹt thì tự dừng, nói rõ, ghi lệnh kẹt" 'tail -n1 <<<"$o" | grep -qx "@E 124" && grep -q "Kiểm tra bị kẹt" <<<"$o" && grep -q "bị kẹt quá 2 giây.*getprop" "$W/data/guard.log" && ! rg job stop | grep -q . && [ ! -e "$W/data/job/pid" ]'
   printf '#!/bin/sh\nexit 0\n' > "$W/bin/getprop"; pkill -f "^sleep 30$"
+  o=$(RG_JOB_MAX=40 rg job check); ck "job: xong sớm thì không để lại đồng hồ chờ" 'tail -n1 <<<"$o" | grep -qE "^@E [0-2]$" && ! pgrep -f "^sleep 40$" >/dev/null'
+  ( exec -a shizuku_server sleep 20 ) & zp=$!; sleep 0.3; ck "Shizuku chạy bằng root: báo" 'rg check 2>/dev/null | grep -q "Shizuku đang chạy bằng ROOT"'; kill $zp 2>/dev/null; wait $zp 2>/dev/null
+  ck "không có Shizuku: không báo" '! rg check 2>/dev/null | grep -q "Shizuku"'
 
   # một việc, nhiều nơi cùng xem; bản trong terminal bỏ dòng máy
   o=$(rg job check > /dev/null; lib 'JF_H=1; job_follow; echo "rc=$JF_RC"')
@@ -330,7 +339,7 @@ sugate hooked=4 loaded=1 app=10288'
   # setsid của Android 11 (toybox) luôn tách đôi, cha thoát ngay: việc chạy từ app phải vẫn còn cha (RootGuardK nhìn dòng dõi khi bảo trì)
   rm -rf "$W/m2"; cp -r "$W/mod" "$W/m2"; python3 -I - modules/root_guard/bin/rg "$W/m2/bin/rg" <<'P'
 import sys
-s = open(sys.argv[1], encoding="utf-8").read(); a = 'RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; echo "@E $?"'
+s = open(sys.argv[1], encoding="utf-8").read(); a = 'RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; je_=$?'
 assert s.count(a) == 1
 open(sys.argv[2], "w", encoding="utf-8").write(s.replace(a, 'sleep 0.5; echo "CHA $(cut -d" " -f4 /proc/$$/stat)"; echo "@E 0"'))
 P

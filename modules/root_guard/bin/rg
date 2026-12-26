@@ -15,7 +15,7 @@ LOG="$RG_DATA/guard.log"
 mkdir -p "$RG_DATA/approved" "$RG_DATA/pending" "$RG_DATA/baseline" 2>/dev/null
 
 # pid ghi trong tệp có còn đúng là tiến trình của ta không (sau khởi động lại số pid có thể thuộc tiến trình khác)
-pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -qF -- "$2"; }
+pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null || return 1; case "$( (tr '\000' ' ' < "/proc/$1/cmdline") 2>/dev/null)" in *"$2"*) return 0;; esac; return 1; }
 TB=$(printf '\t')
 # ---- tiến độ cho app (rguard job, v2.38): dòng máy đọc ra fd 9, kể cả khi hàm đang bị chuyển hướng đầu ra.
 # @P <xong> <tổng> <đang làm gì>  ("- -" = không đo được)   @L bước 1|bước 2|…   Gõ tay trong terminal thì không in gì.
@@ -942,9 +942,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   if [ "$(settings get global adb_wifi_enabled 2>/dev/null)" = 1 ] || { [ -n "$wport" ] && [ "$wport" != 0 ]; }; then
     WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi không dây (ADB qua Wi-Fi) đang bật${wport:+ - cổng $wport}: máy cùng mạng đã ghép đôi dùng được ADB. Tắt khi không dùng" "[WARN] Wireless debugging (ADB over Wi-Fi) is on${wport:+ - port $wport}: paired devices on the same network can use ADB. Turn it off when not in use"
   fi
-  shz=""; for p_ in /proc/[0-9]*; do
-    case "$( (tr '\0' ' ' < "$p_/cmdline") 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
-  done
+  # hỏi một lần cho mọi tiến trình: trước đây mỗi tiến trình đẻ một lệnh tr (máy thật có hơn 800), chậm vài giây và là chỗ nghi bị treo (26/12/2026)
+  shz=$(ps -A -o UID,ARGS 2>/dev/null | grep -E '^ *0 .*([s]hizuku_server|rikka[.][s]hizuku)' | head -n 1)
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB" "[WARN] Shizuku is running as ROOT: every app you allow in Shizuku gets root-level system access without the PIN gate. Allow few apps, or run Shizuku in ADB mode"; }
   RG_LOCKED=0; kl_shut && RG_LOCKED=1
   watch_list adbkeys "$(M "Máy tính được phép gỡ lỗi USB" "Computers allowed for USB debugging")" "$(snap_adbkeys)" H
@@ -4833,6 +4832,16 @@ job_term() {
   job_start "$@" || return 1
   printf '\033]0;rgjob %s rguard %s\007' "$(date +%s)" "$*"   # tiêu đề cửa sổ: app thấy thì nối trang vào cùng việc này
   trap 'sh "$RG_MOD/bin/rg" job stop' INT; JF_H=1; job_follow; trap - INT; return $JF_RC; }
+# Kiểm tra máy thường xong trong một phút. Quá 5 phút là có lệnh của Android không trả lời: tự dừng, nói rõ và ghi lại lệnh nào kẹt,
+# nếu không mọi việc khác cứ bị từ chối "đang bận" tới khi người dùng tự bấm Dừng.
+job_watch() { # pid của việc, số giây
+  trap '' TERM HUP; sleep "$2"; [ "$(cat "$JOB_D/pid" 2>/dev/null)" = "$1" ] && job_on || return 0
+  ke_=$(ps -A -o PID,PPID,ARGS 2>/dev/null | awk -v r="$1" '{p[NR]=$1; q[NR]=$2; $1=$2=""; c[NR]=$0} END{h[r]=1; for(k=0;k<8;k++) for(i=1;i<=NR;i++) if(q[i] in h) h[p[i]]=1
+    for(i=1;i<=NR;i++) if((p[i] in h) && p[i]!=r && c[i] !~ /bin\/rg |^ *sleep |^ *ps |^ *awk /) printf "%s;", substr(c[i],1,80)}' | tr -d '\000-\037' | cut -c1-240)
+  log "kiểm tra bị kẹt quá $2 giây, đã dừng. Lệnh đang chờ:${ke_:- không rõ}"
+  { echo; say "[CHÚ Ý] Kiểm tra bị kẹt (một lệnh của Android không trả lời) nên đã tự dừng. Thử lại; nếu lặp lại, khởi động lại máy rồi gửi log Test toàn bộ." "[WARN] The check got stuck (an Android command did not answer) and was stopped. Try again; if it repeats, reboot and send the Test everything log."; } >> "$JOB_D/out"
+  kill -TERM "-$1" 2>/dev/null; pkill -TERM -P "$1" 2>/dev/null; kill -TERM "$1" 2>/dev/null; sleep 1; kill -KILL "$1" 2>/dev/null
+  rm -f "$JOB_D/pid"; printf '\n@E 124\n' >> "$JOB_D/out"; }
 cmd_job() {
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
   case "$1" in
@@ -4841,7 +4850,8 @@ cmd_job() {
       # quét virus có tiến trình nền riêng: dừng cả nó
       case "$(cat "$JOB_D/cmd" 2>/dev/null)" in av\ scan*) sh "$RG_MOD/bin/rg" av stop >/dev/null 2>&1;; esac
       p_=$(cat "$JOB_D/pid"); kill -TERM "-$p_" 2>/dev/null || { pkill -TERM -P "$p_" 2>/dev/null; kill -TERM "$p_" 2>/dev/null; }
-      i_=0; while job_on && [ $i_ -lt 10 ]; do sleep 0.1; i_=$((i_+1)); done; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
+      i_=0; while job_on && [ $i_ -lt 20 ]; do sleep 0.1; i_=$((i_+1)); done
+      job_on && { kill -KILL "-$p_" 2>/dev/null; pkill -KILL -P "$p_" 2>/dev/null; kill -KILL "$p_" 2>/dev/null; sleep 0.2; }; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
     xem|view) if ! job_on; then [ -s "$JOB_D/out" ] || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
         say "(việc vừa xong: rguard $(cat "$JOB_D/cmd" 2>/dev/null))" "(just finished: rguard $(cat "$JOB_D/cmd" 2>/dev/null))"; JF_H=1; job_follow; return 0; fi
       say "(đang xem: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C để thôi xem, việc vẫn chạy)" "(watching: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C stops watching, the job keeps running)"; JF_H=1; job_follow; return 0;;
@@ -4849,7 +4859,9 @@ cmd_job() {
     _run) shift; echo $$ > "$JOB_D/pid"
       # ra khỏi nhóm tiến trình của app: Android đóng app thì không kéo việc này theo
       for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
-      trap '' HUP; RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; echo "@E $?"; rm -f "$JOB_D/pid"; return 0;;
+      trap '' HUP; wd_=; [ "$1" = check ] && { job_watch $$ "$(int0 "${RG_JOB_MAX:-300}")" </dev/null >/dev/null 2>&1 & wd_=$!; }
+      RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; je_=$?; [ -z "$wd_" ] || { pkill -KILL -P "$wd_"; kill -KILL "$wd_"; } 2>/dev/null
+      echo "@E $je_"; rm -f "$JOB_D/pid"; return 0;;
     job|term|run|modinstall) say "Lệnh này cần gõ trong terminal." "This command must be typed in the terminal."; return 1;;
   esac
   job_on && { echo "@B $(cat "$JOB_D/cmd" 2>/dev/null)"; return 3; }

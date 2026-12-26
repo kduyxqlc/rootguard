@@ -47,7 +47,7 @@ nut("Terminal"); ok = wait(lambda: ps(r"job xem") or find(r"đang xem: rguard se
 ck("việc chạy ở trang: Terminal hiện cùng lúc", ok); time.sleep(4); shot("goc-terminal-xem")
 print("sau:", ps("rg job|bash")[:8]); print("logcat:", adb("logcat", "-d", "-t", "60", "-s", "AndroidRuntime:E")[-1500:])
 print("đầu ra việc:", sh("head -n 30 /data/adb/root_guard/job/out; echo …; tail -n 5 /data/adb/root_guard/job/out")[:3000])
-sh("sh " + RG + " job stop"); time.sleep(6); shot("goc-terminal-dung")
+sh("sh " + RG + " job stop"); ck("job stop: việc dừng hẳn", wait(lambda: not ps(r"rg job _run"), 15)); time.sleep(6); shot("goc-terminal-dung")
 # 2. lệnh gõ trong Terminal phải hiện ở trang
 print("đang nhận phím:", re.findall(r"mCurrentFocus=.*|mFocusedApp=.*", sh("dumpsys window"))[:2], sh("dumpsys activity top | grep -m3 -E '\\.F\\.\\.\\.|TerminalView'"))
 sh("input tap 500 500"); time.sleep(2); key("rguard check"); time.sleep(2); shot("goc-go-lenh")
@@ -83,7 +83,7 @@ if co_bn:
         t = nho[0][1]; dv = f"/dev/block/by-name/{t}"; h0 = sh(f"sha256sum {dv}")[:64]
         o = rg(f"part save {t} 2>&1"); f = sh(f"awk '$1==\"{t}\"{{print $3}}' /data/adb/root_guard/part/index").strip().splitlines()
         o2 = rg(f"part check {t} /data/adb/root_guard/part/{f[-1] if f else 'x'} 2>&1"); m = re.search(r"PART_READY (\S+) ([0-9a-f]{64})", o2)
-        for _ in range(3):   # việc kiểm tra bấm ở bước 4 có thể còn chạy: rguard từ chối bằng "@B <việc>" (đúng ý, không chạy hai việc một lúc)
+        for _ in range(4):   # việc kiểm tra bấm ở bước 4 có thể còn chạy: rguard từ chối bằng "@B <việc>" (đúng ý, không chạy hai việc một lúc)
             wait(lambda: not ps(r"rg job _run"), 90); o3 = rg(f"job part write {t} {m.group(2)} 2>&1") if m else ""
             if not o3.startswith("@B"): break
             # việc cũ không chịu xong: ghi lại nó kẹt ở đâu (cây tiến trình, chờ gì trong nhân)

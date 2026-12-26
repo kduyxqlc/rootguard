@@ -166,7 +166,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
-* **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Liệt kê phân vùng nhanh hơn trên máy A/B.
+* **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Liệt kê phân vùng nhanh hơn trên máy A/B. `rguard check` nhanh hơn vài giây trên máy nhiều tiến trình; bị kẹt quá 5 phút thì tự dừng và ghi lại lệnh nào kẹt (trước đây treo mãi, việc khác bị báo đang bận).
 * **2.50.1**: **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại (máy tự báo + dấu sập của nhân), và chạy thử từng gói lệnh đã cài.
 * **2.50.0**: `rguard pkg install` nhiều gói: một gói lỗi không làm dừng các gói sau. Kho gói thêm 17 gói (ssh, rsync, 7zip, strace, tcpdump…, xem [danh sách](packages.md)). **Test toàn bộ** ghi thêm vì sao `audioserver` văng (thư viện nào, hiệu ứng và module âm thanh nào đang chen vào); hết dòng `.drill: Permission denied` thừa.
 * **2.49.0**: lệnh mới **`rguard part`**: xem mọi phân vùng (cỡ, công dụng, mức nguy hiểm), sao lưu, xuất, nạp tệp. Cho biết bootloader khoá hay mở, cờ vbmeta, vbmeta ký bằng khoá thử công khai hay không, và
