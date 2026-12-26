@@ -15,7 +15,7 @@ LOG="$RG_DATA/guard.log"
 mkdir -p "$RG_DATA/approved" "$RG_DATA/pending" "$RG_DATA/baseline" 2>/dev/null
 
 # pid ghi trong tệp có còn đúng là tiến trình của ta không (sau khởi động lại số pid có thể thuộc tiến trình khác)
-pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -qF -- "$2"; }
+pid_is() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null || return 1; case "$( (tr '\000' ' ' < "/proc/$1/cmdline") 2>/dev/null)" in *"$2"*) return 0;; esac; return 1; }
 TB=$(printf '\t')
 # ---- tiến độ cho app (rguard job, v2.38): dòng máy đọc ra fd 9, kể cả khi hàm đang bị chuyển hướng đầu ra.
 # @P <xong> <tổng> <đang làm gì>  ("- -" = không đo được)   @L bước 1|bước 2|…   Gõ tay trong terminal thì không in gì.
@@ -942,9 +942,8 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   if [ "$(settings get global adb_wifi_enabled 2>/dev/null)" = 1 ] || { [ -n "$wport" ] && [ "$wport" != 0 ]; }; then
     WARN=$((WARN+1)); add "[CHÚ Ý] Gỡ lỗi không dây (ADB qua Wi-Fi) đang bật${wport:+ - cổng $wport}: máy cùng mạng đã ghép đôi dùng được ADB. Tắt khi không dùng" "[WARN] Wireless debugging (ADB over Wi-Fi) is on${wport:+ - port $wport}: paired devices on the same network can use ADB. Turn it off when not in use"
   fi
-  shz=""; for p_ in /proc/[0-9]*; do
-    case "$( (tr '\0' ' ' < "$p_/cmdline") 2>/dev/null)" in *shizuku_server*|*rikka.shizuku*) [ "$(sed -n 's/^Uid:[[:space:]]*\([0-9]*\).*/\1/p' "$p_/status" 2>/dev/null)" = 0 ] && shz=1;; esac
-  done
+  # hỏi một lần cho mọi tiến trình: trước đây mỗi tiến trình đẻ một lệnh tr (máy thật có hơn 800), chậm vài giây và là chỗ nghi bị treo (26/12/2026)
+  shz=$(ps -A -o UID,ARGS 2>/dev/null | grep -E '^ *0 .*([s]hizuku_server|rikka[.][s]hizuku)' | head -n 1)
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB" "[WARN] Shizuku is running as ROOT: every app you allow in Shizuku gets root-level system access without the PIN gate. Allow few apps, or run Shizuku in ADB mode"; }
   RG_LOCKED=0; kl_shut && RG_LOCKED=1
   watch_list adbkeys "$(M "Máy tính được phép gỡ lỗi USB" "Computers allowed for USB debugging")" "$(snap_adbkeys)" H
@@ -3678,18 +3677,31 @@ pr_pkg() { awk -v u="$1" '$2==u{print $1; exit}' /data/system/packages.list 2>/d
 # app Root Guard tự được bảo vệ bộ nhớ (PIN gõ trong app), không cần bấm gì: lúc khởi động (trước khi RootGuardK khoá) hoặc khi đang mở
 # bảo trì. Độc lập với cổng root: chưa đặt PIN vẫn bảo vệ; không có RootGuardK thì thôi. Mục này không tắt được (người dùng chọn 23/12/2026);
 # RootGuardK 0.21 còn bảo vệ thẳng theo uid app đã liên kết, dù tệp này bị sửa.
+# App quản lý root của trình root đang có trên máy (người dùng chốt 26/12/2026: tự bảo vệ, có hai trình root thì cả hai): nắm quyền cấp root,
+# APatch còn giữ superkey. App APatch chính thì RootGuardK đã tự bảo vệ, ghi thêm vào đây để người dùng thấy và để theo dõi chữ ký.
+pr_mgrs() { # in "<uid> <gói>", nhiều nhất 4
+  pm_=" "; [ -d "$ADB/ap" ] && pm_="$pm_ me.bmax.apatch me.garfieldhan.apatch.next me.yuki.folk "
+  [ -d "$ADB/ksu" ] && pm_="$pm_ me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra com.sukisu.nova com.resukisu.resukisu org.resukisu.resukisu "
+  [ -d "$ADB/magisk" ] && pm_="$pm_ com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk "
+  awk -v m="$pm_" 'index(m, " " $1 " ") && $2 ~ /^[0-9]+$/ && $2 >= 10000 && n++ < 4 {print $2 " " $1}' "${RG_PKGL:-/data/system/packages.list}" 2>/dev/null; }
 self_protect() {
   [ -d "${SGF%/*}" ] || return 0; rm -f "$RG_DATA/noself"
-  me_=$(awk -v p="$APP_PKG" '$1==p{print $2; exit}' "${RG_PKGL:-/data/system/packages.list}" 2>/dev/null); [ "${me_:-0}" -ge 10000 ] 2>/dev/null || return 0
-  la_=$(sed -n 's/^app=//p' "$SGF" 2>/dev/null); [ -z "$la_" ] || [ "$la_" = "$me_" ] || return 0
-  pr_ids | grep -qx "$me_" && return 0
-  [ "$(pr_ids | grep -c .)" -lt 16 ] || return 0
+  me_=$(awk -v p="$APP_PKG" '$1==p{print $2; exit}' "${RG_PKGL:-/data/system/packages.list}" 2>/dev/null)
+  la_=$(sed -n 's/^app=//p' "$SGF" 2>/dev/null); [ -z "$la_" ] || [ "$la_" = "$me_" ] || me_=
+  co_=$(pr_ids); them_=; k_=$(printf '%s\n' "$co_" | grep -c .)
+  for u_ in $me_ $(pr_mgrs | cut -d' ' -f1); do
+    [ "$u_" -ge 10000 ] 2>/dev/null && [ "$k_" -lt 16 ] || continue
+    printf '%s\n' "$co_" $them_ | grep -qx "$u_" || { them_="$them_ $u_"; k_=$((k_+1)); }
+  done; [ -n "$them_" ] || return 0
   # tệp này giữ cả PIN của cổng: đọc không ra thì không đụng; ghi ra tệp mới, đối chiếu rồi mới thay
-  b0_=; if [ -s "$SGF" ]; then b0_=$(grep -v '^protect=' "$SGF"); [ $? -le 1 ] || return 0; [ -n "$b0_" ] || [ -n "$(pr_ids)" ] || return 0; fi
-  n_="$SGF.rg$$"; pl_=$( { pr_ids; echo "$me_"; } | tr '\n' ',' | sed 's/,$//')
+  b0_=; if [ -s "$SGF" ]; then b0_=$(grep -v '^protect=' "$SGF"); [ $? -le 1 ] || return 0; [ -n "$b0_" ] || [ -n "$co_" ] || return 0; fi
+  n_="$SGF.rg$$"; pl_=$(printf '%s\n' $co_ $them_ | tr '\n' ',' | sed 's/,$//')
   ( { [ -z "$b0_" ] || printf '%s\n' "$b0_"; echo "protect=$pl_"; } > "$n_" ) 2>/dev/null || return 0
   if [ "$(grep -v '^protect=' "$n_")" = "$b0_" ] && grep -qx "protect=$pl_" "$n_" && chmod 600 "$n_" && mv -f "$n_" "$SGF"; then
-    cat /dev/.rgk_sgreload >/dev/null 2>&1; log "tự bật bảo vệ bộ nhớ cho app Root Guard (uid $me_)"
+    cat /dev/.rgk_sgreload >/dev/null 2>&1
+    for u_ in $them_; do
+      if [ "$u_" = "$me_" ]; then log "tự bật bảo vệ bộ nhớ cho app Root Guard (uid $u_)"
+      else k_=$(pr_mgrs | sed -n "s/^$u_ //p"); sig_refresh add "$k_"; log "tự bật bảo vệ bộ nhớ cho app quản lý root $k_ (uid $u_)"; fi; done
   else rm -f "$n_"; fi
   return 0
 }
@@ -3720,6 +3732,7 @@ cmd_protect() {
         if [ "$1" = del ] && [ -n "$(pr_orphans)" ]; then say "LOI Không thấy gói $pkg - app đã gỡ thì xoá theo uid: rguard protect del <uid> (xem: rguard protect)" "LOI Package not found: $pkg - for an uninstalled app remove by uid: rguard protect del <uid> (see: rguard protect)"
         else say "LOI Không thấy gói $pkg" "LOI Package not found: $pkg"; fi; return 1;; esac
       [ "$1" = del ] && [ "$(pr_pkg "$uid")" = "$APP_PKG" ] && { say "LOI App Root Guard luôn được bảo vệ (nơi bạn nhập PIN), không tắt được" "LOI The Root Guard app is always protected (you type your PIN there) and cannot be turned off"; return 1; }
+      [ "$1" = del ] && pr_mgrs | grep -q "^$uid " && { say "LOI App quản lý root đang dùng luôn được bảo vệ, không tắt được" "LOI The root manager in use is always protected and cannot be turned off"; return 1; }
       cur=$(sed -n 's/^protect=//p' "$SGF" 2>/dev/null | tr ',' '\n' | grep -vx "$uid" | grep .)
       [ "$1" = add ] && cur=$(printf '%s\n%s\n' "$cur" "$uid" | grep . | sort -un)
       list=$(echo "$cur" | grep . | head -n 16 | tr '\n' ',' | sed 's/,$//')
@@ -4819,6 +4832,16 @@ job_term() {
   job_start "$@" || return 1
   printf '\033]0;rgjob %s rguard %s\007' "$(date +%s)" "$*"   # tiêu đề cửa sổ: app thấy thì nối trang vào cùng việc này
   trap 'sh "$RG_MOD/bin/rg" job stop' INT; JF_H=1; job_follow; trap - INT; return $JF_RC; }
+# Kiểm tra máy thường xong trong một phút. Quá 5 phút là có lệnh của Android không trả lời: tự dừng, nói rõ và ghi lại lệnh nào kẹt,
+# nếu không mọi việc khác cứ bị từ chối "đang bận" tới khi người dùng tự bấm Dừng.
+job_watch() { # pid của việc, số giây
+  trap '' TERM HUP; sleep "$2"; [ "$(cat "$JOB_D/pid" 2>/dev/null)" = "$1" ] && job_on || return 0
+  ke_=$(ps -A -o PID,PPID,ARGS 2>/dev/null | awk -v r="$1" '{p[NR]=$1; q[NR]=$2; $1=$2=""; c[NR]=$0} END{h[r]=1; for(k=0;k<8;k++) for(i=1;i<=NR;i++) if(q[i] in h) h[p[i]]=1
+    for(i=1;i<=NR;i++) if((p[i] in h) && p[i]!=r && c[i] !~ /bin\/rg |^ *sleep |^ *ps |^ *awk /) printf "%s;", substr(c[i],1,80)}' | tr -d '\000-\037' | cut -c1-240)
+  log "kiểm tra bị kẹt quá $2 giây, đã dừng. Lệnh đang chờ:${ke_:- không rõ}"
+  { echo; say "[CHÚ Ý] Kiểm tra bị kẹt (một lệnh của Android không trả lời) nên đã tự dừng. Thử lại; nếu lặp lại, khởi động lại máy rồi gửi log Test toàn bộ." "[WARN] The check got stuck (an Android command did not answer) and was stopped. Try again; if it repeats, reboot and send the Test everything log."; } >> "$JOB_D/out"
+  kill -TERM "-$1" 2>/dev/null; pkill -TERM -P "$1" 2>/dev/null; kill -TERM "$1" 2>/dev/null; sleep 1; kill -KILL "$1" 2>/dev/null
+  rm -f "$JOB_D/pid"; printf '\n@E 124\n' >> "$JOB_D/out"; }
 cmd_job() {
   [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
   case "$1" in
@@ -4827,7 +4850,8 @@ cmd_job() {
       # quét virus có tiến trình nền riêng: dừng cả nó
       case "$(cat "$JOB_D/cmd" 2>/dev/null)" in av\ scan*) sh "$RG_MOD/bin/rg" av stop >/dev/null 2>&1;; esac
       p_=$(cat "$JOB_D/pid"); kill -TERM "-$p_" 2>/dev/null || { pkill -TERM -P "$p_" 2>/dev/null; kill -TERM "$p_" 2>/dev/null; }
-      i_=0; while job_on && [ $i_ -lt 10 ]; do sleep 0.1; i_=$((i_+1)); done; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
+      i_=0; while job_on && [ $i_ -lt 20 ]; do sleep 0.1; i_=$((i_+1)); done
+      job_on && { kill -KILL "-$p_" 2>/dev/null; pkill -KILL -P "$p_" 2>/dev/null; kill -KILL "$p_" 2>/dev/null; sleep 0.2; }; job_on || printf '\n@E 143\n' >> "$JOB_D/out"; return 0;;
     xem|view) if ! job_on; then [ -s "$JOB_D/out" ] || { say "Không có việc nào đang chạy." "Nothing is running."; return 0; }
         say "(việc vừa xong: rguard $(cat "$JOB_D/cmd" 2>/dev/null))" "(just finished: rguard $(cat "$JOB_D/cmd" 2>/dev/null))"; JF_H=1; job_follow; return 0; fi
       say "(đang xem: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C để thôi xem, việc vẫn chạy)" "(watching: rguard $(cat "$JOB_D/cmd" 2>/dev/null) - Ctrl+C stops watching, the job keeps running)"; JF_H=1; job_follow; return 0;;
@@ -4835,7 +4859,9 @@ cmd_job() {
     _run) shift; echo $$ > "$JOB_D/pid"
       # ra khỏi nhóm tiến trình của app: Android đóng app thì không kéo việc này theo
       for c_ in /acct/cgroup.procs /sys/fs/cgroup/cgroup.procs; do [ -w "$c_" ] && echo $$ > "$c_" 2>/dev/null; done
-      trap '' HUP; RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; echo "@E $?"; rm -f "$JOB_D/pid"; return 0;;
+      trap '' HUP; wd_=; [ "$1" = check ] && { job_watch $$ "$(int0 "${RG_JOB_MAX:-300}")" </dev/null >/dev/null 2>&1 & wd_=$!; }
+      RG_JOB=1 sh "$RG_MOD/bin/rg" "$@"; je_=$?; [ -z "$wd_" ] || { pkill -KILL -P "$wd_"; kill -KILL "$wd_"; } 2>/dev/null
+      echo "@E $je_"; rm -f "$JOB_D/pid"; return 0;;
     job|term|run|modinstall) say "Lệnh này cần gõ trong terminal." "This command must be typed in the terminal."; return 1;;
   esac
   job_on && { echo "@B $(cat "$JOB_D/cmd" 2>/dev/null)"; return 3; }
@@ -4856,7 +4882,7 @@ pt_kb() { if [ -f "$1" ]; then s_=$(int0 "$(stat -c %s "$1" 2>/dev/null)"); echo
   s_=; read -r s_ 2>/dev/null < "$PT_SYS/class/block/${1##*/}/size"
   case "$s_" in ''|*[!0-9]*) echo 0;; ??????????*) awk -v s="$s_" 'BEGIN{printf "%d\n", s/2}';; *) echo $((s_ / 2));; esac; }
 pt_mb() { if [ "$1" -ge 1048576 ]; then echo "$(($1 / 1048576)).$(($1 % 1048576 * 10 / 1048576)) GB"; elif [ "$1" -ge 1024 ]; then echo "$(($1 / 1024)) MB"; else echo "$1 KB"; fi; }
-pt_slot() { s_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$s_" in _a|_b) echo "$s_";; esac; }
+pt_slot() { [ -z "${PT_SL+x}" ] || { echo "$PT_SL"; return 0; }; s_=$(getprop ro.boot.slot_suffix 2>/dev/null); case "$s_" in _a|_b) echo "$s_";; esac; }
 pt_base() { case "$1" in *_a|*_b) echo "${1%_?}";; *) echo "$1";; esac; }
 pt_set() { # tên gốc -> CLS_, NOTE_
   case "$1" in
@@ -4937,7 +4963,7 @@ pt_head() { # trạng thái + kết luận; may = cho app: S<TAB>dòng, V<TAB>m�
 }
 pt_list() { # may = cho app: P<TAB>tên<TAB>KB<TAB>mức<TAB>cờ<TAB>ghi chú   cờ: a khe đang dùng, m đang được dùng, r chỉ đọc, s nằm trong super, x chỉ nhận bản sao của máy
   D_=$(pt_dirs); [ -n "$D_" ] || { say "Không thấy danh sách phân vùng (/dev/block/by-name)." "Partition list not found (/dev/block/by-name)."; return 1; }
-  pt_state; pt_mnt
+  PT_SL=$(pt_slot); pt_state; pt_mnt   # khe hỏi một lần: máy A/B có cả trăm phân vùng, mỗi cái hỏi lại là trang mở chậm vài giây
   pt_head "$1"
   for f_ in "$D_"/* /dev/block/mapper/*; do
     n_=${f_##*/}; pt_name_ok "$n_" || continue; g_=

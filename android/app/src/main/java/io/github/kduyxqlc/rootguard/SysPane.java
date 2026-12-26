@@ -144,25 +144,99 @@ final class SysPane extends LinearLayout {
         for (SysInfo.Proc p : SysInfo.top(s, ram, "", 40)) {
             String who = Apps2.uid(a, p.uid);
             boolean app = p.uid >= 10000;
-            row(app ? who : p.name, app ? p.name + " · " + p.pid : who + " · " + p.pid, ram ? mb(p.rss) : String.format(Locale.ROOT, "%.1f%%", p.cpu),
-                    !ram && p.cpu >= 15 ? Ui.WARN : Ui.TEXT, v -> proc(p));
+            row(app ? who : p.name, (app ? p.name + " · " + p.pid : who + " · " + p.pid) + (p.cpu * NHAN >= 80 ? "\n" + S(R.string.s_tron_nhan) : "") + (muonTen(p) ? "\n" + S(R.string.s_ten_tu_dat) : ""),
+                    ram ? mb(p.rss) : String.format(Locale.ROOT, "%.1f%%", p.cpu), !ram && nang(p.cpu, NHAN) ? Ui.WARN : Ui.TEXT, v -> proc(p));
         }
+    }
+
+    /** chiếm gần trọn một nhân: máy 8 nhân thì chỉ là 12% cả máy nên dễ bị bỏ qua */
+    private static final int NHAN = Math.max(1, Runtime.getRuntime().availableProcessors());
+    static boolean nang(double cpu, int nhan) { return cpu >= 15 || cpu * nhan >= 80; }
+
+    private final java.util.Map<String, Boolean> daXet = new java.util.HashMap<>();   // bảng vẽ lại mỗi 3 giây: không hỏi hệ thống lặp lại
+    private boolean muonTen(SysInfo.Proc p) { return p.uid >= 10000 && p.name.indexOf('.') > 0 && daXet.computeIfAbsent(p.uid + p.name, k -> xetTen(p)); }
+    private boolean xetTen(SysInfo.Proc p) {
+        android.content.pm.PackageManager pm = a.getPackageManager();
+        String[] ps = pm.getPackagesForUid(p.uid);
+        if (ps == null || ps.length == 0) return false;
+        boolean sys = true;
+        try { sys = (pm.getApplicationInfo(ps[0], 0).flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0; } catch (Exception ignored) { }
+        return SysInfo.muonTen(p.name, ps, sys, n -> { try { pm.getApplicationInfo(n, 0); return true; } catch (Exception e) { return false; } });
     }
 
     private void proc(SysInfo.Proc p) {
         String pkg = Apps2.pkg(a, p.uid);
-        String m = p.name + "\nPID " + p.pid + " · uid " + p.uid + (pkg == null ? "" : "\n" + pkg) + "\n" + S(R.string.s_ram) + ": " + mb(p.rss);
-        AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle(Apps2.uid(a, p.uid)).setMessage(m).setNegativeButton(R.string.btn_close, null);
-        if (pkg != null) {
-            b.setPositiveButton(R.string.s_see_log, (d, w) -> a.logOf(pkg));
-            if (!pkg.equals(a.getPackageName())) b.setNeutralButton(R.string.s_stop, (d, w) -> Ui.show(a, new AlertDialog.Builder(a)
+        LinearLayout c = Ui.col(a);
+        c.setPadding(Ui.px(a, 22), Ui.px(a, 6), Ui.px(a, 22), Ui.px(a, 6));
+        TextView dau = dong(c, null, null);
+        StringBuilder b = new StringBuilder(pkg == null ? p.name : pkg);
+        if (pkg != null) try {
+            android.content.pm.PackageManager pm = a.getPackageManager();
+            android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, 0);
+            if (pi.versionName != null) b.append(" · ").append(pi.versionName);
+            boolean sys = (pi.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+            String tu = pm.getInstallerPackageName(pkg);
+            java.text.DateFormat df = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);
+            if (muonTen(p)) { TextView w = dong(c, null, S(R.string.s_muon_ten, p.name, Apps2.uid(a, p.uid))); w.setTextColor(Ui.WARN); }
+            dong(c, S(R.string.s_tu), sys ? S(R.string.s_tu_may) : "com.android.vending".equals(tu) ? S(R.string.s_tu_play) : tu == null ? S(R.string.s_tu_khong_ro) : S(R.string.s_tu_khac, Apps2.label(pm, tu)));
+            if (!sys) dong(c, S(R.string.s_ngay), S(R.string.s_ngay_2, df.format(new java.util.Date(pi.firstInstallTime)), df.format(new java.util.Date(pi.lastUpdateTime))));
+        } catch (Exception ignored) { }
+        dau.setText(b);
+        dong(c, S(R.string.s_dang_dung), (p.cpu > 0 ? "CPU " + String.format(Locale.ROOT, "%.1f%%", p.cpu) + (p.cpu * NHAN >= 80 ? ", " + S(R.string.s_tron_nhan) : "") + "\n" : "") + S(R.string.s_ram) + " " + mb(p.rss)
+                + "\n" + p.name + " · PID " + p.pid + " · uid " + p.uid);
+        AlertDialog.Builder q = new AlertDialog.Builder(a).setTitle(Apps2.uid(a, p.uid)).setNegativeButton(R.string.btn_close, null);
+        ScrollView sv = new ScrollView(a);
+        sv.addView(c);
+        if (pkg != null && pkg.matches("[A-Za-z0-9._]{1,200}")) {
+            TextView da = dong(c, S(R.string.s_da_dung), S(R.string.m_dang_doc)), noi = dong(c, S(R.string.s_dang_noi), S(R.string.m_dang_doc));
+            new Thread(() -> {
+                String o = Su.run(Su.CLEAN + " /system/bin/sh -c " + Fs.sq("/system/bin/cmd appops get " + pkg + " 2>/dev/null; echo @@; " + SysInfo.NET), 4 * 1024 * 1024);
+                h.post(() -> { int k = o == null ? -1 : o.indexOf("@@"); da.setText(k < 0 ? S(R.string.s_can_root) : daDung(o.substring(0, k))); noi.setText(k < 0 ? S(R.string.s_can_root) : dangNoi(o.substring(k + 3), p.uid)); });
+            }, "rg-chitiet").start();
+            Button lg = Ui.secondary(a, S(R.string.s_see_log));
+            LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(a, 44));
+            lp.topMargin = Ui.px(a, 12);
+            c.addView(lg, lp);
+            q.setPositiveButton(R.string.s_quan_ly, (d, w) -> new AppManager(a, () -> { }).open(pkg));
+            if (!pkg.equals(a.getPackageName())) q.setNeutralButton(R.string.s_stop, (d, w) -> Ui.show(a, new AlertDialog.Builder(a)
                     .setMessage(S(R.string.s_stop_ask, Apps2.uid(a, p.uid))).setNegativeButton(R.string.btn_cancel, null)
                     .setPositiveButton(R.string.s_stop, (d2, w2) -> new Thread(() -> {
-                        boolean ok = pkg.matches("[A-Za-z0-9._]{1,200}") && Su.run(Su.CLEAN + " /system/bin/am force-stop " + pkg, 1024) != null;
+                        boolean ok = Su.run(Su.CLEAN + " /system/bin/am force-stop " + pkg, 1024) != null;
                         h.post(() -> Tip.makeText(a, S(ok ? R.string.s_stopped : R.string.s_need_root), Tip.LENGTH_SHORT).show());
                     }).start())));
+            AlertDialog d = Ui.show(a, q.setView(sv));
+            lg.setOnClickListener(v -> { d.dismiss(); a.logOf(pkg); });
+            return;
         }
-        Ui.show(a, b);
+        Ui.show(a, q.setView(sv));
+    }
+    /** nhãn mờ + nội dung */
+    private TextView dong(LinearLayout c, String nhan, String s) {
+        if (nhan != null) { TextView n = Ui.text(a, 12, Ui.DIM); n.setText(nhan); n.setPadding(0, Ui.px(a, 10), 0, 0); c.addView(n); }
+        TextView t = Ui.text(a, 14, Ui.TEXT);
+        t.setText(s);
+        t.setTextIsSelectable(true);
+        if (nhan == null) t.setPadding(0, Ui.px(a, 6), 0, 0);
+        c.addView(t);
+        return t;
+    }
+    String daDung(String out) {
+        java.util.TreeMap<Integer, Long> m = SysInfo.daDung(out);
+        if (m.isEmpty()) return S(R.string.s_da_dung_khong);
+        String[] ten = a.getResources().getStringArray(R.array.s_ops);
+        StringBuilder b = new StringBuilder();
+        m.forEach((k, t) -> b.append(b.length() == 0 ? "" : "\n").append("• ").append(ten[k]).append(" · ")
+                .append(t < 60000 ? S(R.string.s_vua_xong) : t < 3600000 ? S(R.string.s_phut_truoc, t / 60000) : t < 86400000 ? S(R.string.s_gio_truoc, t / 3600000) : S(R.string.s_ngay_truoc, t / 86400000)));
+        return b.toString();
+    }
+    private String dangNoi(String net, int uid) {
+        java.util.TreeSet<String> r = new java.util.TreeSet<>();
+        for (SysInfo.Conn x : SysInfo.conns(net)) if (x.uid == uid && "ESTABLISHED".equals(x.state) && !SysInfo.lan(x.remote.replaceFirst("^::ffff:", ""))) r.add(x.remote + ":" + x.rport);
+        if (r.isEmpty()) return S(R.string.s_noi_khong);
+        StringBuilder b = new StringBuilder(S(R.string.s_noi_so, r.size()));
+        int k = 0;
+        for (String x : r) if (k++ < 5) b.append("\n").append(x);
+        return b.append(r.size() > 5 ? "\n…" : "").toString();
     }
 
     private void net(List<SysInfo.Conn> l) {

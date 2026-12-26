@@ -70,6 +70,12 @@ final class Apps {
     static boolean modeOk(String m) { return "allow".equals(m) || "ignore".equals(m) || "deny".equals(m) || "default".equals(m); }
 
     /** app không bao giờ được động tới (kể cả buộc dừng): chính Root Guard */
+    /** app quản lý root: rguard tự bảo vệ bộ nhớ (pr_mgrs trong bin/rg, sửa thì sửa cả hai) */
+    private static final Set<String> MGRS = new HashSet<>(java.util.Arrays.asList(APATCH, "me.garfieldhan.apatch.next", "me.yuki.folk",
+            "me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra", "com.sukisu.nova", "com.resukisu.resukisu", "org.resukisu.resukisu",
+            "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "io.github.huskydg.magisk"));
+    static boolean alwaysProtected(String pkg) { return SELF.equals(pkg) || MGRS.contains(pkg); }
+
     static boolean untouchable(String pkg) { return SELF.equals(pkg); }
 
     /** gỡ / tắt / xoá dữ liệu / cách ly bị cấm hẳn: Root Guard và APatch */

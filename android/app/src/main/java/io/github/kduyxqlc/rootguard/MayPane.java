@@ -60,16 +60,17 @@ final class MayPane extends LinearLayout {
     /** một phần: tên + các dòng (nhãn, giá trị) */
     private static final class Phan { final String ten; final List<String[]> d = new ArrayList<>(); Phan(String t) { ten = t; } void them(String k, String v) { if (v != null && !v.trim().isEmpty() && !v.trim().equals("unknown")) d.add(new String[]{k, v.trim()}); } }
 
+    private boolean coRoot;   // bảng đang hiện có phần cần root chưa
     private void load() {
         final int g = ++gen;
         h.removeCallbacks(tick);
-        if (body.getChildCount() == 0) { TextView t = Ui.text(a, 14, Ui.DIM); t.setText(S(R.string.m_dang_doc)); t.setPadding(Ui.px(a, 18), Ui.px(a, 18), Ui.px(a, 18), 0); body.addView(t); }
+        if (body.getChildCount() == 0 || !coRoot && Boolean.TRUE.equals(Sessions.I.rootNow)) { body.removeAllViews(); TextView t = Ui.text(a, 14, Ui.DIM); t.setText(S(R.string.m_dang_doc)); t.setPadding(Ui.px(a, 18), Ui.px(a, 18), Ui.px(a, 18), 0); body.addView(t); }
         new Thread(() -> {
             String o = Su.run(Su.CLEAN + " /system/bin/sh -c " + Fs.sq(SCRIPT), 256 * 1024);
             Map<String, String> r = Chip.kv(o);
             Chip.Bang b = o == null ? null : Chip.bang(o);
             List<Phan> l = doc(r);
-            h.post(() -> { if (g == gen && on) ve(l, o != null, b); });
+            h.post(() -> { if (g == gen && on) { coRoot = o != null; ve(l, coRoot, b); } });
         }, "rg-may").start();
     }
 

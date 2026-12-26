@@ -38,6 +38,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
     private SysPane sys;
     private MayPane may;
     private PvPane pv;
+    private boolean coRoot;
     private LinearLayout tabRow, top, lock;
     private TextView title, gateText, starting;
     private Button gateBtn, menu;
@@ -228,6 +229,9 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
 
     @Override public void changed() {
         if (dead || tabRow == null || page < 0) return;
+        boolean r = Boolean.TRUE.equals(ss.rootNow);
+        if (r && !coRoot && ss.visible) { if (page == PV) pv.start(); if (page == MAY) may.start(); }   // cổng vừa mở: trang cần root đọc lại ngay
+        coRoot = r;
         if (page == TERM && ss.all.isEmpty() && ss.fails < 3) { h.removeCallbacks(reopen); h.postDelayed(reopen, 300); }   // vừa đóng phiên cuối: luôn có một phiên sẵn
         tabRow.removeAllViews();
         for (Sess s : ss.all) {

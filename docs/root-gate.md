@@ -65,11 +65,13 @@ WebUI › nhập **PIN** › *Tiếp* › sang app xác thực xem mã › mở 
 
 ## Bảo vệ bộ nhớ app
 
+**Luôn được bảo vệ, không cần bấm gì:** app Root Guard và app quản lý root đang dùng (APatch, KernelSU, SukiSU…; máy có hai trình root thì cả hai). Cần RootGuardK đang chạy:
+KernelSU gốc và Magisk không nạp được KPM, SukiSU chưa ai thử.
+
 App › Cài đặt › Cổng root và RootGuardK › **Bảo vệ bộ nhớ app** › chọn app xác thực, ví… (cần bảo trì, tối đa 16 app). Hoặc
 lệnh: `rguard protect add <tên gói>`, `rguard protect del <tên gói>`, xem danh sách bằng `rguard protect`.
 
-**App Root Guard tự được bảo vệ** *(module v2.38.1)*: thêm vào danh sách ở lần bạn mở `maint` kế tiếp (lúc khởi động RootGuardK đã khoá tệp này nên không tự thêm được); đã thêm thì giữ mãi, kể cả khi chưa đặt cổng root.
-Không muốn: `rguard protect del io.github.kduyxqlc.rootguard` (nhớ lựa chọn này).
+Hai loại app này được thêm vào danh sách ở lần bạn mở `maint` kế tiếp (lúc khởi động RootGuardK đã khoá tệp này nên không tự thêm được); đã thêm thì giữ mãi, kể cả khi chưa đặt cổng root, và không gỡ được.
 
 **Vì sao cần:** khi app đang mở, những thứ quý nhất (mã OTP vừa tạo, mật khẩu bạn vừa nhập, khoá giải mã kho mã OTP)
 nằm **dạng rõ** trong bộ nhớ. Một app hay module có root bình thường có thể đọc thẳng vùng nhớ đó mà không cần phá mã hoá.
