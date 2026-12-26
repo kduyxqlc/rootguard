@@ -173,6 +173,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.0**: nhận ra máy chạy **SukiSU** (thử nghiệm, chưa chạy máy thật): đọc danh sách app được cấp root, đặt cổng PIN, cất/trả RootGuardK, cài module qua `ksud`. Máy dùng APatch không đổi.
 * **2.52.1**: Terminal root hiểu `sudo`, `pkg`, `apt`: lệnh chép từ hướng dẫn Termux dán vào chạy được (gói lấy từ kho của Root Guard).
 * **2.52.0**: hai lần đưa trạng thái sang app chồng nhau không còn xoá mất của nhau. `rguard cpu`: app nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy. Test toàn bộ ghi kèm.
 * **2.51.1**: Test toàn bộ: hết báo nhầm “máy không giữ nhật ký nhân”; giải thích lý do khởi động lại bằng chữ dễ hiểu.

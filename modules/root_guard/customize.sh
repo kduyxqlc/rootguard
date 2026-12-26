@@ -36,7 +36,9 @@ ui_print " "
 # ---------- 1. Môi trường ----------
 ui_print "$(M "▌ Kiểm tra môi trường" "▌ Checking the environment")"
 if [ -n "$APATCH" ]; then ok "APatch ${APATCH_VER:-?}"
-elif [ -n "$KSU" ]; then warn "$(M "KernelSU: chạy được phần module, nhưng KPM RootGuardK chỉ dành cho APatch" "KernelSU: the module part works, but the RootGuardK KPM is for APatch only")"
+elif [ -n "$KSU" ]; then
+  if [ -d /data/adb/kpm ] || grep -q ' sukisu_kpm_bridge$' /proc/kallsyms 2>/dev/null; then warn "$(M "SukiSU ${KSU_VER:-?}: hỗ trợ thử nghiệm, cần RootGuardK 0.24.0 trở lên" "SukiSU ${KSU_VER:-?}: experimental support, needs RootGuardK 0.24.0 or newer")"
+  else warn "$(M "KernelSU: chạy được phần module, nhưng nhân này không nạp được KPM RootGuardK" "KernelSU: the module part works, but this kernel cannot load the RootGuardK KPM")"; fi
 else warn "$(M "Không phải APatch: lớp bảo vệ trong nhân sẽ không có" "Not APatch: the in-kernel protection layer will be missing")"; fi
 case "$ARCH" in arm64) ok "$(M "Kiến trúc arm64" "Architecture arm64")";; *) warn "$(M "Kiến trúc $ARCH: công cụ đi kèm chỉ dựng cho arm64" "Architecture $ARCH: bundled tools are built for arm64 only")";; esac
 ok "$(M "Nhân $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)" "Kernel $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)")"
@@ -76,18 +78,19 @@ if cmp -s "$HN" "$HK" 2>/dev/null || [ "$(cat "$HN")" = "$(cat "$HK" 2>/dev/null
 else
   warn "$(M "Không ghi được post-fs-data.d (đang khoá?) - Control > maint het rồi cài lại" "Cannot write post-fs-data.d (locked?) - Control > maint het, then reinstall")"
 fi
-if [ -d /data/adb/ap/bin ]; then
-  rm -f /data/adb/ap/bin/rguard 2>/dev/null
-  if printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n' > /data/adb/ap/bin/rguard 2>/dev/null; then
-    chmod 755 /data/adb/ap/bin/rguard; ok "$(M "Lệnh tắt rguard" "Shortcut command rguard")"
+RB=/data/adb/ap/bin; KD=/data/adb/ap/kpm/RootGuardK; KG=$KD
+[ -n "$KSU" ] && [ -z "$APATCH" ] && { RB=/data/adb/ksu/bin; KD=/data/adb/kpm/RootGuardK; KG=/data/adb/kpm; }
+if [ -d "$RB" ]; then
+  rm -f "$RB/rguard" 2>/dev/null
+  if printf '#!/system/bin/sh\nexec sh /data/adb/modules/root_guard/bin/rg "$@"\n' > "$RB/rguard" 2>/dev/null; then
+    chmod 755 "$RB/rguard"; ok "$(M "Lệnh tắt rguard" "Shortcut command rguard")"
   else warn "$(M "Chưa tạo được lệnh tắt rguard (sẽ thử lại khi khởi động)" "Could not create the rguard shortcut yet (will retry at boot)")"; fi
 fi
 bar 60
 
 # ---------- 4. Lớp bảo vệ trong nhân ----------
 ui_print "$(M "▌ RootGuardK (lớp trong nhân)" "▌ RootGuardK (in-kernel layer)")"
-KD=/data/adb/ap/kpm/RootGuardK
-if [ -f "$KD/RootGuardK.kpm" ] || ls "$KD"/*.kpm >/dev/null 2>&1; then
+if [ -f "$KD/RootGuardK.kpm" ] || ls "$KG"/*oot?uardK*.kpm >/dev/null 2>&1; then
   [ -f "$KD/disable" ] && warn "$(M "Đã cài nhưng đang bị cất (rguard kpm restore)" "Installed but parked (rguard kpm restore)")" || ok "$(M "Đã cài, tự nạp mỗi lần khởi động" "Installed, auto-loads every boot")"
   if grep -q '^pin2=' "$KD/sugate" 2>/dev/null; then ok "$(M "Cổng root PIN: PBKDF2" "PIN root gate: PBKDF2")"
   elif grep -q '^pin=' "$KD/sugate" 2>/dev/null; then warn "$(M "Cổng root PIN kiểu cũ - nên chạy lại: rguard sugate setup" "Old-format PIN root gate - please re-run: rguard sugate setup")"
