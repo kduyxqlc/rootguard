@@ -16,6 +16,7 @@ tmux, tig, fastfetch cần Android 9 trở lên. Gói SSH chỉ có phần kết
 * Lệnh (terminal của app khi cổng root mở, hoặc `sudo rguard pkg …`):
 
 ```
+pkg install <gói>            viết tắt của rguard pkg install (apt cũng được)
 rguard pkg list              danh sách trong kho (+ đã cài)
 rguard pkg search <chữ>      tìm theo tên/mô tả
 rguard pkg info <gói>        sha256, cỡ, phụ thuộc, tệp đã cài

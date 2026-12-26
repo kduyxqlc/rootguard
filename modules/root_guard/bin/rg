@@ -3096,6 +3096,15 @@ fm() { p_=${1:-.}; case $p_ in /*) ;; *) p_=$PWD/$p_;; esac
   case $o_ in *Error*) /system/bin/am start -n io.github.kduyxqlc.rootguard/.MainActivity -a io.github.kduyxqlc.rootguard.FILES --es rg_fm_path "$p_" >/dev/null 2>&1 \
     || echo 'fm: không mở được app / could not open the app' >&2;; esac; }
 # rg-helpers-end
+# lệnh dán từ hướng dẫn Termux: phiên này đã là root nên sudo chạy thẳng lệnh phía sau; pkg/apt dẫn về kho gói của Root Guard
+sudo() { while :; do case $1 in -E|-H|-n|-S|-i|-s) shift;; --) shift; break;; -u) [ "$2" = root ] || [ "$2" = 0 ] || { echo "sudo: không hỗ trợ / not supported: -u $2" >&2; return 1; }; shift 2;; *) break;; esac; done
+  [ $# -gt 0 ] || { echo 'Phiên này đã là root, không cần sudo. / Already root, sudo is not needed.' >&2; return 0; }; "$@"; }
+pkg() { local v=$1 a l=(); shift
+  case $v in up|upgrade) v=update;; add|in) v=install;; rm|uninstall|purge) v=remove;; list-all|list-installed) v=list;; show) v=info;; -h|--help) v=;; esac
+  for a in "$@"; do case $a in -y|--yes) ;; sudo|tsu) echo "$a: có sẵn, khỏi cài / built in" >&2; [ $# -gt 1 ] || return 0;; *) l+=("$a");; esac; done
+  rguard pkg ${v:+"$v"} "${l[@]}"; }
+apt() { pkg "$@"; }
+apt-get() { pkg "$@"; }
 RC
   if [ "$TP_" = "$TOOLS_PKG" ]; then   # fm mở app Tools
     sed "s#$APP_PKG/\.EntryActivity#$FA_#; s#$APP_PKG/\.MainActivity#$FA_#" "$R_/bashrc" > "$R_/bashrc.n" && mv "$R_/bashrc.n" "$R_/bashrc"
