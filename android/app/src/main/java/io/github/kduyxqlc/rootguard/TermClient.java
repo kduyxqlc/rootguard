@@ -32,7 +32,9 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
     static boolean killable(int pid) { return pid > 1; }
 
     // ---- TerminalSessionClient ----
-    @Override public void onTextChanged(TerminalSession s) { if (view != null) view.onScreenUpdated(); host.onOutput(s); }
+    /** thẻ chạy nền không được cuộn hay vẽ lại thẻ đang xem */
+    private boolean mine(TerminalSession s) { return view != null && view.getCurrentSession() == s; }
+    @Override public void onTextChanged(TerminalSession s) { if (mine(s)) view.onScreenUpdated(); host.onOutput(s); }
     /** rguard gõ trong terminal báo "có việc vừa chạy" bằng tiêu đề cửa sổ (chuỗi thoát chuẩn): trang app nối vào xem cùng một đầu ra */
     static String jobTitle(String t) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgjob [0-9]{1,12} (rguard [ -~]{1,200})").matcher(t == null ? "" : t);
@@ -59,27 +61,78 @@ final class TermClient implements TerminalSessionClient, TerminalViewClient {
         ClipData clip = cm.getPrimaryClip();
         if (clip == null || clip.getItemCount() == 0) return;
         CharSequence t = clip.getItemAt(0).coerceToText(ctx);
-        if (t != null && s.getEmulator() != null) s.getEmulator().paste(t.toString());
+        if (t == null || t.length() == 0 || s.getEmulator() == null) return;
+        String x = t.toString();
+        // shell kiểu cũ chạy ngay từng dòng vừa dán: cho xem trước. bash mới tự gom lại, chờ bấm Enter
+        if (runsNow(x, s.getEmulator().isBracketedPaste()) && ctx instanceof android.app.Activity) {
+            android.app.Activity a = (android.app.Activity) ctx;
+            int n = x.trim().split("\\r\\n|\\r|\\n").length;
+            Ui.show(a, new android.app.AlertDialog.Builder(a).setTitle(a.getString(R.string.tt_paste_title, n))
+                    .setMessage(x.length() > 1500 ? x.substring(0, 1500) + "…" : x)
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .setPositiveButton(R.string.key_paste, (d, w) -> paste(s, x)));
+        } else paste(s, x);
+    }
+    static boolean runsNow(String t, boolean bracketed) { return !bracketed && (t.indexOf('\n') >= 0 || t.indexOf('\r') >= 0); }
+    private void paste(TerminalSession s, String x) {
+        if (s.getEmulator() == null || !s.isRunning()) return;
+        if (mine(s)) { view.imeReset(); view.toBottom(); }
+        s.getEmulator().paste(x);
+    }
+
+    private long copyTold;
+    /** chương trình trong terminal tự ghi bộ nhớ tạm (OSC 52): chỉ khi người dùng đã bật trong Cài đặt */
+    @Override public void onProgramCopy(TerminalSession s, String text) {
+        if (!mine(s) || text == null || text.isEmpty()) return;
+        if (TermTheme.prefs(ctx).getBoolean(TermTheme.COPY, false)) { onCopyTextToClipboard(s, text); return; }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - copyTold < 60000 && copyTold != 0) return;   // chương trình gửi liên tục thì chỉ báo một lần mỗi phút
+        copyTold = now;
+        Tip.makeText(ctx, ctx.getString(R.string.tt_copy_blocked), Tip.LENGTH_LONG).show();
     }
     @Override public void onBell(TerminalSession s) {}
-    @Override public void onColorsChanged(TerminalSession s) { if (view != null) view.invalidate(); }
+    @Override public void onColorsChanged(TerminalSession s) { if (mine(s)) view.invalidate(); }
     @Override public void onTerminalCursorStateChange(boolean state) {}
+    @Override public void setTerminalShellPid(TerminalSession s, int pid) {}
+    @Override public boolean hasLogLevelDebug() { return false; }
+    @Override public boolean hasLogLevelVerbose() { return false; }
     @Override public Integer getTerminalCursorStyle() { return 0; }
 
     // ---- TerminalViewClient ----
     @Override public float onScale(float scale) {
         if (scale < 0.9f || scale > 1.1f) {
-            textSize = Math.max(14, Math.min(96, textSize + (scale > 1f ? 2 : -2)));
+            float d = ctx.getResources().getDisplayMetrics().scaledDensity;
+            int sp = Math.max(8, Math.min(28, Math.round(textSize / d) + (scale > 1f ? 1 : -1)));
+            textSize = (int) (sp * d);
             if (view != null) view.setTextSize(textSize);
+            TermTheme.prefs(ctx).edit().putInt("term_sp", sp).apply();   // lần sau mở vẫn cỡ này
             return 1.0f;
         }
         return scale;
     }
     @Override public void onSingleTapUp(MotionEvent e) {
         if (view == null) return;
+        if (tapLink(e)) return;
         view.requestFocus();
         InputMethodManager imm = ctx.getSystemService(InputMethodManager.class);
         if (imm != null) imm.showSoftInput(view, 0);
+    }
+    /** chạm vào liên kết http(s): hiện đủ địa chỉ rồi hỏi, không tự mở */
+    private boolean tapLink(MotionEvent e) {
+        if (!(ctx instanceof android.app.Activity) || view.mEmulator == null || view.mEmulator.isMouseTrackingActive()) return false;
+        int[] at = view.getColumnAndRow(e, true);
+        com.termux.terminal.RgText t = com.termux.terminal.RgText.at(view.mEmulator, at[1]);
+        String u = t == null ? null : t.urlAt(at[1], at[0]);
+        if (u == null) return false;
+        android.app.Activity a = (android.app.Activity) ctx;
+        Ui.show(a, new android.app.AlertDialog.Builder(a).setTitle(R.string.tt_link).setMessage(u)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setNeutralButton(R.string.copy_text, (d, w) -> onCopyTextToClipboard(view.getCurrentSession(), u))
+                .setPositiveButton(R.string.tt_link_open, (d, w) -> {
+                    try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))); }
+                    catch (RuntimeException x) { Tip.makeText(a, a.getString(R.string.tt_link_none), Tip.LENGTH_LONG).show(); }
+                }));
+        return true;
     }
     @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }
     @Override public boolean shouldEnforceCharBasedInput() { return true; }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tt_title">Giao diện terminal</string>
+    <string name="tt_btn">Giao diện: %1$s</string>
+    <string name="tt_on">đang dùng</string>
+    <string name="tt_font">Phông kiểu iOS (DejaVu Sans Mono)</string>
+    <string name="tt_vi">Gõ tiếng Việt trong terminal</string>
+    <string name="tt_vi_sub">Bật nếu bàn phím không cho gõ Telex/VNI trong terminal. Gõ lệnh bị sai chữ thì tắt đi.</string>
+    <string name="tt_copy">Cho chương trình tự ghi bộ nhớ tạm</string>
+    <string name="tt_copy_sub">Nên tắt: một trang log hay máy chủ lạ có thể lén thay nội dung bạn sắp dán.</string>
+    <string name="tt_copy_blocked">Đã chặn một chương trình tự ghi bộ nhớ tạm. Muốn cho phép: Cài đặt, mục Terminal.</string>
+    <string name="tt_paste_title">Dán %1$d dòng? Mỗi chỗ xuống dòng sẽ chạy ngay</string>
+    <string name="tt_link">Mở liên kết này?</string>
+    <string name="tt_link_open">Mở</string>
+    <string name="tt_link_none">Không có ứng dụng nào mở được liên kết này.</string>
+    <string name="tt_find">Tìm</string>
+    <string name="tt_find_hint">Tìm trong terminal</string>
+    <string name="tt_find_up">Tìm lên</string>
+    <string name="tt_find_down">Tìm xuống</string>
+    <string name="tt_find_close">Đóng tìm kiếm</string>
+    <string name="tt_find_none">Không thấy</string>
+    <string name="tt_up">Mũi tên lên</string>
+    <string name="tt_down">Mũi tên xuống</string>
+    <string name="tt_left">Mũi tên trái</string>
+    <string name="tt_right">Mũi tên phải</string>
+    <string name="tt_keyboard">Hiện hoặc ẩn bàn phím</string>
+    <string name="copy_text">Sao chép</string>
+    <string name="paste_text">Dán</string>
+</resources>

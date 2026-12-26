@@ -1010,7 +1010,7 @@ public class UiShotTest {
     /** phiên giả có sẵn màn hình chữ, không chạy tiến trình nào; chữ app gõ vào nằm trong hàng đợi */
     private Sess fake(String screen) throws Exception {
         Sess s = Sessions.I.open(RuntimeEnvironment.getApplication());
-        com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(s.term, 80, 24, 200, new TermClient(RuntimeEnvironment.getApplication(), Sessions.I, 12));
+        com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(s.term, 80, 24, 10, 20, 200, new TermClient(RuntimeEnvironment.getApplication(), Sessions.I, 12));
         set(s.term, "mEmulator", em);
         set(s.term, "mShellPid", 1);
         byte[] b = screen.getBytes(StandardCharsets.UTF_8);
@@ -1161,7 +1161,7 @@ public class UiShotTest {
             for (String[] v : new String[][]{{"normal", normal + "bash-5.2$ "}, {"root", root == null ? "(no sh)\r\n" : root + "root:~# "}}) {
                 com.termux.terminal.TerminalSession ts = new com.termux.terminal.TerminalSession("/system/bin/sh", "/", new String[]{"sh"},
                         new String[0], 2000, tp.termClient);
-                com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(ts, 50, 40, 2000, tp.termClient);
+                com.termux.terminal.TerminalEmulator em = new com.termux.terminal.TerminalEmulator(ts, 50, 40, 10, 20, 2000, tp.termClient);
                 Field ef = com.termux.terminal.TerminalSession.class.getDeclaredField("mEmulator");
                 ef.setAccessible(true);
                 ef.set(ts, em);

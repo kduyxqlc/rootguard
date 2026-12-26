@@ -1603,6 +1603,10 @@ public class MainActivity extends Activity {
         LinearLayout tc = Ui.card(this);
         final android.content.SharedPreferences tp = CongCu.prefs(this);
         tc.addView(Ui.title(this, S(R.string.nav_term), 16));
+        Button th = Ui.secondary(this, S(R.string.tt_btn, TermTheme.saved(this).name));
+        th.setOnClickListener(v -> TermTheme.pick(this, this::fillSettings));
+        tc.addView(th, fullLp(8));
+        tc.addView(Ui.toggle(this, S(R.string.tt_font), TermTheme.iosFont(this), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.FONT, on).apply()));
         LinearLayout fr = new LinearLayout(this);
         fr.setGravity(Gravity.CENTER_VERTICAL);
         TextView fl = Ui.text(this, 15, Ui.TEXT);
@@ -1624,6 +1628,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams frl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         frl.setMargins(0, Ui.px(this, 6), 0, 0);
         tc.addView(fr, frl);
+        tc.addView(Ui.toggle(this, S(R.string.tt_vi), tp.getBoolean(TermTheme.VI, false), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.VI, on).apply()));
+        tc.addView(note(S(R.string.tt_vi_sub), Ui.DIM, 0));
+        tc.addView(Ui.toggle(this, S(R.string.tt_copy), tp.getBoolean(TermTheme.COPY, false), null, null, (v, on) -> tp.edit().putBoolean(TermTheme.COPY, on).apply()));
+        tc.addView(note(S(R.string.tt_copy_sub), Ui.DIM, 0));
         tc.addView(Ui.toggle(this, S(R.string.t_keep), KeepService.always(this), null, null, (v, on) -> tp.edit().putBoolean("term_keep", on).apply()));
         tc.addView(note(S(R.string.t_keep_sub), Ui.DIM, 0));
         tc.addView(Ui.toggle(this, S(R.string.t_screen), tp.getBoolean("term_screen", false), null, null, (v, on) -> tp.edit().putBoolean("term_screen", on).apply()));

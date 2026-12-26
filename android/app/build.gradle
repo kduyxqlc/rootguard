@@ -66,7 +66,7 @@ android {
     }
 }
 dependencies {
-    implementation 'com.github.termux.termux-app:terminal-view:v0.118.1'
+    implementation project(':terminal-view')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
     // hai cấu hình riêng: chung một cấu hình thì Gradle chỉ giữ bản mới nhất

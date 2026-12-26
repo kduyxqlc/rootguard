@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tt_title">Terminal theme</string>
+    <string name="tt_btn">Theme: %1$s</string>
+    <string name="tt_on">in use</string>
+    <string name="tt_font">iOS-style font (DejaVu Sans Mono)</string>
+    <string name="tt_vi">Vietnamese typing in the terminal</string>
+    <string name="tt_vi_sub">Turn on if your keyboard will not type Telex/VNI in the terminal. Turn off if commands come out wrong.</string>
+    <string name="tt_copy">Let programs write to the clipboard</string>
+    <string name="tt_copy_sub">Best left off: a log or an unknown server could silently replace what you are about to paste.</string>
+    <string name="tt_copy_blocked">Blocked a program from writing to the clipboard. To allow it: Settings, Terminal.</string>
+    <string name="tt_paste_title">Paste %1$d lines? Each line break runs right away</string>
+    <string name="tt_link">Open this link?</string>
+    <string name="tt_link_open">Open</string>
+    <string name="tt_link_none">No app can open this link.</string>
+    <string name="tt_find">Find</string>
+    <string name="tt_find_hint">Search the terminal</string>
+    <string name="tt_find_up">Search up</string>
+    <string name="tt_find_down">Search down</string>
+    <string name="tt_find_close">Close search</string>
+    <string name="tt_find_none">Not found</string>
+    <string name="tt_up">Up arrow</string>
+    <string name="tt_down">Down arrow</string>
+    <string name="tt_left">Left arrow</string>
+    <string name="tt_right">Right arrow</string>
+    <string name="tt_keyboard">Show or hide the keyboard</string>
+    <string name="copy_text">Copy</string>
+    <string name="paste_text">Paste</string>
+</resources>
