@@ -1,9 +1,11 @@
-**App nào đang làm nặng máy?** · app 0.28.0, module v2.52.0, RootGuardK 0.23.0 (thay đổi so với v0.46.0)
+**Terminal mới, đủ giao diện NewTerm** · app 0.29.0, module v2.52.0, RootGuardK 0.23.0 (thay đổi so với v0.47.0)
 
-* **Tiến trình nền** có thẻ đứng yên ở đầu trang: nói thẳng app nào đang chạy nền và chiếm CPU, app nào dùng CPU nhiều nhất từ lúc bật máy. Không chạy ngầm thêm gì. Người rành: `rguard cpu`.
-* **Sửa lỗi**: bấm Cập nhật đôi khi nhảy sang Terminal, nhất là ngay sau khi mở cổng bằng vân tay.
-* **Test toàn bộ**: hết báo nhầm "máy không giữ nhật ký nhân", giải thích lý do khởi động lại bằng chữ dễ hiểu.
-* RootGuardK không đổi: đang dùng RootGuardK 0.23.0 thì không phải Load lại.
+* **12 giao diện của NewTerm** (terminal trên iOS jailbreak), kèm phông và hàng phím kiểu iOS. Chọn ở Cài đặt › Terminal › **Giao diện**.
+* **Mượt và dễ dùng hơn**: cuộn theo điểm ảnh, đang xem phía trên thì đứng yên, **Tìm** chữ, chạm liên kết, chạm hai lần chọn từ, giữ mũi tên thì lặp, chụm hai ngón đổi cỡ chữ và nhớ lại.
+* **Gõ tiếng Việt** trong terminal: bật ở Cài đặt nếu bàn phím không cho gõ Telex/VNI.
+* **An toàn hơn**: lõi Termux nay dựng từ mã nguồn trong kho và vá 9 lỗi (chuỗi lạ làm văng app, đứng máy, chép chữ lạ vào shell). Chương trình không tự ghi được bộ nhớ tạm; dán nhiều dòng thì hỏi trước.
+* Đóng thẻ thì việc nền của thẻ đó dừng theo. Muốn chạy tiếp: `nohup` hoặc `setsid`.
+* Module và RootGuardK không đổi: không phải Load lại.
 
 **Chưa thử trên máy thật:** các phần mới ở trên (mới đạt trên Android ảo 8 – 17), ghi phân vùng (đừng dùng trên máy chính nếu không có cách cứu máy).
 
