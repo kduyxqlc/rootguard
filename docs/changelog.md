@@ -76,6 +76,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.29.0**: **terminal mới**. Lõi Termux được dựng từ mã nguồn trong kho và vá 9 lỗi (chuỗi lạ làm văng app, làm đứng máy, chép chữ lạ vào shell). Đủ 12 giao diện của NewTerm trên iOS jailbreak, hàng phím kiểu iOS,
+  7 kiểu phông đủ chữ tiếng Việt và cài phông từ tệp, chuông rung/bíp. Cuộn theo điểm ảnh, đang xem phía trên thì đứng yên; tìm chữ; chạm liên kết; chạm hai lần chọn từ; gõ tiếng Việt; giữ mũi tên thì lặp. Chặn chương trình tự ghi
+  bộ nhớ tạm, hỏi trước khi dán nhiều dòng. [Bên trong terminal](terminal.md).
 * **0.28.0**: bấm Cập nhật (và các nút chạy việc) không còn nhảy sang Terminal khi trạng thái đang được làm mới. Tiến trình nền: thẻ **App nào đang làm nặng máy?** ở đầu trang, tính trung bình nên không nhảy, nói thẳng tên app; thêm app dùng CPU nhiều nhất từ lúc bật máy.
 * **0.27.1**: Tiến trình nền: chạm một dòng để xem chi tiết app (cài từ đâu, đã đọc gì của bạn trong 7 ngày, đang nối đi đâu, tên tiến trình giống tên hệ thống); báo app chiếm trọn một nhân CPU. Quản lý app: app quản lý root đang được bảo vệ hiện **Luôn được bảo vệ** thay cho nút tắt. Phân vùng, Thông tin máy: mở cổng xong hiện ngay **Đang đọc…** rồi ra bảng, không còn đứng ở thẻ cần quyền root.
 * **0.27.0**: **Gói lệnh** cài nhiều gói một lượt ngay tại chỗ: đánh dấu hoặc Chọn tất cả, tiến độ hiện từng gói, không bị đưa sang Terminal. **Phân vùng** giải thích từng chấm màu: nạp sai thì máy ra sao, theo đúng trạng thái khoá của máy. **Nhật ký** (nút con bọ) có nút Sao chép.

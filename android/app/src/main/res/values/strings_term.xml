@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tt_title">Giao diện terminal</string>
+    <string name="tt_btn">Giao diện: %1$s</string>
+    <string name="tt_on">đang dùng</string>
+    <string name="tt_vi">Gõ tiếng Việt trong terminal</string>
+    <string name="tt_vi_sub">Bật nếu bàn phím không cho gõ Telex/VNI trong terminal. Gõ lệnh bị sai chữ thì tắt đi.</string>
+    <string name="tt_copy">Cho chương trình tự ghi bộ nhớ tạm</string>
+    <string name="tt_copy_sub">Nên tắt: một trang log hay máy chủ lạ có thể lén thay nội dung bạn sắp dán.</string>
+    <string name="tt_copy_blocked">Đã chặn một chương trình tự ghi bộ nhớ tạm. Muốn cho phép: Cài đặt, mục Terminal.</string>
+    <string name="tt_paste_title">Dán %1$d dòng? Mỗi chỗ xuống dòng sẽ chạy ngay</string>
+    <string name="tt_link">Mở liên kết này?</string>
+    <string name="tt_link_open">Mở</string>
+    <string name="tt_link_none">Không có ứng dụng nào mở được liên kết này.</string>
+    <string name="tt_find">Tìm</string>
+    <string name="tt_find_hint">Tìm trong terminal</string>
+    <string name="tt_find_up">Tìm lên</string>
+    <string name="tt_find_down">Tìm xuống</string>
+    <string name="tt_find_close">Đóng tìm kiếm</string>
+    <string name="tt_find_none">Không thấy</string>
+    <string name="tt_up">Mũi tên lên</string>
+    <string name="tt_down">Mũi tên xuống</string>
+    <string name="tt_left">Mũi tên trái</string>
+    <string name="tt_right">Mũi tên phải</string>
+    <string name="tt_keyboard">Hiện hoặc ẩn bàn phím</string>
+    <string name="copy_text">Sao chép</string>
+    <string name="paste_text">Dán</string>
+    <string name="tt_font_btn">Phông: %1$s, cỡ %2$d</string>
+    <string name="tt_font_title">Phông terminal</string>
+    <string name="tt_font_system">Phông của máy</string>
+    <string name="tt_font_add">Cài phông từ tệp (.ttf, .otf)</string>
+    <string name="tt_font_note">Các phông có sẵn đều đủ chữ tiếng Việt. Cỡ chữ cũng đổi được bằng cách chụm hai ngón trong Terminal.</string>
+    <string name="tt_font_del">Xoá phông %1$s</string>
+    <string name="tt_font_ok">Đã cài và dùng phông này.</string>
+    <string name="tt_font_bad">Tệp này không phải phông .ttf hoặc .otf dùng được.</string>
+    <string name="tt_font_big">Tệp quá lớn (tối đa 16 MB).</string>
+    <string name="tt_font_uneven">Đã cài. Phông này không đều bề ngang nên các cột có thể lệch.</string>
+    <string name="tt_font_novi">Đã cài. Phông này thiếu chữ tiếng Việt, chữ có dấu sẽ hiện bằng phông của máy.</string>
+    <string name="tt_smaller">Chữ nhỏ hơn</string>
+    <string name="tt_bigger">Chữ lớn hơn</string>
+    <string name="tt_rung">Chuông: rung</string>
+    <string name="tt_bip">Chuông: tiếng bíp</string>
+    <string name="tt_bell_sub">Chuông báo khi chương trình cần bạn chú ý, ví dụ bấm TAB mà không có gì để điền.</string>
+</resources>

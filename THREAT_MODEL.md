@@ -228,6 +228,10 @@ Mã lạ chạy được trong shell thường của app thì:
 * Cổng đóng thì không có root mới. Phiên root đang mở bị che, không gõ được trên màn hình.
 * **Cổng đóng không giết lệnh đang chạy**: shell root đã mở vẫn sống. Đóng phiên khi xong việc nếu lo điều này.
 
+**Chữ in ra màn hình là của người lạ** *(từ app 0.29.0)*. Log, tệp, máy chủ ssh in gì cũng đi qua lõi terminal nằm cùng tiến trình với PIN. Lõi được dựng từ mã nguồn trong kho,
+tắt ảnh, chặn ghi bộ nhớ tạm, đã thử bằng hàng trăm nghìn chuỗi ngẫu nhiên. Phần còn lại: màu và con trỏ vẫn cho phép in ra màn hình giả; `CSI H` rồi chèn dòng liên tục trên dòng
+đầy chữ rộng vẫn làm chậm máy trong lúc in.
+
 **Nên làm:** không dán lệnh lạ vào shell thường; nghi ngờ thì buộc dừng app Root Guard rồi mới nhập PIN; chỉ mở `maint` khi cần. `rguard check` báo khi có lệnh chạy ngầm dưới quyền
 app (chỉ thấy lệnh đã tách khỏi terminal, và kẻ cố ý ẩn thì lách được).
 

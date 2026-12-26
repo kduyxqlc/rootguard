@@ -96,7 +96,12 @@ jobs:
           else
             echo "::warning::Chưa có khoá ký (RG_KS_B64) - APK ký bằng khoá debug, chỉ để thử"
           fi
-          ./gradlew -q --no-daemon assembleRelease
+          ./gradlew -q --no-daemon :terminal-emulator:testReleaseUnitTest assembleRelease
+          # lõi terminal phải chạy được trên máy có trang nhớ 16 KB
+          for a in arm64-v8a; do
+            unzip -qo app/build/outputs/apk/release/app-release.apk "lib/$a/libtermux.so" -d "$RUNNER_TEMP/apk"
+            readelf -lW "$RUNNER_TEMP/apk/lib/$a/libtermux.so" | awk '$1=="LOAD"&&$NF!="0x4000"{x=1} END{exit x}' || { echo "::error::libtermux.so không căn 16 KB"; exit 1; }
+          done
           V=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk "../out/RootGuard_app_$V.apk"
           rm -f "$RUNNER_TEMP/rg.jks"

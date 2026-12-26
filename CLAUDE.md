@@ -24,7 +24,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * `modules/root_guard/{customize,service,post-fs-data,action,uninstall}.sh`, `webroot/index.html` (WebUI).
 * `tools/` — nguồn C/py của rgpin, rgsut, rgsplash (dựng bằng `build.sh`, nhị phân không commit).
 * `docs/` — commands, root-gate, rescue, build, app, changelog, lost-codes. `THREAT_MODEL.md`.
-* `android/` — app Root Guard (Java, terminal của Termux qua JitPack). Đọc `files/rg/` do `rguard app_sync` chép vào;
+* `android/` — app Root Guard (Java). Terminal: `android/termux/` là mã nguồn Termux đã vá (Apache-2.0, `docs/terminal.md`; chỗ sửa ghi `Root Guard:`), giao diện `TermTheme`, bài thử `RgTest` + `TermTest`. Đọc `files/rg/` do `rguard app_sync` chép vào;
   thông báo qua `NoteReceiver` (`am broadcast` bằng root). Dựng: `cd android && ./gradlew assembleRelease`.
 * **Một app** (người dùng chốt 25/12/2026: gộp lại, bỏ quyết định hai app 23/12): chỉ còn `android/app`. Terminal nhiều phiên (`Sessions`, `KeepService`, `TermPane`), `LogPane`, `SysPane`… nằm trong
   `ToolsActivity`, mở bằng **nút nổi bánh xe** (`NutNoi`, danh sách mục ở `CongCu`). Thanh dưới 3 mục: Trang chủ, Kiểm tra, Cài đặt. Nhãn là **tên chức năng**, không phải câu hỏi. Giữ đủ mọi chức năng.
