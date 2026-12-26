@@ -143,4 +143,39 @@ public class ToolsTest {
         assertEquals("{0=300000, 7=30012}", m.toString());
         assertTrue(SysPane.nang(12.9, 8)); assertFalse(SysPane.nang(8, 8)); assertTrue(SysPane.nang(16, 1));
     }
+
+    private static SysInfo.Sample mau(double cpu, Object... x) {
+        SysInfo.Sample s = new SysInfo.Sample();
+        s.cpu = cpu;
+        for (int i = 0; i < x.length; i += 2) { SysInfo.Proc p = new SysInfo.Proc(); p.pid = i + 1; p.uid = (Integer) x[i]; p.cpu = (Double) x[i + 1]; s.procs.put(p.pid, p); }
+        return s;
+    }
+    @Test public void appLamNangMay() {
+        SysInfo.TrungBinh t = new SysInfo.TrungBinh();
+        t.them(mau(-1), 0);
+        assertFalse(t.du());
+        // 10282 ăn trọn một nhân đều đều; 10151 chỉ loé lên một lần; hệ thống và chính mình không tính
+        for (int i = 1; i <= 10; i++) t.them(mau(30, 10282, 7.0, 10282, 5.5, 10151, i == 5 ? 40.0 : 0.1, 1000, 20.0, 10220, 25.0), i * 3000L);
+        assertTrue(t.du()); assertEquals(30, t.giay());
+        java.util.List<double[]> l = t.nang(8, 10220);
+        assertEquals(1, l.size()); assertEquals(10282, (int) l.get(0)[0]); assertEquals(1.0, l.get(0)[1], 0.01);
+        for (int i = 11; i <= 40; i++) t.them(mau(5, 10282, 0.1), i * 3000L);   // đã dừng: quá một phút là hết báo
+        assertTrue(t.nang(8, 10220).isEmpty()); assertEquals(60, t.giay());
+        t.them(mau(5), 40 * 3000L + 60000);   // rời trang rồi quay lại: đo lại từ đầu
+        assertFalse(t.du());
+    }
+    @Test public void cpuTuLucBatMay() {
+        String o = "12000.5 80000.1\n0: 5000000000 1\n10282: 660000000 6000000 \n10151: 90000000 1000000\n99012: 800000000 1\n10220: 900000000 1\n10300: 10 10\nrac\n";
+        SysInfo.Sample s = new SysInfo.Sample();
+        s.total = 9600000; s.idle = 9000000;   // máy đã dùng 6000 giây CPU
+        SysInfo.Proc p = new SysInfo.Proc(); p.pid = 9; p.uid = 10300; p.ticks = 45000; s.procs.put(9, p);
+        java.util.List<long[]> l = SysInfo.tich(o, s, 8, 10220, 5);
+        assertEquals(3, l.size()); assertEquals(12000, l.get(0)[1]); assertEquals(10282, l.get(1)[0]); assertEquals(666, l.get(1)[1]); assertEquals(10151, l.get(2)[0]);
+        // số gần 0 (nhân Android 10 ảo), đơn vị lạ, hoặc không có tệp: cộng từ tiến trình đang sống
+        for (String x : new String[]{"12000 1\n10282: 5000 1\n1000: 9000 1\n", "12000 1\n10282: 99000000000000 1\n", "12000 1\n"}) {
+            l = SysInfo.tich(x, s, 8, 0, 5);
+            assertEquals(2, l.size()); assertEquals(10300, l.get(1)[0]); assertEquals(450, l.get(1)[1]);
+        }
+        assertTrue(SysInfo.tich("", s, 8, 0, 5).isEmpty());
+    }
 }

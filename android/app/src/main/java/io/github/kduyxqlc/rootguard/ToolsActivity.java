@@ -93,7 +93,7 @@ public class ToolsActivity extends Activity implements Sessions.Ui {
         files = new Files(this, new Files.Host() {
             @Override public void runInTerm(String cmd) {
                 // quét virus, soát tệp: chạy ở trang Kiểm tra để có tiến độ, kết quả bấm được và nút mở cổng; lệnh khác thì gõ vào terminal
-                if (!Fs.hasControl(cmd) && Job.fits(cmd) && MainActivity.jobReady(RgFiles.kv(ToolsActivity.this, "gate.txt").get("rg"))) {
+                if (!Fs.hasControl(cmd) && Job.fits(cmd) && MainActivity.jobReady(MainActivity.rgVer(ToolsActivity.this))) {
                     MainActivity.want = cmd;
                     home();
                 } else run(cmd, true);

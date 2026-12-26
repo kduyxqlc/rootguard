@@ -44,6 +44,7 @@ Không cấp root vẫn dùng được: shell thường, tệp trong bộ nhớ 
 * **Thông tin máy**: chip, từng cụm nhân và xung đang chạy, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin (dung lượng còn lại, số lần sạc), camera, cảm biến; bootloader
   khoá hay mở, cờ vbmeta và máy này nạp tệp tuỳ biến thì ra sao. Không đọc IMEI, số máy, địa chỉ MAC.
 * **Tiến trình nền** (trước 0.26 tên là Thông tin máy): app nào ngốn CPU, bộ nhớ; nhiệt độ, pin; app nào đang nối tới địa chỉ nào, cổng nào mở ra mạng; app nào giữ máy thức.
+  Đầu trang nói thẳng **app nào đang làm nặng máy** (tính trung bình nên đứng yên, dễ đọc) và app nào dùng CPU nhiều nhất từ lúc bật máy.
   Chạm một dòng để xem **chi tiết app**: cài từ đâu, ngày nào; 7 ngày qua đã đọc vị trí, micro, danh bạ, bộ nhớ tạm… lúc nào (Android ghi lại); đang nối tới địa chỉ nào; có tự đặt tên tiến trình
   giống tên hệ thống không. Từ đó mở thẳng phần gỡ quyền, chặn mạng. Đây là số liệu để bạn tự quyết, không phải kết luận app tốt hay xấu.
 * **Đo giật**: chọn app, dùng như thường 30 giây rồi quay lại. Cho biết bao nhiêu khung hình bị trễ, app nào ăn CPU đúng lúc đó, máy có nóng, hãm xung hay

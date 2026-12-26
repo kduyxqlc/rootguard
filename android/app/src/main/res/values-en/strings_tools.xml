@@ -119,4 +119,18 @@
         <item>Movement, body sensors</item>
         <item>Drawing over other apps</item>
     </string-array>
+    <string name="s_nang_hoi">Which app is slowing the phone down?</string>
+    <string name="s_nang_do">Measuring… leave this page open for about 10 seconds.</string>
+    <string name="s_nang_khong">No app is running heavily in the background (average of the last %1$d seconds).</string>
+    <string name="s_nang_co">%1$s is running in the background and uses about %2$s CPU cores: heats the phone, drains the battery</string>
+    <string name="s_nang_vua">%1$s is running in the background, a bit heavy: about %2$s CPU cores</string>
+    <string name="s_nang_goi_y">Average of the last %1$d seconds. An app playing music, in a call or downloading is normally busy. If not, tap it to look closer and force stop.</string>
+    <string name="s_tich">Most CPU used since the phone started (%1$s ago)</string>
+    <string name="s_tich_ghi">Apps you use a lot (games, video) are normally on top. An app you rarely open on top is worth a look.</string>
+    <string name="s_tung_tt">Single processes (changes every 3 seconds)</string>
+    <string name="s_t_giay">%1$d s</string>
+    <string name="s_t_phut">%1$d min</string>
+    <string name="s_t_gio">%1$d h %2$d min</string>
+    <string name="s_mui_ten">%1$s  ›</string>
+    <string name="s_khong_chay">Not running right now.</string>
 </resources>

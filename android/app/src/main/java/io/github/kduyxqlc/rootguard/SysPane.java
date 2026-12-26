@@ -30,6 +30,9 @@ final class SysPane extends LinearLayout {
     private boolean on, busy;
     private SysInfo.Sample last;
     private int gen;
+    private final SysInfo.TrungBinh tb = new SysInfo.TrungBinh();
+    private List<long[]> tich = new ArrayList<>();
+    private long tichLuc = -60000;
     private final Runnable tick = this::load;
 
     SysPane(ToolsActivity a) {
@@ -70,13 +73,21 @@ final class SysPane extends LinearLayout {
         busy = true;
         final int g = gen, t = tab;
         new Thread(() -> {
-            String cmd = t <= 1 ? SysInfo.SCRIPT : t == 2 ? SysInfo.NET : SysInfo.WAKE;
+            boolean ct = t == 0 && android.os.SystemClock.elapsedRealtime() - tichLuc >= 30000;
+            String cmd = t <= 1 ? SysInfo.SCRIPT + (ct ? "\necho @@tich; " + SysInfo.TICH : "") : t == 2 ? SysInfo.NET : SysInfo.WAKE;
             final String o = Su.run(Su.CLEAN + " /system/bin/sh -c " + Fs.sq(cmd), 4 * 1024 * 1024);
             h.post(() -> {
                 if (g != gen || !on) return;
                 busy = false;
                 if (o == null) { needRoot(); return; }
-                if (t <= 1) { SysInfo.Sample s = SysInfo.parse(o, last); last = s; procs(s, t == 1); }
+                if (t <= 1) {
+                    int k = o.indexOf("@@tich\n");
+                    SysInfo.Sample s = SysInfo.parse(k < 0 ? o : o.substring(0, k), last);
+                    if (k >= 0) { tich = SysInfo.tich(o.substring(k + 7), s, NHAN, android.os.Process.myUid(), 5); tichLuc = android.os.SystemClock.elapsedRealtime(); }
+                    last = s;
+                    tb.them(s, android.os.SystemClock.elapsedRealtime());
+                    procs(s, t == 1);
+                }
                 else if (t == 2) net(SysInfo.conns(o));
                 else wake(o);
                 h.postDelayed(tick, t <= 1 ? s1st() : 5000);
@@ -141,12 +152,60 @@ final class SysPane extends LinearLayout {
             b.append(S(R.string.s_line_bat, i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0), i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0, ma));
         }
         head(b.toString());
+        if (!ram) { theNang(s); head(S(R.string.s_tung_tt)); }
         for (SysInfo.Proc p : SysInfo.top(s, ram, "", 40)) {
             String who = Apps2.uid(a, p.uid);
             boolean app = p.uid >= 10000;
             row(app ? who : p.name, (app ? p.name + " · " + p.pid : who + " · " + p.pid) + (p.cpu * NHAN >= 80 ? "\n" + S(R.string.s_tron_nhan) : "") + (muonTen(p) ? "\n" + S(R.string.s_ten_tu_dat) : ""),
                     ram ? mb(p.rss) : String.format(Locale.ROOT, "%.1f%%", p.cpu), !ram && nang(p.cpu, NHAN) ? Ui.WARN : Ui.TEXT, v -> proc(p));
         }
+    }
+
+    /** Thẻ đứng yên cho người mới: nói thẳng app nào đang làm nặng máy, rồi app nào dùng CPU nhiều nhất từ lúc bật máy. */
+    private void theNang(SysInfo.Sample s) {
+        LinearLayout c = Ui.card(a);
+        TextView t = Ui.text(a, 17, Ui.TEXT);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setText(S(R.string.s_nang_hoi));
+        c.addView(t);
+        List<double[]> l = tb.nang(NHAN, android.os.Process.myUid());
+        if (!tb.du()) dong(c, null, S(R.string.s_nang_do));
+        else if (l.isEmpty()) dong(c, null, S(R.string.s_nang_khong, tb.giay())).setTextColor(Ui.OK);
+        else {
+            for (double[] x : l) nut(c, S(x[1] >= 0.8 ? R.string.s_nang_co : R.string.s_nang_vua, ten(s, (int) x[0]), String.format(Locale.getDefault(), "%.1f", x[1])), Ui.WARN, s, (int) x[0]);
+            dong(c, S(R.string.s_nang_goi_y, tb.giay()), "").setVisibility(View.GONE);
+        }
+        if (tich.size() > 1) {
+            dong(c, S(R.string.s_tich, thoiGian(tich.get(0)[1])), "").setVisibility(View.GONE);
+            for (long[] x : tich) if (x[0] >= 0) nut(c, ten(s, (int) x[0]) + " · " + thoiGian(x[1]), Ui.TEXT, s, (int) x[0]);
+            dong(c, S(R.string.s_tich_ghi), "").setVisibility(View.GONE);
+        }
+        body.addView(c, Ui.cardLp(a));
+    }
+    private String thoiGian(long s) { return s < 60 ? S(R.string.s_t_giay, s) : s < 3600 ? S(R.string.s_t_phut, s / 60) : S(R.string.s_t_gio, s / 3600, s % 3600 / 60); }
+    private String ten(SysInfo.Sample s, int uid) {
+        if (Apps2.pkg(a, uid) != null) return Apps2.uid(a, uid);
+        SysInfo.Proc p = nangNhat(s, uid);   // uid cách ly (tiến trình con của trình duyệt…) không có gói
+        return p == null ? "uid " + uid : p.name;
+    }
+    private static SysInfo.Proc nangNhat(SysInfo.Sample s, int uid) {
+        SysInfo.Proc r = null;
+        for (SysInfo.Proc p : s.procs.values()) if (p.uid == uid && (r == null || p.cpu > r.cpu || p.cpu == r.cpu && p.rss > r.rss)) r = p;
+        return r;
+    }
+    /** một dòng bấm được: mở chi tiết app */
+    private void nut(LinearLayout c, String s, int mau, SysInfo.Sample m, int uid) {
+        TextView t = Ui.text(a, 15, mau);
+        t.setText(S(R.string.s_mui_ten, s));
+        t.setMinHeight(Ui.px(a, 44));
+        t.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        t.setBackground(Ui.pressable(a, null));
+        t.setOnClickListener(v -> {
+            SysInfo.Proc p = nangNhat(m, uid);
+            if (p == null) { p = new SysInfo.Proc(); p.uid = uid; p.name = String.valueOf(Apps2.pkg(a, uid)); }
+            proc(p);
+        });
+        c.addView(t);
     }
 
     /** chiếm gần trọn một nhân: máy 8 nhân thì chỉ là 12% cả máy nên dễ bị bỏ qua */
@@ -182,7 +241,8 @@ final class SysPane extends LinearLayout {
             if (!sys) dong(c, S(R.string.s_ngay), S(R.string.s_ngay_2, df.format(new java.util.Date(pi.firstInstallTime)), df.format(new java.util.Date(pi.lastUpdateTime))));
         } catch (Exception ignored) { }
         dau.setText(b);
-        dong(c, S(R.string.s_dang_dung), (p.cpu > 0 ? "CPU " + String.format(Locale.ROOT, "%.1f%%", p.cpu) + (p.cpu * NHAN >= 80 ? ", " + S(R.string.s_tron_nhan) : "") + "\n" : "") + S(R.string.s_ram) + " " + mb(p.rss)
+        if (p.pid == 0) dong(c, S(R.string.s_dang_dung), S(R.string.s_khong_chay));
+        else dong(c, S(R.string.s_dang_dung), (p.cpu > 0 ? "CPU " + String.format(Locale.ROOT, "%.1f%%", p.cpu) + (p.cpu * NHAN >= 80 ? ", " + S(R.string.s_tron_nhan) : "") + "\n" : "") + S(R.string.s_ram) + " " + mb(p.rss)
                 + "\n" + p.name + " · PID " + p.pid + " · uid " + p.uid);
         AlertDialog.Builder q = new AlertDialog.Builder(a).setTitle(Apps2.uid(a, p.uid)).setNegativeButton(R.string.btn_close, null);
         ScrollView sv = new ScrollView(a);

@@ -82,6 +82,79 @@ final class SysInfo {
         return l.size() > n ? l.subList(0, n) : l;
     }
 
+    // ---------- app nào làm nặng máy ----------
+    /** CPU mỗi uid từ lúc bật máy: nhân Android tự cộng sẵn (cả tiến trình đã chết), đọc một lần là có, không cần chạy nền */
+    static final String TICH = "/system/bin/cat /proc/uptime /proc/uid_cputime/show_uid_stat 2>/dev/null; true";
+
+    /** Trung bình trong một phút gần nhất, tính theo app: bảng từng tiến trình nhảy liên tục, còn số này đứng yên để người dùng kịp đọc. */
+    static final class TrungBinh {
+        static final long CUA_SO = 60000, DU = 9000;
+        private final java.util.ArrayDeque<Object[]> q = new java.util.ArrayDeque<>();   // {dt ms, Map uid -> % cả máy}
+        private long truoc = -1, tong;
+        void xoa() { q.clear(); truoc = -1; tong = 0; }
+        void them(Sample s, long now) {
+            long dt = now - truoc;
+            boolean lien = truoc >= 0 && dt > 0 && dt <= 15000 && s.cpu >= 0;
+            if (truoc >= 0 && dt > 15000) xoa();
+            truoc = now;
+            if (!lien) return;
+            Map<Integer, Double> m = new HashMap<>();
+            for (Proc p : s.procs.values()) if (p.cpu > 0) m.merge(p.uid, p.cpu, Double::sum);
+            q.add(new Object[]{dt, m});
+            tong += dt;
+            while (q.size() > 1 && tong - (Long) q.peek()[0] >= CUA_SO) tong -= (Long) q.poll()[0];
+        }
+        boolean du() { return tong >= DU; }
+        int giay() { return (int) Math.min(60, tong / 1000); }
+        /** app (uid từ 10000, trừ `minh`) dùng từ nửa nhân trở lên: {uid, số nhân}, nặng nhất trước, nhiều nhất 3 */
+        @SuppressWarnings("unchecked") List<double[]> nang(int nhan, int minh) {
+            Map<Integer, Double> t = new HashMap<>();
+            for (Object[] x : q) for (Map.Entry<Integer, Double> e : ((Map<Integer, Double>) x[1]).entrySet()) t.merge(e.getKey(), e.getValue() * (Long) x[0], Double::sum);
+            List<double[]> r = new ArrayList<>();
+            for (Map.Entry<Integer, Double> e : t.entrySet()) {
+                double c = tong == 0 ? 0 : e.getValue() / tong * nhan / 100;
+                if (e.getKey() >= 10000 && e.getKey() != minh && c >= 0.5) r.add(new double[]{e.getKey(), c});
+            }
+            r.sort((x, y) -> Double.compare(y[1], x[1]));
+            return r.size() > 3 ? r.subList(0, 3) : r;
+        }
+    }
+
+    /** đọc TICH: phần tử đầu {-1, giây máy đã bật}, rồi {uid, giây CPU} nhiều trước, chỉ app. Số vô lý (đơn vị lạ của nhân hãng)
+     *  hay thiếu quá nhiều so với tổng CPU máy đã dùng (nhân Android 10 ảo trả gần như 0) thì cộng từ các tiến trình đang sống trong `s`. */
+    static List<long[]> tich(String out, Sample s, int nhan, int minh, int n) {
+        long[] up = {0};
+        Map<Integer, Long> m = theoUid(out, nhan, up);
+        long co = 0, ban = (s.total - s.idle) / 100;
+        for (long v : m.values()) co += v;
+        if (co == 0 || co * 4 < ban) {
+            m = new HashMap<>();
+            for (Proc p : s.procs.values()) m.merge(p.uid, p.ticks, Long::sum);
+            for (Map.Entry<Integer, Long> e : m.entrySet()) e.setValue(e.getValue() / 100);
+        }
+        List<long[]> r = new ArrayList<>();
+        for (Map.Entry<Integer, Long> e : m.entrySet()) if (e.getKey() >= 10000 && e.getKey() % 100000 < 90000 && e.getKey() != minh && e.getValue() >= 1) r.add(new long[]{e.getKey(), e.getValue()});
+        if (r.isEmpty() || up[0] == 0) return new ArrayList<>();
+        r.sort((x, y) -> Long.compare(y[1], x[1]));
+        if (r.size() > n) r = new ArrayList<>(r.subList(0, n));
+        r.add(0, new long[]{-1, up[0]});
+        return r;
+    }
+    private static Map<Integer, Long> theoUid(String out, int nhan, long[] up) {
+        Map<Integer, Long> r = new HashMap<>();
+        for (String l : out.split("\n")) try {
+            if (up[0] == 0) { up[0] = (long) Double.parseDouble(l.trim().split("\\s+")[0]); continue; }
+            int k = l.indexOf(':');
+            if (k < 0) continue;
+            String[] f = l.substring(k + 1).trim().split("\\s+");
+            int uid = Integer.parseInt(l.substring(0, k).trim());
+            long s = (Long.parseLong(f[0]) + Long.parseLong(f[1])) / 1000000;
+            if (s > up[0] * nhan) return new HashMap<>();
+            r.put(uid, s);
+        } catch (RuntimeException ignored) { }
+        return r;
+    }
+
     // ---------- chi tiết một app ----------
     /**
      * App đặt tên tiến trình giống thành phần hệ thống (hoặc trùng app khác đang cài) dù không phải nó. Android cho phép đặt tên tuỳ ý nên đây

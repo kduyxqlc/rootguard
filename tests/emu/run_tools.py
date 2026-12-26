@@ -67,8 +67,13 @@ for _ in range(4):   # kéo về đầu hàng: một lần có thể chưa tới
     if find(r"^(Log Android|Android log)$", 1): break
     hang(False)
 ck("log nhân", tap(r"^(Log Android|Android log)$") and wait(lambda: any(re.match(r"\[ *\d+\.\d+", n[0]) for n in nodes()), 20)); shot("tools-log-nhan")
-ck("trang Tiến trình nền: có % CPU", nut("Tiến trình nền") and wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
-tap(r"^(system_server|surfaceflinger|init|adbd)$", 5); ck("Tiến trình nền: chạm dòng ra chi tiết app", find(r"^Đang dùng$", 10)); time.sleep(3); shot("tools-chi-tiet-app"); tap(r"^(ĐÓNG|Đóng)$", 5); time.sleep(1)
+ck("Tiến trình nền: thẻ app làm nặng máy", nut("Tiến trình nền") and find(r"^App nào đang làm nặng máy\?$", 25) and find(r"^Không có app nào chạy nền nặng|đang chạy nền, (chiếm|hơi nặng)", 25)); shot("tools-nang")
+# danh sách "từ lúc bật máy" nằm trong thẻ đứng yên ở đầu trang: chạm một app ở đó
+cpu = sh("sh /data/adb/modules/root_guard/bin/rg cpu 2"); print("cpu theo uid:", cpu[:600], "| thô:", sh("head -n 4 /proc/uid_cputime/show_uid_stat"))
+ck("rguard cpu: có số liệu thật", bool(re.search(r"^  \d+m([1-9]|\d\d)s  ", cpu, re.M)))
+ck("Tiến trình nền: chạm app trong thẻ ra chi tiết", tap(r" · \d+ (giây|phút|giờ \d+ phút)\s+›$", 40) and find(r"^Đang dùng$", 10)); time.sleep(3); shot("tools-chi-tiet-app"); tap(r"^(ĐÓNG|Đóng)$", 5); time.sleep(1)
+sh("input swipe 500 1500 500 500 300"); sh("input swipe 500 1500 500 500 300")
+ck("trang Tiến trình nền: có % CPU", wait(lambda: sum(bool(re.match(r"^\d+\.\d%$", n[0])) for n in nodes()) >= 5, 25)); shot("tools-may")
 ck("trang Mạng", tap(r"^(Mạng|Network)$") and find(r"(Đang nối ra ngoài|Connected out)", 15)); time.sleep(2); shot("tools-mang")
 ck("trang Giữ thức", tap(r"^(Giữ thức|Awake)$") and find(r"(không cho máy ngủ|keeping the device awake)", 15)); shot("tools-giu-thuc")
 ck("trang Tệp", nut("Tệp") and find(r"^(Download|Tải xuống)", 15)); shot("tools-tep")

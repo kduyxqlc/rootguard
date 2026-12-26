@@ -76,6 +76,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.28.0**: bấm Cập nhật (và các nút chạy việc) không còn nhảy sang Terminal khi trạng thái đang được làm mới. Tiến trình nền: thẻ **App nào đang làm nặng máy?** ở đầu trang, tính trung bình nên không nhảy, nói thẳng tên app; thêm app dùng CPU nhiều nhất từ lúc bật máy.
 * **0.27.1**: Tiến trình nền: chạm một dòng để xem chi tiết app (cài từ đâu, đã đọc gì của bạn trong 7 ngày, đang nối đi đâu, tên tiến trình giống tên hệ thống); báo app chiếm trọn một nhân CPU. Quản lý app: app quản lý root đang được bảo vệ hiện **Luôn được bảo vệ** thay cho nút tắt. Phân vùng, Thông tin máy: mở cổng xong hiện ngay **Đang đọc…** rồi ra bảng, không còn đứng ở thẻ cần quyền root.
 * **0.27.0**: **Gói lệnh** cài nhiều gói một lượt ngay tại chỗ: đánh dấu hoặc Chọn tất cả, tiến độ hiện từng gói, không bị đưa sang Terminal. **Phân vùng** giải thích từng chấm màu: nạp sai thì máy ra sao, theo đúng trạng thái khoá của máy. **Nhật ký** (nút con bọ) có nút Sao chép.
 * **0.26.0**: trang **Thông tin máy** mới: chip, từng cụm nhân, đồ hoạ, RAM, chip nhớ và độ mòn, màn hình, pin, camera, cảm biến, bootloader và vbmeta. Trang **Phân vùng** mới: tô màu theo mức nguy hiểm, sao lưu, nạp tệp.
@@ -166,6 +167,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.52.0**: hai lần đưa trạng thái sang app chồng nhau không còn xoá mất của nhau. `rguard cpu`: app nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy. Test toàn bộ ghi kèm.
 * **2.51.1**: Test toàn bộ: hết báo nhầm “máy không giữ nhật ký nhân”; giải thích lý do khởi động lại bằng chữ dễ hiểu.
 * **2.51.0**: app quản lý root đang dùng (APatch, KernelSU, SukiSU…) luôn được bảo vệ bộ nhớ, có hai trình root thì cả hai. Tự thêm ở lần mở `maint` kế tiếp. Liệt kê phân vùng nhanh hơn trên máy A/B. `rguard check` nhanh hơn vài giây trên máy nhiều tiến trình; bị kẹt quá 5 phút thì tự dừng và ghi lại lệnh nào kẹt (trước đây treo mãi, việc khác bị báo đang bận).
 * **2.50.1**: **Test toàn bộ** ghi thêm vì sao dịch vụ âm thanh văng, các đầu ra âm thanh đang mở, lý do máy khởi động lại (máy tự báo + dấu sập của nhân), và chạy thử từng gói lệnh đã cài.
