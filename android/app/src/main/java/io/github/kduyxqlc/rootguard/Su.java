@@ -5,7 +5,7 @@ final class Su {
     private Su() {}
 
     /** môi trường sạch cho su và lệnh bên trong: không mang PATH/HOME… của app vào tiến trình root */
-    static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
+    static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
     static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
 
     /** có root lúc này không (cổng mở và app được cấp root) */

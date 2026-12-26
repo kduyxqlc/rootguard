@@ -27,7 +27,7 @@ final class Apps {
     private Apps() {}
 
     static final String SELF = "io.github.kduyxqlc.rootguard";
-    static final String APATCH = "me.bmax.apatch";
+    static final String APATCH = "me.bmax.apatch", SUKISU = "com.sukisu.nova";
 
     /** gói lõi: thao tác phá huỷ cần xác nhận lần hai (màu đỏ) */
     static final Set<String> CORE = new HashSet<>(java.util.Arrays.asList(
@@ -78,8 +78,8 @@ final class Apps {
 
     static boolean untouchable(String pkg) { return SELF.equals(pkg); }
 
-    /** gỡ / tắt / xoá dữ liệu / cách ly bị cấm hẳn: Root Guard và APatch */
-    static boolean noDestroy(String pkg) { return SELF.equals(pkg) || APATCH.equals(pkg); }
+    /** gỡ / tắt / xoá dữ liệu / cách ly bị cấm hẳn: Root Guard, APatch, SukiSU */
+    static boolean noDestroy(String pkg) { return SELF.equals(pkg) || APATCH.equals(pkg) || SUKISU.equals(pkg); }
 
     static boolean core(String pkg, String launcher) {
         return CORE.contains(pkg) || (launcher != null && launcher.equals(pkg)) || pkg.startsWith("com.android.providers.");
@@ -130,7 +130,9 @@ final class Apps {
             "while [ \"$n\" -gt 0 ]; do IFS= read -r a || exit 90; set -- \"$@\" \"$a\"; n=$((n-1)); done",
             "op=$1; shift",
             "RG=/data/adb/modules/root_guard/bin/rg",
-            "SGF=/data/adb/ap/kpm/RootGuardK/sugate",
+            // root do ai cấp: hỏi chính shell này (đổi từ APatch sang SukiSU thì thư mục ap/ cũ vẫn còn)
+            "KS=; read -r cx 2>/dev/null < /proc/self/attr/current; case $cx in u:r:ksu:*) KS=1;; esac",
+            "SGF=/data/adb/ap/kpm/RootGuardK/sugate; [ -z \"$KS\" ] || SGF=/data/adb/kpm/RootGuardK/sugate",
             "hasrg() { [ -f \"$RG\" ] && grep -q \"^cmd_appmgr()\" \"$RG\"; }",
             "for a; do case $a in -f) ;; -*|*\" \"*) echo \"LOI bad argument\"; exit 92;; esac; done",
             "pk() { case $1 in \"\"|[!A-Za-z]*|*[!A-Za-z0-9._]*) echo \"LOI bad package\"; exit 92;; esac; }",
@@ -138,7 +140,7 @@ final class Apps {
             "  if [ $c = 0 ]; then echo OK; else echo \"LOI $(echo \"$o\" | tr \"\\n\" \" \" | head -c 300)\"; fi; }",
             "case $op in",
             "info) if hasrg; then echo RG/1; fi; grep -q \"^cmd_fw()\" \"$RG\" 2>/dev/null && echo FW/1",
-            "  grep -v \"^pkg,\" /data/adb/ap/package_config 2>/dev/null | while IFS=, read -r p e al rest; do [ \"$al\" = 1 ] && echo \"SU/$p\"; done",
+            "  if [ -n \"$KS\" ]; then hasrg && /system/bin/sh \"$RG\" su-list 2>/dev/null | sed \"s#^#SU/#\"; else grep -v \"^pkg,\" /data/adb/ap/package_config 2>/dev/null | while IFS=, read -r p e al rest; do [ \"$al\" = 1 ] && echo \"SU/$p\"; done; fi",
             "  sed -n \"s/^protect=//p\" \"$SGF\" 2>/dev/null | tr \",\" \"\\n\" | grep -E \"^[0-9]+$\" | sed \"s#^#PR/#\"",
             "  sed \"s#^#WA/#\" /data/adb/root_guard/baseline/appwatch 2>/dev/null",
             "  ls /data/adb/root_guard/quarantine 2>/dev/null | sed \"s#^#QU/#\"",
@@ -149,9 +151,9 @@ final class Apps {
             "  echo \"NL/$(settings get secure enabled_notification_listeners 2>/dev/null)\"",
             "  dumpsys device_policy 2>/dev/null | grep -F \"$1/\" | head -n 3 | sed \"s#^#ADM/#\"; true;;",
             "*) pk \"$1\"",
-            "  if hasrg; then exec /system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8 /system/bin/sh \"$RG\" app \"$op\" \"$@\"; fi",
+            "  if hasrg; then exec /system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8 /system/bin/sh \"$RG\" app \"$op\" \"$@\"; fi",
             // không có module: làm thẳng (vẫn chặn Root Guard / APatch / gói lõi chưa xác nhận)
-            "  case $1 in io.github.kduyxqlc.rootguard) echo CAM; exit 0;; me.bmax.apatch) case $op in disable|uninstall*|clear|quarantine) echo CAM; exit 0;; esac;; esac",
+            "  case $1 in io.github.kduyxqlc.rootguard) echo CAM; exit 0;; me.bmax.apatch|com.sukisu.nova) case $op in disable|uninstall*|clear|quarantine) echo CAM; exit 0;; esac;; esac",
             "  f=0; for a; do [ \"$a\" = -f ] && f=1; done",
             "  case $op in disable|uninstall*|clear|quarantine) case $1 in android|com.android.systemui|com.android.settings|com.android.phone|com.android.shell|com.android.providers.*|com.android.permissioncontroller|com.google.android.permissioncontroller|com.android.packageinstaller|com.google.android.packageinstaller|com.google.android.gms|com.android.vending) [ $f = 1 ] || { echo CAM; exit 0; };; esac;; esac",
             "  case $op in",

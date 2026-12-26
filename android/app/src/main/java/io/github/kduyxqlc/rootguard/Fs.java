@@ -173,7 +173,7 @@ final class Fs {
         String[] deny = {"/", "/system", "/vendor", "/product", "/system_ext", "/data", "/data/adb", "/data/data",
                 "/data/app", "/data/media", "/data/media/0", "/data/user", "/data/user/0", "/sdcard", "/storage",
                 "/storage/emulated", "/storage/emulated/0", "/storage/self", "/storage/self/primary", "/proc", "/sys",
-                "/dev", "/apex", "/mnt", "/metadata", "/persist", "/odm", "/cache", "/data/adb/modules", "/data/adb/ap",
+                "/dev", "/apex", "/mnt", "/metadata", "/persist", "/odm", "/cache", "/data/adb/modules", "/data/adb/ap", "/data/adb/ksu", "/data/adb/kpm",
                 "/data/adb/root_guard"};
         for (String d : deny) if (d.equals(n)) return true;
         return false;
