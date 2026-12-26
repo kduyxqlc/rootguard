@@ -6,6 +6,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.0**: chạy được cả trên nhân **SukiSU** (KernelSU có KPM), cùng một tệp với APatch. Cổng PIN chặn ở đúng hàm cấp root của SukiSU; root lạ không dùng được
+  cửa điều khiển của SukiSU (nạp/gỡ KPM, thêm luật SELinux, tự khai là app quản lý) và không sửa được danh sách cho phép, `ksud`, thư mục `kpm`. Mới thử trong máy ảo
+  (38/38 bài), **chưa chạy máy thật**; module và app Root Guard chưa hỗ trợ SukiSU. Trên APatch không đổi gì.
 * **0.23.0**: chạy đủ trên **nhân 6.18** (Android 17: Red Magic 12 Pro, OnePlus 16). Bản cũ nạp lên nhân này thì khoá tệp tự tắt, cổng root không có tác dụng, chốt chặn lệnh su của KernelPatch đọc lệch thanh ghi.
   **Vá lỗi bộ nhớ:** từ nhân 6.14 hàm hỏi nhãn SELinux nhận tham số khác, gọi kiểu cũ là nhân ghi lố 8 byte vào ngăn xếp. Nhân từ 6.12 trở xuống không đổi gì. Thử lại trên hơn 40 máy, có toàn bộ Red Magic ([danh sách](compat.md)).
 * **0.22.0**: **vá các đường vòng** mà tiến trình có root lách được khoá của bản trước, đều dựng lại được trong máy ảo rồi mới vá:
