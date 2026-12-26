@@ -2711,7 +2711,12 @@ tl_sync() { ts_=$(int0 "$(fw_pkg_uid "$TOOLS_PKG")")
 # Root ghi vào thư mục của app (app ghi được) -> chống symlink: dựng và đặt quyền xong trong thư mục chỉ root chạm được,
 # rồi đổi tên (cùng phân vùng /data, nguyên tử) vào files/ dưới tên ngẫu nhiên rg.<giờ>.<ngẫu nhiên> mà app không đoán
 # trước để giăng symlink. App đọc thư mục rg.* mới nhất. Không chown/chmod qua đường dẫn nằm trong thư mục của app.
-app_sync() { ( app_sync_ ) >/dev/null 2>&1; return 0; }
+# Mỗi lúc chỉ một lần đưa trạng thái sang app: hai lần chồng nhau thì mỗi bên xoá thư mục của bên kia, app không còn gì để đọc.
+app_sync() { ( sl_="$RG_DATA/.sync"; si_=0
+    while ! ln -s "$$" "$sl_" 2>/dev/null; do
+      sp0_=$(int0 "$(readlink "$sl_" 2>/dev/null)"); [ "$sp0_" != "$$" ] && kill -0 "$sp0_" 2>/dev/null && [ $si_ -lt 40 ] || { rm -rf "$sl_"; ln -s "$$" "$sl_" 2>/dev/null; break; }
+      si_=$((si_+1)); sleep 0.1; done
+    app_sync_; [ "$(readlink "$sl_")" != "$$" ] || rm -f "$sl_" ) >/dev/null 2>&1; return 0; }
 as_own() { chmod 600 "$1"/*; chmod 700 "$1"; chown "$au_:$au_" "$1"/* "$1"; [ -z "$ac_" ] || chcon "$ac_" "$1"/* "$1"; return 0; }
 app_sync_() {
   ad_=/data/user/0/$APP_PKG; [ -d "$ad_" ] && [ ! -L "$ad_" ] || return 0
@@ -3283,7 +3288,21 @@ st_perf() {
   echo "MemAvailable: $((${ma_:-0}/1024)) MB / $((${mt_:-0}/1024)) MB"; pv_ memavail_mb "$((${ma_:-0}/1024))"
   tp_=$(timeout 10 top -b -n 1 -m 5 2>/dev/null | grep -v '^$' | head -n 12 | cut -c1-120); echo "top 5 CPU:"; printf '%s\n' "$tp_"
   for x_ in $(printf '%s\n' "$tp_" | grep -oE 'u0_a[0-9]+' | sort -u); do echo "  $x_ = $(fw_uid_pkg $((10000+$(int0 "${x_#u0_a}"))))"; done
+  cmd_cpu 3
   mv -f "$P_" "$RG_DATA/.perf.last" 2>/dev/null
+}
+# rguard cpu: app nào làm nặng máy. Nhân Android tự cộng sẵn CPU của từng uid (cả tiến trình đã chết): đọc hai lần cách nhau vài giây, không chạy nền.
+cmd_cpu() { # $1 số giây đo
+  cu_="${UIDCPU:-/proc/uid_cputime/show_uid_stat}"; cn_=$(int0 "${1:-10}"); [ "$cn_" -ge 1 ] && [ "$cn_" -le 120 ] || cn_=10
+  [ -r "$cu_" ] || { say "Nhân máy này không cộng sẵn CPU theo app. Xem trong app: nút nổi > Tiến trình nền." "This kernel does not total CPU per app. See the app: floating button > Background processes."; return 1; }
+  c1_=$(cat "$cu_"); u1_=$(cut -d' ' -f1 /proc/uptime); sleep "$cn_"; c2_=$(cat "$cu_"); u2_=$(cut -d' ' -f1 /proc/uptime)
+  cr_=$( { printf '%s\n' "$c1_" | sed 's/^/1 /'; printf '%s\n' "$c2_" | sed 's/^/2 /'; } | awk -v d="$u1_ $u2_" 'BEGIN{split(d,t," ")} {sub(":","",$2); if($2+0<10000) next; v=($3+$4)/1000000; if($1==1) a[$2]=v; else b[$2]=v}
+    END{for(u in b){ if(t[2]>t[1] && (u in a)) printf "L %.2f %s\n", (b[u]-a[u])/(t[2]-t[1]), u; printf "T %.0f %s\n", b[u], u }}')
+  say "== Đang làm nặng máy (trung bình $cn_ giây, 1.00 = trọn một nhân CPU) ==" "== Heavy right now (average of $cn_ s, 1.00 = one whole CPU core) =="
+  cl_=$(printf '%s\n' "$cr_" | grep '^L ' | sort -k2,2nr | awk '$2>=0.2' | head -n 6)
+  if [ -n "$cl_" ]; then printf '%s\n' "$cl_" | while read -r _ cv_ cx_; do cg_=$(fw_uid_pkg "$cx_"); echo "  $cv_  ${cg_:-uid $cx_}"; done; else say "  không có app nào" "  no app"; fi
+  say "== Dùng CPU nhiều nhất từ lúc bật máy ==" "== Most CPU used since boot =="
+  printf '%s\n' "$cr_" | grep '^T ' | sort -k2,2nr | head -n 8 | while read -r _ cv_ cx_; do cg_=$(fw_uid_pkg "$cx_"); echo "  $((cv_/60))m$((cv_%60))s  ${cg_:-uid $cx_}"; done
 }
 # "### thành phần" (v2.26, kiểu đuôi thằn lằn): mỗi phần (module, KPM, app, apd, cổng root) thiếu thì phần còn lại vẫn
 # chạy; in rõ chức năng nào tắt vì thiếu phần nào. Thiếu là [BỎ QUA] (lựa chọn của người dùng), không phải [TRƯỢT].
@@ -4525,6 +4544,7 @@ usage() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
+  rguard cpu [giây]       App nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy
   rguard kernel           Khám nhân: thiếu gì, móc nào không chạy, người dựng nhân cần bật gì (chưa nạp RootGuardK cũng chạy được)
   rguard part             Phân vùng: cỡ, mức nguy hiểm, bootloader khoá hay mở, cờ vbmeta, nạp tệp tuỳ biến thì máy này ra sao
   rguard part save|export <tên> | part write <tên> <tệp>  Sao lưu vào kho riêng | xuất ra Download | nạp tệp (tự kiểm, tự sao lưu, đọc lại; bạn tự chịu trách nhiệm)
@@ -4658,6 +4678,7 @@ usage_en() {
   kpm) cat <<'EOF'
 == RootGuardK (KPM in the kernel) ==
 Commands in Termux:
+  rguard cpu [seconds]    Which app is slowing the phone down, and which used the most CPU since boot
   rguard kernel           Kernel check-up: what is missing, which hooks never run, what kernel builders should enable (works without RootGuardK)
   rguard part             Partitions: size, danger level, bootloader state, vbmeta flags, what custom files would do on this phone
   rguard part save|export <name> | part write <name> <file>  Private backup | export to Download | flash a file (checked, backed up, read back; at your own risk)
@@ -5120,6 +5141,7 @@ case "$1" in
   bl) shift; cmd_bl "$1";;
   kernel|nhan) shift; case "$1" in '') kernel_save;; xuat|export) shift; kernel_export "$@";; *) say "Dùng: rguard kernel [xuat [boot.img]]" "Usage: rguard kernel [export [boot.img]]"; exit 1;; esac;;
   part) shift; cmd_part "$@"; exit $?;;
+  cpu) shift; cmd_cpu "$1"; exit $?;;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;
   help|-h|--help) shift; usage "$1";;

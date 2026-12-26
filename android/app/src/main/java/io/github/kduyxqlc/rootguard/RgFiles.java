@@ -22,8 +22,24 @@ final class RgFiles {
         return best != null ? best : new File(c.getFilesDir(), "rg");
     }
 
+    private static volatile boolean daThay;   // máy này từng có thư mục trạng thái: vắng mặt lúc này chỉ là đang tráo
+
+    /**
+     * rguard tráo cả thư mục (bản mới vào, bản cũ bị xoá): đọc đúng lúc đó thì tệp biến mất giữa chừng. Đừng trả "không có" ngay, nếu không
+     * app tưởng máy chưa có module và đẩy người dùng sang Terminal (gặp trên máy thật 26/12/2026, nút Cập nhật).
+     */
     static String read(Context c, String name) {
-        File f = new File(dir(c), name);
+        for (int i = 0; ; i++) {
+            File d = dir(c);
+            boolean co = d.isDirectory();
+            if (co) daThay = true;
+            String s = doc(new File(d, name));
+            if (s != null || i >= 5 || co && dir(c).equals(d) && d.isDirectory() || !co && !daThay) return s;
+            android.os.SystemClock.sleep(20);
+        }
+    }
+
+    private static String doc(File f) {
         if (!f.isFile()) return null;
         try (FileInputStream in = new FileInputStream(f)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();

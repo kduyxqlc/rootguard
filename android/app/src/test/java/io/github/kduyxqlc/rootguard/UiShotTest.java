@@ -1,5 +1,6 @@
 package io.github.kduyxqlc.rootguard;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 
@@ -796,10 +797,16 @@ public class UiShotTest {
             s.cpu = 19; s.memTotal = 7844904; s.memFree = 3300000; s.hot = 41; s.hotName = "cpu-1-7";
             int n = Runtime.getRuntime().availableProcessors();
             for (int k = 0; k < 2; k++) { SysInfo.Proc p = new SysInfo.Proc(); p.pid = 29195 + k; p.uid = k == 0 ? 10282 : 1000; p.name = k == 0 ? "com.android.launcher" : "system_server"; p.cpu = k == 0 ? 103.0 / n : 0.9; p.rss = 90000; s.procs.put(p.pid, p); }
+            SysInfo.TrungBinh tb = (SysInfo.TrungBinh) field(sys, "tb");
+            for (int k = 0; k < 9; k++) tb.them(s, 1000 + k * 3000L);
+            Field ti = SysPane.class.getDeclaredField("tich");
+            ti.setAccessible(true);
+            ti.set(sys, new java.util.ArrayList<>(java.util.Arrays.asList(new long[]{-1, 12000}, new long[]{10282, 666}, new long[]{10299, 91})));
             call(sys, "procs", new Class<?>[]{SysInfo.Sample.class, boolean.class}, s, false);
             StringBuilder t = new StringBuilder();
             texts((View) sys, t);
-            assertTrue(t.toString(), t.toString().contains(a.getString(R.string.s_ten_tu_dat)) && t.toString().contains(a.getString(R.string.s_tron_nhan)));
+            assertTrue(t.toString(), t.toString().contains(a.getString(R.string.s_ten_tu_dat)) && t.toString().contains(a.getString(R.string.s_tron_nhan))
+                    && t.toString().contains(a.getString(R.string.s_nang_co, "App ví dụ", "1.0").replace("1.0", String.format(java.util.Locale.getDefault(), "%.1f", 1.03))) && t.toString().contains(l.equals("vi") ? "App ví dụ · 11 phút" : "App ví dụ · 11 min"));
             shot(a, l + "-tien-trinh");
             org.robolectric.shadows.ShadowDialog.reset();
             call(sys, "proc", new Class<?>[]{SysInfo.Proc.class}, s.procs.get(29195));
@@ -814,6 +821,23 @@ public class UiShotTest {
             shotView(v, l + "-chi-tiet-app");
         }
         Sessions.I.rootNow = null;
+    }
+
+    /** bấm Cập nhật đúng lúc rguard đang tráo thư mục trạng thái: vẫn chạy tại trang, không nhảy sang Terminal (gặp trên máy thật 26/12/2026) */
+    @Test
+    public void updateStaysOnPageWhileStatusIsSwapped() throws Exception {
+        lang("vi");
+        put("gate.txt", gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.51.0"));
+        MainActivity a = start();
+        org.robolectric.shadows.ShadowActivity sa = org.robolectric.Shadows.shadowOf(a);
+        while (sa.getNextStartedActivity() != null) { }
+        File d = RgFiles.dir(a);
+        for (File f : d.listFiles()) assertTrue(f.delete());
+        assertTrue(d.delete());
+        call(a, "installUpdate", new Class<?>[]{});
+        assertEquals("rguard update install", JobRunner.job.cmd);
+        for (android.content.Intent i; (i = sa.getNextStartedActivity()) != null; ) assertFalse(String.valueOf(i.getComponent()), String.valueOf(i.getComponent()).contains("ToolsActivity"));
+        JobRunner.job = null;
     }
 
     /** mở cổng xong quay lại: thẻ "cần quyền root" phải biến mất ngay, trang tự đọc lại (gặp trên máy thật 26/12/2026) */

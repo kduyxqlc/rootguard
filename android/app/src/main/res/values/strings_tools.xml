@@ -119,4 +119,18 @@
         <item>Vận động, cảm biến cơ thể</item>
         <item>Vẽ lên trên app khác</item>
     </string-array>
+    <string name="s_nang_hoi">App nào đang làm nặng máy?</string>
+    <string name="s_nang_do">Đang đo… để yên trang này khoảng 10 giây.</string>
+    <string name="s_nang_khong">Không có app nào chạy nền nặng (trung bình %1$d giây vừa qua).</string>
+    <string name="s_nang_co">%1$s đang chạy nền, chiếm khoảng %2$s nhân CPU: gây nóng máy, tốn pin</string>
+    <string name="s_nang_vua">%1$s đang chạy nền, hơi nặng: khoảng %2$s nhân CPU</string>
+    <string name="s_nang_goi_y">Trung bình %1$d giây vừa qua. App bạn đang nghe nhạc, gọi, tải tệp thì nặng là bình thường. Không phải thì chạm vào để xem và buộc dừng.</string>
+    <string name="s_tich">Dùng CPU nhiều nhất từ lúc bật máy (%1$s trước)</string>
+    <string name="s_tich_ghi">App bạn mở nhiều (game, video) đứng đầu là bình thường. App ít mở mà đứng đầu mới đáng xem.</string>
+    <string name="s_tung_tt">Từng tiến trình (đổi liên tục theo từng 3 giây)</string>
+    <string name="s_t_giay">%1$d giây</string>
+    <string name="s_t_phut">%1$d phút</string>
+    <string name="s_t_gio">%1$d giờ %2$d phút</string>
+    <string name="s_mui_ten">%1$s  ›</string>
+    <string name="s_khong_chay">Lúc này không chạy.</string>
 </resources>

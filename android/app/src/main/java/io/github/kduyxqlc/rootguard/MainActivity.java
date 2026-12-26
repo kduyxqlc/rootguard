@@ -165,6 +165,7 @@ public class MainActivity extends Activity {
         super.onResume();
         App.resumed(this);
         nutLai();
+        rgVer(this);   // nhớ bản module để lúc trạng thái đang tráo vẫn biết
         refreshAll();
         askUpdate(false);
         fresh(null);   // vừa quay lại từ APatch (gõ maint, cấp root…): trạng thái trong tệp đã cũ
@@ -802,7 +803,7 @@ public class MainActivity extends Activity {
         updAvail = false;
         updAsked = true;
         // module trước 2.38 chỉ in kết quả trong terminal: app tự hỏi GitHub để Trang chủ cũng biết
-        if (!jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) askUpdate(true);
+        if (!jobReady(rgVer(this))) askUpdate(true);
         runInTerm("rguard update");
     }
 
@@ -1673,6 +1674,16 @@ public class MainActivity extends Activity {
         return x > 2 || x == 2 && Integer.parseInt(m.group(2)) >= 38;
     }
 
+    /** bản module đang chạy; trạng thái vắng mặt (đang tráo tệp) thì lấy bản nhớ lần trước, không đoán là "module cũ" */
+    static String rgVer(android.content.Context c) {
+        String v = RgFiles.kv(c, "gate.txt").get("rg");
+        android.content.SharedPreferences sp = c.getSharedPreferences("rg_ui", MODE_PRIVATE);
+        String o = sp.getString("rg_ver", null);
+        if (v == null) return o;
+        if (!v.equals(o)) sp.edit().putString("rg_ver", v).apply();
+        return v;
+    }
+
     /** nhiều việc nối nhau "a ; b" (đều chạy được tại trang): chạy lần lượt */
     private final java.util.ArrayDeque<String> nextJobs = new java.util.ArrayDeque<>();
 
@@ -1680,11 +1691,11 @@ public class MainActivity extends Activity {
     private void runInTerm(String cmd) {
         if (cmd.contains(" ; ")) {
             List<String> l = new ArrayList<>();
-            boolean all = jobReady(RgFiles.kv(this, "gate.txt").get("rg")) && !JobRunner.busy();
+            boolean all = jobReady(rgVer(this)) && !JobRunner.busy();
             for (String c : cmd.split(" ; ")) if (!c.equals("true")) { l.add(c); all &= Job.fits(c); }
             if (all && !l.isEmpty()) { nextJobs.clear(); nextJobs.addAll(l.subList(1, l.size())); startJob(l.get(0)); return; }
         }
-        if (!Fs.hasControl(cmd) && Job.fits(cmd) && jobReady(RgFiles.kv(this, "gate.txt").get("rg"))) startJob(cmd); else inTerm(cmd);
+        if (!Fs.hasControl(cmd) && Job.fits(cmd) && jobReady(rgVer(this))) startJob(cmd); else inTerm(cmd);
     }
 
     // =================== VIỆC CHẠY TẠI TRANG ===================
