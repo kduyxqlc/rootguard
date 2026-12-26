@@ -397,7 +397,7 @@ aud_diag() {
   [ $na_ -gt 0 ] || say "không thấy lần văng nào còn lưu" "no saved crash found"
   # lúc văng audioserver đang làm gì: vài dòng cuối của chính nó mà Android đã cất trong tombstone mới nhất (chỉ thẻ của tầng âm thanh, không có tên bài hay app)
   tn_=$(grep -lE '^pid: .*[/ ]audioserver <<<' $(ls -t "$TB_"/tombstone_* 2>/dev/null | grep -v '\.pb$' | head -n 40) /dev/null 2>/dev/null | head -n 1)
-  [ -z "$tn_" ] || { say "ngay trước lần văng mới nhất:" "just before the latest crash:"; grep -E '^[0-9-]+ [0-9:.]+ .* (AudioFlinger|AudioPolicy[A-Za-z]*|APM[_A-Za-z:]*|AF::[A-Za-z]*|audio_hw[_a-z]*|AudioStreamOut|BufferProvider)' "$tn_" | tail -n 14 | cut -c1-170 | sed 's/^/  /'; }
+  [ -z "$tn_" ] || { say "ngay trước lần văng mới nhất:" "just before the latest crash:"; grep -E '^[0-9-]+ [0-9:.]+ .* (AudioFlinger|AudioPolicy[A-Za-z]*|APM[_A-Za-z:]*|AF::[A-Za-z]*|audio_hw[_a-z]*|AudioStreamOut|BufferProvider)' "$tn_" | tail -n 14 | cut -c1-170 | sed 's/^/  /' | grep . || say "  (Android không lưu dòng nào của tầng âm thanh)" "  (Android kept no audio-layer lines)"; }
   say "các đầu ra đang mở (tên luồng, loại, thiết bị):" "open outputs (thread, type, device):"
   dumpsys -t 5 media.audio_flinger 2>/dev/null | grep -E '^ *(Output thread|Output devices?:|AudioStreamOut:)' | sed -E 's/0x[0-9a-f]{8,}//g; s/ +/ /g' | cut -c1-140 | head -n 24
   [ -n "$ap_" ] && grep -oE '/[^ ]+\.so' "/proc/$ap_/maps" 2>/dev/null | sort -u | grep -iE 'soundfx|/data/|dolby|dirac|viper|dts|jamesdsp|audioeffect' | head -n 12 | sed 's/^/  /'
@@ -3162,9 +3162,10 @@ boot_why() {
   for bp_ in ro.boot.bootreason sys.boot.reason sys.boot.reason.last; do bv_=$(getprop "$bp_" 2>/dev/null | cut -c1-80); [ -n "$bv_" ] && echo "$bp_=$bv_"; done
   getprop persist.sys.boot.reason.history 2>/dev/null | head -n 6 | while IFS= read -r bv_; do
     bt_=$(sec0 "${bv_##*,}"); [ "$bt_" -gt 1000000000 ] && bt_=$(date -d "@$bt_" '+%d/%m %H:%M' 2>/dev/null) || bt_=""
-    [ -n "$bv_" ] && echo "  ${bt_:+$bt_ }${bv_%,*}" | cut -c1-120; done
+    case "$bv_" in cold,*|hard,*) by_=$(M " (máy bật lên từ chỗ mất nguồn hoặc bị ngắt hẳn, không phải do phần mềm yêu cầu)" " (powered up after losing power or a hard cut, not requested by software)");; kernel_panic*) by_=$(M " (nhân bị sập)" " (kernel crash)");; *) by_=;; esac
+    [ -n "$bv_" ] && echo "  ${bt_:+$bt_ }$(echo "${bv_%,*}" | cut -c1-60)$by_"; done
   if bv_=$(crash_tail); then say "Nhân có để lại dấu sập ở lần chạy trước:" "The kernel left crash traces in the previous run:"; printf '%s\n' "$bv_" | tail -n 25
-  elif ls /sys/fs/pstore/console-ramoops* /sys/fs/pstore/dmesg-ramoops* >/dev/null 2>&1; then
+  elif ls "${PSTORE:-/sys/fs/pstore}" 2>/dev/null | grep -qE '^(console|dmesg)-ramoops'; then
     say "Nhật ký nhân lần trước không có dấu sập (tắt nguồn đột ngột thì cũng không có)." "No crash traces in the previous kernel log (a sudden power loss leaves none either)."
   else say "Máy không giữ nhật ký nhân của lần chạy trước." "The phone keeps no kernel log of the previous run."; fi
 }
