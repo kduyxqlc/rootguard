@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.2**: nạp tay từ app **SukiSU** thì khoá có hiệu lực ngay; bản trước phải chờ khởi động lại mới khoá tệp.
 * **0.24.1**: vá các đường vòng chỉ có trên nhân **SukiSU**, đều thử tấn công trong máy ảo (50/50 bài): cửa điều khiển của SukiSU không còn ngỏ 90 giây sau khi máy lên và chặn cả tiến trình uid 0
   nằm ngoài miền su; **ghim uid app quản lý** (`mgr=` trong cổng root) để app khác chép APK của SukiSU không được nhận là app quản lý; khoá thêm `kmods`, `metamodule`, `ksu/profile`; chặn lệnh thô qua "tệp bọc"
   của SukiSU; script chạy từ trình cài module trong app quản lý không được coi là app quản lý. Trên APatch không đổi gì.
