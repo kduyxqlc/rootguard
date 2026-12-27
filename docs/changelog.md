@@ -188,6 +188,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.8**: bản duyệt kiểu cũ của Zygisk Next chuyển sang kiểu mới ngay cả khi `module.prop` đang bị nó ghi khác đi; đang bị tắt nhầm thì bật lại trong chính lần khởi động đó.
 * **2.53.7**: mô-đun đã trở về đúng bản bạn duyệt thì tự bỏ cách ly, `rguard status` không còn báo cũ.
 * **2.53.6**: **sửa lỗi tắt nhầm Zygisk Next**: nó tự ghi lại `module.prop` lúc tắt máy nên có lần khởi động Root Guard tưởng mô-đun bị sửa rồi cách ly. Dấu vân tay nay tách phần mã khỏi `module.prop`; mã không đổi thì không tắt. Bản duyệt cũ tự chuyển.
 * **2.53.5**: SukiSU: bấm "Khởi động mềm" khi RootGuardK đang chạy thì đổi thành khởi động lại thật, khỏi lên thiếu module hoặc đứng máy.

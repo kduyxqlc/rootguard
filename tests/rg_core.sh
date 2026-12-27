@@ -113,6 +113,13 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "về đúng bản đã duyệt: bỏ cách ly, bật lại" '[ "$o1" = tat ] && [ ! -e "$MODS/evil/disable" ] && [ -z "$(ls "$W/data/pending" | grep "^evil")" ]'
   : > "$MODS/evil/disable"; rg boot-guard tay; ck "người dùng tự tắt thì không bật lại" '[ -e "$MODS/evil/disable" ]'; rm -f "$MODS/evil/disable"
 
+  # máy thật 27/12/2026: bản duyệt còn kiểu v2, module.prop bị ghi khác, đang bị tắt nhầm -> một lần khởi động là chuyển v3 và bật lại
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; cp "$MODS/evil/module.prop" "$MODS/evil/module.prop.orig"; echo khac > "$MODS/evil/module.prop"
+  : > "$MODS/evil/disable"; echo x > "$W/data/pending/evil"; : > "$W/data/pending/evil.disabled_by_rg"; rg boot-guard tay
+  ck "bản duyệt v2 + module.prop bị ghi khác: chuyển v3, bật lại" '[ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/pending/evil" ] && grep -q "^3:" "$W/data/approved/evil"'
+  echo 'echo them' >> "$MODS/evil/service.sh"; lib 'mod_fp2 "$MODS/a" > "$RG_DATA/approved/evil"'; rg boot-guard tay; ck "v2 không khớp dù có module.prop.orig: vẫn tắt" '[ -e "$MODS/evil/disable" ]'
+  cp "$W/ev" "$MODS/evil/service.sh"; mv "$MODS/evil/module.prop.orig" "$MODS/evil/module.prop"; rg approve evil >/dev/null
+
   # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
   mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1
   ck "khởi động hỏng 2 lần: tắt module chưa duyệt, giữ module đã duyệt" '[ -e "$MODS/moi/disable" ] && [ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/approved/moi" ]'; rm -rf "$MODS/moi" "$W/data/pending/moi"*; echo 0 > "$W/data/boot_count"

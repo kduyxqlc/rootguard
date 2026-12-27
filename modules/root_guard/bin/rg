@@ -273,7 +273,7 @@ cmd_run() {
 mod_fp1() { # cách tính cũ (tới v2.36): tệp trong bin/lib/system chỉ xét cỡ. Còn giữ để chuyển êm bản đã duyệt cũ
   d=$1
   {
-    grep -v '^description=' "$d/module.prop" 2>/dev/null
+    grep -v '^description=' "$d/${2:-module.prop}" 2>/dev/null
     for f in "$d"/*.sh "$d"/sepolicy.rule "$d"/system.prop; do [ -f "$f" ] && { echo "== ${f##*/}"; cat "$f"; }; done
     for sub in system vendor product system_ext zygisk bin lib webroot; do
       [ -d "$d/$sub" ] && find "$d/$sub" -type f 2>/dev/null | sort | while read -r f; do echo "${f#$d/} $(wc -c < "$f")"; done
@@ -286,7 +286,7 @@ mod_ruot() {
       -o -name '*.js' -o -name '*.html' -o -path '*/bin/*' -o -path '*/xbin/*' -o -path '*/zygisk/*' -o -path '*/lib/*' -o -path '*/lib64/*' -o -path '*/etc/init/*' \) \
       -size -40960 -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -c1-64 )
 }
-mod_fp2() { echo "2:$(printf '%s %s' "$(mod_fp1 "$1")" "$(mod_ruot "$1")" | sha256sum | cut -c1-64)"; } # v2.37 - v2.53.5, còn giữ để chuyển êm
+mod_fp2() { echo "2:$(printf '%s %s' "$(mod_fp1 "$1" "$2")" "$(mod_ruot "$1")" | sha256sum | cut -c1-64)"; } # v2.37 - v2.53.5, còn giữ để chuyển êm
 # v3 = 3:<mã>:<module.prop>. Tách đôi vì có module (Zygisk Next) tự ghi lại module.prop lúc tắt máy: chỉ phần đó lệch thì không phải bị sửa mã
 mod_fp() {
   mp_=$(grep -v '^description=' "$1/module.prop" 2>/dev/null | sha256sum | cut -c1-16)
@@ -298,10 +298,16 @@ mod_fp() {
   echo "3:$(printf '%s %s' "$fp1_" "$(mod_ruot "$1")" | sha256sum | cut -c1-64):$mp_"
 }
 
+# bản duyệt cũ có khớp không; Zygisk Next để sẵn module.prop.orig nên thử thêm bằng tệp đó khi module.prop đang bị nó ghi khác đi
+fp_cu_khop() { for q_ in module.prop module.prop.orig; do [ -f "$1/$q_" ] || continue; case "$2" in 2:*) n_=$(mod_fp2 "$1" "$q_");; *) n_=$(mod_fp1 "$1" "$q_");; esac; [ "$2" = "$n_" ] && return 0; done; return 1; }
+bo_cach_ly() { # $1 = id, $2 = thư mục: mã đúng bản đã duyệt mà còn giấy cách ly thì dọn, bật lại nếu chính Root Guard đã tắt
+  [ -f "$RG_DATA/pending/$1" ] || return 0
+  [ ! -f "$RG_DATA/pending/$1.disabled_by_rg" ] || rm -f "$2/disable"
+  rm -f "$RG_DATA/pending/$1" "$RG_DATA/pending/$1.disabled_by_rg" "$RG_DATA/pending/$1.report"; log "$1 khớp lại bản đã duyệt - bỏ cách ly"; }
 fp_chuyen() { # đổi bản duyệt cũ (v1, v2) sang v3 ngay lúc cài module, trong khi mọi thứ còn khớp; đang khoá thì thôi, lúc khởi động làm lại
   for f in "$RG_DATA"/approved/*; do [ -f "$f" ] || continue; i=${f##*/}; [ -d "$MODS/$i" ] || continue; o_=$(cat "$f")
-    case "$o_" in ''|3:*) continue;; 2:*) n_=$(mod_fp2 "$MODS/$i");; *) n_=$(mod_fp1 "$MODS/$i");; esac
-    [ "$o_" = "$n_" ] && { n_=$(mod_fp "$MODS/$i"); echo "$n_" > "$f"; } 2>/dev/null; done; return 0; }
+    case "$o_" in ''|3:*) continue;; esac
+    fp_cu_khop "$MODS/$i" "$o_" && { n_=$(mod_fp "$MODS/$i"); echo "$n_" > "$f"; } 2>/dev/null; done; return 0; }
 
 approve_mod() { # $1 = id
   case "$1" in ''|.*|*/*) say "Dùng: rguard approve <id|all> (xem id: rguard status)" "Usage: rguard approve <id|all> (see ids: rguard status)"; return 1;; esac
@@ -339,15 +345,11 @@ cmd_boot_guard() {
     ap_=$(cat "$RG_DATA/approved/$id" 2>/dev/null)
     # approved/rg_test_* từng để ngỏ cho bài diễn tập: ai có root cũng tự ghi "đã duyệt" cho module độc mang tên đó -> luôn quét lại
     case "$id" in rg_test_*) ap_=; rm -f "$RG_DATA/approved/$id" 2>/dev/null;; esac
-    if [ "$fp" = "$ap_" ]; then # đúng bản đã duyệt mà còn giấy cách ly cũ: dọn đi, bật lại nếu chính Root Guard đã tắt
-      if [ -f "$RG_DATA/pending/$id" ]; then [ ! -f "$RG_DATA/pending/$id.disabled_by_rg" ] || rm -f "$d/disable"
-        rm -f "$RG_DATA/pending/$id" "$RG_DATA/pending/$id.disabled_by_rg" "$RG_DATA/pending/$id.report"; log "$id khớp lại bản đã duyệt - bỏ cách ly"; fi
-      continue; fi
+    [ "$fp" = "$ap_" ] && { bo_cach_ly "$id" "$d"; continue; }
     # đã duyệt bằng cách tính cũ và không đổi: chuyển sang cách mới, không bắt duyệt lại
     case "$ap_" in '') ;;
-      3:*) [ "${ap_%:*}" = "${fp%:*}" ] && { log "$id: module.prop khác bản đã duyệt, mã không đổi - để yên"; continue; };;   # không ghi đè bản duyệt
-      2:*) [ "$ap_" = "$(mod_fp2 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };;
-      *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
+      3:*) [ "${ap_%:*}" = "${fp%:*}" ] && { log "$id: module.prop khác bản đã duyệt, mã không đổi - để yên"; bo_cach_ly "$id" "$d"; continue; };;   # không ghi đè bản duyệt
+      *) fp_cu_khop "$d" "$ap_" && { echo "$fp" > "$RG_DATA/approved/$id"; bo_cach_ly "$id" "$d"; continue; };; esac
     if [ "$first" = 1 ]; then echo "$fp" > "$RG_DATA/approved/$id"; continue; fi
     known=0; [ -f "$RG_DATA/approved/$id" ] && known=1
     # máy vừa khởi động hỏng 2 lần liền: có thể chính module này (hoặc việc soát nó) làm treo -> tắt luôn mọi module chưa duyệt, không soát
