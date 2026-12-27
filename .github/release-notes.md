@@ -1,4 +1,4 @@
-**Terminal hiểu lệnh kiểu Termux** · app 0.29.3, module v2.53.9, RootGuardK 0.24.9 (thay đổi so với v0.48.0)
+**Terminal hiểu lệnh kiểu Termux** · app 0.29.3, module v2.53.10, RootGuardK 0.24.9 (thay đổi so với v0.48.0)
 
 * **Bật lại là duyệt** (module 2.53.9 + RootGuardK 0.24.9): Root Guard tắt một mô-đun mà bạn bật lại trong SukiSU hoặc APatch thì từ lần khởi động sau nó để yên, không cần gõ lệnh.
 * **Sửa lỗi tắt nhầm Zygisk Next** (module 2.53.9): sau vài lần khởi động lại, Root Guard tưởng nó bị sửa rồi tắt nó, dù chỉ tệp thông tin `module.prop` đổi còn mã y nguyên.

@@ -189,6 +189,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.10**: nhân có Rescue ghi bộ đếm vào cuối phân vùng boot mỗi lần khởi động: không còn báo "phân vùng bị thay đổi" vì chuyện đó. Thông báo gọn hơn, bỏ dòng trống và mã băm dài, gọi đúng tên SukiSU hoặc APatch.
 * **2.53.9**: mô-đun bị Root Guard tắt mà **bạn bật lại trong SukiSU/APatch thì coi như đã duyệt** từ lần khởi động sau (cần RootGuardK 0.24.9 để không ai giả được). Mô-đun có dấu chấm trong tên cũng hiện trong `rguard status`.
 * **2.53.8**: bản duyệt kiểu cũ của Zygisk Next chuyển sang kiểu mới ngay cả khi `module.prop` đang bị nó ghi khác đi; đang bị tắt nhầm thì bật lại trong chính lần khởi động đó.
 * **2.53.7**: mô-đun đã trở về đúng bản bạn duyệt thì tự bỏ cách ly, `rguard status` không còn báo cũ.
