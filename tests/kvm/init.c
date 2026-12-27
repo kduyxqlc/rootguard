@@ -237,7 +237,8 @@ static void gate_test(char* out, long n) {
   long r = kload("sealed"); ck(r == 0, "nạp với cổng root (mã %ld)", r); if (r) return;
   dump("g"); ck(!in_su(), "cổng đóng: uid bị rút khỏi danh sách su");
   sc(0x1100, &PF, 0, 0, 0); ck(!in_su(), "cổng đóng: cấp lại cũng không vào danh sách");
-  kctl("su 9999", out, n); ck(!in_su(), "sai PIN: không mở");
+  { long r9 = kctl("su 9999", out, n); ck(!in_su() && r9 < 0, "sai PIN: không mở, có mã lỗi (mã %ld)", r9);
+    long r1 = kctl("xyz", out, n), r2 = kctl("status", out, n); ck(r1 < 0 && r2 >= 0, "gõ lệnh lạ: báo lỗi, xem trạng thái thì không (%ld %ld)", r1, r2); }
   kctl("su 1234 5", out, n); ck(in_su(), "đúng PIN: mở (%.40s)", out);
   kctl("dong", out, n); ck(!in_su(), "đóng cổng: rút lại ngay");
   pid_t ps[12]; for (int k = 0; k < 12; k++) if (!(ps[k] = fork())) { char b[16]; for (int i = 0; i < 25; i++) { sprintf(b, "%04d", 5000 + k * 100 + i); guess(b); } for (int i = 0; i < 25; i++) guess("1234"); _exit(0); }

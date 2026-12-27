@@ -37,7 +37,7 @@ KPM_NAME("RootGuardK");
 KPM_VERSION(MYKPM_VERSION);
 KPM_LICENSE("GPL v2");
 KPM_AUTHOR("user");
-KPM_DESCRIPTION("Root Guard Kernel - bao ve APatch: chan gia danh UID APatch, ptrace zygote");
+KPM_DESCRIPTION("Gac may root: chan gia danh app quan ly, doc trom bo nho, sua tep khoi dong. Lenh: maint, maint het, seal, su dong. Go sai lenh la bao loi.");
 
 #define logk(fmt, ...) printk("rgk: " fmt, ##__VA_ARGS__)
 
@@ -2444,7 +2444,9 @@ static int append(char* b, int pos, int cap, const char* s) {
   return pos;
 }
 
+/* Trả 0 khi làm xong, số âm khi từ chối hoặc không hiểu lệnh: SukiSU chỉ hiện "Thành công" hay mã lỗi, không hiện chữ bên dưới */
 static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
+  long rc = 0;
   char buf[1536];
   char line[160];
   int pos = 0;
@@ -2467,9 +2469,11 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     a = cmd;
   }
   if (!idle && a && a[0] && strcmp(a, "seal") && strcmp(a, "dong") && key_thief()) {
+    rc = -1;
     record(EV_LOCK_BLK, current_uid(), 1, "(lenh RootGuardK bang superkey)");
     pos = append(buf, pos, sizeof(buf), "rgk: TU CHOI - chi nhan lenh tu app APatch (KPModule > RootGuardK > Dieu khien)\n");
   } else if (idle) {
+    if (a && a[0]) rc = -1;
     pos = append(buf, pos, sizeof(buf), "rgk: ban nay dang NGHI - nap ban moi, hoac khoi dong lai de ve ban cu\n");
   } else if (a && (!strcmp(a, "nghi") || !strcmp(a, "rest"))) {
     enforce = 0;
@@ -2488,7 +2492,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     pos = append(buf, pos, sizeof(buf), was > 0 ? "rgk: da DONG cong root\n" : "rgk: cong root VON DA DONG\n");
   } else if (a && (starts(a, "su ") || !strcmp(a, "su"))) {
     sg_load();
-    sg_unlock(a + 2, line, sizeof(line));
+    if (sg_unlock(a + 2, line, sizeof(line)) < 0) rc = -1;
     pos = append(buf, pos, sizeof(buf), line);
   } else if (a && (!strcmp(a, "unlock") || !strcmp(a, "monitor"))) {
     enforce = 0;
@@ -2525,7 +2529,8 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
             !sg_loaded || !SG_SET() ? "TAT" : sg_hard ? "KHOA_TOI_KHI_KHOI_DONG" : (sg_open_left() > 0 ? "MO" : "DONG"), sg_open_left(), kpver);
     pos = append(buf, pos, sizeof(buf), line);
     /* KHÔNG in lại lệnh lạ: gõ nhầm "su1234" (thiếu dấu cách) sẽ làm lộ PIN vào dmesg/pstore */
-    if (a && a[0]) {
+    if (a && a[0] && strcmp(a, "status") && strcmp(a, "help") && strcmp(a, "?")) {
+      rc = -22;
       sprintf(line, "(khong hieu lenh - lenh: maint, maint het, seal lock unlock su dong reset nghi)\n");
     } else line[0] = 0;
     pos = append(buf, pos, sizeof(buf), line);
@@ -2551,7 +2556,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     compat_copy_to_user(out, buf, n);
   }
   logk("%s", buf);
-  return 0;
+  return rc;
 }
 
 /* hook_unwrap, không dùng unhook(): unhook gỡ cả móc của KPM khác (NoMount…) đang đặt trên cùng hàm */

@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.10**: gõ lệnh sai, sai PIN hay bị từ chối thì trả mã lỗi. Trước đây SukiSU báo "Thành công" cho mọi thứ gõ vào ô Thực thi. Mô tả ghi luôn các lệnh dùng được.
 * **0.24.9**: giữ cờ tắt của mọi mô-đun: root lạ không tự gỡ `disable` hay dời thư mục mô-đun đi; chỉ app quản lý root, app Root Guard hoặc lúc `maint het` mới bật lại được. Tắt thì ai cũng tắt được như cũ. Nhân không dò được dòng dõi tiến trình thì bỏ qua phần này.
 * **0.24.8**: **sửa lỗi treo máy**: Android chạy lại zygote giữa chừng (system_server sập, khởi động mềm) thì Zygisk phải gắn vào zygote mới; nó đã dừng zygote trước khi gắn mà RootGuardK từ chối nên màn hình đứng mãi. Nay tiến trình đã gắn từ lúc khởi động (và con nó) được gắn vào zygote **mới**, trước khi zygote đó mở app đầu tiên; root lạ, và zygote đang chạy, vẫn bị chặn. Tiến trình Zygisk đó cũng được bảo vệ để không ai mượn quyền.
 * **0.24.7**: nhân SukiSU dựng sẵn **NoMount**: root lạ không thêm, sửa hay xoá được luật tráo tệp của nó; chỉ app quản lý, app Root Guard, script module lúc khởi động và lúc mở `maint het` mới đổi được. Trên APatch không đổi gì.
