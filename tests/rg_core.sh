@@ -427,6 +427,21 @@ P
     ck "SukiSU bản $V: đọc đúng app được cấp root" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows" | tr "\n" "|")" = "com.termux 10123|atouchxb.c 1010345|com.termux2 10124|" ]'; done
   ck "SukiSU: hỏi theo uid" 'RT=ksu $SH -c ". $W/lib.sh; su_uid_ok 10123 && ! su_uid_ok 10200 && ! su_uid_ok 10999"'
   ck "APatch: vẫn đọc danh sách của APatch" '[ "$(RT=ap $SH -c ". $W/lib.sh; su_rows")" = "com.cu 10999" ]'
+  python3 - "$W/adb/ksu/.allowlist" <<'P'
+import struct,sys
+r=lambda k,u: struct.pack('<I',3)+k.ljust(256,b'\0')+struct.pack('<iB',u,1)
+open(sys.argv[1],'wb').write(struct.pack('<II',0x7f4b5355,3)+r(b'\xe2\x80\x8b',10555).ljust(776,b'\0'))
+P
+  ck "SukiSU: app được cấp root mang tên lạ vẫn hiện" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows")" = "ten.la 10555" ]'
+  printf 'com.a 10001 0 /x\ncom.sukisu.nova 10321 0 /x\n' > "$W/pl"
+  ck "SukiSU: ghim đúng uid app quản lý, APatch thì không" '[ "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" = 10321 ] && [ -z "$(RT=ap $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
+  echo 'com.sukisu.ultra 10322 0 /x' >> "$W/pl"
+  ck "SukiSU: có hai app quản lý thì không đoán" '[ -z "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
+  mkdir -p "$W/adb/modules/mm_that" "$W/la"; ln -sfn "$W/la" "$W/adb/metamodule"; RT=ksu rg boot-guard >/dev/null 2>&1
+  ck "metamodule trỏ ra ngoài: cất đi trước khi SukiSU chạy" '[ ! -L "$W/adb/metamodule" ]'
+  ln -sfn "$W/adb/modules/mm_that" "$W/adb/metamodule"; RT=ksu rg boot-guard >/dev/null 2>&1
+  ck "metamodule trỏ vào module thật: để yên" '[ -L "$W/adb/metamodule" ]'
+  rm -f "$W/adb/metamodule"; rm -rf "${W:?}/adb/modules/mm_that"
   ck "tệp danh sách lạ: coi như trống" 'echo rac > "$W/adb/ksu/.allowlist"; [ -z "$(RT=ksu $SH -c ". $W/lib.sh; su_rows")" ]'
   echo k > "$W/adb/kpm/RootGuardK-0.24.0.kpm"
   ck "SukiSU: cất RootGuardK khi khởi động hỏng" 'RT=ksu $SH -c ". $W/lib.sh; park_kpm thu"; [ ! -e "$W/adb/kpm/RootGuardK-0.24.0.kpm" ] && [ -f "$W/adb/kpm/RootGuardK/RootGuardK-0.24.0.kpm" ] && [ -f "$W/adb/kpm/RootGuardK/disable" ]'

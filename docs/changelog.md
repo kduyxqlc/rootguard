@@ -6,6 +6,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.1**: vá các đường vòng chỉ có trên nhân **SukiSU**, đều thử tấn công trong máy ảo (50/50 bài): cửa điều khiển của SukiSU không còn ngỏ 90 giây sau khi máy lên và chặn cả tiến trình uid 0
+  nằm ngoài miền su; **ghim uid app quản lý** (`mgr=` trong cổng root) để app khác chép APK của SukiSU không được nhận là app quản lý; khoá thêm `kmods`, `metamodule`, `ksu/profile`; chặn lệnh thô qua "tệp bọc"
+  của SukiSU; script chạy từ trình cài module trong app quản lý không được coi là app quản lý. Trên APatch không đổi gì.
 * **0.24.0**: chạy được cả trên nhân **SukiSU** (KernelSU có KPM), cùng một tệp với APatch. Cổng PIN chặn ở đúng hàm cấp root của SukiSU; root lạ không dùng được
   cửa điều khiển của SukiSU (nạp/gỡ KPM, thêm luật SELinux, tự khai là app quản lý) và không sửa được danh sách cho phép, `ksud`, thư mục `kpm`. Mới thử trong máy ảo
   (38/38 bài), **chưa chạy máy thật**; module và app Root Guard chưa hỗ trợ SukiSU. Trên APatch không đổi gì.
@@ -174,6 +177,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.2**: trên SukiSU, ghim uid app quản lý khi đặt cổng root hoặc `rguard app link`; cất liên kết `metamodule` trỏ ra ngoài thư mục module; app được cấp root mang tên toàn ký tự lạ vẫn hiện trong danh sách.
 * **2.53.1**: thêm `rguard su-list`; terminal root trên SukiSU dùng đúng thư mục công cụ của SukiSU.
 * **2.53.0**: nhận ra máy chạy **SukiSU** (thử nghiệm, chưa chạy máy thật): đọc danh sách app được cấp root, đặt cổng PIN, cất/trả RootGuardK, cài module qua `ksud`. Máy dùng APatch không đổi.
 * **2.52.1**: Terminal root hiểu `sudo`, `pkg`, `apt`: lệnh chép từ hướng dẫn Termux dán vào chạy được (gói lấy từ kho của Root Guard).
