@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.5**: nhân SukiSU có SuSFS: root lạ không dùng được lệnh của SuSFS để giấu hay tráo tệp; chỉ app quản lý, app Root Guard và lúc mở `maint het` mới đổi được.
 * **0.24.4**: vá thêm: root lạ hay script module không mượn được danh app quản lý SukiSU để cấp root hoặc xin miền `ksu`; root đổi uid thật thành uid khác mà giữ quyền root vẫn bị coi là root (cả trên APatch);
   app Root Guard tạo được thư mục cổng PIN khi mở bảo trì thường.
 * **0.24.3**: sửa lỗi gặp trên **máy thật**: app SukiSU không cấp được root cho app nào khi RootGuardK đang chạy, vì `ksud` tạm mượn uid của app quản lý và bị coi là giả danh. Nay cho mượn nhưng không coi là app quản lý ở bất cứ
