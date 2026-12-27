@@ -42,7 +42,7 @@ sh "$MODDIR/bin/rg" bt-mark svc_check_start
 sh "$MODDIR/bin/rg" bt-mark svc_check_end
 echo rg_boot > /sys/power/wake_unlock 2>/dev/null
 head=$(head -n1 "$R/last_check.txt")
-pend=$(ls "$R/pending" 2>/dev/null | grep -v '\.' | tr '\n' ' ')
+pend=$(ls "$R/pending" 2>/dev/null | grep -vE '\.(report|disabled_by_rg)$' | tr '\n' ' ')
 # dòng đầu: "== Root Guard: <số nguy hiểm> ..., <số chú ý> ... ==" (vi hoặc en)
 case "$head" in *"Root Guard: 0 "*) high=0;; *) high=1;; esac
 if [ "$(sh "$MODDIR/bin/rg" lang get)" = en ]; then dl="Last check"; else dl="Lần kiểm tra cuối"; fi

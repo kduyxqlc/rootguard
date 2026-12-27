@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.9**: giữ cờ tắt của mọi mô-đun: root lạ không tự gỡ `disable` hay dời thư mục mô-đun đi; chỉ app quản lý root, app Root Guard hoặc lúc `maint het` mới bật lại được. Tắt thì ai cũng tắt được như cũ. Nhân không dò được dòng dõi tiến trình thì bỏ qua phần này.
 * **0.24.8**: **sửa lỗi treo máy**: Android chạy lại zygote giữa chừng (system_server sập, khởi động mềm) thì Zygisk phải gắn vào zygote mới; nó đã dừng zygote trước khi gắn mà RootGuardK từ chối nên màn hình đứng mãi. Nay tiến trình đã gắn từ lúc khởi động (và con nó) được gắn vào zygote **mới**, trước khi zygote đó mở app đầu tiên; root lạ, và zygote đang chạy, vẫn bị chặn. Tiến trình Zygisk đó cũng được bảo vệ để không ai mượn quyền.
 * **0.24.7**: nhân SukiSU dựng sẵn **NoMount**: root lạ không thêm, sửa hay xoá được luật tráo tệp của nó; chỉ app quản lý, app Root Guard, script module lúc khởi động và lúc mở `maint het` mới đổi được. Trên APatch không đổi gì.
 * **0.24.6**: nhân SukiSU có ADB Root: `adbd` chỉ lên root lúc cổng PIN đang mở, cổng đóng thì ngắt phiên adb root. Cấu hình SuSFS đặt trong app SukiSU tự áp dụng lúc khởi động (trừ lệnh tráo tệp).
@@ -188,6 +189,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.9**: mô-đun bị Root Guard tắt mà **bạn bật lại trong SukiSU/APatch thì coi như đã duyệt** từ lần khởi động sau (cần RootGuardK 0.24.9 để không ai giả được). Mô-đun có dấu chấm trong tên cũng hiện trong `rguard status`.
 * **2.53.8**: bản duyệt kiểu cũ của Zygisk Next chuyển sang kiểu mới ngay cả khi `module.prop` đang bị nó ghi khác đi; đang bị tắt nhầm thì bật lại trong chính lần khởi động đó.
 * **2.53.7**: mô-đun đã trở về đúng bản bạn duyệt thì tự bỏ cách ly, `rguard status` không còn báo cũ.
 * **2.53.6**: **sửa lỗi tắt nhầm Zygisk Next**: nó tự ghi lại `module.prop` lúc tắt máy nên có lần khởi động Root Guard tưởng mô-đun bị sửa rồi cách ly. Dấu vân tay nay tách phần mã khỏi `module.prop`; mã không đổi thì không tắt. Bản duyệt cũ tự chuyển.

@@ -120,6 +120,17 @@ for SH in ${SHELLS:-mksh dash}; do
   echo 'echo them' >> "$MODS/evil/service.sh"; lib 'mod_fp2 "$MODS/a" > "$RG_DATA/approved/evil"'; rg boot-guard tay; ck "v2 không khớp dù có module.prop.orig: vẫn tắt" '[ -e "$MODS/evil/disable" ]'
   cp "$W/ev" "$MODS/evil/service.sh"; mv "$MODS/evil/module.prop.orig" "$MODS/evil/module.prop"; rg approve evil >/dev/null
 
+  # người dùng bật lại trong SukiSU / APatch = đã duyệt (chốt 27/12/2026), chỉ khi RootGuardK đang cài giữ được cờ tắt
+  mkdir -p "$MODS/com.tin.nhe"; printf 'id=com.tin.nhe\n' > "$MODS/com.tin.nhe/module.prop"; printf '%s\n' "$EVIL" > "$MODS/com.tin.nhe/service.sh"; TI="$MODS/com.tin.nhe"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"
+  ck "id có dấu chấm: bị cách ly và hiện trong rguard status" '[ -e "$TI/disable" ] && rg status | grep -q "com.tin.nhe"'
+  rm -f "$TI/disable"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "KPM cũ không giữ cờ: bật lại vẫn bị tắt" '[ -e "$TI/disable" ] && [ ! -e "$W/data/approved/com.tin.nhe" ]'
+  KA=$(lib 'echo "$KPM_AUTO"'); mkdir -p "$KA"; echo 'xx giu co tat mo-dun: co' > "$KA/rgk.kpm"
+  rm -f "$TI/disable"; rg boot-guard module >/dev/null 2>&1; ck "chỉ nhận ở bước đầu lúc khởi động" '[ -e "$TI/disable" ]'
+  rm -f "$TI/disable"; echo 'echo doi' >> "$TI/service.sh"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "bật lại nhưng mã đã đổi: vẫn tắt" '[ -e "$TI/disable" ] && [ ! -e "$W/data/approved/com.tin.nhe" ]'
+  rm -f "$TI/disable" "$W/data/approved/.cl_com.tin.nhe"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "không có giấy cách ly trong vùng khoá: vẫn tắt" '[ -e "$TI/disable" ]'
+  rm -f "$TI/disable"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "bật lại đúng bản đã bị tắt: coi như đã duyệt" '[ ! -e "$TI/disable" ] && grep -q "^3:" "$W/data/approved/com.tin.nhe" && [ -z "$(lib pend_ids | grep com.tin)" ] && [ ! -e "$W/data/approved/.cl_com.tin.nhe" ]'
+  rm -rf "$TI" "$W/data/approved/com.tin.nhe" "$KA/rgk.kpm"
+
   # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
   mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1
   ck "khởi động hỏng 2 lần: tắt module chưa duyệt, giữ module đã duyệt" '[ -e "$MODS/moi/disable" ] && [ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/approved/moi" ]'; rm -rf "$MODS/moi" "$W/data/pending/moi"*; echo 0 > "$W/data/boot_count"
