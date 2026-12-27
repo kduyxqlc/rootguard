@@ -339,7 +339,10 @@ cmd_boot_guard() {
     ap_=$(cat "$RG_DATA/approved/$id" 2>/dev/null)
     # approved/rg_test_* từng để ngỏ cho bài diễn tập: ai có root cũng tự ghi "đã duyệt" cho module độc mang tên đó -> luôn quét lại
     case "$id" in rg_test_*) ap_=; rm -f "$RG_DATA/approved/$id" 2>/dev/null;; esac
-    [ "$fp" = "$ap_" ] && continue
+    if [ "$fp" = "$ap_" ]; then # đúng bản đã duyệt mà còn giấy cách ly cũ: dọn đi, bật lại nếu chính Root Guard đã tắt
+      if [ -f "$RG_DATA/pending/$id" ]; then [ ! -f "$RG_DATA/pending/$id.disabled_by_rg" ] || rm -f "$d/disable"
+        rm -f "$RG_DATA/pending/$id" "$RG_DATA/pending/$id.disabled_by_rg" "$RG_DATA/pending/$id.report"; log "$id khớp lại bản đã duyệt - bỏ cách ly"; fi
+      continue; fi
     # đã duyệt bằng cách tính cũ và không đổi: chuyển sang cách mới, không bắt duyệt lại
     case "$ap_" in '') ;;
       3:*) [ "${ap_%:*}" = "${fp%:*}" ] && { log "$id: module.prop khác bản đã duyệt, mã không đổi - để yên"; continue; };;   # không ghi đè bản duyệt

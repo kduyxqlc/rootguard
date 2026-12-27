@@ -109,6 +109,10 @@ for SH in ${SHELLS:-mksh dash}; do
   lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; echo 'echo them' >> "$MODS/evil/service.sh"; rg fp-chuyen; ck "bản duyệt cũ không khớp thì không được chuyển" 'grep -q "^2:" "$W/data/approved/evil"'
   cp "$W/ev" "$MODS/evil/service.sh"; rg approve evil >/dev/null
 
+  echo 'echo them' >> "$MODS/evil/service.sh"; rg boot-guard tay; o1=$([ -e "$MODS/evil/disable" ] && echo tat); cp "$W/ev" "$MODS/evil/service.sh"; rg boot-guard tay
+  ck "về đúng bản đã duyệt: bỏ cách ly, bật lại" '[ "$o1" = tat ] && [ ! -e "$MODS/evil/disable" ] && [ -z "$(ls "$W/data/pending" | grep "^evil")" ]'
+  : > "$MODS/evil/disable"; rg boot-guard tay; ck "người dùng tự tắt thì không bật lại" '[ -e "$MODS/evil/disable" ]'; rm -f "$MODS/evil/disable"
+
   # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
   mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1
   ck "khởi động hỏng 2 lần: tắt module chưa duyệt, giữ module đã duyệt" '[ -e "$MODS/moi/disable" ] && [ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/approved/moi" ]'; rm -rf "$MODS/moi" "$W/data/pending/moi"*; echo 0 > "$W/data/boot_count"
