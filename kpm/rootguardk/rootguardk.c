@@ -316,13 +316,23 @@ static void lin_setup(void) {
   }
 }
 /* người gọi giữ RCU. 0 = không rõ nguồn gốc */
+/* 0.24.3: ksud của SukiSU 3.0.0 cấp / thu quyền root bằng một tiến trình con gọi setresuid(uid app quản lý, 0, 0). SukiSU chỉ nhìn uid thật nên coi đó là app
+ * quản lý. App thật không bao giờ có euid 0, nên phân biệt được: "mượn danh" = uid thật là app quản lý mà euid = 0. Cho mượn để thu quyền root
+ * hết hạn (tiến trình canh giờ không còn dòng dõi), nhưng RootGuardK không coi là app quản lý ở bất cứ chỗ nào. */
+static inline int half_id(void* c) { return ksu && c && cred_id(c, cred_offset.uid_offset) && !cred_id(c, cred_offset.euid_offset); }
+static int cur_half(void) { return ksu && rc_off > 0 && half_id(*(void**)((uintptr_t)current + rc_off)); }
+#define CUR_MGR() (IS_MGR(current_uid()) && !cur_half())
+static int is_ksud(void* t) {
+  const char* c = (const char*)((uintptr_t)t + task_struct_offset.comm_offset);
+  return starts(c, "lib") || !strcmp(c, "ksud");
+}
 static int lin_walk(void* t, int* anc) {
   *anc = 0;
   int lib = 0;
   for (int i = 0; rp_off && t && i < 24; i++) {
     void* c = *(void**)((uintptr_t)t + rc_off);
     uint32_t uid = c ? cred_id(c, cred_offset.uid_offset) : 0;
-    if (IS_MGR(uid)) {
+    if (IS_MGR(uid) && !half_id(c)) {
       *anc |= lib;
       return 1;
     }
@@ -348,6 +358,19 @@ static int cur_lin(int* anc) {
 static int cur_trusted(void) {
   int anc, w = cur_lin(&anc);
   return anc ? 0 : w;
+}
+/* "Phiếu" cấp root: ksud do chính app quản lý gọi (dòng dõi sạch, không phải script module) mở ghi temporary-root/state.lock ngay trước khi đẻ tiến trình con
+ * mượn danh. Nhớ đúng tiến trình đó; chỉ con ruột của nó mới được cấp root. Không dựa vào tên tiến trình (ai cũng tự đổi được). */
+static void* tk_task;
+static int tk_pid;
+static int ksud_child(void) {
+  int ok = 0, anc;
+  if (!rp_off || !tk_task || !rcu_lock_fn || !rcu_unlock_fn) return 0;
+  rcu_lock_fn();
+  void* p = *(void**)((uintptr_t)current + rp_off);
+  if (p == tk_task && *(int*)((uintptr_t)p + pid_off) == tk_pid) ok = lin_walk(p, &anc) == 1 && !anc;
+  rcu_unlock_fn();
+  return ok;
 }
 static int ident_guard(uint32_t sid, uint32_t tuid) {
   uint32_t len = 0;
@@ -378,7 +401,7 @@ static int pid_guard(int pid, uint32_t* tu_out) {
 /* loại bảo vệ g (đã biết) + uid đích tu: tiến trình hiện tại có bị cấm chạm vào không */
 static int guard_deny(int g, uint32_t tu) {
   if (!g) return 0;
-  if (g == 2 && IS_MGR(current_uid())) return 0; /* APatch tự chạm vào chính nó thì được */
+  if (g == 2 && CUR_MGR()) return 0; /* APatch tự chạm vào chính nó thì được */
   if (g == 4) /* shell root do APatch / app Root Guard mở: chèn mã vào đó là mượn được dòng dõi của nó */
     return cur_is_su_dom() && !cur_trusted();
   if (g == 3) {
@@ -519,7 +542,8 @@ static int cred_check(void* newc, int main) {
     record(EV_SETUID_BLK, cu, a, "(uid app Root Guard)");
     return 1;
   }
-  if (IS_MGR(cu)) return 0; /* đã là APatch */
+  if (IS_MGR(cu) && !cur_half()) return 0; /* đã là APatch */
+  if (ksu && target == nu && !ne && !nf && (!cu || cur_half())) return 0; /* ksud mượn danh: không được tin, xem half_id */
   char dom[56];
   int z = cur_is_zygote_domain(dom, sizeof(dom));
   if (z == 1) {
@@ -627,7 +651,7 @@ static int is_crit_block(const char* p) {
 /* 0.22: superkey nằm dạng chữ thường trong boot đã vá, root nào cũng đọc được. Có superkey là ra lệnh "unlock", "maint het", gỡ RootGuardK hay
  * nạp KPM khác được. Từ khi máy lên, các lệnh đó chỉ nhận từ chính app APatch (nó gọi thẳng bằng uid của mình) hoặc từ shell do app APatch /
  * app Root Guard mở; tiến trình su khác cầm đúng superkey cũng không được. */
-static int key_thief(void) { return enforce && zyg_sealed && !IS_MGR(current_uid()) && cur_is_su_dom() && !cur_trusted(); }
+static int key_thief(void) { return enforce && zyg_sealed && !CUR_MGR() && cur_is_su_dom() && !cur_trusted(); }
 /* thanh ghi lúc vào lệnh gọi. Nhân 6.18 bỏ bớt trường: struct pt_regs còn 320 byte (BTF nhân Red Magic 12 Pro), KernelPatch 0.14 vẫn tính 336 nên lệch 16 byte.
  * Xét khoảng cách tới đỉnh ngăn xếp để bản KernelPatch sau có tự sửa thì cũng không cộng thừa. */
 static struct pt_regs* cur_regs(void) {
@@ -648,7 +672,8 @@ static void ksu_ioctl_b(hook_fargs2_t* a, void* u) {
            n = c & 0xff;
   if (idle || !enforce || !zyg_sealed || ((c >> 8) & 0xff) != 'K') return;
   if (n != 4 && n != 12 && n != 14 && n != 44 && n != 103 && n != 200) return; /* sepolicy, hồ sơ app, tính năng, phần mở rộng, hai số cũ */
-  if (IS_MGR(current_uid()) || cur_trusted() || maint_now() == 2) return;
+  if (CUR_MGR() || cur_trusted() || maint_now() == 2) return;
+  if (n == 12 && (sg_hooked & 16) && cur_half()) return; /* xét ở ksu_prof_b, trên bản đã chép vào nhân */
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1;
   record(EV_LOCK_BLK, current_uid(), n, "(lenh SukiSU tu root la)");
@@ -687,7 +712,7 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
     if (starts(p, "/data/data/me.bmax.apatch") || starts(p, "/data/user/0/me.bmax.apatch") ||
         starts(p, "/data/user_de/0/me.bmax.apatch")) {
       uint32_t cu = current_uid();
-      if (IS_MGR(cu) || cu == 1000) return;
+      if (CUR_MGR() || cu == 1000) return;
       /* chỉ báo chỗ nhạy cảm (shared_prefs chứa super_key_enc); bỏ qua cache/main.jar của dịch vụ root APatch */
       const char* q = p + 6;
       while (*q && !starts(q, "me.bmax.apatch")) q++;
@@ -907,7 +932,7 @@ static void (*kfree_fn)(const void*);
 static int take_ctx(const char* c) {
   char v[48], dom[40];
   int i;
-  if (!c || !enforce || idle || IS_MGR(current_uid())) return 0;
+  if (!c || !enforce || idle || CUR_MGR()) return 0;
   for (i = 0; i < 47 && c[i]; i++) v[i] = c[i];
   v[i] = 0;
   if (cur_is_zygote_domain(dom, sizeof(dom)) >= 0 && (ctx_is(dom, 40, "u:r:init:s0") || ctx_is(dom, 40, "u:r:kernel:s0"))) return 0;
@@ -938,7 +963,7 @@ static void mdup_after(hook_fargs2_t* a, void* u) {
   if (!r || r->regs[8] != 45) return;
   uint32_t cmd = (uint32_t)r->regs[1] & 0xffff, cu = current_uid();
   uint32_t* p = (uint32_t*)a->ret;
-  if (!p || (uintptr_t)p >= (uintptr_t)-4095 || (cmd != 0x1010 && cmd != 0x1011 && cmd != 0x1041 && cmd != 0x1100) || IS_MGR(cu)) return;
+  if (!p || (uintptr_t)p >= (uintptr_t)-4095 || (cmd != 0x1010 && cmd != 0x1011 && cmd != 0x1041 && cmd != 0x1100) || CUR_MGR()) return;
   hit(u);
   int gk, bad = 0;
   const char* why = "(lenh su cua KernelPatch: uid)";
@@ -1091,6 +1116,7 @@ static int borrowed(const char* d) {
     if (!strcmp(bor[i], n)) return 1;
   return 0;
 }
+static uint32_t cur_euid(void) { return rc_off > 0 ? cred_id(*(void**)((uintptr_t)current + rc_off), cred_offset.euid_offset) : current_uid(); }
 static int cur_is_su_dom(void) {
   char dom[48];
   /* đang làm hộ bằng quyền của tiến trình khác (luồng io_uring của nhân 5.10 cũ): xét cả quyền đang mượn, không chỉ chủ luồng */
@@ -1114,7 +1140,7 @@ static int cur_is_su_dom(void) {
   if (ctx_is(dom, 48, "u:r:kernel:s0") && starts(cur_comm(), "io_wqe")) return 1;
   /* 0.22: tiến trình su tự đổi sang miền khác (runcon u:r:<dịch vụ>:s0 …) để lách các chốt "chỉ chặn su". Miền của app và adb shell không bao
    * giờ có uid 0 theo lẽ thường; miền khác thì nhớ lại miền nào đã bị su mượn. Chỉ xét uid 0 để dịch vụ thật chạy uid khác không bị vạ lây. */
-  if (current_uid()) return 0;
+  if (current_uid() && cur_euid()) return 0; /* setresuid(1000, 0, 0) vẫn còn nguyên quyền root */
   if (starts(dom, "u:r:untrusted_app") || starts(dom, "u:r:shell:") || starts(dom, "u:r:platform_app:") || starts(dom, "u:r:priv_app:") ||
       starts(dom, "u:r:isolated_app"))
     return 1;
@@ -1165,6 +1191,7 @@ static int zone_of(int k, const char* p, uint32_t op) {
       const char* q = p + 20;
       if (!strcmp(q, "sugate") || starts(q, "sugate.rg") || !strcmp(q, "disable")) return Z_RG;
     }
+    if (!strcmp(p, "/adb/kpm/RootGuardK")) return Z_RG; /* app Root Guard tạo thư mục này khi đặt cổng PIN lần đầu */
     if (starts(p, "/adb/kpm") || starts(p, "/adb/ksu")) return Z_AP; /* kể cả /adb/ksud */
   }
   if (starts(p, "/adb/modules_update/root_guard")) return Z_UPD;
@@ -1553,7 +1580,19 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
 }
 /* 0.22: do_filp_open chỉ thấy lệnh mở theo tên. Mở bằng thẻ tệp (open_by_handle_at) và lần mở tệp thật bên dưới overlay không đi qua đó;
  * chốt này thì mọi lần mở đều qua, và từ chối ngay trước khi mở. */
+static void ksud_ticket(void* dentry) {
+  char buf[96];
+  if (!ksu || !rp_off || !is_ksud(current) || !dentry_path_raw_fn || !dentry) return;
+  char* r = dentry_path_raw_fn(dentry, buf, sizeof(buf));
+  if (!r || IS_ERRP(r) || strcmp(r, "/adb/ksu/temporary-root/state.lock") || cur_trusted() != 1) return;
+  tk_task = current;
+  tk_pid = *(int*)((uintptr_t)current + pid_off);
+}
 static void file_open_b(hook_fargs2_t* a, void* u) { hit(u);
+  if (ksu && file_off_ok && a->arg0 && is_ksud(current)) {
+    if (!rp_off) lin_setup();
+    ksud_ticket(F_DENTRY((void*)a->arg0));
+  }
   if (!open_denied((void*)a->arg0)) return;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-13;
@@ -2016,7 +2055,7 @@ static void su_add_before(hook_fargs3_t* a, void* u) {
   if (sg_in_apply) return;
   uint32_t uid = (uint32_t)a->arg0;
   int i = sg_idx(uid);
-  if (enforce && !IS_MGR(current_uid())) { /* 0.22: cấp su kèm miền / uid cấm (package_config bị sửa, "kp sumgr grant") */
+  if (enforce && !CUR_MGR()) { /* 0.22: cấp su kèm miền / uid cấm (package_config bị sửa, "kp sumgr grant") */
     const char* sx = (const char*)a->arg2;
     int l = 0;
     while (sx && l < 47 && sx[l]) l++;
@@ -2048,6 +2087,12 @@ static void ksu_esc_b(hook_fargs0_t* a, void* u) {
     record(EV_SETUID_BLK, uid, uid, "SukiSU: app quan ly gia");
     return;
   }
+  if (cur_half() && ksu_raw_mgr(uid)) { /* tiến trình uid 0 ngoài miền su mượn danh app quản lý để xin miền ksu */
+    a->skip_origin = 1;
+    a->ret = (uint64_t)(long)-1;
+    record(EV_SETUID_BLK, uid, uid, "SukiSU: muon danh app quan ly");
+    return;
+  }
   if (sg_idx(uid) < 0) return;
   if (sg_until && ktime_sec_fn && ktime_sec_fn() >= sg_until) sg_until = 0;
   if (!sg_should_block()) return;
@@ -2060,6 +2105,12 @@ static void ksu_prof_b(hook_fargs1_t* a, void* u) {
   const uint8_t* p = (const uint8_t*)a->arg0;
   if (idle || !zyg_sealed || !kptr((uint64_t)p & ~7ull) || *(uint32_t*)p < 2 || *(uint32_t*)p > 4 || !p[264]) return;
   uint32_t uid = *(uint32_t*)(p + 260);
+  if (enforce && cur_half() && !cur_trusted() && !ksud_child() && maint_now() != 2) { /* root lạ mượn danh app quản lý để cấp root; thu quyền (p[264] = 0) thì vẫn cho */
+    a->skip_origin = 1;
+    a->ret = (uint64_t)(long)-1;
+    record(EV_LOCK_BLK, uid, 12, "(cap root muon danh app quan ly)");
+    return;
+  }
   if (sg_idx(uid) < 0 && !su_has(uid)) record(EV_SU_GRANT, uid, 0, "SukiSU");
 }
 /* Control: "su <PIN> [phút]" */
@@ -2426,6 +2477,9 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     ksu_ok_fn = (void*)kallsyms_lookup_name("__ksu_is_allow_uid");
     ksu_mgr_fn = (void*)kallsyms_lookup_name("ksu_manager_uid_authorized");
     ksu_mgr_app = (void*)kallsyms_lookup_name("ksu_manager_appid");
+#ifdef RGK_TEST_MGR
+    if (ksu_mgr_app) *ksu_mgr_app = RGK_TEST_MGR; /* máy ảo không có app thật để SukiSU nhận ra */
+#endif
     ksu_esc_fn = (void*)kallsyms_lookup_name("escape_with_root_profile");
     if (!ksu_ok_fn || !ksu_esc_fn || (!ksu_mgr_fn && !ksu_mgr_app)) {
       logk("tu choi nap: khong thay phan su cua APatch lan SukiSU\n");
@@ -2460,7 +2514,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
                                                                               * trước 0.21 lớp bảo vệ bộ nhớ im lặng bỏ qua trên nhân kiểu này */
   if (args && !strcmp(args, "monitor")) enforce = 0;
   /* nạp tay từ app APatch sau khi máy đã lên: system_server đã có từ trước -> khoá zygote ngay */
-  if (IS_MGR(current_uid()) || (args && !strcmp(args, "sealed"))) zyg_sealed = 1;
+  if (CUR_MGR() || (args && !strcmp(args, "sealed"))) zyg_sealed = 1;
   logk("ham: getsecid=%d secctx=%d release=%d abort_creds=%d find_task=%d rcu=%d\n", task_getsecid_fn ? 1 : 0,
        secid_to_secctx_fn ? 1 : 0, release_secctx_fn ? 1 : 0, abort_creds_fn ? 1 : 0, find_task_fn ? 1 : 0,
        (rcu_lock_fn && rcu_unlock_fn) ? 1 : 0);

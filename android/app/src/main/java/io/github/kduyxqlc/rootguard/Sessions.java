@@ -72,7 +72,7 @@ final class Sessions implements TermClient.Host {
         // lúc bảo trì. Bản su không có lựa chọn này thì dùng như cũ.
         String script = "";
         for (String su : new String[]{"/system/bin/su --no-pty", "/system/bin/su"})
-            script += "if " + clean + " " + su + " -c true </dev/null >/dev/null 2>&1; then printf '\\033]0;rgroot\\007'; exec " + clean + " " + su + " -c " + Fs.sq(in) + "; fi\n";
+            script += "if " + clean + " " + su + " -c '[ \"$(/system/bin/id -u)\" = 0 ]' </dev/null >/dev/null 2>&1; then printf '\\033]0;rgroot\\007'; exec " + clean + " " + su + " -c " + Fs.sq(in) + "; fi\n";
         // ẩn lời chào thì vẫn nói rõ vì sao chưa có root
         script += "if [ -n \"$RG_NOMOTD\" ] || [ -e \"$HOME/.hushlogin\" ]; then\necho " + Fs.sq(c.getString(R.string.term_noroot1)) + "\necho " + Fs.sq(c.getString(R.string.term_noroot2)) + "\nfi\n"
                 + "export ENV=" + Fs.sq(rc.getPath()) + "\nexec " + shell;   // mksh đọc ENV; bash dùng --rcfile

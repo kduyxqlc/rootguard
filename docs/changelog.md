@@ -6,6 +6,10 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.4**: vá thêm: root lạ hay script module không mượn được danh app quản lý SukiSU để cấp root hoặc xin miền `ksu`; root đổi uid thật thành uid khác mà giữ quyền root vẫn bị coi là root (cả trên APatch);
+  app Root Guard tạo được thư mục cổng PIN khi mở bảo trì thường.
+* **0.24.3**: sửa lỗi gặp trên **máy thật**: app SukiSU không cấp được root cho app nào khi RootGuardK đang chạy, vì `ksud` tạm mượn uid của app quản lý và bị coi là giả danh. Nay cho mượn nhưng không coi là app quản lý ở bất cứ
+  chỗ nào; root lạ mượn danh để cấp root vẫn bị chặn (máy ảo 62/62).
 * **0.24.2**: nạp tay từ app **SukiSU** thì khoá có hiệu lực ngay; bản trước phải chờ khởi động lại mới khoá tệp.
 * **0.24.1**: vá các đường vòng chỉ có trên nhân **SukiSU**, đều thử tấn công trong máy ảo (50/50 bài): cửa điều khiển của SukiSU không còn ngỏ 90 giây sau khi máy lên và chặn cả tiến trình uid 0
   nằm ngoài miền su; **ghim uid app quản lý** (`mgr=` trong cổng root) để app khác chép APK của SukiSU không được nhận là app quản lý; khoá thêm `kmods`, `metamodule`, `ksu/profile`; chặn lệnh thô qua "tệp bọc"
@@ -83,6 +87,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.29.2**: trên SukiSU, cổng đang đóng thì app không còn tưởng là có root (`su` của SukiSU bị từ chối vẫn chạy lệnh bằng uid của app và báo thành công).
 * **0.29.1**: chạy được trên máy dùng **SukiSU** (thử nghiệm): đọc danh sách app được cấp root, trạng thái cổng PIN, không cho gỡ app SukiSU. Chữ hướng dẫn trong app vẫn viết theo APatch.
 * **0.29.0**: **terminal mới**. Lõi Termux được dựng từ mã nguồn trong kho và vá 9 lỗi (chuỗi lạ làm văng app, làm đứng máy, chép chữ lạ vào shell). Đủ 12 giao diện của NewTerm trên iOS jailbreak, hàng phím kiểu iOS,
   7 kiểu phông đủ chữ tiếng Việt và cài phông từ tệp, chuông rung/bíp. Cuộn theo điểm ảnh, đang xem phía trên thì đứng yên; tìm chữ; chạm liên kết; chạm hai lần chọn từ; gõ tiếng Việt; giữ mũi tên thì lặp. Chặn chương trình tự ghi
@@ -178,6 +183,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.3**: chuyển từ APatch sang SukiSU thì **cổng PIN đi theo** (trước đó mất cổng, app được cấp là có root mọi lúc); `rguard test su`, `test kpm` cho kết quả đúng trên SukiSU; nhận ra RootGuardK do app SukiSU lưu; hai bản RootGuardK cùng lúc thì cất cả hai.
 * **2.53.2**: trên SukiSU, ghim uid app quản lý khi đặt cổng root hoặc `rguard app link`; cất liên kết `metamodule` trỏ ra ngoài thư mục module; app được cấp root mang tên toàn ký tự lạ vẫn hiện trong danh sách.
 * **2.53.1**: thêm `rguard su-list`; terminal root trên SukiSU dùng đúng thư mục công cụ của SukiSU.
 * **2.53.0**: nhận ra máy chạy **SukiSU** (thử nghiệm, chưa chạy máy thật): đọc danh sách app được cấp root, đặt cổng PIN, cất/trả RootGuardK, cài module qua `ksud`. Máy dùng APatch không đổi.

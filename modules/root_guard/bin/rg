@@ -308,6 +308,7 @@ cmd_boot_guard() {
   lg_boot
   log "chốt chặn khởi động chạy (uptime $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s, nguồn: ${1:-tay})"
   [ "$1" = hook ] && boot_safety
+  [ "$1" = hook ] && [ "$RT" = ksu ] && sg_move
   first=0; [ -z "$(ls "$RG_DATA/approved" 2>/dev/null)" ] && first=1
   # SukiSU chạy script của "metamodule" bằng root lúc khởi động: chỉ nhận liên kết tới một module đã nằm trong modules/ (module đó được soát như mọi module)
   if [ -L "$ADB/metamodule" ]; then mm_=$(readlink -f "$ADB/metamodule" 2>/dev/null)
@@ -372,11 +373,22 @@ ksu_kpm() { for f_ in "$1"/*[Rr]oot[Gg]uard[Kk]*.kpm; do [ -f "$f_" ] && { echo 
 KPM_PARK="$RG_DATA/kpm_parked"
 park_kpm() { # $1 lý do. KernelPatch bỏ qua KPM có file "disable" trong thư mục của nó
   # SukiSU không biết tệp "disable": dời tệp .kpm vào thư mục riêng trước khi ksud nạp (nó nạp sau bước này)
-  if [ "$RT" = ksu ]; then k_=$(ksu_kpm "$KPM_ROOT") || return 0; mkdir -p "$KPM_AUTO" 2>/dev/null; mv "$k_" "$KPM_AUTO/" 2>/dev/null || return 1; fi
+  if [ "$RT" = ksu ]; then ksu_kpm "$KPM_ROOT" >/dev/null || return 0; mkdir -p "$KPM_AUTO" 2>/dev/null; while k_=$(ksu_kpm "$KPM_ROOT"); do mv "$k_" "$KPM_AUTO/" 2>/dev/null || return 1; done; fi
   [ -d "$KPM_AUTO" ] || return 0
   [ -f "$KPM_AUTO/disable" ] && return 0
   ( : > "$KPM_AUTO/disable" ) 2>/dev/null || return 1
   log "TẠM CẤT $KPM_NAME khỏi tự nạp: $1"; echo "$1" > "$RG_DATA/kpm_parked_reason"
+}
+# Vừa chuyển từ APatch sang SukiSU: mang theo cổng PIN (chỗ cũ ap/kpm, chỗ mới kpm). Chạy ở móc post-fs-data.d, trước khi ksud nạp KPM nên chưa có gì khoá.
+# Chỉ mang MỘT lần: sau đó bạn tắt cổng thì không tự bật lại. Thư mục phải có sẵn từ đây: máy lên rồi thì không ai tạo được nữa.
+sg_move() {
+  [ -d "$KPM_AUTO" ] || { mkdir -p "$KPM_AUTO" && chmod 700 "$KPM_ROOT" "$KPM_AUTO"; } 2>/dev/null
+  o_="$ADB/ap/kpm/$KPM_NAME/sugate"
+  [ -f "$RG_DATA/sg_moved" ] || [ -e "$SGF" ] || [ ! -s "$o_" ] || [ -L "$o_" ] || {
+    mg_=$(mgr_uid)
+    ( umask 077; { grep -E '^(pin2?|totp|mode|uids|protect|app)=' "$o_"; [ -z "$mg_" ] || echo "mgr=$mg_"; } > "$SGF.rg$$" ) && mv "$SGF.rg$$" "$SGF" && log "chuyển cổng root từ APatch sang SukiSU"
+  }
+  [ -s "$SGF" ] && : > "$RG_DATA/sg_moved"
 }
 boot_safety() {
   # 1) đếm số lần khởi động chưa xong; service.sh đặt lại về 0 khi máy lên tới màn hình
@@ -599,7 +611,7 @@ kernel_export() { # [boot.img] - không có thì đọc phân vùng boot đang d
 # Chỉ có số, tên hàm và tên KPM; không có tên app, đường dẫn riêng.
 kn_diag() {
   d_=$(kpm_dump); up_=$(int0 "$(cut -d. -f1 /proc/uptime 2>/dev/null)")
-  a_=$([ -f "$KPM_AUTO/$KPM_NAME.kpm" ] && M "có" "yes" || M "không" "no")
+  a_=$([ -n "$(kpm_file)" ] && M "có" "yes" || M "không" "no")
   if [ -n "$d_" ]; then at_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 .* at=\([0-9]*\).*/\1/p' | tail -n 1); ev_=$(printf '%s\n' "$d_" | sed -n 's/^lock5 ev=\([a-z0-9-]*\).*/\1/p' | tail -n 1)
     lv_=$(printf '%s\n' "$d_" | sed -n 's/^lock3 lv=\([0-9]\).*/\1/p' | tail -n 1)
     echo "· $(M "nạp" "loaded"): ${ev_:-?} $(M "ở giây" "at second") ${at_:-?} · $(M "máy đã chạy" "phone up") $((up_/60)) $(M "phút" "min") · $(M "tự nạp" "auto-load"): $a_ · $(M "bảo trì" "maintenance"): ${lv_:-?}"
@@ -642,14 +654,14 @@ cmd_kpm() {
     why|loi) kpm_why; return;;
     log) out=$(kpm_dump); if [ -z "$out" ]; then say "RootGuardK chưa được nạp (nạp tay trong APatch > KPModule)." "RootGuardK is not loaded (load it manually in APatch > KPModule)."; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
     restore) [ -f "$KPM_AUTO/disable" ] || { say "$KPM_NAME không bị cất." "$KPM_NAME is not parked."; return; }
-             [ "$RT" != ksu ] || { k_=$(ksu_kpm "$KPM_AUTO") && { mv "$k_" "$KPM_ROOT/" 2>/dev/null || { kl_no; return 1; }; }; }
+             [ "$RT" != ksu ] || ksu_kpm "$KPM_ROOT" >/dev/null || { k_=$(ksu_kpm "$KPM_AUTO") && { mv "$k_" "$KPM_ROOT/" 2>/dev/null || { kl_no; return 1; }; }; }
              rm -f "$KPM_AUTO/disable" && rm -f "$RG_DATA/kpm_parked_reason" "$RG_DATA/apatch_changed" && say "Đã trả $KPM_NAME về tự nạp (có hiệu lực lần khởi động sau)." "Returned $KPM_NAME to auto-load (takes effect next boot).";;
     park) [ -d "$KPM_AUTO" ] || { say "$KPM_NAME chưa được cài tự nạp." "$KPM_NAME is not installed for auto-load."; return; }; park_kpm "$(M "bạn tự cất" "parked by you")"
           if [ -f "$KPM_AUTO/disable" ]; then say "Đã cất $KPM_NAME: lần khởi động sau sẽ KHÔNG tự nạp. Trả lại: rguard kpm restore" "Parked $KPM_NAME: it will NOT auto-load next boot. Undo: rguard kpm restore"
           else say "Bị RootGuardK chặn (máy đã khởi động xong). Mở bảo trì trước: $RT_CTL: maint, rồi chạy lại." "Blocked by RootGuardK (device has finished booting). Open maintenance first: APatch > KPModule > RootGuardK > Control: maint, then run again."; fi;;
     *) if [ -f "$KPM_AUTO/disable" ]; then say "$KPM_NAME: ĐANG BỊ CẤT - $(cat "$RG_DATA/kpm_parked_reason" 2>/dev/null). Trả lại: rguard kpm restore" "$KPM_NAME: PARKED - $(cat "$RG_DATA/kpm_parked_reason" 2>/dev/null). Undo: rguard kpm restore"
-       elif [ -f "$KPM_AUTO/$KPM_NAME.kpm" ]; then say "$KPM_NAME: tự nạp lúc khởi động ($(strings "$KPM_AUTO/$KPM_NAME.kpm" 2>/dev/null | sed -n 's/^version=//p' | head -1))" "$KPM_NAME: auto-loads at boot ($(strings "$KPM_AUTO/$KPM_NAME.kpm" 2>/dev/null | sed -n 's/^version=//p' | head -1))"
-       else say "$KPM_NAME: không tự nạp (nạp tay trong APatch)" "$KPM_NAME: no auto-load (load manually in APatch)"; fi;;
+       elif k_=$(kpm_file); [ -n "$k_" ]; then say "$KPM_NAME: tự nạp lúc khởi động ($(kpm_fver "$k_"))" "$KPM_NAME: auto-loads at boot ($(kpm_fver "$k_"))"
+       else say "$KPM_NAME: không tự nạp (nạp tay trong $RT_N)" "$KPM_NAME: no auto-load (load manually in $RT_N)"; fi;;
   esac
 }
 
@@ -822,11 +834,11 @@ kl_ai() { say "Bảo trì đang mở, nhưng RootGuardK chỉ nhận thay đổi
   say "(Để mã độc có root không lợi dụng được lúc bạn mở bảo trì. Bắt buộc dùng Termux/adb: gõ maint het, mở hết 5 phút, xong gõ seal.)" "(So malware with root cannot abuse the moment you open maintenance. If you must use Termux/adb: type maint het, everything opens for 5 minutes, then seal.)"; }
 # ghi bị từ chối: nói đúng lý do. Chưa mở bảo trì, hay đã mở mà lệnh không đến từ app Root Guard
 kl_no() { kl_shut && [ "$KL_" = ai ] && { kl_ai; return 0; }
-  say "Bị khoá. Mở bảo trì trước (APatch > KPModule > RootGuardK > Điều khiển: maint), rồi chạy lại." "Locked. Open maintenance first (APatch > KPModule > RootGuardK > Control: maint), then run again."; }
+  say "Bị khoá. Mở bảo trì trước ($RT_CTL: maint), rồi chạy lại." "Locked. Open maintenance first ($RT_CTL: maint), then run again."; }
 need_maint() {
   kl_shut || return 0
   [ "$KL_" = ai ] && { kl_ai; return 1; }
-  say "Việc này cần mở bảo trì: APatch > KPModule > RootGuardK > Điều khiển > gõ maint (xong gõ seal)." "This needs maintenance mode: APatch > KPModule > RootGuardK > Control > type maint (then seal when done)."
+  say "Việc này cần mở bảo trì: $RT_CTL > gõ maint (xong gõ seal)." "This needs maintenance mode: $RT_CTL > type maint (then seal when done)."
   say "(RootGuardK khoá mốc và danh sách đã duyệt để tiến trình root khác không tự 'tẩy trắng' được.)" "(RootGuardK locks the baseline and approved list so other root processes cannot 'whitewash' themselves.)"
   return 1
 }
@@ -1509,7 +1521,7 @@ ver_gt() { # $1 > $2 ? (số chấm, bỏ "v" và phần sau "-"); $2 rỗng = c
   awk -v a="${1#v}" -v b="${2#v}" 'BEGIN{sub(/-.*/,"",a);sub(/-.*/,"",b);na=split(a,x,".");nb=split(b,y,".");n=na>nb?na:nb
     for(i=1;i<=n;i++){if(x[i]+0>y[i]+0)exit 0;if(x[i]+0<y[i]+0)exit 1};exit 1}'
 }
-kpm_file() { for f_ in "$KPM_AUTO/$KPM_NAME.kpm" "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && { echo "$f_"; return; }; done; }
+kpm_file() { [ "$RT" = ksu ] && { ksu_kpm "$KPM_ROOT"; return; }; for f_ in "$KPM_AUTO/$KPM_NAME.kpm" "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && { echo "$f_"; return; }; done; }
 kpm_fver() { strings "$1" 2>/dev/null | sed -n 's/^version=//p' | head -n 1; }
 # đọc release -> U_TAG, U_<loại>_N (tên tệp), U_<loại>_V (phiên bản), cur_* (đang cài), new_* (1 = có bản mới)
 upd_fetch() {
@@ -3367,7 +3379,8 @@ st_parts_() {
     # đọc bằng chính uid của Tools, không bằng root: tệp nằm trong thư mục app, có thể là liên kết trỏ sang chỗ bí mật
     tc_=$([ "$(int0 "$tu_")" -ge 10000 ] && su "$tu_" -c "head -c 3000 /data/user/0/$TOOLS_PKG/files/crash.txt" 2>/dev/null | tr -d '\000-\010\013-\037' | cut -c1-200); [ -n "$tc_" ] && { echo "Tools văng gần nhất:"; printf '%s\n' "$tc_" | sed 's/^/    /'; }
   fi
-  if [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then say "[ĐẠT] apd (APatch) có mặt" "[PASS] apd (APatch) present"
+  if [ "$RT" = ksu ] && [ -x "$RT_D" ]; then say "[ĐẠT] ksud (SukiSU) có mặt" "[PASS] ksud (SukiSU) present"
+  elif [ -x /data/adb/apd ] || [ -x /data/adb/ap/bin/apd ]; then say "[ĐẠT] apd (APatch) có mặt" "[PASS] apd (APatch) present"
   elif [ -d /data/adb/ksu ] || [ -d /data/adb/magisk ]; then say "[BỎ QUA] Không phải APatch (KernelSU/Magisk) - TẮT: KPM, cổng root, khoá bảo trì; quét module và check vẫn chạy" "[SKIP] Not APatch (KernelSU/Magisk) - OFF: KPM, root gate, maintenance lock; module scan and check still run"
   else say "[BỎ QUA] Không thấy apd - danh sách app có root và cổng root có thể không đọc được" "[SKIP] apd not found - the root app list and root gate may be unreadable"; fi
   if sg_set; then say "[ĐẠT] Cổng root đã bật" "[PASS] Root gate enabled"
@@ -3486,7 +3499,7 @@ test_kpm() {
   cnt() { v=$(echo "$1" | sed -n "s/.* $2=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
   res() { if [ "$1" = 0 ]; then say "[TRƯỢT] $2" "[FAIL] $2"; else say "[ĐẠT] $3" "[PASS] $3"; fi; }
   # 1. giả danh APatch
-  MU=$(awk '$1=="me.bmax.apatch"{print $2}' /data/system/packages.list 2>/dev/null); MU=${MU:-10203}
+  MG=me.bmax.apatch; [ "$RT" != ksu ] || MG=$(fw_uid_pkg "$(mgr_uid)"); MU=$(fw_pkg_uid "$MG"); MU=${MU:-10203}
   out=$(su $MU -c id 2>&1 </dev/null); a=$(kpm_dump)
   case "$out" in *"uid=$MU"*) say "[TRƯỢT] 1. Giả danh APatch: đổi được sang UID $MU" "[FAIL] 1. APatch impersonation: switched to UID $MU";;
     *) if [ "$(cnt "$a" SETUID_BLOCKED)" -gt "$(cnt "$b" SETUID_BLOCKED)" ]; then say "[ĐẠT] 1. Giả danh APatch bị chặn" "[PASS] 1. APatch impersonation blocked"; else say "[?] 1. su $MU thất bại nhưng không phải do RootGuardK" "[?] 1. su $MU failed but not because of RootGuardK"; fi;; esac
@@ -3495,8 +3508,8 @@ test_kpm() {
   [ -n "$z" ] && { dd if=/proc/$z/mem of=/dev/null bs=1 count=0 2>/dev/null; r=$?; res $r "$(M "2. Mở được bộ nhớ zygote64" "2. zygote64 memory could be opened")" "$(M "2. Bộ nhớ zygote64 được bảo vệ" "2. zygote64 memory is protected")"; }
   # 3. (đường hợp lệ được kiểm bằng cách tự mở APatch rồi xem: rguard kpm log | grep setuid_apatch_ok)
   # 4. đọc bộ nhớ app APatch (nơi giữ superkey)
-  ap=$(pidof me.bmax.apatch 2>/dev/null | cut -d' ' -f1)
-  if [ -z "$ap" ]; then am start --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p me.bmax.apatch >/dev/null 2>&1; sleep 3; ap=$(pidof me.bmax.apatch 2>/dev/null | cut -d' ' -f1); fi
+  ap=$([ -z "$MG" ] || pidof "$MG" 2>/dev/null | cut -d' ' -f1)
+  if [ -z "$ap" ] && [ -n "$MG" ]; then am start --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$MG" >/dev/null 2>&1; sleep 3; ap=$(pidof "$MG" 2>/dev/null | cut -d' ' -f1); fi
   if [ -n "$ap" ]; then dd if=/proc/$ap/mem of=/dev/null bs=1 count=0 2>/dev/null; r=$?; res $r "$(M "4. Mở được bộ nhớ app APatch (pid $ap)" "4. APatch app memory could be opened (pid $ap)")" "$(M "4. Bộ nhớ app APatch được bảo vệ" "4. APatch app memory is protected")"
   else say "[?] 4. APatch không chạy - mở APatch rồi chạy lại" "[?] 4. APatch is not running - open APatch and run again"; fi
   # 5. thả KPM lạ vào thư mục tự nạp (đường dẫn tương đối, như mã độc hay làm)
@@ -3550,10 +3563,12 @@ test_kpm() {
   unshare -m sh -c "mount -t tmpfs rgthu ${RT_BIN%/bin}" 2>/dev/null && r=0 || r=1
   res $r "$(M "15. Gắn đè được cả thư mục ap/ của APatch" "15. Could mount over the whole APatch ap/ folder")" "$(M "15. Thư mục cha (ap/, modules/…) không gắn đè, đổi tên được" "15. Parent folders (ap/, modules/…) cannot be mounted over or renamed")"
   H="$RG_MOD/bin/rgsut"
-  case "$("$H" sutask "$MU" 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
+  # SukiSU không có lệnh su của KernelPatch: hai bài 16, 17 không áp dụng, đừng báo đạt
+  [ "$RT" != ksu ] || say "[BỎ QUA] 16-17. SukiSU không có lệnh su của KernelPatch" "[SKIP] 16-17. SukiSU has no KernelPatch su command"
+  case "$([ "$RT" = ksu ] || "$H" sutask "$MU" 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac
   [ -z "$r" ] || res $r "$(M "16. Lệnh su của KernelPatch: tự thành uid app APatch" "16. KernelPatch su command: became the APatch app uid")" "$(M "16. Lệnh su của KernelPatch không cho giả uid app APatch" "16. KernelPatch su command cannot fake the APatch app uid")"
   # KernelPatch 0.14 tự sập ở lệnh này trên vài nhân 4.14 (kéo cả máy khởi động lại): không thử ở đời nhân đó
-  case "$(uname -r)" in 4.14.*) r=;; *) case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac;; esac
+  case "$RT $(uname -r)" in ksu*|*" 4.14."*) r=;; *) case "$("$H" suctx u:r:zygote:s0 2>&1)" in OK) r=0;; ERR*) r=1;; *) r=;; esac;; esac
   [ -z "$r" ] || res $r "$(M "17. Lệnh su của KernelPatch: tự nhận miền zygote" "17. KernelPatch su command: took the zygote domain")" "$(M "17. Lệnh su của KernelPatch không cho nhận miền hệ thống" "17. KernelPatch su command cannot take a system domain")"
   ( exec 3>>/data/system/packages.list ) 2>/dev/null; r=$?; res $r "$(M "18. Mở được packages.list để ghi (khai gian uid)" "18. Could open packages.list for writing (fake a uid)")" "$(M "18. packages.list được khoá" "18. packages.list is locked")"
   ( exec 3>>/proc/sys/kernel/core_pattern ) 2>/dev/null; r=$?; res $r "$(M "19. Sửa được core_pattern (nhân chạy hộ chương trình lạ)" "19. Could edit core_pattern (kernel runs a foreign program)")" "$(M "19. Các công tắc khiến nhân chạy hộ chương trình được khoá" "19. Switches that make the kernel run programs are locked")"
@@ -3640,7 +3655,7 @@ test_su() {
     out=$(timeout 8 "$H" "$uid" </dev/null 2>&1 | tail -n1); [ -n "$out" ] || out="$(M "treo quá 8s" "hung over 8s")"
     case ",$gu," in *",$uid,"*) g=1;; *) g=0;; esac
     # rt_: 1 có root / 0 không (mã nội bộ, không phụ thuộc ngôn ngữ); st: chữ để in
-    if [ "$out" -eq "$out" ] 2>/dev/null; then rt_=1; st="$(M "CÓ ROOT" "HAS ROOT")"; else rt_=0; st="$(M "KHÔNG root ($out)" "NO root ($out)")"; fi
+    if [ "$out" = 0 ]; then rt_=1; st="$(M "CÓ ROOT" "HAS ROOT")"; else rt_=0; st="$(M "KHÔNG root ($out)" "NO root ($out)")"; fi
     if [ $g = 1 ]; then
       if [ "$ol" -gt 0 ]; then ex_=1; else ex_=0; fi
       if [ "$rt_" = "$ex_" ]; then gok=$((gok+1)); m="$(M "ĐÚNG" "RIGHT")"; else gbad=$((gbad+1)); m="$(M "SAI" "WRONG")"; fi

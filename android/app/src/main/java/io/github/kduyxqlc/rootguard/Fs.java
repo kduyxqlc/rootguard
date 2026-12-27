@@ -123,7 +123,7 @@ final class Fs {
         if (!root) return new String[]{SH, "-c", SCRIPT, "rgfs"};
         String inner = "exec /system/bin/env -i PATH=/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8 /system/bin/sh -c '"
                 + SCRIPT + "' rgfs";
-        return new String[]{"/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", inner};
+        return new String[]{"/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", Su.R0 + inner};
     }
 
     // ---------------- đường dẫn ----------------

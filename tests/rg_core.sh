@@ -425,6 +425,13 @@ def rec(k,u,a,t=b''): return (struct.pack('<I',v)+k.ljust(256,b'\0')+struct.pack
 open(sys.argv[1],'wb').write(struct.pack('<II',0x7f4b5355,v)+rec(b'com.termux',10123,1,b'com.gia.mao')+rec(b'com.bi.cam',10200,0)+rec(b'a;$(touch x)b.c',1010345,1)+rec(b'com.termux2\0rac',10124,1))
 P
     ck "SukiSU bản $V: đọc đúng app được cấp root" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows" | tr "\n" "|")" = "com.termux 10123|atouchxb.c 1010345|com.termux2 10124|" ]'; done
+  # chuyển từ APatch sang: cổng PIN đi theo đúng một lần, kèm uid app quản lý; tắt cổng rồi thì không tự bật lại
+  mkdir -p "$W/adb/ap/kpm/RootGuardK"; rm -rf "${W:?}/adb/kpm"; rm -f "$W/adb/root_guard/sg_moved"; printf 'pin2=2000:aa:bb\nuids=10123,2000,10220\napp=10220\nla=1\n' > "$W/adb/ap/kpm/RootGuardK/sugate"; printf 'com.sukisu.nova 10321 0 /x\n' > "$W/pl"
+  RG_PKGLIST=$W/pl RT=ksu rg boot-guard hook >/dev/null 2>&1; SN="$W/adb/kpm/RootGuardK/sugate"
+  ck "SukiSU: mang cổng PIN từ APatch sang" '[ "$(tr "\n" "|" < "$SN")" = "pin2=2000:aa:bb|uids=10123,2000,10220|app=10220|mgr=10321|" ] && [ "$(stat -c %a "$SN")" = 600 ] && [ "$(stat -c %a "$W/adb/kpm/RootGuardK")" = 700 ]'
+  rm -f "$SN"; RG_PKGLIST=$W/pl RT=ksu rg boot-guard hook >/dev/null 2>&1
+  ck "SukiSU: đã tắt cổng thì không tự bật lại" '[ ! -e "$SN" ] && [ -d "$W/adb/kpm/RootGuardK" ]'
+  rm -rf "${W:?}/adb/ap/kpm" "${W:?}/adb/kpm" "$W/adb/root_guard/sg_moved"; mkdir -p "$W/adb/kpm"
   ck "SukiSU: hỏi theo uid" 'RT=ksu $SH -c ". $W/lib.sh; su_uid_ok 10123 && ! su_uid_ok 10200 && ! su_uid_ok 10999"'
   ck "APatch: vẫn đọc danh sách của APatch" '[ "$(RT=ap $SH -c ". $W/lib.sh; su_rows")" = "com.cu 10999" ]'
   python3 - "$W/adb/ksu/.allowlist" <<'P'
