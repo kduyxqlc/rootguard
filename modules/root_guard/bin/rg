@@ -772,7 +772,13 @@ cmd_log() {
 PARTS="boot recovery vbmeta dtbo"
 part_dev() { for p in /dev/block/by-name/$1 /dev/block/bootdevice/by-name/$1; do [ -e "$p" ] && { echo "$p"; return; }; done; }
 
-snap_parts() { for p in $PARTS; do dev=$(part_dev "$p"); [ -n "$dev" ] && echo "$p $(sha256sum "$dev" 2>/dev/null | cut -d' ' -f1)"; done; }
+# Root Guard Rescue (nhân dựng sẵn) ghi bộ đếm khởi động vào hai trang 4 KB cách cuối phân vùng boot 1 MB - 8 KB; lần khởi động nào cũng đổi nên không tính vào mốc.
+# Chỉ bỏ đúng 8 KB đó, và chỉ khi có dấu của Rescue. Vùng này không có mã.
+part_sum() { z_=$(blockdev --getsize64 "$1" 2>/dev/null || stat -c %s "$1" 2>/dev/null); z_=$(int0 "$z_"); k_=$((z_ / 4096 - 254))
+  if [ "$2" = boot ] && [ $((z_ % 1048576)) = 0 ] && [ "$k_" -gt 1000 ] && [ "$(dd if="$1" bs=4096 skip="$k_" count=2 2>/dev/null | grep -ac 'RG-CUU1')" -ge 1 ]; then
+    { dd if="$1" bs=1048576 count=$((z_ / 1048576 - 1)); dd if="$1" bs=4096 skip=$((k_ - 2)) count=2; dd if="$1" bs=4096 skip=$((k_ + 2)); } 2>/dev/null | sha256sum | cut -d' ' -f1
+  else sha256sum "$1" 2>/dev/null | cut -d' ' -f1; fi; }
+snap_parts() { for p in $PARTS; do dev=$(part_dev "$p"); [ -n "$dev" ] && echo "$p $(part_sum "$dev" "$p")"; done; }
 snap_scripts() { for s in post-fs-data.d service.d post-mount.d boot-completed.d; do [ -d "$ADB/$s" ] && find "$ADB/$s" -type f 2>/dev/null | grep -vxF "$ADB/post-fs-data.d/root_guard.sh" | while IFS= read -r f; do echo "$f $(sha256sum "$f" | cut -d' ' -f1)"; done; done | sort; }
 # chốt chặn của chính Root Guard: phải còn và đúng nội dung (so phần lệnh, bỏ chú thích). 0 đúng, 1 bị sửa, 2 thiếu
 HOOK_F="$ADB/post-fs-data.d/root_guard.sh"
@@ -957,10 +963,12 @@ $out"; fi
   [ -z "$mt_" ] || { HIGH=$((HIGH+1)); add "[NGUY HIỂM] Có thứ gắn đè lên thư mục của Root Guard (che tệp thật): $mt_- khởi động lại máy rồi kiểm tra lại" "[DANGER] Something is mounted over Root Guard's folders (hiding the real files): $mt_- reboot and check again"; }
   prog 2 10 "KPM" "KPM"
   # 3. KPM
-  if out=$(diffsnap kpm "$RG_DATA/baseline/kpm" "$(snap_kpm)"); then add "[OK] KPM và công cụ APatch không đổi" "[OK] KPM and APatch tools unchanged"
-  else HIGH=$((HIGH+1)); add "[NGUY HIỂM] KPM/công cụ APatch bị thay đổi:
-$out" "[DANGER] KPM/APatch tools changed:
-$out"; fi
+  if out=$(diffsnap kpm "$RG_DATA/baseline/kpm" "$(snap_kpm)"); then add "[OK] KPM và công cụ $RT_N không đổi" "[OK] KPM and $RT_N tools unchanged"
+  else HIGH=$((HIGH+1)); add "[NGUY HIỂM] KPM/công cụ $RT_N bị thay đổi:
+$out
+  (Bạn vừa tự nạp KPM hay cập nhật $RT_N thì là bình thường: mở maint rồi chạy 'rguard baseline')" "[DANGER] KPM/$RT_N tools changed:
+$out
+  (Normal if you just loaded a KPM or updated $RT_N: open maint, then run 'rguard baseline')"; fi
   # lệnh tắt rguard nằm trong thư mục không khoá được (APatch cần ghi): bị thay thì mọi lần gõ rguard là chạy mã lạ bằng root
   if [ -e "$RT_BIN/rguard" ] || [ -L "$RT_BIN/rguard" ]; then
     if [ -L "$RT_BIN/rguard" ] || [ "$(cat "$RT_BIN/rguard" 2>/dev/null)" != "$(rg_shim)" ]; then
@@ -1859,7 +1867,7 @@ note_shown() { timeout 10 dumpsys notification --noredact 2>/dev/null | grep -qF
 notify_new() {
   f="$RG_DATA/last_check.txt"; [ -f "$f" ] || return 0
   [ -f "$RG_DATA/notify_off" ] && return 0   # rguard passive off notify
-  awk '/^\[(NGUY HIỂM|CHÚ Ý|DANGER|WARN)\]/{h=$0; print h; next} /^  \+ /{print h " " $0}' "$f" | sort -u > "$RG_DATA/.alerts"
+  awk 'function xa(){ if(h!=""&&!c) print h } /^\[/{xa(); h=""; c=0} /^\[(NGUY HIỂM|CHÚ Ý|DANGER|WARN)\]/{h=$0; next} h!=""&&/^  \+ /{print h " " $0; c=1} END{xa()}' "$f" | sort -u > "$RG_DATA/.alerts"
   # vừa đổi ngôn ngữ: chữ cảnh báo khác hẳn -> chỉ ghi lại danh sách, không báo lại mọi mục cũ
   if [ -f "$RG_DATA/notified" ] && [ "$(cat "$RG_DATA/notified.lang" 2>/dev/null || echo vi)" != "$RG_LANG" ]; then
     mv "$RG_DATA/.alerts" "$RG_DATA/notified"; echo "$RG_LANG" > "$RG_DATA/notified.lang"; return 0; fi
@@ -1872,7 +1880,7 @@ notify_new() {
   if echo "$nw" | grep -qE '^\[(NGUY HIỂM|DANGER)\]'; then t="$(M "Root Guard: phát hiện NGUY HIỂM" "Root Guard: DANGER detected")"; else t="$(M "Root Guard: có thay đổi cần xem" "Root Guard: changes to review")"; fi
   # "[CHÚ Ý] App được bật Trợ năng - MỚI so với mốc:   + com.x" -> "• App được bật Trợ năng: com.x"
   body=$(echo "$nw" | awk '/   \+ /{l=$0; sub(/^\[[^]]*\] /,"",l); split(l,a,/ - (MỚI so với mốc|NEW vs baseline): *\+ /); print "• " a[1] ": " a[2]; next}
-                           /(MỚI so với mốc|NEW vs baseline):$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | head -n 6 | cut -c1-320)
+                           /(MỚI so với mốc|NEW vs baseline):$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | sed -E 's/ [0-9a-f]{64}.*$//; s/: +\+ (mới\/đổi|new\/changed): /: /' | head -n 6 | cut -c1-320)
   post_note "$t" "$(M "$body
 Xem đủ: rguard check" "$body
 Full report: rguard check")"

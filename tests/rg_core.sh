@@ -85,6 +85,13 @@ for SH in ${SHELLS:-mksh dash}; do
   ck "dòng chú thích không tính" 'rg scan "$W/m" | grep -q "Sạch"'; rm -f "$W/m/note.sh"
   ck "không để lại tệp tạm" '[ -z "$(find "$W/data" -maxdepth 1 -name ".rl*" -o -maxdepth 1 -name ".sf*")" ]'
 
+  # Rescue ghi bộ đếm vào cuối phân vùng boot: đổi 8 KB đó thì mốc không lệch, đổi chỗ khác thì lệch
+  head -c 8388608 /dev/urandom > "$W/data/bt"; printf 'RG-CUU1\000' | dd of="$W/data/bt" bs=1 seek=$((7340032 + 8192)) conv=notrunc 2>/dev/null; s1=$(lib 'part_sum "$RG_DATA/bt" boot'); s0=$(lib 'part_sum "$RG_DATA/bt" recovery')
+  printf 'dem' | dd of="$W/data/bt" bs=1 seek=$((7340032 + 12300)) conv=notrunc 2>/dev/null; s2=$(lib 'part_sum "$RG_DATA/bt" boot'); s3=$(lib 'part_sum "$RG_DATA/bt" recovery')
+  ck "bộ đếm của Rescue đổi: mốc boot không lệch" '[ ${#s1} = 64 ] && [ "$s1" = "$s2" ] && [ "$s0" != "$s3" ]'
+  printf 'x' | dd of="$W/data/bt" bs=1 seek=$((7340032 + 8191)) conv=notrunc 2>/dev/null; s4=$(lib 'part_sum "$RG_DATA/bt" boot'); printf 'y' | dd of="$W/data/bt" bs=1 seek=$((7340032 + 16384)) conv=notrunc 2>/dev/null; s5=$(lib 'part_sum "$RG_DATA/bt" boot'); printf 'z' | dd of="$W/data/bt" bs=1 seek=5000 conv=notrunc 2>/dev/null; s6=$(lib 'part_sum "$RG_DATA/bt" boot')
+  ck "đổi byte sát hai đầu vùng đó hoặc trong nhân: mốc lệch" '[ "$s4" != "$s2" ] && [ "$s5" != "$s4" ] && [ "$s6" != "$s5" ]'; rm -f "$W/data/bt"
+
   # dấu vân tay
   mkdir -p "$MODS/a/bin"; printf 'id=a\n' > "$MODS/a/module.prop"; echo AAAA > "$MODS/a/bin/tool"
   f1=$(lib 'mod_fp "$MODS/a"'); echo BBBB > "$MODS/a/bin/tool"; f2=$(lib 'mod_fp "$MODS/a"')
