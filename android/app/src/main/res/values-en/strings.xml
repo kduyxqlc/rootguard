@@ -85,6 +85,8 @@
     <string name="nc_first">First-time setup</string>
     <string name="btn_open_pintotp">PIN + TOTP code</string>
     <string name="toast_opened_noroot">Gate opened but the app has no root: APatch › Superuser › enable Root Guard.</string>
+    <string name="ver_kpm_rest">" · KPM resting"</string>
+    <string name="kpm_rest">RootGuardK is resting, so the phone is not guarded. Open SukiSU › KPM (or APatch › KPModule) and type thuc in its command box. If you do nothing it resumes by itself within 10 minutes.</string>
     <string name="kpm_none">RootGuardK is not loaded (APatch › KPModule, SukiSU › KPM).</string>
     <string name="kpm_mode_block">Blocking</string>
     <string name="kpm_mode_watch">Monitoring</string>

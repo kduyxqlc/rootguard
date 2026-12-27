@@ -328,6 +328,71 @@ approve_mod() { # $1 = id
   log "duyệt $1"; say "Đã duyệt: $1" "Approved: $1"; app_sync
 }
 
+# ---- Mô-đun (v2.54): cùng danh sách với SukiSU / APatch, bật tắt qua chính công cụ của trình quản lý root ($RT_D), nói rõ ai tắt và vì sao ----
+# Dòng cuối cho app đọc: OK | KHOA (cần bảo trì) | LOI <lý do>
+mu_id() { case "$1" in ''|[!A-Za-z]*|*[!A-Za-z0-9._-]*) return 1;; esac; [ ${#1} -le 64 ]; }
+mu_ai() { # $1 = id, $2 = thư mục đang tắt -> AI_ = rg | app | boot | khac, KHI_ = giờ (giây) hoặc 0
+  KHI_=$(sec0 "$(stat -c %Y "$2/disable" 2>/dev/null)")
+  if [ -f "$RG_DATA/pending/$1.disabled_by_rg" ]; then AI_=rg
+  elif [ -f "$RG_DATA/mod_off/$1" ]; then AI_=app
+  else AI_=khac; bl_=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0) ))
+    # đồng hồ chưa chỉnh (năm 1970) hoặc trong phút đầu sau khi bật máy: lúc đó chưa ai bấm được gì
+    if [ "$KHI_" -lt 1577836800 ]; then AI_=boot; KHI_=0; elif [ "$KHI_" -ge $((bl_ - 5)) ] && [ "$KHI_" -lt $((bl_ + 45)) ]; then AI_=boot; fi; fi; }
+mu_may() { # id, tên, bản, trạng thái (on|off|rm|new), ai tắt, giờ, cờ chờ duyệt, lý do, mô tả - cách nhau bằng TAB. Chữ của mô-đun là chữ lạ: bỏ ký tự điều khiển, cắt ngắn
+  for d in "$MODS"/*/ "$MODS_UPD"/*/; do [ -d "$d" ] || continue; d=${d%/}; id=${d##*/}; mu_id "$id" || continue
+    s_=on; AI_=-; KHI_=0
+    case "$d" in "$MODS_UPD"/*) [ -d "$MODS/$id" ] && continue; s_=new;; *) [ -d "$MODS_UPD/$id" ] && s_=new;; esac
+    if [ -f "$d/remove" ]; then s_=rm; elif [ $s_ = on ] && [ -f "$d/disable" ]; then s_=off; mu_ai "$id" "$d"; fi
+    pn_=0; ly_=; if [ -f "$RG_DATA/pending/$id" ]; then pn_=1; ly_=$(head -n 1 "$RG_DATA/pending/$id" | tr '\t\r' '  '); [ $s_ = on ] && [ -f "$RG_DATA/pending/$id.disabled_by_rg" ] && AI_=cho; fi
+    awk -v id="$id" -v s="$s_" -v ai="$AI_" -v khi="$KHI_" -v pn="$pn_" -v ly="$ly_" 'function sach(x,n){ gsub(/[\001-\037\177]/," ",x); return substr(x,1,n) }
+      { i=index($0,"="); if(i>1){ k=substr($0,1,i-1); if(!(k in v)) v[k]=substr($0,i+1) } }
+      END{ printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", id, sach(v["name"]==""?id:v["name"],80), sach(v["version"],40), s, ai, khi, pn, sach(ly,300), sach(v["description"],600) }' "$d/module.prop" 2>/dev/null \
+      || printf '%s\t%s\t\t%s\t%s\t%s\t%s\t%s\t\n' "$id" "$id" "$s_" "$AI_" "$KHI_" "$pn_" "$ly_"
+  done; }
+mu_vi() { # chữ cho cột "ai tắt"
+  case "$1" in rg) M "Root Guard tắt" "disabled by Root Guard";; app) M "bạn tắt trong app Root Guard" "disabled by you in the Root Guard app";; boot) M "tắt lúc máy đang khởi động (chính nó hoặc chế độ an toàn)" "disabled while booting (by itself or safe mode)";;
+    khac) M "tắt trong $RT_N hoặc bởi lệnh khác" "disabled in $RT_N or by another command";; cho) M "chạy từ lần khởi động sau" "runs from the next boot";; esac; }
+mu_ks() { "$RT_D" module "$@" >/dev/null 2>&1; }
+cmd_module() {
+  mu_a=$1; mu_i=$2
+  case "$mu_a" in off|rm) [ "$mu_i" = root_guard ] && { say "Không tắt hay gỡ Root Guard từ đây. Muốn vậy: mở bảo trì rồi làm trong $RT_N." "Root Guard cannot be disabled or removed here. To do that, open maintenance and use $RT_N."; echo "LOI self"; return 1; };; esac
+  case "$mu_a" in may) mu_may; return;; ''|list) ;; on|off|rm|undo|info) mu_id "$mu_i" || { say "Dùng: rguard module $mu_a <id>" "Usage: rguard module $mu_a <id>"; echo "LOI id"; return 1; }
+      [ -d "$MODS/$mu_i" ] || [ -d "$MODS_UPD/$mu_i" ] || { say "Không có mô-đun $mu_i" "No module $mu_i"; echo "LOI id"; return 1; };;
+    *) say "Dùng: rguard module [list] | on <id> | off <id> | rm <id> | undo <id> | info <id>" "Usage: rguard module [list] | on <id> | off <id> | rm <id> | undo <id> | info <id>"; return 1;; esac
+  mu_d="$MODS/$mu_i"
+  case "$mu_a" in on|off) [ -d "$MODS_UPD/$mu_i" ] && { say "$mu_i đang chờ khởi động lại để cài xong." "$mu_i is waiting for a reboot to finish installing."; echo "LOI new"; return 1; };; esac
+  case "$mu_a" in
+    ''|list) mu_may | while IFS="$(printf '\t')" read -r id n_ rest_; do v_=${rest_%%"$(printf '\t')"*}; rest_=${rest_#*"$(printf '\t')"}; s_=${rest_%%"$(printf '\t')"*}; ai_=${rest_#*"$(printf '\t')"}; ai_=${ai_%%"$(printf '\t')"*}
+        case "$s_" in on) t_=$(M "[bật]" "[on] ");; off) t_=$(M "[tắt]" "[off]");; rm) t_=$(M "[gỡ khi khởi động lại]" "[removed at reboot]");; *) t_=$(M "[cài khi khởi động lại]" "[installed at reboot]");; esac
+        x_=$(mu_vi "$ai_"); echo "$t_ $n_ $v_ ($id)${x_:+ - $x_}"; done;;
+    info) [ -f "$RG_DATA/pending/$mu_i" ] && { head -n 1 "$RG_DATA/pending/$mu_i"; head -c 6000 "$RG_DATA/pending/$mu_i.report" 2>/dev/null; }; return 0;;
+    off) mu_ks disable "$mu_i"; [ -f "$mu_d/disable" ] || touch "$mu_d/disable" 2>/dev/null; [ -f "$mu_d/disable" ] || { say "Không tắt được $mu_i." "Could not disable $mu_i."; echo "LOI disable"; return 1; }
+      mkdir -p "$RG_DATA/mod_off"; : > "$RG_DATA/mod_off/$mu_i"; log "mô-đun: bạn tắt $mu_i"; app_sync; am_ok "Đã tắt $mu_i. Có hiệu lực sau khi khởi động lại." "Disabled $mu_i. Takes effect after a reboot.";;
+    on) mu_ks enable "$mu_i"; [ ! -e "$mu_d/disable" ] || rm -f "$mu_d/disable" 2>/dev/null
+      [ ! -e "$mu_d/disable" ] || { kl_no; echo KHOA; return 1; }
+      rm -f "$RG_DATA/mod_off/$mu_i"
+      if [ -f "$RG_DATA/pending/$mu_i" ]; then
+        if ! kl_shut; then mod_fp "$mu_d" > "$RG_DATA/approved/$mu_i"; rm -f "$RG_DATA/approved/.cl_$mu_i" "$RG_DATA/pending/$mu_i" "$RG_DATA/pending/$mu_i.disabled_by_rg" "$RG_DATA/pending/$mu_i.report"
+        elif [ -f "$RG_DATA/pending/$mu_i.disabled_by_rg" ] && ! { [ -s "$RG_DATA/approved/.cl_$mu_i" ] && kpm_giu_co; }; then
+          mu_ks disable "$mu_i"; [ -f "$mu_d/disable" ] || touch "$mu_d/disable"
+          say "$mu_i do Root Guard tắt từ bản cũ nên cần mở bảo trì ($RT_CTL: maint) rồi bật lại." "$mu_i was disabled by an older Root Guard: open maintenance ($RT_CTL: maint), then enable it again."; echo KHOA; return 1; fi; fi
+      log "mô-đun: bạn tin và bật lại $mu_i"; app_sync; am_ok "Đã bật $mu_i. Chạy từ lần khởi động sau." "Enabled $mu_i. It runs from the next boot.";;
+    rm) mu_ks uninstall "$mu_i"; [ -f "$mu_d/remove" ] || touch "$mu_d/remove" 2>/dev/null; [ -f "$mu_d/remove" ] || { say "Không đánh dấu gỡ được $mu_i." "Could not mark $mu_i for removal."; echo "LOI remove"; return 1; }
+      log "mô-đun: bạn gỡ $mu_i"; app_sync; am_ok "$mu_i sẽ bị gỡ khi khởi động lại. Đổi ý thì bấm Hoàn tác trước lúc đó." "$mu_i will be removed at the next reboot. You can undo before that.";;
+    undo) mu_ks undo-uninstall "$mu_i"; [ ! -e "$mu_d/remove" ] || rm -f "$mu_d/remove" 2>/dev/null; [ ! -e "$mu_d/remove" ] || { say "Không hoàn tác được." "Could not undo."; echo "LOI undo"; return 1; }
+      log "mô-đun: hoàn tác gỡ $mu_i"; app_sync; am_ok "Đã giữ lại $mu_i." "Kept $mu_i.";;
+  esac; }
+
+# ---- Mở / đóng bảo trì ngay trong app Root Guard (chỉ SukiSU: lệnh cho KPM đi qua ksud, RootGuardK chỉ nhận khi đến từ app quản lý hoặc app Root Guard) ----
+cmd_maint() {
+  case "$1" in on) x_=maint;; het) x_="maint het";; off) x_=seal;; ''|state) kpm_dump | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p'; return 0;; *) say "Dùng: rguard maint on|het|off" "Usage: rguard maint on|het|off"; return 1;; esac
+  [ "$RT" = ksu ] || { say "APatch chỉ nhận lệnh này trong app của nó: $RT_CTL: $x_" "APatch only accepts this inside its own app: $RT_CTL: $x_"; echo "LOI apatch"; return 1; }
+  [ -n "$(kpm_dump)" ] || { kpm_none; echo; echo "LOI kpm"; return 1; }
+  "$RT_D" kpm control RootGuardK "$x_" >/dev/null 2>&1 || { say "RootGuardK từ chối: chỉ nhận lệnh từ app SukiSU hoặc app Root Guard, không nhận từ Termux hay app khác." "RootGuardK refused: it only accepts this from the SukiSU app or the Root Guard app, not from Termux or other apps."; echo "LOI kpm"; return 1; }
+  app_sync
+  case "$1" in on) am_ok "Đã mở bảo trì 15 phút, chỉ cho $RT_N và app này." "Maintenance is open for 15 minutes, for $RT_N and this app only.";; het) am_ok "Đã mở hết khoá 5 phút cho mọi tiến trình root. Xong việc thì đóng ngay." "Everything is unlocked for 5 minutes for every root process. Close it as soon as you are done.";;
+    *) am_ok "Đã đóng bảo trì." "Maintenance closed.";; esac; }
+
 # Chạy sớm lúc khởi động (post-fs-data.d), trước script của các module
 cmd_boot_guard() {
   [ -f "$MODS/root_guard/disable" ] && return 0
@@ -682,10 +747,19 @@ kpm_dump() {
   dmesg 2>/dev/null | grep "rgk-dump_$tok " | sed "s/^\[[^]]*\] //; s/rgk-dump_$tok //"
 }
 
+# RootGuardK (0.24.11+) đang nghỉ mà chưa có bản mới thay: in số giây còn lại trước khi nó tự thức. Rỗng = không nghỉ
+kpm_rest() {
+  tk_=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tk_" ] || tk_="$$$(date +%s%N)"
+  cat "/dev/.rgk_nghi_$tk_" >/dev/null 2>&1; dmesg 2>/dev/null | sed -n "s/.*rgk-dump_$tk_ nghi \([0-9]*\).*/\1/p" | tail -n 1; }
+# câu nói khi hỏi KPM mà không thấy trả lời: đang nghỉ thì chỉ cách đánh thức, đừng bảo là chưa nạp
+kpm_none() { kr_=$(kpm_rest)
+  if [ -n "$kr_" ]; then M "RootGuardK đang NGHỈ, máy không được gác. Gõ thuc trong ô lệnh của nó ($RT_N > KPM), hoặc để $((kr_ / 60 + 1)) phút nữa nó tự thức" "RootGuardK is RESTING, the phone is not guarded. Type thuc in its command box ($RT_N > KPM), or it wakes by itself in $((kr_ / 60 + 1)) min"
+  else M "RootGuardK (KPM) chưa nạp" "RootGuardK (KPM) not loaded"; fi; }
+
 cmd_kpm() {
   case "$1" in
     why|loi) kpm_why; return;;
-    log) out=$(kpm_dump); if [ -z "$out" ]; then say "RootGuardK chưa được nạp (nạp tay trong APatch > KPModule)." "RootGuardK is not loaded (load it manually in APatch > KPModule)."; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
+    log) out=$(kpm_dump); if [ -z "$out" ]; then kpm_none; echo; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
     restore) [ -f "$KPM_AUTO/disable" ] || { say "$KPM_NAME không bị cất." "$KPM_NAME is not parked."; return; }
              [ "$RT" != ksu ] || ksu_kpm "$KPM_ROOT" >/dev/null || { k_=$(ksu_kpm "$KPM_AUTO") && { mv "$k_" "$KPM_ROOT/" 2>/dev/null || { kl_no; return 1; }; }; }
              rm -f "$KPM_AUTO/disable" && rm -f "$RG_DATA/kpm_parked_reason" "$RG_DATA/apatch_changed" && say "Đã trả $KPM_NAME về tự nạp (có hiệu lực lần khởi động sau)." "Returned $KPM_NAME to auto-load (takes effect next boot).";;
@@ -1044,7 +1118,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   if [ -f "$RG_DATA/apatch_changed" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] APatch vừa đổi phiên bản ($(cat "$RG_DATA/apatch_changed")): kiểm tra lại Root Guard Kernel trước khi cho tự nạp; phân vùng boot đổi là bình thường - chạy rguard baseline" "[WARN] APatch just changed version ($(cat "$RG_DATA/apatch_changed")): re-check Root Guard Kernel before letting it auto-load; a changed boot partition is normal - run rguard baseline"; fi
   [ -f "$KPM_AUTO/disable" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] $(cmd_kpm)" "[WARN] $(cmd_kpm)"; }
   kd=$(kpm_dump)
-  if [ -z "$kd" ]; then add "[THÔNG TIN] RootGuardK (KPM) chưa nạp" "[INFO] RootGuardK (KPM) not loaded"
+  if [ -z "$kd" ]; then kn_=$(kpm_none); case "$kn_" in *NGH*|*REST*) WARN=$((WARN+1)); add "[CHÚ Ý] $kn_" "[WARN] $kn_";; *) add "[THÔNG TIN] $kn_" "[INFO] $kn_";; esac
   else
     cl=$(echo "$kd" | grep '^counts')
     sus=$(echo "$cl" | sed -n 's/.*SETUID_SUS=\([0-9]*\).*/\1/p'); blk=$(echo "$cl" | sed -n 's/.*BLOCK_WRITE=\([0-9]*\).*/\1/p')
@@ -1154,7 +1228,7 @@ splash_lines() {
   say "D||D|Lần kiểm tra: $(date '+%d/%m %H:%M')" "D||D|Last check: $(date '+%d/%m %H:%M')"
   kd=$(kpm_dump)
   cnt2() { v=$(echo "$kd" | sed -n "s/.* $1=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
-  if [ -z "$kd" ]; then say "A|[ -- ]|W|RootGuardK chưa nạp" "A|[ -- ]|W|RootGuardK not loaded"
+  if [ -z "$kd" ]; then if [ -n "$(kpm_rest)" ]; then say "A|[ !! ]|W|RootGuardK: đang nghỉ, gõ thuc" "A|[ !! ]|W|RootGuardK: resting, type thuc"; else say "A|[ -- ]|W|RootGuardK chưa nạp" "A|[ -- ]|W|RootGuardK not loaded"; fi
   elif echo "$kd" | grep -q '^mode THEO_DOI'; then say "A|[ !! ]|W|RootGuardK: chỉ theo dõi" "A|[ !! ]|W|RootGuardK: monitor only"
   elif echo "$kd" | grep -q '^lock KHONG'; then say "A|[ !! ]|W|RootGuardK: nhân này chưa khoá được tệp" "A|[ !! ]|W|RootGuardK: no file locks on this kernel"
   elif echo "$kd" | grep -q '^lock MO'; then say "A|[ !! ]|W|RootGuardK: đang mở bảo trì" "A|[ !! ]|W|RootGuardK: maintenance open"
@@ -1666,6 +1740,12 @@ kpm_tested() {
 }
 # các bước tự nạp bản mới. KHÔNG bao giờ bảo bấm Dỡ bỏ: nút đó của APatch xoá cả bản đã cài lẫn tệp PIN của cổng root
 kpm_steps() {
+  if [ "$RT" = ksu ]; then
+    say "     Thứ tự: app + module trước, khởi động lại, rồi mới tới KPM." "     Order: app + module first, reboot, then the KPM."
+    if [ -z "$run_kpm" ]; then say "     1. SukiSU > KPM > Cài KPM, chọn tệp trên, chọn kiểu lưu lại (Embed)  2. rguard test kpm" "     1. SukiSU > KPM > Install KPM, pick the file above, choose Embed  2. rguard test kpm"
+    else say "     1. SukiSU > KPM > RootGuardK > Thực thi: nghi (bản cũ nhường chỗ)  2. Cài KPM, chọn tệp trên, chọn kiểu lưu lại (Embed)  3. rguard test kpm" "     1. SukiSU > KPM > RootGuardK > Execute: nghi (the old one steps aside)  2. Install KPM, pick the file above, choose Embed  3. rguard test kpm"
+      say "     Danh sách còn dòng RGK-nghi tới lần khởi động sau là bình thường. Chỉ gõ nghi khi sắp nạp bản khác." "     An RGK-nghi entry stays in the list until the next reboot; that is normal. Type nghi only when you are about to load another version."; fi
+    say "     KHÔNG bấm Gỡ cài đặt." "     Do NOT tap Uninstall."; return; fi
   say "     Thứ tự: app + module trước, khởi động lại (module chỉ có hiệu lực sau khi khởi động lại), rồi mới tới KPM. Tải (Load) = chạy ngay, mất khi khởi động lại; Cài đặt (Install) = tự nạp từ lần khởi động sau." "     Order: app + module first, reboot (a module only takes effect after a reboot), then the KPM. Load = runs right now, gone after a reboot; Install = loads by itself from the next boot."
   [ "$new_mod" = 1 ] && say "     >> Có module mới: KHỞI ĐỘNG LẠI trước, rồi mở lại app, thẻ RootGuardK ở Trang chủ chỉ tiếp." "     >> New module: REBOOT first, then open the app again; the RootGuardK card on Home shows the next steps."
   if [ -z "$run_kpm" ]; then
@@ -1857,7 +1937,7 @@ upd_apk() { # $1 tệp apk đã kiểm, $2 phiên bản, $3 = 1: khởi động 
 post_note() { # $1 tiêu đề, $2 nội dung
   # Có app Root Guard (v2.17): gửi qua app, thông báo hiện dưới tên app (không vướng ROM bỏ thông báo của root)
   if [ -d "/data/user/0/$APP_PKG" ] && am broadcast -a "$APP_PKG.NOTE" -n "$APP_PKG/.NoteReceiver" -f 0x10000020 \
-       --es t "$1" --es m "$2" >/dev/null 2>&1; then return 0; fi
+       --es t "$1" --es m "$2" ${NOTE_ID:+--ei n "$NOTE_ID"} >/dev/null 2>&1; then return 0; fi
   # Gửi bằng uid của Shell (2000): một số ROM (vd Nubia) lặng lẽ bỏ thông báo "cmd notification" gửi bằng root.
   # Không qua tệp tạm: /data/local/tmp thuộc uid 2000, giăng được symlink để root ghi nhầm chỗ.
   su 2000 -c "cmd notification post -S bigtext -t $(shq "$1") rg_alert $(shq "$2")" >/dev/null 2>&1 \
@@ -1984,6 +2064,33 @@ mt_open() { # $1 = 1 | 2 : hẹn soi lại khi hết giờ (đóng sớm bằng 
   ( sleep $([ "$1" = 2 ] && echo 305 || echo 905); [ "$(cat "$SU_ST/mt" 2>/dev/null)" = "$t_" ] && mt_close ) & }
 mt_close() { rm -f "$SU_ST/mt"; log "bảo trì: đã đóng, soi lại máy"
   sh "$RG_MOD/bin/rg" check > "$RG_DATA/last_check.txt" 2>&1; sh "$RG_MOD/bin/rg" notify >/dev/null 2>&1; app_sync; }
+# SukiSU 3.0.0 chỉ hiện "Thành công" hay mã lỗi khi gõ lệnh cho KPM, không hiện câu trả lời như APatch: đọc câu đó trong nhật ký nhân rồi báo lên màn hình
+kp_tra() { # $1 = dòng nhật ký, $2 = máy đã chạy bao nhiêu giây lúc bắt đầu nghe (dòng cũ hơn thì bỏ)
+  t0_=${1#*[}; t0_=${t0_# }; while :; do case "$t0_" in ' '*) t0_=${t0_# };; *) break;; esac; done
+  case "$1" in *[*) [ "$(int0 "${t0_%%.*}")" -ge "$2" ] || return 0;; esac
+  # tuỳ bản dmesg, dòng "không hiểu lệnh" nằm riêng hoặc dính ngay sau dòng trạng thái
+  case "$1" in *"(khong hieu lenh"*) x_="(khong hieu lenh";; *) x_=${1#*rgk: }; x_=${x_#rgk: };; esac; n_=$(printf '%s' "$x_" | sed -n 's/^[^0-9]*\([0-9][0-9]*\).*/\1/p')
+  case "$x_" in
+    "MO BAO TRI"*) m_=$(M "Đã mở bảo trì 15 phút. Chỉ SukiSU và app Root Guard được sửa, root khác vẫn bị chặn. Xong thì gõ seal." "Maintenance is open for 15 minutes, for SukiSU and the Root Guard app only. Type seal when done.");;
+    "MO HET"*) return 0;;   # mt_open đã báo
+    "da DONG bao tri"*) m_=$(M "Đã đóng bảo trì, máy khoá lại." "Maintenance closed, everything is locked again.");;
+    "MO cong root"*) m_=$(M "Đúng PIN. Cổng root mở $n_ phút." "Correct PIN. The root gate is open for $n_ minutes.");;
+    "da DONG cong root"*) m_=$(M "Đã đóng cổng root." "Root gate closed.");; "cong root VON DA DONG"*) m_=$(M "Cổng root vốn đang đóng." "The root gate was already closed.");;
+    "SAI ma"*) m_=$(M "SAI PIN hoặc mã (lần $n_/10)." "WRONG PIN or code (attempt $n_/10).");; "nhap sai qua nhieu"*) m_=$(M "Nhập sai quá nhiều, thử lại sau $n_ giây." "Too many wrong attempts, try again in $n_ s.");;
+    "sai PIN qua nhieu"*) m_=$(M "Sai PIN quá nhiều lần: cổng root khoá tới lần khởi động sau." "Too many wrong PINs: the root gate is locked until the next reboot.");; "cong root chua cai dat"*) m_=$(M "Chưa đặt PIN cho cổng root." "The root gate has no PIN yet.");;
+    "TU CHOI"*) m_=$(M "TỪ CHỐI: chỉ nhận lệnh từ app SukiSU hoặc app Root Guard." "REFUSED: only the SukiSU app or the Root Guard app may give commands.");;
+    "da NGHI"*) m_=$(M "RootGuardK đang NGHỈ, máy không được gác. Nạp bản mới ngay, hoặc gõ thuc để gác tiếp." "RootGuardK is RESTING, the phone is not guarded. Load the new version now, or type thuc to resume.");;
+    "ban nay dang NGHI"*) m_=$(M "Bản này đang nghỉ nên không nhận lệnh. Gõ thuc để gác tiếp." "This copy is resting and takes no commands. Type thuc to resume.");; "da THUC"*) m_=$(M "RootGuardK đã gác tiếp. Cổng root đóng lại." "RootGuardK is guarding again. The root gate is closed.");;
+    "da MO KHOA"*) m_=$(M "Đã TẮT CHẶN: chỉ theo dõi. Gõ lock để chặn lại." "Blocking is OFF: monitor only. Type lock to block again.");; "da KHOA - dang chan"*) m_=$(M "Đang chặn như thường." "Blocking as usual.");; "da dat lai bo dem"*) m_=$(M "Đã đặt lại bộ đếm." "Counters reset.");;
+    "(khong hieu lenh"*) : > "$SU_ST/kp_la"; m_=$(M "Không hiểu lệnh vừa gõ, chưa làm gì cả. Dùng được: status, maint, maint het, seal, su <PIN>, su dong." "Unknown command, nothing was done. Available: status, maint, maint het, seal, su <PIN>, su dong.");;
+    "RootGuardK "*" che do="*) rm -f "$SU_ST/kp_la"; f_() { printf '%s' "$x_" | sed -n "s/.* $1=\([A-Za-z0-9_]*\).*/\1/p"; }
+      bt_=$(f_ bao_tri_con); bt_=$(int0 "${bt_%s}"); v_=${x_#RootGuardK }; v_=${v_%% *}; c_=$(f_ con); c_=$(int0 "${c_%s}")
+      m_=$(M "RootGuardK $v_: $([ "$(f_ 'che do')" = CHAN ] && echo "đang chặn" || echo "chỉ theo dõi"). Bảo trì: $([ "$bt_" -gt 0 ] && echo "mở, còn $((bt_ / 60 + 1)) phút" || echo "đóng"). Cổng root: $(case "$(f_ cong_root)" in MO) echo "mở, còn $((c_ / 60 + 1)) phút";; DONG) echo "đóng";; TAT) echo "chưa dùng";; *) echo "khoá tới lần khởi động sau";; esac)." \
+        "RootGuardK $v_: $([ "$(f_ 'che do')" = CHAN ] && echo blocking || echo "monitor only"). Maintenance: $([ "$bt_" -gt 0 ] && echo "open, $((bt_ / 60 + 1)) min left" || echo closed). Root gate: $(case "$(f_ cong_root)" in MO) echo "open, $((c_ / 60 + 1)) min left";; DONG) echo closed;; TAT) echo "not used";; *) echo "locked until reboot";; esac).")
+      sleep 1; [ ! -e "$SU_ST/kp_la" ] || { rm -f "$SU_ST/kp_la"; return 0; };;   # lệnh lạ cũng in trạng thái: câu "không hiểu lệnh" tới ngay sau thì nhường
+    *) return 0;;
+  esac
+  NOTE_ID=7 post_note "RootGuardK" "$m_"; }
 su_watch() {
   nhe
   [ -f "$RG_DATA/suwatch_off" ] && return 0
@@ -1993,8 +2100,9 @@ su_watch() {
     ( "$BB" inotifyd - "${RT_LIST%/*}:wmn" 2>/dev/null | while read -r ev_ d_ f_; do [ "$f_" = "${RT_LIST##*/}" ] && su_kick; done ) &
     echo $! >> "$SU_ST/pids"
   fi
-  if [ -n "$(kpm_dump)" ]; then
-    ( dmesg -w 2>/dev/null | only_rgk | while read -r l_; do case "$l_" in *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
+  if [ -n "$(kpm_dump)" ] || [ "$RT" = ksu ]; then   # SukiSU: KPM có thể được nạp tay sau
+    up_=$(int0 "$(cut -d. -f1 /proc/uptime 2>/dev/null)")
+    ( dmesg -w 2>/dev/null | only_rgk | while read -r l_; do case "$l_" in *"rgk: rgk: "*|*"rgk: RootGuardK "*" che do="*|*"(khong hieu lenh"*) [ "$RT" = ksu ] && ( kp_tra "$l_" "$up_" ) & ;; *"rgk: SU_GRANT "*) su_kick;; *"rgk: MAINT_BLOCKED "*) mt_alert "$l_";; *"rgk: BAO_TRI mo lv="[12]*) l_=${l_##*lv=}; mt_open "${l_%%[!0-9]*}";; *"rgk: BAO_TRI dong"*) [ -f "$SU_ST/mt" ] && ( mt_close ) & ;; esac; done ) &
     echo $! >> "$SU_ST/pids"
   fi
   wait; rm -f "$SU_ST/pid"
@@ -2498,7 +2606,7 @@ av_test() { # thử thật cả hai bộ quét bằng mẫu vô hại, đi đún
   return $bad_
 }
 # chỉ cho dòng của RootGuardK đi tiếp: nhân của vài máy in hàng trăm dòng mỗi giây, để shell đọc hết thì tốn CPU
-only_rgk() { if command -v awk >/dev/null 2>&1; then awk '/rgk: /{print; fflush()}'; else cat; fi; }
+only_rgk() { if command -v awk >/dev/null 2>&1; then awk '/rgk: |\(khong hieu lenh/{print; fflush()}'; else cat; fi; }
 # ---- Tự quét app MỚI cài (chờ sự kiện: inotifyd trên /data/system, không hỏi vòng) ----
 av_new_pkgs() { cut -d' ' -f1 /data/system/packages.list 2>/dev/null | sort -u; }
 av_watch() {
@@ -2817,10 +2925,11 @@ app_sync_() {
     echo "left=$(agv_ open_left)"; am_=$(agv_ mode)
     # KPM chưa nạp (SukiSU nạp tay): lấy từ tệp cổng, để app biết hỏi PIN hay cả mã 6 số khi cổng bất ngờ đóng
     [ -n "$asl_" ] || [ ! -f "$SGF" ] || { am_=$(sed -n 's/^mode=//p' "$SGF" | grep -xE 'pin|totp|pin\+totp' | head -n 1); grep -qE '^(pin|pin2|totp)=.' "$SGF" && echo "gcfg=1"; }
-    echo "mode=$am_"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
+    echo "root=$RT"; echo "mode=$am_"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
     # có dòng app= mà uid không nằm trong uids=: mở cổng được bằng PIN nhưng lúc cổng đóng app vẫn có root
     [ "$(agv_ app)" = "$au_" ] && { [ ! -f "$SGF" ] || sg_has_uid "$au_"; } && echo "linked=1" || echo "linked=0"
     echo "kpm=$(printf '%s\n' "$ak_" | sed -n 's/^begin RootGuardK //p')"
+    [ -n "$ak_" ] || { kr_=$(kpm_rest); [ -z "$kr_" ] || echo "kpmrest=$kr_"; }
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"
@@ -2850,7 +2959,7 @@ app_sync_() {
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
   for u_ in $(pr_ids); do printf '%s\t%s\n' "$u_" "$(pr_pkg "$u_")"; done > "$at_/protect.txt"
-  cmd_passive state > "$at_/passive.txt"
+  cmd_passive state > "$at_/passive.txt"; ( mu_may ) > "$at_/modules.txt"
   # Quản lý ứng dụng (cổng đóng vẫn hiện đúng nhãn): app có root, đang theo dõi, đang cách ly
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
   # tường lửa: uid<TAB>gói<TAB>nhãn (q = cách ly) và trạng thái (một từ, xem fw_state)
@@ -4647,6 +4756,8 @@ usage() {
 == RootGuardK (KPM trong kernel) ==
 Lệnh trong Termux:
   rguard cpu [giây]       App nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy
+  rguard module [on|off|rm|undo|info <id>]  Mô-đun: danh sách, ai tắt và vì sao, bật / tắt / gỡ (có hiệu lực sau khi khởi động lại)
+  rguard maint on|het|off  Mở / đóng bảo trì trong Terminal của app Root Guard (SukiSU)
   rguard kernel           Khám nhân: thiếu gì, móc nào không chạy, người dựng nhân cần bật gì (chưa nạp RootGuardK cũng chạy được)
   rguard part             Phân vùng: cỡ, mức nguy hiểm, bootloader khoá hay mở, cờ vbmeta, nạp tệp tuỳ biến thì máy này ra sao
   rguard part save|export <tên> | part write <tên> <tệp>  Sao lưu vào kho riêng | xuất ra Download | nạp tệp (tự kiểm, tự sao lưu, đọc lại; bạn tự chịu trách nhiệm)
@@ -5213,6 +5324,8 @@ case "$1" in
   boot-guard) shift; cmd_boot_guard "$1";;
   fp-chuyen) fp_chuyen;;
   boot-ok) boot_ok;;
+  module|mod) shift; cmd_module "$@"; exit $?;;
+  maint) shift; cmd_maint "$1"; exit $?;;
   cho-toi) # chờ màn hình tắt rồi mới soát (tối đa $2 giây): soát lúc bạn đang dùng máy là giật
     scr_cho "$(int0 "$2")";;
   bt-mark) shift; bt_mark "$1";;

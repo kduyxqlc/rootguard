@@ -765,6 +765,47 @@ public class UiShotTest {
             org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
         }
     }
+    /** trang Mô-đun: ai tắt và vì sao; mô-đun do Root Guard tắt lên đầu; dòng lạ bị bỏ; nút bảo trì chỉ có trên SukiSU */
+    @Test
+    public void modules() throws Exception {
+        String gt = gate("open", "pin").replaceAll("rg=[^\\n]*", "rg=v2.54.0") + "\nroot=ksu\n";
+        put("gate.txt", gt);
+        put("pending.txt", "zygisksu\t12-27 16:42 bản cập nhật - NGUY HIỂM\n");
+        put("modules.txt", "nomount\tNoMount\tv1.0\ton\t-\t0\t0\t\tGắn không để lại dấu\n"
+                + "root_guard\tRoot Guard\tv2.54.0\ton\t-\t0\t0\t\tBảo vệ máy root\n"
+                + "zygisksu\tZygisk Next\t1.3.4\toff\trg\t1798364520\t1\t12-27 16:42 bản cập nhật - NGUY HIỂM\tZygisk độc lập\n"
+                + "viet_hoa_sukisu\tViệt hoá SukiSU\tv1.1\toff\tboot\t0\t0\t\t\nfont\tPhông chữ\t3\toff\tkhac\t1798364520\t0\t\t\n"
+                + "cu\tMô-đun cũ\t1\trm\t-\t0\t0\t\t\nid;rm -rf\tlạ\t1\ton\t-\t0\t0\t\t\nthieu cot\n");
+        java.util.List<ModUi.Mod> l = ModUi.parse(RgFiles.read(RuntimeEnvironment.getApplication(), "modules.txt"));
+        assertEquals(6, l.size());
+        assertEquals("zygisksu", l.get(0).id);
+        for (String g : new String[]{"vi", "en"}) {
+            lang(g);
+            MainActivity a = start();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_CHECK);
+            assertEquals(a.getString(R.string.mu_sum, 2, 3) + " · " + a.getString(R.string.mu_sum_rg, 1), ModUi.summary(a, l));
+            nut((View) field(a, "moduleCol"), a.getString(R.string.mu_look));
+            shot(a, g + "-mo-dun-trang");
+            org.robolectric.shadows.ShadowDialog.reset();
+            nut((View) field(a, "moduleCol"), a.getString(R.string.mu_open)).performClick();
+            View v = org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView();
+            Thread.sleep(400);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            StringBuilder b = new StringBuilder();
+            texts(v, b);
+            assertTrue(b.toString(), b.toString().contains(a.getString(R.string.mu_by_rg, "12-27 16:42 bản cập nhật - NGUY HIỂM")) && b.toString().contains(a.getString(R.string.mu_by_boot)) && !b.toString().contains("rm -rf"));
+            shotView(v, g + "-mo-dun");
+            org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss();
+            call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+            nut((View) field(a, "settingsCol"), a.getString(R.string.mt_all));
+        }
+        put("gate.txt", gt.replace("root=ksu", "root=ap"));
+        MainActivity a = start();
+        call(a, "show", new Class<?>[]{int.class}, MainActivity.PAGE_SETTINGS);
+        java.util.ArrayList<View> n = new java.util.ArrayList<>();
+        ((View) field(a, "settingsCol")).findViewsWithText(n, a.getString(R.string.mt_all), View.FIND_VIEWS_WITH_TEXT);
+        assertTrue(n.isEmpty());
+    }
     private static android.widget.Button nut(View v, String chu) {
         java.util.ArrayList<View> n = new java.util.ArrayList<>();
         v.findViewsWithText(n, chu, View.FIND_VIEWS_WITH_TEXT);

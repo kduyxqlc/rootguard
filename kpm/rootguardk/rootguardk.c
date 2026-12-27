@@ -37,7 +37,10 @@ KPM_NAME("RootGuardK");
 KPM_VERSION(MYKPM_VERSION);
 KPM_LICENSE("GPL v2");
 KPM_AUTHOR("user");
-KPM_DESCRIPTION("Root Guard Kernel - bao ve APatch: chan gia danh UID APatch, ptrace zygote");
+#define RGK_MOTA "Gac may root: chan gia danh app quan ly, doc trom bo nho, sua tep khoi dong. Lenh: maint, maint het, seal, su dong. Go sai lenh la bao loi."
+#define RGK_MOTA_NGHI "DANG NGHI, MAY KHONG DUOC GAC. Go: thuc (hoac khoi dong lai) de gac tiep. Tu thuc sau 10 phut neu chua nap ban moi."
+KPM_DESCRIPTION(RGK_MOTA);
+_Static_assert(sizeof(RGK_MOTA_NGHI) <= sizeof(RGK_MOTA), "mo ta luc nghi phai vua cho");
 
 #define logk(fmt, ...) printk("rgk: " fmt, ##__VA_ARGS__)
 
@@ -174,6 +177,14 @@ static int lsm_hooks;
 /* 0.20.1 "nghi": nhường chỗ cho bản mới mà không cần Dỡ bỏ. Nút Dỡ bỏ của APatch xoá luôn bản đã cài kèm tệp sugate (PIN), nên khởi động lại
  * không còn bản cũ. Bản đang nghỉ đứng yên trong bộ nhớ (mọi móc trả về ngay), đổi tên để KernelPatch cho nạp bản khác cùng tên. */
 static int idle;
+/* 0.24.11: đang nghỉ mà không ai nạp bản mới thì tự thức sau 10 phút (gõ nhầm "nghi" không làm máy mất lớp gác tới lần khởi động sau). Bản mới nạp
+ * xong mở /dev/.rgk_moi để bản đang nghỉ biết mà nằm yên luôn. */
+#ifndef RGK_NGHI_S
+#define RGK_NGHI_S 600
+#endif
+static int idle_moi, thuc_busy;
+static int64_t idle_at;
+static void thuc_day(void);
 /* 0.21: móc nào THẬT SỰ được gọi (đặt được chưa chắc đã chạy: trình biên dịch có thể nhúng hàm). "rguard kernel" làm vài việc vô hại rồi đọc lại.
  * hk[0] = selinux_*, hk[1] = security_* theo thứ tự lhooks; hk[2] = các móc khác: 0 commit_creds, 1 cap_task_fix_setuid, 2 do_filp_open,
  * 3 ptrace_access_check, 4 setprocattr, 5 proc_fd_link, 6 blkdev, 7 security_task_fix_setuid,
@@ -763,7 +774,18 @@ static void nm_gac_b(hook_fargs1_t* a, void* u) {
   record(EV_LOCK_BLK, current_uid(), 8, "(luat NoMount tu root la)");
 }
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
-  if (idle) return;
+  if (idle) {
+    struct filename_hdr* fi = (struct filename_hdr*)args->arg1;
+    if (idle_moi) return;
+    if (fi && fi->name && starts(fi->name, "/dev/.rgk_") && current_uid() == 0) {
+      if (!fi->uptr && !strcmp(fi->name, "/dev/.rgk_moi")) idle_moi = 1; /* chỉ nhận lần mở từ trong nhân */
+      else if (starts(fi->name, "/dev/.rgk_nghi_")) printk("rgk-dump_%s nghi %d\n", fi->name + 15, ktime_sec_fn ? (int)(idle_at + RGK_NGHI_S - ktime_sec_fn()) : 0);
+      return;
+    }
+    if (!ktime_sec_fn || ktime_sec_fn() < idle_at + RGK_NGHI_S) return;
+    thuc_day();
+    return;
+  }
   struct filename_hdr* fn = (struct filename_hdr*)args->arg1;
   struct open_flags_hdr* op = (struct open_flags_hdr*)args->arg2;
   if (!fn || !fn->name) return;
@@ -2444,7 +2466,29 @@ static int append(char* b, int pos, int cap, const char* s) {
   return pos;
 }
 
+static void doi_ten(const char* ten, const char* mota) { /* "name=…", "description=…": vùng này là bản sao ghi được của riêng module */
+  volatile char *n = (volatile char*)__kpm_info_name + 5, *d = (volatile char*)__kpm_info_description + 12;
+  int i = 0;
+  do n[i] = ten[i]; while (ten[i++]);
+  i = 0;
+  do d[i] = mota[i]; while (mota[i++]);
+}
+static void thuc_day(void) {
+  if (__atomic_exchange_n(&thuc_busy, 1, __ATOMIC_ACQUIRE)) return;
+  if (idle && !idle_moi) {
+    maint_until = 0;
+    sg_until = 0;
+    enforce = 1;
+    doi_ten("RootGuardK", RGK_MOTA);
+    idle = 0;
+    sg_apply();
+    logk("da thuc, gac tiep\n");
+  }
+  __atomic_store_n(&thuc_busy, 0, __ATOMIC_RELEASE);
+}
+/* Trả 0 khi làm xong, số âm khi từ chối hoặc không hiểu lệnh: SukiSU chỉ hiện "Thành công" hay mã lỗi, không hiện chữ bên dưới */
 static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
+  long rc = 0;
   char buf[1536];
   char line[160];
   int pos = 0;
@@ -2467,19 +2511,24 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     a = cmd;
   }
   if (!idle && a && a[0] && strcmp(a, "seal") && strcmp(a, "dong") && key_thief()) {
+    rc = -1;
     record(EV_LOCK_BLK, current_uid(), 1, "(lenh RootGuardK bang superkey)");
     pos = append(buf, pos, sizeof(buf), "rgk: TU CHOI - chi nhan lenh tu app APatch (KPModule > RootGuardK > Dieu khien)\n");
+  } else if (idle && !idle_moi && a && (!strcmp(a, "thuc") || !strcmp(a, "wake"))) {
+    thuc_day();
+    if (idle) rc = -1;
+    pos = append(buf, pos, sizeof(buf), idle ? "rgk: chua thuc duoc, khoi dong lai may\n" : "rgk: da THUC - dang gac tiep, cong root dong lai\n");
   } else if (idle) {
-    pos = append(buf, pos, sizeof(buf), "rgk: ban nay dang NGHI - nap ban moi, hoac khoi dong lai de ve ban cu\n");
+    if (a && a[0] && strcmp(a, "nghi") && strcmp(a, "rest") && strcmp(a, "status")) rc = -1;
+    pos = append(buf, pos, sizeof(buf), "rgk: ban nay dang NGHI - nap ban moi, hoac go thuc de gac tiep\n");
   } else if (a && (!strcmp(a, "nghi") || !strcmp(a, "rest"))) {
     enforce = 0;
     sg_apply(); /* trả uid như khi dỡ; bản mới nạp xong tự đọc lại tệp sugate và đóng cổng */
+    idle_at = ktime_sec_fn ? ktime_sec_fn() : 0;
     idle = 1;
-    volatile char* nm = (volatile char*)__kpm_info_name + 5; /* "name=RootGuardK": vùng này là bản sao ghi được của riêng module */
-    static const char nn[] = "RGK-nghi";
-    for (int i = 0; i < (int)sizeof(nn); i++) nm[i] = nn[i];
+    doi_ten("RGK-nghi", RGK_MOTA_NGHI);
     logk("dang nghi, cho nap ban moi\n");
-    pos = append(buf, pos, sizeof(buf), "rgk: da NGHI - gio bam +, Tai (Load) ban moi. Dung bam Do bo. Khoi dong lai la ve ban cu\n");
+    pos = append(buf, pos, sizeof(buf), "rgk: da NGHI - gio bam +, Tai (Load) ban moi. Dung bam Do bo. Khong nap gi thi 10 phut sau tu thuc\n");
   } else if (a && (!strcmp(a, "su-close") || !strcmp(a, "su-clone") || !strcmp(a, "suclose") || !strcmp(a, "su close") ||
             !strcmp(a, "su dong") || !strcmp(a, "su-dong") || !strcmp(a, "dong") || !strcmp(a, "close"))) {
     int was = sg_open_left();
@@ -2488,7 +2537,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     pos = append(buf, pos, sizeof(buf), was > 0 ? "rgk: da DONG cong root\n" : "rgk: cong root VON DA DONG\n");
   } else if (a && (starts(a, "su ") || !strcmp(a, "su"))) {
     sg_load();
-    sg_unlock(a + 2, line, sizeof(line));
+    if (sg_unlock(a + 2, line, sizeof(line)) < 0) rc = -1;
     pos = append(buf, pos, sizeof(buf), line);
   } else if (a && (!strcmp(a, "unlock") || !strcmp(a, "monitor"))) {
     enforce = 0;
@@ -2525,8 +2574,9 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
             !sg_loaded || !SG_SET() ? "TAT" : sg_hard ? "KHOA_TOI_KHI_KHOI_DONG" : (sg_open_left() > 0 ? "MO" : "DONG"), sg_open_left(), kpver);
     pos = append(buf, pos, sizeof(buf), line);
     /* KHÔNG in lại lệnh lạ: gõ nhầm "su1234" (thiếu dấu cách) sẽ làm lộ PIN vào dmesg/pstore */
-    if (a && a[0]) {
-      sprintf(line, "(khong hieu lenh - lenh: maint, maint het, seal lock unlock su dong reset nghi)\n");
+    if (a && a[0] && strcmp(a, "status") && strcmp(a, "help") && strcmp(a, "?")) {
+      rc = -22;
+      sprintf(line, "(khong hieu lenh - lenh: maint, maint het, seal lock unlock su dong reset nghi thuc)\n");
     } else line[0] = 0;
     pos = append(buf, pos, sizeof(buf), line);
     for (int i = 1; i < EV_MAX; i++) {
@@ -2551,7 +2601,7 @@ static long rgk_ctl0(const char* a0, char* __user out, int outlen) {
     compat_copy_to_user(out, buf, n);
   }
   logk("%s", buf);
-  return 0;
+  return rc;
 }
 
 /* hook_unwrap, không dùng unhook(): unhook gỡ cả móc của KPM khác (NoMount…) đang đặt trên cùng hàm */
@@ -2815,6 +2865,10 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
   if (ksu && !zyg_sealed && cur_lin(&an_) == 1) {
     zyg_sealed = 1;
     logk("nap tay tu app SukiSU - khoa ngay\n");
+  }
+  if (filp_open_fn) { /* báo cho bản cũ đang nghỉ (nếu có) biết đã có bản thay: nó không tự thức nữa */
+    void* fm = filp_open_fn("/dev/.rgk_moi", 0, 0);
+    if (fm && !IS_ERRP(fm) && filp_close_fn) filp_close_fn(fm, 0);
   }
   logk("da nap %s - che do %s\n", MYKPM_VERSION, enforce ? "CHAN" : "THEO DOI");
   return 0;

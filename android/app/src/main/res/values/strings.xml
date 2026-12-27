@@ -86,6 +86,8 @@
     <string name="nc_first">Cài lần đầu</string>
     <string name="btn_open_pintotp">PIN + mã TOTP</string>
     <string name="toast_opened_noroot">Cổng đã mở nhưng app chưa có root: APatch › Siêu người dùng › bật Root Guard.</string>
+    <string name="ver_kpm_rest">" · KPM đang nghỉ"</string>
+    <string name="kpm_rest">RootGuardK đang nghỉ nên máy không được gác. Mở SukiSU › KPM (hoặc APatch › KPModule), gõ thuc vào ô lệnh của nó. Không làm gì thì trong vòng 10 phút nó tự gác tiếp.</string>
     <string name="kpm_none">RootGuardK chưa nạp (APatch › KPModule, SukiSU › KPM).</string>
     <string name="kpm_mode_block">Chặn</string>
     <string name="kpm_mode_watch">Theo dõi</string>

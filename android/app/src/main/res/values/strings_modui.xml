@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mu_title">Mô-đun</string>
+    <string name="mu_open">Quản lý mô-đun</string>
+    <string name="mu_look">Xem lý do và quyết định</string>
+    <string name="mu_sum">%1$d đang bật · %2$d đang tắt</string>
+    <string name="mu_sum_rg">%d do Root Guard tắt</string>
+    <string name="mu_hint">Cùng danh sách với %s: đổi ở đâu cũng được. Mọi thay đổi có hiệu lực sau khi khởi động lại.</string>
+    <string name="mu_noroot">App đang không có root nên chỉ xem được danh sách lần trước. Mở cổng ở Trang chủ rồi quay lại.</string>
+    <string name="mu_none">Chưa cài mô-đun nào.</string>
+    <string name="mu_none_yet">Chưa có danh sách.</string>
+    <string name="mu_loading">Đang đọc báo cáo…</string>
+    <string name="mu_noreport">Không có báo cáo chi tiết.</string>
+    <string name="mu_fail">Không làm được.</string>
+    <string name="mu_s_rm">Sẽ bị gỡ khi khởi động lại.</string>
+    <string name="mu_s_new">Chờ khởi động lại để cài xong.</string>
+    <string name="mu_s_wait">Đã bật lại, chạy từ lần khởi động sau.</string>
+    <string name="mu_by_rg">Root Guard tắt: %s</string>
+    <string name="mu_by_app">Bạn tắt trong app này</string>
+    <string name="mu_by_boot">Tắt lúc máy đang khởi động: chính mô-đun hoặc chế độ an toàn, không phải Root Guard.</string>
+    <string name="mu_by_other">Tắt trong %s hoặc bởi lệnh khác, không phải Root Guard</string>
+    <string name="mu_warn">Vẫn đang chạy, nhưng nên xem lại: %s</string>
+    <string name="mu_trust">Tin và bật lại</string>
+    <string name="mu_undo">Hoàn tác gỡ</string>
+    <string name="mu_remove">Gỡ</string>
+    <string name="mu_remove_ask">Gỡ mô-đun này khi khởi động lại? Trước lúc đó vẫn hoàn tác được.</string>
+    <string name="mu_reboot">Khởi động lại</string>
+    <string name="mu_reboot_ask">Khởi động lại máy ngay để áp dụng?</string>
+    <string name="mu_pend_hint">Xem lý do trước. Tin thì bật lại ngay tại đó, không cần mở bảo trì.</string>
+    <string name="mt_open">Mở bảo trì</string>
+    <string name="mt_close">Đóng bảo trì</string>
+    <string name="mt_all">Mở hết 5 phút</string>
+    <string name="mt_all_ask">Mọi tiến trình root, kể cả Termux và app khác, sẽ sửa được vùng đang khoá trong 5 phút. Chỉ dùng khi nạp boot hoặc làm việc trong Termux, xong thì đóng ngay.</string>
+    <string name="set_maint_how_ksu">Mở bảo trì: chỉ SukiSU và app này được sửa, trong 15 phút; root khác vẫn bị chặn. Gõ lệnh trong SukiSU thì câu trả lời hiện thành thông báo.</string>
+</resources>
