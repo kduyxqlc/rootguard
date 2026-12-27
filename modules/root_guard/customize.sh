@@ -49,7 +49,7 @@ bar 20
 ui_print "$(M "▌ Cài đặt tệp" "▌ Installing files")"
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 for b in rg rgsplash rgsut rgpin; do [ -f "$MODPATH/bin/$b" ] && set_perm "$MODPATH/bin/$b" 0 0 0755; done
-for s in service.sh action.sh uninstall.sh post-fs-data.sh; do set_perm "$MODPATH/$s" 0 0 0755; done
+for s in service.sh action.sh uninstall.sh post-fs-data.sh emulated-soft-reboot.sh; do set_perm "$MODPATH/$s" 0 0 0755; done
 ok "$(M "Lệnh rguard, rgpin, rgsut, rgsplash" "Commands rguard, rgpin, rgsut, rgsplash")"
 # Bản phát hành công khai không kèm ảnh nền logo (ảnh riêng của từng máy): giữ ảnh của bản đang cài khi cập nhật
 OB=/data/adb/modules/root_guard/bin/splash_base.bmp

@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.8**: **sửa lỗi treo máy**: Android chạy lại zygote giữa chừng (system_server sập, khởi động mềm) thì Zygisk phải gắn vào zygote mới; nó đã dừng zygote trước khi gắn mà RootGuardK từ chối nên màn hình đứng mãi. Nay tiến trình đã gắn từ lúc khởi động (và con nó) được gắn vào zygote **mới**, trước khi zygote đó mở app đầu tiên; root lạ, và zygote đang chạy, vẫn bị chặn. Tiến trình Zygisk đó cũng được bảo vệ để không ai mượn quyền.
 * **0.24.7**: nhân SukiSU dựng sẵn **NoMount**: root lạ không thêm, sửa hay xoá được luật tráo tệp của nó; chỉ app quản lý, app Root Guard, script module lúc khởi động và lúc mở `maint het` mới đổi được. Trên APatch không đổi gì.
 * **0.24.6**: nhân SukiSU có ADB Root: `adbd` chỉ lên root lúc cổng PIN đang mở, cổng đóng thì ngắt phiên adb root. Cấu hình SuSFS đặt trong app SukiSU tự áp dụng lúc khởi động (trừ lệnh tráo tệp).
 * **0.24.5**: nhân SukiSU có SuSFS: root lạ không dùng được lệnh của SuSFS để giấu hay tráo tệp; chỉ app quản lý, app Root Guard và lúc mở `maint het` mới đổi được.
@@ -187,6 +188,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.5**: SukiSU: bấm "Khởi động mềm" khi RootGuardK đang chạy thì đổi thành khởi động lại thật, khỏi lên thiếu module hoặc đứng máy.
 * **2.53.4**: gửi cho app cách mở cổng (PIN, mã 6 số) cả khi KPM chưa nạp, để app hỏi đúng thứ cần nhập. Trang cứu hộ: không còn đứng ở "…", app quản lý root không trả lời thì báo sau 12 giây và chỉ cách khác.
 * **2.53.3**: chuyển từ APatch sang SukiSU thì **cổng PIN đi theo** (trước đó mất cổng, app được cấp là có root mọi lúc); `rguard test su`, `test kpm` cho kết quả đúng trên SukiSU; nhận ra RootGuardK do app SukiSU lưu; hai bản RootGuardK cùng lúc thì cất cả hai.
 * **2.53.2**: trên SukiSU, ghim uid app quản lý khi đặt cổng root hoặc `rguard app link`; cất liên kết `metamodule` trỏ ra ngoài thư mục module; app được cấp root mang tên toàn ký tự lạ vẫn hiện trong danh sách.
