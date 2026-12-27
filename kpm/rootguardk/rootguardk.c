@@ -2591,6 +2591,12 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     load_ev[i + 1] = 0;
   }
   if (ktime_sec_fn) load_at = (int)ktime_sec_fn();
+  /* app SukiSU nạp KPM bằng shell root của nó (uid 0), nên phép hỏi uid ở trên không nhận ra: xét dòng dõi. Lúc khởi động thì ksud là con của init */
+  int an_;
+  if (ksu && !zyg_sealed && cur_lin(&an_) == 1) {
+    zyg_sealed = 1;
+    logk("nap tay tu app SukiSU - khoa ngay\n");
+  }
   logk("da nap %s - che do %s\n", MYKPM_VERSION, enforce ? "CHAN" : "THEO DOI");
   return 0;
 }
