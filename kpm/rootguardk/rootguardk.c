@@ -385,6 +385,51 @@ static int ident_guard(uint32_t sid, uint32_t tuid) {
   ctx_free(ctx, len);
   return z ? 1 : 0;
 }
+/* 0.24.8: Android chạy lại zygote giữa chừng (system_server sập, khởi động mềm). Zygisk theo dõi init từ lúc khởi động, phải gắn vào zygote MỚI;
+ * nó đã dừng zygote trước khi gắn, ta từ chối là zygote đứng mãi và máy treo. Nên: ai đã gắn vào init/zygote TRƯỚC khi khoá thì được nhớ lại
+ * (cùng tiến trình cha còn sống), sau đó chỉ kẻ đó và con nó được gắn, và chỉ vào zygote chưa mở app nào. zygote đang chạy vẫn khoá với mọi kẻ. */
+#define N_QUEN 8
+struct task_key { void* t; int pid; };
+static struct task_key quen[N_QUEN], zyg_cu[N_QUEN];
+static int n_quen, i_zyg;
+static int tsk_pid(void* t) { return pid_off ? *(int*)((uintptr_t)t + pid_off) : 0; }
+static void* tk_cha(void* t) { void* p = rp_off ? *(void**)((uintptr_t)t + rp_off) : 0; return p && kptr((uint64_t)p) ? p : 0; }
+/* luồng bất kỳ -> luồng chính (group_leader nằm sau real_parent 48 byte, lin_setup đã kiểm) */
+static void* tsk_dau(void* t) { void* g = rp_off ? *(void**)((uintptr_t)t + rp_off + 48) : 0; return g && kptr((uint64_t)g) ? g : t; }
+static int tk_co(struct task_key* k, int n, void* t) {
+  for (int i = 0; t && i < n; i++) if (k[i].t == t && k[i].pid == tsk_pid(t)) return 1;
+  return 0;
+}
+static void quen_nho(void) { /* gọi lúc chưa khoá, khi root gắn vào init hoặc zygote */
+  lin_setup();
+  if (!rp_off || !rcu_lock_fn || !rcu_unlock_fn) return;
+  rcu_lock_fn();
+  void* t = tsk_dau(current);
+  for (int i = 0; t && i < 2; i++, t = tk_cha(t)) {
+    if (tsk_pid(t) <= 1) break;
+    if (!tk_co(quen, n_quen, t) && n_quen < N_QUEN) { quen[n_quen].t = t; quen[n_quen].pid = tsk_pid(t); n_quen++; }
+  }
+  rcu_unlock_fn();
+}
+static int quen_cur(void) { /* tiến trình hiện tại là kẻ đã nhớ, hoặc con cháu gần của nó */
+  int ok = 0;
+  if (!n_quen || !rp_off || !rcu_lock_fn || !rcu_unlock_fn) return 0;
+  rcu_lock_fn();
+  void* t = tsk_dau(current);
+  for (int i = 0; !ok && t && i < 4 && tsk_pid(t) > 1; i++, t = tk_cha(t)) ok = tk_co(quen, n_quen, t);
+  rcu_unlock_fn();
+  return ok;
+}
+static void zyg_da_dung(void) { /* zygote vừa đẻ ra system_server hay một app: từ nay khoá hẳn */
+  lin_setup();
+  if (!rp_off || !rcu_lock_fn || !rcu_unlock_fn) return;
+  rcu_lock_fn();
+  void* t = tk_cha(tsk_dau(current));
+  if (t && tsk_pid(t) > 1 && !tk_co(zyg_cu, N_QUEN, t)) { zyg_cu[i_zyg].t = t; zyg_cu[i_zyg].pid = tsk_pid(t); i_zyg = (i_zyg + 1) % N_QUEN; }
+  rcu_unlock_fn();
+}
+/* t: zygote (đã biết miền). Gọi khi đang giữ RCU hoặc t còn được giữ */
+static int zyg_moi(void* t) { void* c = tk_cha(t); return c && tsk_pid(c) == 1 && !tk_co(zyg_cu, N_QUEN, t); }
 static int pid_guard(int pid, uint32_t* tu_out) {
   if (!find_task_fn || !rcu_lock_fn || !rcu_unlock_fn || pid <= 0) return 0;
   uint32_t sid, tuid;
@@ -392,7 +437,7 @@ static int pid_guard(int pid, uint32_t* tu_out) {
   rcu_lock_fn();
   void* t = find_task_fn(pid);
   task_ident(t, &sid, &tuid);
-  if (t && !tuid && zyg_sealed) lin = lin_walk(t, &anc);
+  if (t && !tuid && zyg_sealed) lin = lin_walk(t, &anc) || tk_co(quen, n_quen, t);
   rcu_unlock_fn();
   if (tu_out) *tu_out = tuid;
   int g = ident_guard(sid, tuid);
@@ -403,7 +448,7 @@ static int guard_deny(int g, uint32_t tu) {
   if (!g) return 0;
   if (g == 2 && CUR_MGR()) return 0; /* APatch tự chạm vào chính nó thì được */
   if (g == 4) /* shell root do APatch / app Root Guard mở: chèn mã vào đó là mượn được dòng dõi của nó */
-    return cur_is_su_dom() && !cur_trusted();
+    return cur_is_su_dom() && !cur_trusted() && !quen_cur();
   if (g == 3) {
     /* chính app đó (cùng app id) được chạm vào mình. Trình ghi lỗi crash_dump chạy bằng uid của app bị lỗi nên cũng rơi vào đây;
      * không miễn theo tên miền nữa (0.21): root tự đổi sang miền crash_dump là đọc được bộ nhớ app. */
@@ -421,7 +466,15 @@ static int guard_deny(int g, uint32_t tu) {
 static int guard_hit(int pid, int* kind) {
   uint32_t tu = (uint32_t)-1;
   *kind = pid_guard(pid, &tu);
-  return guard_deny(*kind, tu);
+  if (!guard_deny(*kind, tu)) return 0;
+  if (*kind == 1 && zyg_sealed && quen_cur()) {
+    rcu_lock_fn();
+    void* t = find_task_fn(pid);
+    int moi = t && zyg_moi(t);
+    rcu_unlock_fn();
+    if (moi) return 0;
+  }
+  return 1;
 }
 
 /* tên tiến trình của pid khác (đọc an toàn dưới RCU); 0 nếu không đọc được */
@@ -519,6 +572,10 @@ static int cred_check(void* newc, int main) {
   uint32_t nu = cred_id(newc, cred_offset.uid_offset);
   uint32_t ne = cred_id(newc, cred_offset.euid_offset);
   uint32_t nf = cred_id(newc, cred_offset.fsuid_offset);
+  if (nu >= 1000 && !current_uid()) { /* con của zygote đổi sang uid app */
+    char d1[40];
+    if (cur_is_zygote_domain(d1, sizeof(d1)) == 1 && starts(d1, "u:r:zygote:s0")) zyg_da_dung();
+  }
   if (!zyg_sealed && nu == 1000) {
     char d0[40];
     if (cur_is_zygote_domain(d0, sizeof(d0)) == 1 && starts(d0, "u:r:zygote:s0")) {
@@ -1046,11 +1103,12 @@ static void ptac_before(hook_fargs2_t* args, void* udata) { hit(udata);
   int anc, lin = 0;
   rcu_lock_fn();
   task_ident((void*)args->arg0, &sid, &tu);
-  if (!tu && zyg_sealed) lin = lin_walk((void*)args->arg0, &anc);
+  if (!tu && zyg_sealed) lin = lin_walk((void*)args->arg0, &anc) || tk_co(quen, n_quen, (void*)args->arg0);
+  int moi = zyg_sealed && zyg_moi((void*)args->arg0);
   rcu_unlock_fn();
   int g = ident_guard(sid, tu);
   if (!g && lin) g = 4;
-  if (!guard_deny(g, tu)) return;
+  if (!guard_deny(g, tu) || (g == 1 && moi && quen_cur())) return;
   if (!enforce) {
     record(EV_PTRACE, current_uid(), tu, "(chot chung)");
     return;
@@ -2348,6 +2406,10 @@ static void ptrace_before(hook_fargs4_t* args, void* udata) {
   char tc[16];
   int gk;
   pid_comm((int)pid, tc);
+  if (!zyg_sealed && !cu) {
+    uint32_t t0;
+    if (pid == 1 || pid_guard((int)pid, &t0) == 1) quen_nho();
+  }
   if (guard_hit((int)pid, &gk)) {
     if (enforce) {
       args->skip_origin = 1;
