@@ -112,7 +112,7 @@ static int (*su_del_fn)(uid_t uid);
 static _Bool (*ksu_mgr_fn)(uid_t uid);
 static _Bool (*ksu_ok_fn)(uid_t uid);
 static uid_t* ksu_mgr_app; /* KernelSU gốc không có hàm hỏi, chỉ có biến */
-static void *ksu_esc_fn, *ksu_prof_fn, *ksu_ioc_fn, *ksu_rb_fn, *ksu_ini_fn, *ksu_adb_fn;
+static void *ksu_esc_fn, *ksu_prof_fn, *ksu_ioc_fn, *ksu_rb_fn, *ksu_ini_fn, *ksu_adb_fn, *ksu_nm_fn;
 /* SukiSU nhận app quản lý bằng chứng chỉ trong APK, không xét nội dung: đặt bản chép APK thật vào /data/app dưới tên gói khác rồi gỡ app thật là gói đó
  * thành app quản lý. Vì vậy uid của app quản lý được ghim trong tệp cổng root (mgr=), khác uid đó thì không tin. */
 static uint32_t sg_mgr;
@@ -692,6 +692,18 @@ static void ksu_reboot_b(hook_fargs4_t* a, void* u) {
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1;
   record(EV_LOCK_BLK, current_uid(), 7, "(lenh SuSFS tu root la)");
+}
+/* 0.24.7: nhân dựng sẵn NoMount (tráo đường dẫn không cần mount). Nó chỉ đòi CAP_SYS_ADMIN: root lạ dùng được là tráo hay giấu tệp hệ thống với mọi app.
+ * nomount_gac(lệnh): chỉ gọi cho lệnh đổi luật, lệnh xem thì không. Nhân dựng NoMount bản gốc không có hàm đó: chặn cả cửa (nm_key_preparse, báo ENODEV). */
+static int nm_la(void) {
+  if (idle || !enforce || !zyg_sealed || CUR_MGR() || cur_trusted() || maint_now() == 2) return 0;
+  return !(*(volatile uint64_t*)current & RGK_TIF_BOOT);
+}
+static void nm_gac_b(hook_fargs1_t* a, void* u) {
+  if (!nm_la()) return;
+  a->skip_origin = 1;
+  a->ret = (uint64_t)(long)(u ? -19 : -1);
+  record(EV_LOCK_BLK, current_uid(), 8, "(luat NoMount tu root la)");
 }
 static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
   if (idle) return;
@@ -2482,6 +2494,7 @@ static void unhook_all(void) {
   if (sg_hooked & 32) hook_unwrap(ksu_ioc_fn, ksu_ioctl_b, 0);
   if (sg_hooked & 64) hook_unwrap(ksu_rb_fn, ksu_reboot_b, 0);
   if (sg_hooked & 128) hook_unwrap(ksu_ini_fn, ksu_init_b, 0);
+  if (sg_hooked & 512) hook_unwrap(ksu_nm_fn, nm_gac_b, 0);
   if (sg_hooked & 256) hook_unwrap(ksu_adb_fn, ksu_adb_b, ksu_adb_a);
   sg_hooked = 0;
   if (kmod_hooked & 1) unhook_syscalln(RGK_NR_init_module, init_module_before, 0);
@@ -2651,9 +2664,16 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     if (!hook_wrap0(ksu_esc_fn, ksu_esc_b, 0, 0)) sg_hooked |= 8;
     if (ksu_prof_fn && !hook_wrap1(ksu_prof_fn, ksu_prof_b, 0, 0)) sg_hooked |= 16;
     if (ksu_ioc_fn && !hook_wrap2(ksu_ioc_fn, ksu_ioctl_b, 0, 0)) sg_hooked |= 32;
-    if (kallsyms_lookup_name("susfs_init")) {
+    ksu_nm_fn = real_fn("nomount_gac");
+    int nm_goc = !ksu_nm_fn;
+    if (nm_goc) ksu_nm_fn = real_fn("nm_key_preparse");
+    if (ksu_nm_fn && !hook_wrap1(ksu_nm_fn, nm_gac_b, 0, (void*)(long)nm_goc)) sg_hooked |= 512;
+    int co_susfs = kallsyms_lookup_name("susfs_init") != 0;
+    if (co_susfs) {
       ksu_rb_fn = real_fn("ksu_handle_sys_reboot");
       if (ksu_rb_fn && !hook_wrap4(ksu_rb_fn, ksu_reboot_b, 0, 0)) sg_hooked |= 64;
+    }
+    if (co_susfs || ksu_nm_fn) {
       ksu_ini_fn = real_fn("escape_to_root_for_init");
       if (ksu_ini_fn && !hook_wrap0(ksu_ini_fn, ksu_init_b, 0, 0)) sg_hooked |= 128;
     }
@@ -2661,7 +2681,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     ksu_adb_fn = real_fn("ksu_adb_root_handle_execveat");
     if (!ksu_adb_fn) ksu_adb_fn = real_fn("ksu_adb_root_handle_execve_manual");
     if (ksu_adb_fn && !hook_wrap2(ksu_adb_fn, ksu_adb_b, ksu_adb_a, 0)) sg_hooked |= 256;
-    logk("moc SukiSU: cap_root=%d ho_so=%d cua_dieu_khien=%d susfs=%d adb=%d\n", !!(sg_hooked & 8), !!(sg_hooked & 16), !!(sg_hooked & 32), !!(sg_hooked & 64), !!(sg_hooked & 256));
+    logk("moc SukiSU: cap_root=%d ho_so=%d cua_dieu_khien=%d susfs=%d adb=%d nomount=%d\n", !!(sg_hooked & 8), !!(sg_hooked & 16), !!(sg_hooked & 32), !!(sg_hooked & 64), !!(sg_hooked & 256), !!(sg_hooked & 512));
   } else if (!hook_wrap3((void*)su_add_fn, su_add_before, 0, 0)) {
     sg_hooked |= 4;
     sg_add_fn = (void*)su_add_fn;
