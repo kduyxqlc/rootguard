@@ -416,8 +416,13 @@ int main(void) {
   /* 6a. nhường chỗ cho bản mới: "nghi" rồi nạp bản khác cùng tên, không gỡ */
   r = kload("sealed"); ck(r < 0, "đang chạy thì không nạp chồng được (mã %ld)", r);
   r = kctl("nghi", out, sizeof out); ck(r >= 0 && strstr(out, "NGHI"), "lệnh nghi (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "đang nghỉ thì không khoá");
+  { char tn[80]; int nn = klog_count("rgk-dump_t1 nghi"); int fq = open("/dev/.rgk_nghi_t1", O_RDONLY); if (fq >= 0) close(fq); ck(klog_count("rgk-dump_t1 nghi") == nn + 1, "đang nghỉ thì khai là đang nghỉ");
+    fq = open("/dev/.rgk_moi", O_RDONLY); if (fq >= 0) close(fq); memset(tn, 0, sizeof tn); r = sc(0x1022, "RGK-nghi", "maint", tn, sizeof tn); ck(r < 0, "đang nghỉ: maint báo lỗi (mã %ld)", r);
+    r = sc(0x1022, "RGK-nghi", "thuc", out, sizeof out); ck(r >= 0 && strstr(out, "THUC"), "gõ thuc: gác tiếp, root không giả được dấu có bản mới (mã %ld)", r); if (khoa) NO("magisk", f_wr, "thức dậy thì khoá lại");
+    r = kctl("nghi", out, sizeof out); ck(r >= 0, "nghỉ lại, đã về tên cũ (mã %ld)", r); }
   r = kload("sealed"); ck(r == 0, "nạp bản mới khi bản cũ đang nghỉ (mã %ld)", r); if (khoa) { NO("magisk", f_wr, "bản mới khoá lại ngay"); P = "/dev/block/by-name/boot_a"; NO("magisk", f_rw, "bản mới khoá phân vùng boot"); }
-  { int n0 = klog_count("rgk-dump_n begin"); dump("n"); ck(klog_count("rgk-dump_n begin") == n0 + 1, "chỉ bản mới trả lời trạng thái"); }
+  { int n0 = klog_count("rgk-dump_n begin"); dump("n"); ck(klog_count("rgk-dump_n begin") == n0 + 1, "chỉ bản mới trả lời trạng thái");
+    r = sc(0x1022, "RGK-nghi", "thuc", out, sizeof out); ck(r < 0, "đã có bản mới: bản cũ không thức nữa (mã %ld)", r); }
   stress(4); r = sc(0x1021, "RGK-nghi", 0, 0, 0); ck(r == 0, "dỡ bản đang nghỉ (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; if (khoa) NO("magisk", f_wr, "dỡ bản nghỉ không làm mất khoá của bản mới"); stress(2);
   /* 6b. gỡ nạp rồi nạp lại */
   r = kunload(); ck(r == 0, "gỡ nạp (mã %ld)", r); P = "/data/adb/ap/bin/busybox"; YES("magisk", f_wr, "gỡ rồi thì không còn khoá"); stress(3);

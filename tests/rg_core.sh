@@ -276,6 +276,12 @@ P
   ck "KPM vừa thay: khởi động hỏng một lần là cất" '[ "$a1" = 0 ] && [ -e "$ADB/ap/kpm/RootGuardK/disable" ]'
   rm -rf "$ADB/ap" "$W/data/update" "$W/data/kpm_good" "$W/data/kpm_parked_reason"; echo 0 > "$W/data/boot_count"
 
+  # KPM đang nghỉ: nói đang nghỉ và cách đánh thức, không nói chưa nạp; SukiSU có hướng dẫn riêng
+  o=$(lib 'cat() { case "$1" in /dev/.rgk_nghi_*) T9=${1#/dev/.rgk_nghi_};; *) command cat "$@";; esac; }; dmesg() { echo "<4>[1.0] rgk-dump_$T9 nghi 420"; }; kpm_dump() { :; }; cmd_kpm log')
+  ck "KPM đang nghỉ: chỉ cách gõ thuc" 'grep -q "NGHỈ.*Gõ thuc.*8 phút" <<<"$o"'
+  o=$(lib 'dmesg() { :; }; kpm_dump() { :; }; cmd_kpm log'); ck "KPM không có: báo chưa nạp" 'grep -q "chưa nạp" <<<"$o"'
+  o=$(lib 'RT=ksu; run_kpm=0.24.9; kpm_steps'); ck "SukiSU: nghi rồi Cài KPM, không nhắc APatch" 'grep -q "Thực thi: nghi" <<<"$o" && grep -q "KHÔNG bấm Gỡ cài đặt" <<<"$o" && ! grep -q APatch <<<"$o"'
+
   # hướng dẫn nạp bản mới: không bao giờ bảo Dỡ bỏ; lệnh giải thích lỗi
   o=$(lib 'run_kpm=0.19.0; kpm_dump() { echo "lock2 rdev=1 lsm=11"; }; kpm_steps'); ck "bản đang chạy cũ: chỉ maint + Cài đặt" 'grep -q "Điều khiển: maint" <<<"$o" && ! grep -q "Điều khiển: nghi" <<<"$o" && grep -q "KHÔNG bấm Dỡ bỏ" <<<"$o"'
   o=$(lib 'run_kpm=0.20.1; kpm_dump() { echo "lock2 rdev=1 lsm=11 nghi=1"; }; kpm_steps'); ck "bản biết nghỉ: nghi rồi Load" 'grep -q "Điều khiển: nghi" <<<"$o" && grep -q "KHÔNG bấm Dỡ bỏ" <<<"$o"'

@@ -682,10 +682,19 @@ kpm_dump() {
   dmesg 2>/dev/null | grep "rgk-dump_$tok " | sed "s/^\[[^]]*\] //; s/rgk-dump_$tok //"
 }
 
+# RootGuardK (0.24.11+) đang nghỉ mà chưa có bản mới thay: in số giây còn lại trước khi nó tự thức. Rỗng = không nghỉ
+kpm_rest() {
+  tk_=$(tr -d - < /proc/sys/kernel/random/uuid 2>/dev/null); [ -n "$tk_" ] || tk_="$$$(date +%s%N)"
+  cat "/dev/.rgk_nghi_$tk_" >/dev/null 2>&1; dmesg 2>/dev/null | sed -n "s/.*rgk-dump_$tk_ nghi \([0-9]*\).*/\1/p" | tail -n 1; }
+# câu nói khi hỏi KPM mà không thấy trả lời: đang nghỉ thì chỉ cách đánh thức, đừng bảo là chưa nạp
+kpm_none() { kr_=$(kpm_rest)
+  if [ -n "$kr_" ]; then M "RootGuardK đang NGHỈ, máy không được gác. Gõ thuc trong ô lệnh của nó ($RT_N > KPM), hoặc để $((kr_ / 60 + 1)) phút nữa nó tự thức" "RootGuardK is RESTING, the phone is not guarded. Type thuc in its command box ($RT_N > KPM), or it wakes by itself in $((kr_ / 60 + 1)) min"
+  else M "RootGuardK (KPM) chưa nạp" "RootGuardK (KPM) not loaded"; fi; }
+
 cmd_kpm() {
   case "$1" in
     why|loi) kpm_why; return;;
-    log) out=$(kpm_dump); if [ -z "$out" ]; then say "RootGuardK chưa được nạp (nạp tay trong APatch > KPModule)." "RootGuardK is not loaded (load it manually in APatch > KPModule)."; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
+    log) out=$(kpm_dump); if [ -z "$out" ]; then kpm_none; echo; else echo "$out" | grep -vE '^(begin|end)' ; fi; return;;
     restore) [ -f "$KPM_AUTO/disable" ] || { say "$KPM_NAME không bị cất." "$KPM_NAME is not parked."; return; }
              [ "$RT" != ksu ] || ksu_kpm "$KPM_ROOT" >/dev/null || { k_=$(ksu_kpm "$KPM_AUTO") && { mv "$k_" "$KPM_ROOT/" 2>/dev/null || { kl_no; return 1; }; }; }
              rm -f "$KPM_AUTO/disable" && rm -f "$RG_DATA/kpm_parked_reason" "$RG_DATA/apatch_changed" && say "Đã trả $KPM_NAME về tự nạp (có hiệu lực lần khởi động sau)." "Returned $KPM_NAME to auto-load (takes effect next boot).";;
@@ -1044,7 +1053,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   if [ -f "$RG_DATA/apatch_changed" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] APatch vừa đổi phiên bản ($(cat "$RG_DATA/apatch_changed")): kiểm tra lại Root Guard Kernel trước khi cho tự nạp; phân vùng boot đổi là bình thường - chạy rguard baseline" "[WARN] APatch just changed version ($(cat "$RG_DATA/apatch_changed")): re-check Root Guard Kernel before letting it auto-load; a changed boot partition is normal - run rguard baseline"; fi
   [ -f "$KPM_AUTO/disable" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] $(cmd_kpm)" "[WARN] $(cmd_kpm)"; }
   kd=$(kpm_dump)
-  if [ -z "$kd" ]; then add "[THÔNG TIN] RootGuardK (KPM) chưa nạp" "[INFO] RootGuardK (KPM) not loaded"
+  if [ -z "$kd" ]; then kn_=$(kpm_none); case "$kn_" in *NGH*|*REST*) WARN=$((WARN+1)); add "[CHÚ Ý] $kn_" "[WARN] $kn_";; *) add "[THÔNG TIN] $kn_" "[INFO] $kn_";; esac
   else
     cl=$(echo "$kd" | grep '^counts')
     sus=$(echo "$cl" | sed -n 's/.*SETUID_SUS=\([0-9]*\).*/\1/p'); blk=$(echo "$cl" | sed -n 's/.*BLOCK_WRITE=\([0-9]*\).*/\1/p')
@@ -1154,7 +1163,7 @@ splash_lines() {
   say "D||D|Lần kiểm tra: $(date '+%d/%m %H:%M')" "D||D|Last check: $(date '+%d/%m %H:%M')"
   kd=$(kpm_dump)
   cnt2() { v=$(echo "$kd" | sed -n "s/.* $1=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
-  if [ -z "$kd" ]; then say "A|[ -- ]|W|RootGuardK chưa nạp" "A|[ -- ]|W|RootGuardK not loaded"
+  if [ -z "$kd" ]; then if [ -n "$(kpm_rest)" ]; then say "A|[ !! ]|W|RootGuardK: đang nghỉ, gõ thuc" "A|[ !! ]|W|RootGuardK: resting, type thuc"; else say "A|[ -- ]|W|RootGuardK chưa nạp" "A|[ -- ]|W|RootGuardK not loaded"; fi
   elif echo "$kd" | grep -q '^mode THEO_DOI'; then say "A|[ !! ]|W|RootGuardK: chỉ theo dõi" "A|[ !! ]|W|RootGuardK: monitor only"
   elif echo "$kd" | grep -q '^lock KHONG'; then say "A|[ !! ]|W|RootGuardK: nhân này chưa khoá được tệp" "A|[ !! ]|W|RootGuardK: no file locks on this kernel"
   elif echo "$kd" | grep -q '^lock MO'; then say "A|[ !! ]|W|RootGuardK: đang mở bảo trì" "A|[ !! ]|W|RootGuardK: maintenance open"
@@ -1666,6 +1675,12 @@ kpm_tested() {
 }
 # các bước tự nạp bản mới. KHÔNG bao giờ bảo bấm Dỡ bỏ: nút đó của APatch xoá cả bản đã cài lẫn tệp PIN của cổng root
 kpm_steps() {
+  if [ "$RT" = ksu ]; then
+    say "     Thứ tự: app + module trước, khởi động lại, rồi mới tới KPM." "     Order: app + module first, reboot, then the KPM."
+    if [ -z "$run_kpm" ]; then say "     1. SukiSU > KPM > Cài KPM, chọn tệp trên, chọn kiểu lưu lại (Embed)  2. rguard test kpm" "     1. SukiSU > KPM > Install KPM, pick the file above, choose Embed  2. rguard test kpm"
+    else say "     1. SukiSU > KPM > RootGuardK > Thực thi: nghi (bản cũ nhường chỗ)  2. Cài KPM, chọn tệp trên, chọn kiểu lưu lại (Embed)  3. rguard test kpm" "     1. SukiSU > KPM > RootGuardK > Execute: nghi (the old one steps aside)  2. Install KPM, pick the file above, choose Embed  3. rguard test kpm"
+      say "     Danh sách còn dòng RGK-nghi tới lần khởi động sau là bình thường. Chỉ gõ nghi khi sắp nạp bản khác." "     An RGK-nghi entry stays in the list until the next reboot; that is normal. Type nghi only when you are about to load another version."; fi
+    say "     KHÔNG bấm Gỡ cài đặt." "     Do NOT tap Uninstall."; return; fi
   say "     Thứ tự: app + module trước, khởi động lại (module chỉ có hiệu lực sau khi khởi động lại), rồi mới tới KPM. Tải (Load) = chạy ngay, mất khi khởi động lại; Cài đặt (Install) = tự nạp từ lần khởi động sau." "     Order: app + module first, reboot (a module only takes effect after a reboot), then the KPM. Load = runs right now, gone after a reboot; Install = loads by itself from the next boot."
   [ "$new_mod" = 1 ] && say "     >> Có module mới: KHỞI ĐỘNG LẠI trước, rồi mở lại app, thẻ RootGuardK ở Trang chủ chỉ tiếp." "     >> New module: REBOOT first, then open the app again; the RootGuardK card on Home shows the next steps."
   if [ -z "$run_kpm" ]; then
@@ -2821,6 +2836,7 @@ app_sync_() {
     # có dòng app= mà uid không nằm trong uids=: mở cổng được bằng PIN nhưng lúc cổng đóng app vẫn có root
     [ "$(agv_ app)" = "$au_" ] && { [ ! -f "$SGF" ] || sg_has_uid "$au_"; } && echo "linked=1" || echo "linked=0"
     echo "kpm=$(printf '%s\n' "$ak_" | sed -n 's/^begin RootGuardK //p')"
+    [ -n "$ak_" ] || { kr_=$(kpm_rest); [ -z "$kr_" ] || echo "kpmrest=$kr_"; }
     echo "maint=$(printf '%s\n' "$ak_" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')"
     echo "maintlv=$(printf '%s\n' "$ak_" | sed -n 's/^lock3 lv=\([0-9]\) .*/\1/p')"
     echo "rg=$(sed -n 's/^version=//p' "$RG_MOD/module.prop")"

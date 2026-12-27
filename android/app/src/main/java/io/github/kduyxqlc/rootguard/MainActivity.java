@@ -441,7 +441,7 @@ public class MainActivity extends Activity {
         if (!needReboot() && updatePending(own, rg, BuildConfigInfo.version(this))) updAvail = true;
         if (updatePending(RgFiles.read(this, "update.txt"), rg, BuildConfigInfo.version(this))) updAvail = true;
         ver.setText((rg != null && !rg.isEmpty() ? S(R.string.ver_module, rg) : S(R.string.ver_module_none))
-                + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(R.string.ver_kpm_none))
+                + (kpm != null && !kpm.isEmpty() ? S(R.string.ver_kpm, kpm) : S(g.get("kpmrest") != null ? R.string.ver_kpm_rest : R.string.ver_kpm_none))
                 + S(R.string.ver_app, BuildConfigInfo.version(this)));
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         ImageView bug = new ImageView(this);
@@ -619,7 +619,7 @@ public class MainActivity extends Activity {
         if (kv == null || kv.isEmpty()) {
             c.addView(Ui.title(this, "RootGuardK", 16));
             TextView t = Ui.text(this, 13, Ui.DIM);
-            t.setText(GateLink.isLost(this, g) ? S(R.string.kpm_lost) : S(R.string.kpm_none) + "\n" + S(R.string.set_maint_nokpm));
+            t.setText(GateLink.isLost(this, g) ? S(R.string.kpm_lost) : g.get("kpmrest") != null ? S(R.string.kpm_rest) : S(R.string.kpm_none) + "\n" + S(R.string.set_maint_nokpm));
             t.setPadding(0, Ui.px(this, 4), 0, 0);
             c.addView(t);
             addKernelNote(c);

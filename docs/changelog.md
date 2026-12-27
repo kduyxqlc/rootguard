@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.11**: gõ `nghi` rồi mà không nạp bản mới thì gõ `thuc` là gác tiếp, hoặc 10 phút sau tự gác tiếp; lúc nghỉ, phần mô tả ghi rõ máy không được gác.
 * **0.24.10**: gõ lệnh sai, sai PIN hay bị từ chối thì trả mã lỗi. Trước đây SukiSU báo "Thành công" cho mọi thứ gõ vào ô Thực thi. Mô tả ghi luôn các lệnh dùng được.
 * **0.24.9**: giữ cờ tắt của mọi mô-đun: root lạ không tự gỡ `disable` hay dời thư mục mô-đun đi; chỉ app quản lý root, app Root Guard hoặc lúc `maint het` mới bật lại được. Tắt thì ai cũng tắt được như cũ. Nhân không dò được dòng dõi tiến trình thì bỏ qua phần này.
 * **0.24.8**: **sửa lỗi treo máy**: Android chạy lại zygote giữa chừng (system_server sập, khởi động mềm) thì Zygisk phải gắn vào zygote mới; nó đã dừng zygote trước khi gắn mà RootGuardK từ chối nên màn hình đứng mãi. Nay tiến trình đã gắn từ lúc khởi động (và con nó) được gắn vào zygote **mới**, trước khi zygote đó mở app đầu tiên; root lạ, và zygote đang chạy, vẫn bị chặn. Tiến trình Zygisk đó cũng được bảo vệ để không ai mượn quyền.
@@ -93,6 +94,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.29.4**: RootGuardK đang nghỉ thì Trang chủ nói rõ và chỉ cách gác tiếp, không báo "chưa nạp".
 * **0.29.3**: SukiSU: nạp RootGuardK bằng tay lúc máy đang chạy thì app tưởng "chưa có KPM, chưa có cổng" và không hiện nút nhập PIN. Nay Trang chủ nhận ra app vừa mất root, hiện **Mở cổng**; mở xong thì trạng thái tự cập nhật.
 * **0.29.2**: trên SukiSU, cổng đang đóng thì app không còn tưởng là có root (`su` của SukiSU bị từ chối vẫn chạy lệnh bằng uid của app và báo thành công).
 * **0.29.1**: chạy được trên máy dùng **SukiSU** (thử nghiệm): đọc danh sách app được cấp root, trạng thái cổng PIN, không cho gỡ app SukiSU. Chữ hướng dẫn trong app vẫn viết theo APatch.
@@ -190,6 +192,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.11**: RootGuardK đang nghỉ thì nói rõ là đang nghỉ và cách đánh thức, không báo "chưa nạp"; hướng dẫn cập nhật KPM viết riêng cho SukiSU.
 * **2.53.10**: nhân có Rescue ghi bộ đếm vào cuối phân vùng boot mỗi lần khởi động: không còn báo "phân vùng bị thay đổi" vì chuyện đó. Thông báo gọn hơn, bỏ dòng trống và mã băm dài, gọi đúng tên SukiSU hoặc APatch.
 * **2.53.9**: mô-đun bị Root Guard tắt mà **bạn bật lại trong SukiSU/APatch thì coi như đã duyệt** từ lần khởi động sau (cần RootGuardK 0.24.9 để không ai giả được). Mô-đun có dấu chấm trong tên cũng hiện trong `rguard status`.
 * **2.53.8**: bản duyệt kiểu cũ của Zygisk Next chuyển sang kiểu mới ngay cả khi `module.prop` đang bị nó ghi khác đi; đang bị tắt nhầm thì bật lại trong chính lần khởi động đó.
