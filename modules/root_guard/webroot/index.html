@@ -56,9 +56,10 @@ const t = (vi, en) => EN ? en : vi;
 const $ = id => document.getElementById(id);
 function exec(cmd) {
   return new Promise(res => {
-    if (typeof ksu === "undefined") return res({ code: 1, out: t("Hãy mở trang này từ APatch.", "Open this page from APatch.") });
+    if (typeof ksu === "undefined") return res({ code: 1, out: t("Hãy mở trang này từ app quản lý root.", "Open this page from the root manager app.") });
+    const het = setTimeout(() => res({ code: 1, out: t("Lệnh không trả lời sau 25 giây. App quản lý root chưa mở được shell root: khởi động lại máy rồi mở lại trang.", "No answer after 25 seconds. The root manager could not open a root shell: restart the phone, then reopen this page.") }), 25000);
     const cb = "rg_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-    window[cb] = (code, out, err) => { delete window[cb]; res({ code, out: (out || "") + (err ? "\n" + err : "") }); };
+    window[cb] = (code, out, err) => { clearTimeout(het); delete window[cb]; res({ code, out: (out || "") + (err ? "\n" + err : "") }); };
     try { ksu.exec(cmd, "{}", cb); } catch (e) { delete window[cb]; res({ code: 1, out: String(e) }); }
   });
 }
@@ -115,9 +116,7 @@ function human(raw) {
   out.push(t("Bảo vệ bộ nhớ: " + (f(pr, "n") || 0) + " app", "Memory protection: " + (f(pr, "n") || 0) + " apps"));
   return out.join("\n");
 }
-(async () => {
-  const l = await exec(RG + " lang get");
-  EN = (l.out || "").trim() === "en";
+function chu() {
   document.documentElement.lang = EN ? "en" : "vi";
   $("sub").textContent = t("Trang cứu hộ - cài đặt đầy đủ nằm trong app", "Rescue page - full settings live in the app");
   $("h_app").textContent = t("App Root Guard", "Root Guard app");
@@ -127,6 +126,13 @@ function human(raw) {
   $("b_check").textContent = t("Kiểm tra máy", "Check the device");
   $("h_help").textContent = t("Khi không có app", "Without the app");
   help();
+}
+(async () => {
+  EN = !/^vi/i.test(navigator.language || "vi");
+  chu();
+  const l = await exec(RG + " lang get"), v = (l.out || "").trim();
+  if (v === "en" || v === "vi") EN = v === "en";
+  chu();
   $("b_open").onclick = () => exec("am start -n " + APP + "/.EntryActivity 2>&1 | grep -q Error && am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
   $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), /DONG/.test(r.out) ? t("Đã đóng cổng root.", "Root gate closed.") : r.out); refresh(); };
   // chạy ngầm rồi đọc dần kết quả: lệnh kiểm tra mất ~10 giây, gọi thẳng làm trang đơ tới khi xong
