@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.6**: nhân SukiSU có ADB Root: `adbd` chỉ lên root lúc cổng PIN đang mở, cổng đóng thì ngắt phiên adb root. Cấu hình SuSFS đặt trong app SukiSU tự áp dụng lúc khởi động (trừ lệnh tráo tệp).
 * **0.24.5**: nhân SukiSU có SuSFS: root lạ không dùng được lệnh của SuSFS để giấu hay tráo tệp; chỉ app quản lý, app Root Guard và lúc mở `maint het` mới đổi được.
 * **0.24.4**: vá thêm: root lạ hay script module không mượn được danh app quản lý SukiSU để cấp root hoặc xin miền `ksu`; root đổi uid thật thành uid khác mà giữ quyền root vẫn bị coi là root (cả trên APatch);
   app Root Guard tạo được thư mục cổng PIN khi mở bảo trì thường.

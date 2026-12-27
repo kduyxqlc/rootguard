@@ -112,7 +112,7 @@ static int (*su_del_fn)(uid_t uid);
 static _Bool (*ksu_mgr_fn)(uid_t uid);
 static _Bool (*ksu_ok_fn)(uid_t uid);
 static uid_t* ksu_mgr_app; /* KernelSU gốc không có hàm hỏi, chỉ có biến */
-static void *ksu_esc_fn, *ksu_prof_fn, *ksu_ioc_fn, *ksu_rb_fn;
+static void *ksu_esc_fn, *ksu_prof_fn, *ksu_ioc_fn, *ksu_rb_fn, *ksu_ini_fn, *ksu_adb_fn;
 /* SukiSU nhận app quản lý bằng chứng chỉ trong APK, không xét nội dung: đặt bản chép APK thật vào /data/app dưới tên gói khác rồi gỡ app thật là gói đó
  * thành app quản lý. Vì vậy uid của app quản lý được ghim trong tệp cổng root (mgr=), khác uid đó thì không tin. */
 static uint32_t sg_mgr;
@@ -678,11 +678,17 @@ static void ksu_ioctl_b(hook_fargs2_t* a, void* u) {
   a->ret = (uint64_t)(long)-1;
   record(EV_LOCK_BLK, current_uid(), n, "(lenh SukiSU tu root la)");
 }
+/* 0.24.6: cấu hình SuSFS của app SukiSU nằm trong script module, chạy sau khi đã khoá. Đánh dấu cây tiến trình mà init chạy ra (ksud lúc khởi động) bằng một
+ * bit trong thread_info.flags: con cháu thừa kế khi fork, kể cả khi mồ côi; su của app không có, root lạ không tự đặt được (không mượn được miền init). Bit 47:
+ * nhân dùng tới 27, SuSFS 33-35. */
+#define RGK_TIF_BOOT (1ull << 47)
+static void ksu_init_b(hook_fargs0_t* a, void* u) { if (!idle) __atomic_fetch_or((uint64_t*)current, RGK_TIF_BOOT, __ATOMIC_RELAXED); }
 /* 0.24.5: nhân có SuSFS. Lệnh của nó đi qua reboot(MAGIC1, 0xFAFAFAFA, lệnh) và chỉ đòi uid 0: root lạ dùng được là giấu tệp khỏi bộ quét, hoặc tráo tệp
  * mà rguard đọc (open_redirect). Lệnh chỉ xem (0x555e.) thì cho. Script module cấu hình SuSFS lúc khởi động (trước khi khoá) vẫn chạy như cũ. */
 static void ksu_reboot_b(hook_fargs4_t* a, void* u) {
   if (idle || !enforce || !zyg_sealed || (uint32_t)a->arg1 != 0xFAFAFAFAu || ((uint32_t)a->arg2 >> 4) == 0x555e) return;
   if (CUR_MGR() || cur_trusted() || maint_now() == 2) return;
+  if ((*(volatile uint64_t*)current & RGK_TIF_BOOT) && (uint32_t)a->arg2 != 0x555c0) return; /* script module do init chạy: trừ lệnh tráo tệp */
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1;
   record(EV_LOCK_BLK, current_uid(), 7, "(lenh SuSFS tu root la)");
@@ -2042,7 +2048,49 @@ static void sg_save(int i, uint32_t uid, uint32_t to_uid, const char* sctx) {
   sg_saved_ok[i] = 1;
 }
 /* đồng bộ danh sách su của KernelPatch với trạng thái cổng */
+/* ADB Root của SukiSU: adbd chỉ lên root lúc cổng PIN đang mở (chưa cài cổng thì theo công tắc trong app). Cổng đóng thì tắt adbd đang có root; init tự chạy lại
+ * adbd thường. */
+static void* adb_task;
+static int adb_pid;
+static void (*send_sig_fn)(int sig, void* task, int priv);
+static int sg_should_block(void);
+static void sg_apply(void);
+static void sg_adb_dong(void) {
+  if (!adb_pid || !find_task_fn || !send_sig_fn) return;
+  rcu_lock_fn();
+  void* t = find_task_fn(adb_pid);
+  if (t && t == adb_task && !strcmp((const char*)((uintptr_t)t + task_struct_offset.comm_offset), "adbd")) send_sig_fn(9, t, 1);
+  rcu_unlock_fn();
+  adb_pid = 0;
+  adb_task = 0;
+  logk("cong dong: ngat adb root\n");
+}
+static int ten_adbd(const char* f) {
+  int n = 0;
+  if (!kptr((uint64_t)f & ~7ull)) return 0;
+  while (n < 256 && f[n]) n++;
+  return n > 5 && n < 256 && !strcmp(f + n - 5, "/adbd");
+}
+static void ksu_adb_b(hook_fargs2_t* a, void* u) {
+  a->local.data0 = 0;
+  if (idle || !ten_adbd((const char*)a->arg0)) return;
+  if (!sg_loaded) sg_load();
+  if (sg_until && ktime_sec_fn && ktime_sec_fn() >= sg_until) { sg_until = 0; sg_apply(); }
+  if (sg_should_block()) {
+    a->skip_origin = 1;
+    a->ret = 0; /* adbd chạy như thường, không root */
+    return;
+  }
+  a->local.data0 = 1;
+}
+static void ksu_adb_a(hook_fargs2_t* a, void* u) {
+  if (!a->local.data0 || a->ret || !cur_is_su_dom()) return;
+  adb_task = current;
+  adb_pid = cur_pid();
+  record(EV_SU_GRANT, 2000, 0, "ADB Root");
+}
 static void sg_apply(void) {
+  if (ksu && sg_should_block()) sg_adb_dong();
   if (!sg_add_fn) return; /* chưa cài được móc thêm uid -> không động vào danh sách */
   int block = sg_should_block();
   for (int i = 0; i < sg_n; i++) {
@@ -2103,7 +2151,7 @@ static void ksu_esc_b(hook_fargs0_t* a, void* u) {
     return;
   }
   if (sg_idx(uid) < 0) return;
-  if (sg_until && ktime_sec_fn && ktime_sec_fn() >= sg_until) sg_until = 0;
+  if (sg_until && ktime_sec_fn && ktime_sec_fn() >= sg_until) { sg_until = 0; sg_apply(); }
   if (!sg_should_block()) return;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-1;
@@ -2433,6 +2481,8 @@ static void unhook_all(void) {
   if (sg_hooked & 16) hook_unwrap(ksu_prof_fn, ksu_prof_b, 0);
   if (sg_hooked & 32) hook_unwrap(ksu_ioc_fn, ksu_ioctl_b, 0);
   if (sg_hooked & 64) hook_unwrap(ksu_rb_fn, ksu_reboot_b, 0);
+  if (sg_hooked & 128) hook_unwrap(ksu_ini_fn, ksu_init_b, 0);
+  if (sg_hooked & 256) hook_unwrap(ksu_adb_fn, ksu_adb_b, ksu_adb_a);
   sg_hooked = 0;
   if (kmod_hooked & 1) unhook_syscalln(RGK_NR_init_module, init_module_before, 0);
   if (kmod_hooked & 2) unhook_syscalln(RGK_NR_finit_module, finit_module_before, 0);
@@ -2604,8 +2654,14 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
     if (kallsyms_lookup_name("susfs_init")) {
       ksu_rb_fn = real_fn("ksu_handle_sys_reboot");
       if (ksu_rb_fn && !hook_wrap4(ksu_rb_fn, ksu_reboot_b, 0, 0)) sg_hooked |= 64;
+      ksu_ini_fn = real_fn("escape_to_root_for_init");
+      if (ksu_ini_fn && !hook_wrap0(ksu_ini_fn, ksu_init_b, 0, 0)) sg_hooked |= 128;
     }
-    logk("moc SukiSU: cap_root=%d ho_so=%d cua_dieu_khien=%d susfs=%d\n", !!(sg_hooked & 8), !!(sg_hooked & 16), !!(sg_hooked & 32), !!(sg_hooked & 64));
+    send_sig_fn = (void*)kallsyms_lookup_name("send_sig");
+    ksu_adb_fn = real_fn("ksu_adb_root_handle_execveat");
+    if (!ksu_adb_fn) ksu_adb_fn = real_fn("ksu_adb_root_handle_execve_manual");
+    if (ksu_adb_fn && !hook_wrap2(ksu_adb_fn, ksu_adb_b, ksu_adb_a, 0)) sg_hooked |= 256;
+    logk("moc SukiSU: cap_root=%d ho_so=%d cua_dieu_khien=%d susfs=%d adb=%d\n", !!(sg_hooked & 8), !!(sg_hooked & 16), !!(sg_hooked & 32), !!(sg_hooked & 64), !!(sg_hooked & 256));
   } else if (!hook_wrap3((void*)su_add_fn, su_add_before, 0, 0)) {
     sg_hooked |= 4;
     sg_add_fn = (void*)su_add_fn;
