@@ -140,6 +140,7 @@ case "$ovc" in *[!0-9]*) ovc=;; esac   # "số" lạ: mksh sẽ chạy lệnh gi
 # ---------- 6. Mốc ban đầu ----------
 ui_print "$(M "▌ Ghi mốc và duyệt module hiện có" "▌ Recording baseline and approving existing modules")"
 if [ -f /data/adb/root_guard/baseline/parts ]; then
+  RG_MOD="$MODPATH" sh "$MODPATH/bin/rg" fp-chuyen < /dev/null > /dev/null 2>&1
   # Cập nhật: giữ mốc cũ để không vô tình "tẩy trắng" thay đổi lạ (chống ghi mốc nhầm)
   ok "$(M "Giữ mốc cũ. Sau khi khởi động: rguard check, rồi rguard baseline nếu mọi thay đổi là của bạn" "Keeping the old baseline. After boot: rguard check, then rguard baseline if every change was yours")"
 else

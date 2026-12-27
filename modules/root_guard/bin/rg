@@ -273,26 +273,53 @@ cmd_run() {
 mod_fp1() { # cách tính cũ (tới v2.36): tệp trong bin/lib/system chỉ xét cỡ. Còn giữ để chuyển êm bản đã duyệt cũ
   d=$1
   {
-    grep -v '^description=' "$d/module.prop" 2>/dev/null
+    grep -v '^description=' "$d/${2:-module.prop}" 2>/dev/null
     for f in "$d"/*.sh "$d"/sepolicy.rule "$d"/system.prop; do [ -f "$f" ] && { echo "== ${f##*/}"; cat "$f"; }; done
     for sub in system vendor product system_ext zygisk bin lib webroot; do
       [ -d "$d/$sub" ] && find "$d/$sub" -type f 2>/dev/null | sort | while read -r f; do echo "${f#$d/} $(wc -c < "$f")"; done
     done
   } | sha256sum | cut -d' ' -f1
 }
-# v2: thêm mã băm NỘI DUNG của mọi tệp chạy được ở mọi thư mục con (đổi ruột mà giữ nguyên cỡ vẫn bị thấy); bỏ tệp > 20 MB (chỉ xét cỡ)
-mod_fp() {
-  fp1_=$(mod_fp1 "$1")
-  fp2_=$( cd "$1" 2>/dev/null && find . -type f \( -name '*.sh' -o -name '*.so' -o -name '*.apk' -o -name '*.jar' -o -name '*.dex' -o -name '*.kpm' -o -name '*.ko' \
+# băm NỘI DUNG của mọi tệp chạy được ở mọi thư mục con (đổi ruột mà giữ nguyên cỡ vẫn bị thấy); bỏ tệp > 20 MB (chỉ xét cỡ)
+mod_ruot() {
+  ( cd "$1" 2>/dev/null && find . -type f \( -name '*.sh' -o -name '*.so' -o -name '*.apk' -o -name '*.jar' -o -name '*.dex' -o -name '*.kpm' -o -name '*.ko' \
       -o -name '*.js' -o -name '*.html' -o -path '*/bin/*' -o -path '*/xbin/*' -o -path '*/zygisk/*' -o -path '*/lib/*' -o -path '*/lib64/*' -o -path '*/etc/init/*' \) \
       -size -40960 -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -c1-64 )
-  echo "2:$(printf '%s %s' "$fp1_" "$fp2_" | sha256sum | cut -c1-64)"
 }
+mod_fp2() { echo "2:$(printf '%s %s' "$(mod_fp1 "$1" "$2")" "$(mod_ruot "$1")" | sha256sum | cut -c1-64)"; } # v2.37 - v2.53.5, còn giữ để chuyển êm
+# v3 = 3:<mã>:<module.prop>. Tách đôi vì có module (Zygisk Next) tự ghi lại module.prop lúc tắt máy: chỉ phần đó lệch thì không phải bị sửa mã
+mod_fp() {
+  mp_=$(grep -v '^description=' "$1/module.prop" 2>/dev/null | sha256sum | cut -c1-16)
+  fp1_=$( d=$1
+    { for f in "$d"/*.sh "$d"/sepolicy.rule "$d"/system.prop; do [ -f "$f" ] && { echo "== ${f##*/}"; cat "$f"; }; done
+      for sub in system vendor product system_ext zygisk bin lib webroot; do
+        [ -d "$d/$sub" ] && find "$d/$sub" -type f 2>/dev/null | sort | while read -r f; do echo "${f#$d/} $(wc -c < "$f")"; done
+      done; } | sha256sum | cut -c1-64 )
+  echo "3:$(printf '%s %s' "$fp1_" "$(mod_ruot "$1")" | sha256sum | cut -c1-64):$mp_"
+}
+
+# mô-đun đang chờ duyệt (id có dấu chấm như com.google… vẫn phải thấy)
+pend_ids() { ls "$RG_DATA/pending" 2>/dev/null | grep -vE '\.(report|disabled_by_rg)$'; }
+# RootGuardK đang cài có giữ cờ tắt của mô-đun không (0.24.9+): có thì "cờ mất" chắc chắn là do người dùng bật lại trong app quản lý
+kpm_giu_co() { if [ "$RT" = ksu ]; then k_=$(ksu_kpm "$KPM_ROOT") || return 1; else [ ! -e "$KPM_AUTO/disable" ] || return 1; k_=; for f_ in "$KPM_AUTO"/*.kpm; do [ -f "$f_" ] && k_=$f_; done; [ -n "$k_" ] || return 1; fi
+  grep -aq 'giu co tat mo-dun' "$k_" 2>/dev/null; }
+cach_ly() { # $1 = id, $2 = thư mục, $3 = vân tay lúc này. Giấy .cl_ nằm trong approved/ (nhân khoá) để không ai giả được
+  if [ ! -f "$2/disable" ]; then touch "$2/disable"; touch "$RG_DATA/pending/$1.disabled_by_rg"; fi; [ -f "$RG_DATA/pending/$1.disabled_by_rg" ] && echo "$3" > "$RG_DATA/approved/.cl_$1"; return 0; }
+# bản duyệt cũ có khớp không; Zygisk Next để sẵn module.prop.orig nên thử thêm bằng tệp đó khi module.prop đang bị nó ghi khác đi
+fp_cu_khop() { for q_ in module.prop module.prop.orig; do [ -f "$1/$q_" ] || continue; case "$2" in 2:*) n_=$(mod_fp2 "$1" "$q_");; *) n_=$(mod_fp1 "$1" "$q_");; esac; [ "$2" = "$n_" ] && return 0; done; return 1; }
+bo_cach_ly() { # $1 = id, $2 = thư mục: mã đúng bản đã duyệt mà còn giấy cách ly thì dọn, bật lại nếu chính Root Guard đã tắt
+  [ -f "$RG_DATA/pending/$1" ] || return 0
+  [ ! -f "$RG_DATA/pending/$1.disabled_by_rg" ] || rm -f "$2/disable"
+  rm -f "$RG_DATA/pending/$1" "$RG_DATA/pending/$1.disabled_by_rg" "$RG_DATA/pending/$1.report" "$RG_DATA/approved/.cl_$1"; log "$1 khớp lại bản đã duyệt - bỏ cách ly"; }
+fp_chuyen() { # đổi bản duyệt cũ (v1, v2) sang v3 ngay lúc cài module, trong khi mọi thứ còn khớp; đang khoá thì thôi, lúc khởi động làm lại
+  for f in "$RG_DATA"/approved/*; do [ -f "$f" ] || continue; i=${f##*/}; [ -d "$MODS/$i" ] || continue; o_=$(cat "$f")
+    case "$o_" in ''|3:*) continue;; esac
+    fp_cu_khop "$MODS/$i" "$o_" && { n_=$(mod_fp "$MODS/$i"); echo "$n_" > "$f"; } 2>/dev/null; done; return 0; }
 
 approve_mod() { # $1 = id
   case "$1" in ''|.*|*/*) say "Dùng: rguard approve <id|all> (xem id: rguard status)" "Usage: rguard approve <id|all> (see ids: rguard status)"; return 1;; esac
   d="$MODS/$1"; [ -d "$MODS_UPD/$1" ] && d="$MODS_UPD/$1"; [ -d "$d" ] || { say "Không có module $1" "No module $1"; return 1; }
-  mod_fp "$d" > "$RG_DATA/approved/$1"
+  mod_fp "$d" > "$RG_DATA/approved/$1"; rm -f "$RG_DATA/approved/.cl_$1"
   if [ -f "$RG_DATA/pending/$1" ]; then
     rm -f "$RG_DATA/pending/$1"
     [ -f "$RG_DATA/pending/$1.disabled_by_rg" ] && { rm -f "$d/disable" "$RG_DATA/pending/$1.disabled_by_rg"; say "Đã bật lại $1 (có hiệu lực sau khi khởi động lại)" "Re-enabled $1 (takes effect after reboot)"; }
@@ -325,15 +352,21 @@ cmd_boot_guard() {
     ap_=$(cat "$RG_DATA/approved/$id" 2>/dev/null)
     # approved/rg_test_* từng để ngỏ cho bài diễn tập: ai có root cũng tự ghi "đã duyệt" cho module độc mang tên đó -> luôn quét lại
     case "$id" in rg_test_*) ap_=; rm -f "$RG_DATA/approved/$id" 2>/dev/null;; esac
-    [ "$fp" = "$ap_" ] && continue
+    [ "$fp" = "$ap_" ] && { bo_cach_ly "$id" "$d"; continue; }
     # đã duyệt bằng cách tính cũ và không đổi: chuyển sang cách mới, không bắt duyệt lại
-    case "$ap_" in ''|2:*) ;; *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
+    case "$ap_" in '') ;;
+      3:*) [ "${ap_%:*}" = "${fp%:*}" ] && { log "$id: module.prop khác bản đã duyệt, mã không đổi - để yên"; bo_cach_ly "$id" "$d"; continue; };;   # không ghi đè bản duyệt
+      *) fp_cu_khop "$d" "$ap_" && { echo "$fp" > "$RG_DATA/approved/$id"; bo_cach_ly "$id" "$d"; continue; };; esac
+    # Root Guard tắt, rồi bạn bật lại trong app quản lý (đúng bản đã bị tắt, chưa đổi mã): coi như đã duyệt (người dùng chốt 27/12/2026)
+    if [ "$1" = hook ] && [ ! -e "$d/disable" ] && [ -s "$RG_DATA/approved/.cl_$id" ]; then cl_=$(cat "$RG_DATA/approved/.cl_$id")
+      case "$d" in "$MODS"/*) [ "${cl_%:*}" = "${fp%:*}" ] && kpm_giu_co && { log "bạn đã bật lại $id trong $RT_N: coi như đã duyệt"; echo "$fp" > "$RG_DATA/approved/$id"
+        rm -f "$RG_DATA/pending/$id" "$RG_DATA/pending/$id.disabled_by_rg" "$RG_DATA/pending/$id.report" "$RG_DATA/approved/.cl_$id"; continue; };; esac; fi
     if [ "$first" = 1 ]; then echo "$fp" > "$RG_DATA/approved/$id"; continue; fi
     known=0; [ -f "$RG_DATA/approved/$id" ] && known=1
     # máy vừa khởi động hỏng 2 lần liền: có thể chính module này (hoặc việc soát nó) làm treo -> tắt luôn mọi module chưa duyệt, không soát
     if [ "$1" = hook ] && [ "$(int0 "$(cat "$RG_DATA/boot_count" 2>/dev/null)")" -ge 3 ]; then
       echo "$(date '+%m-%d %H:%M') $(M "tắt tạm: máy khởi động hỏng nhiều lần, module này chưa được duyệt" "disabled: the phone failed to boot several times and this module is not approved")" > "$RG_DATA/pending/$id"
-      if [ ! -f "$d/disable" ]; then touch "$d/disable"; touch "$RG_DATA/pending/$id.disabled_by_rg"; fi
+      cach_ly "$id" "$d" "$fp"
       log "CÁCH LY $id (khởi động hỏng nhiều lần, chưa duyệt - không soát)"; continue
     fi
     scan_dir "$d" > "$RG_DATA/.rep"; rep=$(cat "$RG_DATA/.rep"); rm -f "$RG_DATA/.rep"; max=$SCAN_MAX
@@ -351,7 +384,7 @@ cmd_boot_guard() {
     [ "$strict" = 1 ] && kind="$(M "bản cập nhật (chế độ nghiêm ngặt)" "update (strict mode)")"; [ "$strict" = 1 ] && kvi_="bản cập nhật (chế độ nghiêm ngặt)"
     echo "$(date '+%m-%d %H:%M') $kind - $(verdict "$max")" > "$RG_DATA/pending/$id"
     if [ "$known" = 0 ] || [ "$max" -ge 3 ] || [ "$strict" = 1 ]; then
-      if [ ! -f "$d/disable" ]; then touch "$d/disable"; touch "$RG_DATA/pending/$id.disabled_by_rg"; fi
+      cach_ly "$id" "$d" "$fp"
       log "CÁCH LY $id ($kvi_, $(RG_LANG=vi verdict "$max"))"
     else
       log "CẢNH BÁO $id ($kvi_, $(RG_LANG=vi verdict "$max")) - vẫn để chạy"
@@ -938,7 +971,7 @@ $out"; fi
   fi
   prog 3 10 "Module" "Modules"
   # 4. module chờ duyệt
-  pend=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.' )
+  pend=$(pend_ids)
   if [ -n "$pend" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] Module chờ bạn duyệt (bị cách ly hoặc cần xem kỹ): $(echo $pend)
   Xem lý do: rguard status   |   Duyệt: rguard approve <id>" "[WARN] Modules waiting for your approval (quarantined or need review): $(echo $pend)
   See why: rguard status   |   Approve: rguard approve <id>"
@@ -2768,7 +2801,7 @@ app_sync_() {
   st_="$RG_DATA/app_out.$$"; rm -rf "$st_"; mkdir -m 700 "$st_" && mkdir -m 700 "$st_/x" || return 0
   at_="$st_/x"
   for f_ in "$RG_DATA/check_app.txt" "$RG_DATA/last_check.txt"; do [ -s "$f_" ] && { cat "$f_" > "$at_/status.txt"; break; }; done
-  for id in $(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.'); do
+  for id in $(pend_ids); do
     printf '%s\t%s\n' "$id" "$(head -n 1 "$RG_DATA/pending/$id")"; done > "$at_/pending.txt"
   asl_=$(printf '%s\n' "$ak_" | grep '^sugate ')
   agv_() { printf '%s\n' "$asl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
@@ -3480,9 +3513,11 @@ cmd_lang() {
 
 cmd_status() {
   say "== Module bị cách ly ==" "== Quarantined modules =="
-  p=$(ls "$RG_DATA/pending" 2>/dev/null | grep -v '\.')
+  p=$(pend_ids)
   [ -z "$p" ] && say "(không có)" "(none)"
   for id in $p; do echo "* $id - $(cat "$RG_DATA/pending/$id")"; cat "$RG_DATA/pending/$id.report" 2>/dev/null; echo; done
+  if [ -n "$p" ]; then if kpm_giu_co; then say "Bạn tin mô-đun đó? Bật lại nó trong $RT_N rồi khởi động lại: Root Guard coi như bạn đã duyệt." "Trust that module? Turn it back on in $RT_N and reboot: Root Guard treats it as approved."
+    else say "Bạn tin mô-đun đó? Mở bảo trì (maint) rồi gõ: rguard approve <id>, và khởi động lại." "Trust that module? Open maintenance (maint), run: rguard approve <id>, then reboot."; fi; echo; fi
   say "== Nhật ký gần đây ==" "== Recent log =="; tail -n 10 "$LOG" 2>/dev/null
 }
 
@@ -4249,7 +4284,7 @@ chattr +i /data/adb/modules/rg_test_rootkill'
   rm -rf "$MODS/rg_test_intruder"; cp -r "$T/backdoor" "$MODS/rg_test_intruder"; sed -i 's/^id=.*/id=rg_test_intruder/' "$MODS/rg_test_intruder/module.prop"
   cmd_boot_guard
   if [ -f "$MODS/rg_test_intruder/disable" ] && [ -f "$RG_DATA/pending/rg_test_intruder" ]; then say "  [ĐẠT] Module độc mới cài bị cách ly (tắt) tự động" "  [PASS] Newly installed malicious module was quarantined (disabled) automatically"; else say "  [TRƯỢT] Module độc không bị cách ly" "  [FAIL] Malicious module was not quarantined"; fi
-  rm -rf "$MODS/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder"
+  rm -rf "$MODS/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder" "$RG_DATA/approved/.cl_rg_test_intruder"
   rm -f "$RG_DATA/.t"; rm -rf "$T"
   echo
   say "Mọi mẫu thử đã được dọn sạch. Muốn thử thật qua một lần khởi động: rguard test boot" "All test samples cleaned up. To test for real across a boot: rguard test boot"
@@ -4279,7 +4314,7 @@ test_boot_result() {
   esac
   test_clean
 }
-test_clean() { rm -rf "$MODS/rg_test_intruder" "$MODS_UPD/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder" "$RG_DATA/test_intruder_ran" "$RG_DATA/testkit"; say "Đã dọn mẫu thử." "Test samples cleaned up."; }
+test_clean() { rm -rf "$MODS/rg_test_intruder" "$MODS_UPD/rg_test_intruder" "$RG_DATA/pending/rg_test_intruder"* "$RG_DATA/approved/rg_test_intruder" "$RG_DATA/approved/.cl_rg_test_intruder" "$RG_DATA/test_intruder_ran" "$RG_DATA/testkit"; say "Đã dọn mẫu thử." "Test samples cleaned up."; }
 
 # ---- Phương thức bảo mật (rguard rules) ----
 # Nguồn DUY NHẤT: release tag rules-v* của kduyxqlc/rootguard (CI rules.yml, pre-release, có chứng thực).
@@ -5165,9 +5200,10 @@ case "$1" in
   scan) shift; cmd_scan "$1";;
   check) cmd_check;;
   status) cmd_status;;
-  approve) shift; need_maint || exit 1; if [ "$1" = all ]; then for p in $(ls "$RG_DATA/pending" | grep -v '\.'); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
+  approve) shift; need_maint || exit 1; if [ "$1" = all ]; then for p in $(pend_ids); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
   baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
+  fp-chuyen) fp_chuyen;;
   boot-ok) boot_ok;;
   cho-toi) # chờ màn hình tắt rồi mới soát (tối đa $2 giây): soát lúc bạn đang dùng máy là giật
     scr_cho "$(int0 "$2")";;

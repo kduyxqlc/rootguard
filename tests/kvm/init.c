@@ -301,10 +301,12 @@ int main(void) {
   /* 2. việc bình thường không bị ảnh hưởng */
   P = "/data/w0/a"; YES("magisk", f_creat, "tạo tệp thường"); Q = "/data/w0/b"; YES("magisk", f_ren, "đổi tên tệp thường"); P = Q; YES("magisk", f_trunc, "cắt tệp thường"); YES("magisk", f_unlink, "xoá tệp thường");
   P = "/data/adb/modules/khac/service.sh"; YES("magisk", f_creat, "module khác vẫn ghi được");
+  P = "/data/adb/modules/khac/disable"; YES("magisk", f_creat, "ai cũng tắt được module khác");
   P = "/data/w0"; Q = "/data/w1"; YES("magisk", f_bind, "gắn đè chỗ thường"); umount("/data/w1");
   if (khoa) {
     P = "/data/adb/ap/kpm/la.kpm"; NO("magisk", f_creat, "thả KPM lạ");
     P = "/data/adb/ap/bin/busybox"; NO("magisk", f_wr, "ghi busybox"); NO("magisk", f_trunc, "cắt busybox về 0"); NO("magisk", f_unlink, "xoá busybox"); Q = "/data/w0/bb"; NO("magisk", f_link, "liên kết cứng busybox"); NO("magisk", f_ren, "đổi tên busybox"); YES("magisk", f_rd, "đọc busybox");
+    P = "/data/adb/modules/khac/disable"; NO("magisk", f_unlink, "root lạ tự bật lại module bị tắt"); Q = "/data/adb/modules/khac/d2"; NO("magisk", f_ren, "root lạ dời cờ tắt đi"); P = "/data/adb/modules/khac"; Q = "/data/adb/modules/khac2"; NO("magisk", f_mvdir, "root lạ dời cả thư mục module");
     P = "/data/adb/modules/root_guard/bin/rg"; NO("magisk", f_wr, "sửa mã Root Guard"); P = "/data/adb/modules/root_guard/module.prop"; YES("magisk", f_wr, "dòng mô tả module.prop vẫn ghi được");
     P = "/data/adb/service.d/x.sh"; NO("magisk", f_creat, "script ngầm service.d"); Q = "/x"; NO("magisk", f_sym, "symlink trong service.d"); NO("magisk", f_mkdir, "mkdir trong service.d");
     static char lg[400] = "/data/adb/service.d/"; memset(lg + 20, 'a', 255); P = lg; NO("magisk", f_creat, "script ngầm tên dài 255");
@@ -341,6 +343,7 @@ int main(void) {
   if (khoa && ld) {
     P = "10288"; NO("magisk", f_setuid, "su giả uid app Root Guard"); P = "10299"; YES("magisk", f_setuid, "su đổi sang uid app khác vẫn được");
     P = "10777"; e = as("magisk", f_setuid); if (e) ck(e == EPERM, "su giả uid app APatch (chặn, mã %d)", e); P = ""; { int e2 = lin(10777, 0, f_nop); P = "/data/adb/ap/kpm/thu"; mgr = e2 == 0 && (kctl("maint", out, sizeof out), lin(10777, 0, f_creat)) == 0; unlink(P); kctl("seal", out, sizeof out); } printf("app APatch giả: %s\n", mgr ? "CÓ" : "không (bản phát hành)");
+    P = "/data/adb/modules/khac/disable"; LN(10288, 1, f_unlink, "script module bật lại module bị tắt"); LY(10288, 0, f_unlink, "app Root Guard bật lại module"); if (mgr) { close(open(P, O_CREAT, 0600)); LY(10777, 0, f_unlink, "APatch bật lại module"); }
     P = "/data/adb/root_guard/baseline/parts"; LN(10288, 0, f_wr, "chưa mở bảo trì: app Root Guard ghi mốc");
     /* shell root của app đang chờ lệnh: root khác không chèn được gì vào nó */
     { int p[2]; if (pipe(p)) {} dup2(p[0], 9); P = "x"; } Z[0]->hold = 1; lstart(0, 10288, 0, "magisk", f_nop); while (!Z[0]->root) usleep(2000); usleep(20000); snprintf(rp, sizeof rp, "%d", Z[0]->root); P = rp;

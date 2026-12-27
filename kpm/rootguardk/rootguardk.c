@@ -1315,6 +1315,17 @@ static int init_self(void) {
   char dom[40];
   return cur_pid() == 1 && cur_is_zygote_domain(dom, sizeof(dom)) >= 0 && (ctx_is(dom, 40, "u:r:init:s0") || ctx_is(dom, 40, "u:r:kernel:s0"));
 }
+/* 0.24.9: cờ "disable" của mô-đun. Người dùng bật lại trong app quản lý thì Root Guard coi là đã duyệt, nên root lạ không được tự gỡ cờ (hay dời cả
+ * thư mục mô-đun đi rồi đặt lại) để giả vờ như vậy. Tắt thì ai cũng tắt được như cũ. */
+static int mod_flag(const char* p, uint32_t op) {
+  if ((op != 4 && op != 9) || !starts(p, "/adb/modules/")) return 0;
+  const char *q = p + 13, *s = q;
+  while (*s && *s != '/') s++;
+  if (s == q || (s - q == 16 && starts(q, "rg_test_intruder"))) return 0;
+  if (*s ? strcmp(s, "/disable") : op != 9) return 0;
+  int w = cur_trusted();
+  return rp_off && !w; /* nhân không dò được dòng dõi: đừng chặn nhầm app quản lý */
+}
 /* đường dẫn trong phân vùng /data (dentry_path_raw tính từ gốc của /data) */
 static int data_path_protected(const char* p, uint32_t op) {
   /* apd tự xoá/tạo lại các symlink trong ap/bin mỗi lần cài module, LSPosed cũng thêm symlink vào đó,
@@ -1366,6 +1377,7 @@ static int data_path_protected(const char* p, uint32_t op) {
     if (!strcmp(p, "/adb/root_guard/av") || starts(p, "/adb/root_guard/av/base/") || starts(p, "/adb/root_guard/av/base-cv/") ||
         !strcmp(p, "/adb/root_guard/av/base") || !strcmp(p, "/adb/root_guard/av/base-cv"))
       return 1;
+    if (mod_flag(p, op)) return 1;
     /* 0.22: đổi tên / tráo / gắn đè cả thư mục CHA thì mọi so sánh đường dẫn ở dưới thành vô nghĩa (dời đi, sửa, dời lại) */
     if (op == 9 || op == 12) {
       static const char* const up[] = { "/adb", "/adb/ap", "/adb/ap/bin", "/adb/modules", "/adb/modules_update", "/adb/post-fs-data.d",
@@ -2789,6 +2801,7 @@ static long rgk_init(const char* args, const char* event, void* __user reserved)
       if (f && bdput_fn && !hook_wrap4(f, bdev_get_b, 0, hku(2, 6))) { bget_fn = f; bdev_hooked++; }
     }
   }
+  if (rp_off || getppid_fn) logk("giu co tat mo-dun: co\n"); /* chuỗi này là dấu để module biết bản KPM có chức năng đó */
   logk("khoa bao tri: setup=%d file_off=%d rdev=%d boot_parts=%d hooks=%d/%d lsm=%d dino=%d init_cred=%d\n", ls, file_off_ok, rdev_ok, nprot, lock_hooks,
        NLH, lsm_hooks, dino_ok, init_cred_p ? 1 : 0);
   logk("lop bo sung: setprocattr=%d (lsm_arg=%d) vm_writev=%d (kver=%x)\n", setprocattr_fn ? 1 : 0, spa_has_lsm, vmw_hooked, kver);

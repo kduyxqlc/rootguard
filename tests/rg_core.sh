@@ -97,7 +97,39 @@ for SH in ${SHELLS:-mksh dash}; do
   mkdir -p "$MODS/evil"; printf 'id=evil\n' > "$MODS/evil/module.prop"; printf '%s\n' "$EVIL" > "$MODS/evil/service.sh"; rg boot-guard tay
   ck "module độc mới bị cách ly" '[ -e "$MODS/evil/disable" ] && [ -e "$W/data/pending/evil" ]'
   ck "duyệt thiếu tên bị từ chối" 'rg approve | grep -q "Dùng:" && [ ! -e "$W/data/approved/.new" ]'
-  rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^2:" "$W/data/approved/evil"'
+  rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^3:" "$W/data/approved/evil"'
+
+  # Zygisk Next tự ghi lại module.prop lúc tắt máy: lệch module.prop mà mã y nguyên thì không tắt (gặp trên máy thật 27/12/2026)
+  printf 'id=evil\ndescription=dang chay\ntrang thai la' > "$MODS/evil/module.prop"; o1=$(cat "$W/data/approved/evil"); rg boot-guard tay
+  ck "module.prop đổi, mã không đổi: không tắt, bản duyệt giữ nguyên" '[ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/pending/evil" ] && [ "$(cat "$W/data/approved/evil")" = "$o1" ]'
+  : > "$MODS/evil/module.prop"; rg boot-guard tay; ck "module.prop bị cụt: không tắt" '[ ! -e "$MODS/evil/disable" ]'; printf 'id=evil\n' > "$MODS/evil/module.prop"
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; rg fp-chuyen; ck "bản duyệt v2 chuyển sang v3 lúc cài" '[ "$(cat "$W/data/approved/evil")" = "$o1" ]'
+  cp "$MODS/evil/service.sh" "$W/ev"; echo 'echo them' >> "$MODS/evil/service.sh"; rg boot-guard tay
+  ck "mã đổi thì vẫn bị tắt" '[ -e "$MODS/evil/disable" ] && [ -e "$W/data/pending/evil" ]'; cp "$W/ev" "$MODS/evil/service.sh"; rg approve evil >/dev/null
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; echo 'echo them' >> "$MODS/evil/service.sh"; rg fp-chuyen; ck "bản duyệt cũ không khớp thì không được chuyển" 'grep -q "^2:" "$W/data/approved/evil"'
+  cp "$W/ev" "$MODS/evil/service.sh"; rg approve evil >/dev/null
+
+  echo 'echo them' >> "$MODS/evil/service.sh"; rg boot-guard tay; o1=$([ -e "$MODS/evil/disable" ] && echo tat); cp "$W/ev" "$MODS/evil/service.sh"; rg boot-guard tay
+  ck "về đúng bản đã duyệt: bỏ cách ly, bật lại" '[ "$o1" = tat ] && [ ! -e "$MODS/evil/disable" ] && [ -z "$(ls "$W/data/pending" | grep "^evil")" ]'
+  : > "$MODS/evil/disable"; rg boot-guard tay; ck "người dùng tự tắt thì không bật lại" '[ -e "$MODS/evil/disable" ]'; rm -f "$MODS/evil/disable"
+
+  # máy thật 27/12/2026: bản duyệt còn kiểu v2, module.prop bị ghi khác, đang bị tắt nhầm -> một lần khởi động là chuyển v3 và bật lại
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; cp "$MODS/evil/module.prop" "$MODS/evil/module.prop.orig"; echo khac > "$MODS/evil/module.prop"
+  : > "$MODS/evil/disable"; echo x > "$W/data/pending/evil"; : > "$W/data/pending/evil.disabled_by_rg"; rg boot-guard tay
+  ck "bản duyệt v2 + module.prop bị ghi khác: chuyển v3, bật lại" '[ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/pending/evil" ] && grep -q "^3:" "$W/data/approved/evil"'
+  echo 'echo them' >> "$MODS/evil/service.sh"; lib 'mod_fp2 "$MODS/a" > "$RG_DATA/approved/evil"'; rg boot-guard tay; ck "v2 không khớp dù có module.prop.orig: vẫn tắt" '[ -e "$MODS/evil/disable" ]'
+  cp "$W/ev" "$MODS/evil/service.sh"; mv "$MODS/evil/module.prop.orig" "$MODS/evil/module.prop"; rg approve evil >/dev/null
+
+  # người dùng bật lại trong SukiSU / APatch = đã duyệt (chốt 27/12/2026), chỉ khi RootGuardK đang cài giữ được cờ tắt
+  mkdir -p "$MODS/com.tin.nhe"; printf 'id=com.tin.nhe\n' > "$MODS/com.tin.nhe/module.prop"; printf '%s\n' "$EVIL" > "$MODS/com.tin.nhe/service.sh"; TI="$MODS/com.tin.nhe"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"
+  ck "id có dấu chấm: bị cách ly và hiện trong rguard status" '[ -e "$TI/disable" ] && rg status | grep -q "com.tin.nhe"'
+  rm -f "$TI/disable"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "KPM cũ không giữ cờ: bật lại vẫn bị tắt" '[ -e "$TI/disable" ] && [ ! -e "$W/data/approved/com.tin.nhe" ]'
+  KA=$(lib 'echo "$KPM_AUTO"'); mkdir -p "$KA"; echo 'xx giu co tat mo-dun: co' > "$KA/rgk.kpm"
+  rm -f "$TI/disable"; rg boot-guard module >/dev/null 2>&1; ck "chỉ nhận ở bước đầu lúc khởi động" '[ -e "$TI/disable" ]'
+  rm -f "$TI/disable"; echo 'echo doi' >> "$TI/service.sh"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "bật lại nhưng mã đã đổi: vẫn tắt" '[ -e "$TI/disable" ] && [ ! -e "$W/data/approved/com.tin.nhe" ]'
+  rm -f "$TI/disable" "$W/data/approved/.cl_com.tin.nhe"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "không có giấy cách ly trong vùng khoá: vẫn tắt" '[ -e "$TI/disable" ]'
+  rm -f "$TI/disable"; rg boot-guard hook >/dev/null 2>&1; echo 0 > "$W/data/boot_count"; ck "bật lại đúng bản đã bị tắt: coi như đã duyệt" '[ ! -e "$TI/disable" ] && grep -q "^3:" "$W/data/approved/com.tin.nhe" && [ -z "$(lib pend_ids | grep com.tin)" ] && [ ! -e "$W/data/approved/.cl_com.tin.nhe" ]'
+  rm -rf "$TI" "$W/data/approved/com.tin.nhe" "$KA/rgk.kpm"
 
   # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
   mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1

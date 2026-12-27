@@ -84,6 +84,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 ## Bẫy đã gặp
 * **Dòng dõi khi bảo trì** (gặp trên máy thật 23/12/2026): toybox `setsid` (Android 11+) luôn tách đôi rồi thoát cha → dùng `$(job_sid)`; `su` có tty của APatch đẻ thêm `apd` (`pty.rs`) → gọi `su --no-pty`. Cả hai làm nhân thấy
   `me=0`/`anc=1`. Máy ảo KVM không bắt được vì giả lập tiến trình bằng C. Từ chối vì khoá thì in bằng `kl_no`, đừng viết "mở maint trước" cứng.
+* Dấu vân tay module v3 = `3:<mã>:<module.prop>`: chỉ `module.prop` lệch thì không cách ly (Zygisk Next tự ghi lại tệp này). Giấy cách ly `approved/.cl_<id>` (nhân khoá); bật lại trong app quản lý = đã duyệt, chỉ khi KPM có chuỗi `giu co tat mo-dun`.
 * Dịch vụ nền: vừa `startForegroundService` thì đừng `stopService` (Android đóng app); để `onStartCommand` gọi `startForeground` rồi tự nghỉ.
 * App có root mà không nằm trong `uids=` của `sugate` thì cổng PIN không chặn: `rguard sugate add <gói>`.
 * **Hướng dẫn cài/cập nhật luôn theo thứ tự** (người dùng chốt 23/12/2026): app + module → khởi động lại (module chỉ có hiệu lực sau đó) → KPM Load (chạy ngay) → thử → Install.
