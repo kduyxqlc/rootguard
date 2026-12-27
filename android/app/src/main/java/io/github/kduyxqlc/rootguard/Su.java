@@ -8,6 +8,9 @@ final class Su {
     static final String CLEAN = "/system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8";
     static final String RG = "/system/bin/sh /data/adb/modules/root_guard/bin/rg";
 
+    /** SukiSU: bị từ chối root thì su KHÔNG báo lỗi mà chạy tiếp lệnh bằng uid của app. Nên mọi lệnh gửi qua su phải tự xem mình có là root không (mksh có sẵn KSHUID). */
+    static final String R0 = "[ \"${KSHUID:-$(/system/bin/id -u)}\" = 0 ] || exit 126\n";
+
     /** có root lúc này không (cổng mở và app được cấp root) */
     static boolean hasRoot() { return run("true", 0) != null; }
 
@@ -22,7 +25,7 @@ final class Su {
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
         byte[] b = new byte[4096];
         try {
-            Process p = new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", cmd)
+            Process p = new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", R0 + cmd)
                     .redirectErrorStream(true).start();
             try (java.io.OutputStream w = p.getOutputStream()) {
                 if (stdin != null) w.write(stdin);

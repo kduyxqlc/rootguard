@@ -186,7 +186,7 @@ final class Apps {
         if (TEST_SH != null) return new String[]{TEST_SH, "-c", SCRIPT, "rgapps"};
         String inner = "exec /system/bin/env -i PATH=/system/bin:/system/xbin:/vendor/bin LANG=C.UTF-8 /system/bin/sh -c '"
                 + SCRIPT + "' rgapps";
-        return new String[]{"/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", inner};
+        return new String[]{"/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", Su.R0 + inner};
     }
 
     static Fs.Result run(int maxOut, String... args) { return Fs.runCmd(command(), null, maxOut, args); }

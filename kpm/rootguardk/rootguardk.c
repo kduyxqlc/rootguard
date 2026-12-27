@@ -359,24 +359,16 @@ static int cur_trusted(void) {
   int anc, w = cur_lin(&anc);
   return anc ? 0 : w;
 }
-/* con đẻ của ksud do chính app quản lý gọi: [con] <- ksud <- shell của app <- app. Script của module chạy dưới một ksud nữa nên có thêm ksud ở trên */
+/* "Phiếu" cấp root: ksud do chính app quản lý gọi (dòng dõi sạch, không phải script module) mở ghi temporary-root/state.lock ngay trước khi đẻ tiến trình con
+ * mượn danh. Nhớ đúng tiến trình đó; chỉ con ruột của nó mới được cấp root. Không dựa vào tên tiến trình (ai cũng tự đổi được). */
+static void* tk_task;
+static int tk_pid;
 static int ksud_child(void) {
-  int ok = 0;
-  if (!rp_off) lin_setup();
-  if (!rcu_lock_fn || !rcu_unlock_fn) return 0;
+  int ok = 0, anc;
+  if (!rp_off || !tk_task || !rcu_lock_fn || !rcu_unlock_fn) return 0;
   rcu_lock_fn();
-  void* t = current;
-  for (int i = 0; rp_off && i < 12; i++) {
-    void* c = *(void**)((uintptr_t)t + rc_off);
-    if (i && c && IS_MGR(cred_id(c, cred_offset.uid_offset)) && !half_id(c)) {
-      ok = i > 1;
-      break;
-    }
-    if (is_ksud(t) != (i < 2)) break;
-    void* p = *(void**)((uintptr_t)t + rp_off);
-    if (!kptr((uint64_t)p) || p == t || *(int*)((uintptr_t)p + pid_off) <= 1) break;
-    t = p;
-  }
+  void* p = *(void**)((uintptr_t)current + rp_off);
+  if (p == tk_task && *(int*)((uintptr_t)p + pid_off) == tk_pid) ok = lin_walk(p, &anc) == 1 && !anc;
   rcu_unlock_fn();
   return ok;
 }
@@ -1124,6 +1116,7 @@ static int borrowed(const char* d) {
     if (!strcmp(bor[i], n)) return 1;
   return 0;
 }
+static uint32_t cur_euid(void) { return rc_off > 0 ? cred_id(*(void**)((uintptr_t)current + rc_off), cred_offset.euid_offset) : current_uid(); }
 static int cur_is_su_dom(void) {
   char dom[48];
   /* đang làm hộ bằng quyền của tiến trình khác (luồng io_uring của nhân 5.10 cũ): xét cả quyền đang mượn, không chỉ chủ luồng */
@@ -1147,7 +1140,7 @@ static int cur_is_su_dom(void) {
   if (ctx_is(dom, 48, "u:r:kernel:s0") && starts(cur_comm(), "io_wqe")) return 1;
   /* 0.22: tiến trình su tự đổi sang miền khác (runcon u:r:<dịch vụ>:s0 …) để lách các chốt "chỉ chặn su". Miền của app và adb shell không bao
    * giờ có uid 0 theo lẽ thường; miền khác thì nhớ lại miền nào đã bị su mượn. Chỉ xét uid 0 để dịch vụ thật chạy uid khác không bị vạ lây. */
-  if (current_uid()) return 0;
+  if (current_uid() && cur_euid()) return 0; /* setresuid(1000, 0, 0) vẫn còn nguyên quyền root */
   if (starts(dom, "u:r:untrusted_app") || starts(dom, "u:r:shell:") || starts(dom, "u:r:platform_app:") || starts(dom, "u:r:priv_app:") ||
       starts(dom, "u:r:isolated_app"))
     return 1;
@@ -1198,6 +1191,7 @@ static int zone_of(int k, const char* p, uint32_t op) {
       const char* q = p + 20;
       if (!strcmp(q, "sugate") || starts(q, "sugate.rg") || !strcmp(q, "disable")) return Z_RG;
     }
+    if (!strcmp(p, "/adb/kpm/RootGuardK")) return Z_RG; /* app Root Guard tạo thư mục này khi đặt cổng PIN lần đầu */
     if (starts(p, "/adb/kpm") || starts(p, "/adb/ksu")) return Z_AP; /* kể cả /adb/ksud */
   }
   if (starts(p, "/adb/modules_update/root_guard")) return Z_UPD;
@@ -1586,7 +1580,19 @@ static void do_filp_open_after(hook_fargs3_t* args, void* udata) {
 }
 /* 0.22: do_filp_open chỉ thấy lệnh mở theo tên. Mở bằng thẻ tệp (open_by_handle_at) và lần mở tệp thật bên dưới overlay không đi qua đó;
  * chốt này thì mọi lần mở đều qua, và từ chối ngay trước khi mở. */
+static void ksud_ticket(void* dentry) {
+  char buf[96];
+  if (!ksu || !rp_off || !is_ksud(current) || !dentry_path_raw_fn || !dentry) return;
+  char* r = dentry_path_raw_fn(dentry, buf, sizeof(buf));
+  if (!r || IS_ERRP(r) || strcmp(r, "/adb/ksu/temporary-root/state.lock") || cur_trusted() != 1) return;
+  tk_task = current;
+  tk_pid = *(int*)((uintptr_t)current + pid_off);
+}
 static void file_open_b(hook_fargs2_t* a, void* u) { hit(u);
+  if (ksu && file_off_ok && a->arg0 && is_ksud(current)) {
+    if (!rp_off) lin_setup();
+    ksud_ticket(F_DENTRY((void*)a->arg0));
+  }
   if (!open_denied((void*)a->arg0)) return;
   a->skip_origin = 1;
   a->ret = (uint64_t)(long)-13;
@@ -2079,6 +2085,12 @@ static void ksu_esc_b(hook_fargs0_t* a, void* u) {
     a->skip_origin = 1;
     a->ret = (uint64_t)(long)-1;
     record(EV_SETUID_BLK, uid, uid, "SukiSU: app quan ly gia");
+    return;
+  }
+  if (cur_half() && ksu_raw_mgr(uid)) { /* tiến trình uid 0 ngoài miền su mượn danh app quản lý để xin miền ksu */
+    a->skip_origin = 1;
+    a->ret = (uint64_t)(long)-1;
+    record(EV_SETUID_BLK, uid, uid, "SukiSU: muon danh app quan ly");
     return;
   }
   if (sg_idx(uid) < 0) return;

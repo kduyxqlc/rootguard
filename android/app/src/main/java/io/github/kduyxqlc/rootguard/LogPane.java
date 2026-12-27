@@ -241,7 +241,7 @@ final class LogPane extends LinearLayout {
             String n = pkg == null ? "1500" : "20000";
             String cmd = k ? "/system/bin/dmesg -r -w 2>/dev/null || /system/bin/dmesg -w 2>/dev/null || /system/bin/dmesg" : "exec /system/bin/logcat -v threadtime -v uid -T " + n;
             try {
-                ProcessBuilder pb = root ? new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", cmd)
+                ProcessBuilder pb = root ? new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c", Su.R0 + cmd)
                         : new ProcessBuilder("/system/bin/logcat", "-v", "threadtime", "-v", "uid", "-T", n);
                 p = pb.redirectErrorStream(true).start();
                 if (!root) push(new LogLine(S(R.string.l_own_only), 'W', -1));
