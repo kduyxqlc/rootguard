@@ -19,6 +19,8 @@
     <string name="st_counts">%1$d danger · %2$d warning</string>
     <string name="gate_open">🔓  Root gate: OPEN</string>
     <string name="gate_closed">🔒  Root gate: CLOSED</string>
+    <string name="gate_lost">The app has no root right now. If you just loaded RootGuardK, the gate is closed: tap Open gate and the status will update. Otherwise check that the app was granted root.</string>
+    <string name="kpm_lost">Cannot read RootGuardK because the app has no root. Open the gate on Home to update.</string>
     <string name="gate_off">Root gate: not enabled</string>
     <string name="gate_left">"About %s left. "</string>
     <string name="gate_mode">Mode: %s</string>
@@ -83,7 +85,7 @@
     <string name="nc_first">First-time setup</string>
     <string name="btn_open_pintotp">PIN + TOTP code</string>
     <string name="toast_opened_noroot">Gate opened but the app has no root: APatch › Superuser › enable Root Guard.</string>
-    <string name="kpm_none">RootGuardK is not loaded (APatch › KPModule).</string>
+    <string name="kpm_none">RootGuardK is not loaded (APatch › KPModule, SukiSU › KPM).</string>
     <string name="kpm_mode_block">Blocking</string>
     <string name="kpm_mode_watch">Monitoring</string>
     <string name="kpm_line">Mode: %1$s · Path lock: %2$s</string>

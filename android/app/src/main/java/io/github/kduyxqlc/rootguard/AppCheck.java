@@ -103,7 +103,7 @@ final class AppCheck {
         else o.skip("PIN cho vân tay: tắt", "Fingerprint PIN: off");
 
         // khoá mã 6 số: chỉ có/không
-        String mode = g.getOrDefault("mode", "pin");
+        String mode = GateLink.mode(a, g);
         if (TotpVault.stored(a) && TotpVault.bad(a)) o.fail("Khoá mã 6 số: đã lưu nhưng lần trước mã bị từ chối (nạp lại khoá)", "Code key: stored but its code was rejected last time (load the key again)");
         else if (TotpVault.stored(a)) o.pass("Khoá mã 6 số: đã lưu (mã hoá)" + (TotpVault.wanted(a) ? "" : ", tự động đang tắt"), "Code key: stored (encrypted)" + (TotpVault.wanted(a) ? "" : ", auto is off"));
         else if (mode.contains("totp")) o.skip("Khoá mã 6 số: chưa có trong app (cổng cần mã: gõ tay, hoặc Quản lý khoá › Nạp khoá)", "Code key: not in the app (the gate needs a code: type it, or Manage key › Load key)");
