@@ -98,6 +98,13 @@ cat /proc/locks | head -n 20""")[:7000])
         ck("phân vùng: sao lưu, kiểm, ghi lại, đọc lại khớp", "PART_DONE" in o3 and sh(f"sha256sum {dv}")[:64] == h0)
 ck("trang Phân vùng mở được", nut("Phân vùng") and find(r"^(Rất nguy hiểm · \d+|Không thấy danh sách phân vùng.*)$" if not co_bn else r"^Thấp · \d+$", 30)); shot("goc-phan-vung")
 ck("trang Thông tin máy: có phần bootloader", nut("Thông tin máy") and find(r"^(Bootloader: |Bootloader và khởi động)", 30) and find(r"^Cờ vbmeta", 30)); shot("goc-thong-tin")
+# 5b. trang Mô-đun: danh sách thật, tắt / bật bằng công tắc, thấy ai tắt
+sh("mkdir -p /data/adb/modules/thu.mod; printf 'id=thu.mod\\nname=Thử mô-đun\\nversion=1.0\\ndescription=chỉ để thử\\n' > /data/adb/modules/thu.mod/module.prop"); print(rg("module list 2>&1"))
+rg("app sync"); sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); tap(r"^Kiểm tra$")
+mo = tap(r"^Quản lý mô-đun$", 5, scroll=6) and find(r"^Thử mô-đun$", 20); time.sleep(3); shot("goc-mo-dun")
+ck("trang Mô-đun: có danh sách, tắt được", mo and tap(r"^Thử mô-đun$", 5, cls="Switch") and wait(lambda: "co" in sh("[ -e /data/adb/modules/thu.mod/disable ] && echo co"), 20) and find(r"^Bạn tắt trong app này", 20)); shot("goc-mo-dun-tat")
+ck("trang Mô-đun: bật lại được", tap(r"^Thử mô-đun$", 5, cls="Switch") and wait(lambda: "co" not in sh("[ -e /data/adb/modules/thu.mod/disable ] && echo co"), 20)); shot("goc-mo-dun-bat")
+back(); sh("rm -rf /data/adb/modules/thu.mod")
 # 6. gói lệnh: chọn hết rồi cài một lượt ngay trong hộp, không bị đưa đi đâu (tải thật từ kho pkgs-v*; máy ảo không vào được GitHub thì bỏ qua)
 nut("Gói lệnh"); co_kho = find(r"^0 / \d+ gói đã cài", 45); shot("goc-goi-lenh")
 if co_kho:

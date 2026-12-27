@@ -94,6 +94,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.30.0**: trang **Mô-đun** (Kiểm tra › Quản lý mô-đun): cùng danh sách với SukiSU, nói rõ ai tắt, "Tin và bật lại" không cần mở bảo trì. Trên SukiSU có nút mở, đóng bảo trì ở thẻ RootGuardK.
 * **0.29.4**: RootGuardK đang nghỉ thì Trang chủ nói rõ và chỉ cách gác tiếp, không báo "chưa nạp".
 * **0.29.3**: SukiSU: nạp RootGuardK bằng tay lúc máy đang chạy thì app tưởng "chưa có KPM, chưa có cổng" và không hiện nút nhập PIN. Nay Trang chủ nhận ra app vừa mất root, hiện **Mở cổng**; mở xong thì trạng thái tự cập nhật.
 * **0.29.2**: trên SukiSU, cổng đang đóng thì app không còn tưởng là có root (`su` của SukiSU bị từ chối vẫn chạy lệnh bằng uid của app và báo thành công).
@@ -192,6 +193,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.54.0**: lệnh `rguard module`: cùng danh sách với SukiSU / APatch, ghi rõ ai tắt và vì sao, bật, tắt, gỡ qua công cụ của trình quản lý root. Trên SukiSU, câu trả lời của RootGuardK hiện thành thông báo (SukiSU chỉ ghi "Thành công"); `rguard maint on|het|off` mở, đóng bảo trì ngay trong app.
 * **2.53.11**: RootGuardK đang nghỉ thì nói rõ là đang nghỉ và cách đánh thức, không báo "chưa nạp"; hướng dẫn cập nhật KPM viết riêng cho SukiSU.
 * **2.53.10**: nhân có Rescue ghi bộ đếm vào cuối phân vùng boot mỗi lần khởi động: không còn báo "phân vùng bị thay đổi" vì chuyện đó. Thông báo gọn hơn, bỏ dòng trống và mã băm dài, gọi đúng tên SukiSU hoặc APatch.
 * **2.53.9**: mô-đun bị Root Guard tắt mà **bạn bật lại trong SukiSU/APatch thì coi như đã duyệt** từ lần khởi động sau (cần RootGuardK 0.24.9 để không ai giả được). Mô-đun có dấu chấm trong tên cũng hiện trong `rguard status`.

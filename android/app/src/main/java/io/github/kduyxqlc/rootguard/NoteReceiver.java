@@ -47,6 +47,9 @@ public class NoteReceiver extends BroadcastReceiver {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(m)
                 .setStyle(new Notification.BigTextStyle().bigText(m)).setContentIntent(pi).setAutoCancel(true);
-        c.getSystemService(NotificationManager.class).notify((int) (System.currentTimeMillis() & 0x7fffffff), b.build());
+        // n = câu trả lời ngắn (vd vừa gõ lệnh cho RootGuardK trong SukiSU): đè lên câu trước và tự biến mất, không chất đống
+        int n = i.getIntExtra("n", 0);
+        if (n > 0 && Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(20000);
+        c.getSystemService(NotificationManager.class).notify(n > 0 ? n : (int) (System.currentTimeMillis() & 0x7fffffff), b.build());
     }
 }

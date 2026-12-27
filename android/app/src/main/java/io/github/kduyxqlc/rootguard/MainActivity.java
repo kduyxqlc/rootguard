@@ -611,6 +611,18 @@ public class MainActivity extends Activity {
         addLogCard();
     }
 
+    /** rguard maint on|het|off bằng root; dòng áp chót là câu trả lời cho người dùng */
+    private void maintCmd(String what) {
+        new Thread(() -> {
+            String o = Gate.runRoot(Gate.CLEAN + " " + Gate.RG + " maint " + what + " 2>&1; true", 4096);
+            String[] l = o == null ? new String[0] : o.trim().split("\n");
+            runOnUiThread(() -> {
+                Tip.makeText(this, l.length > 1 ? l[l.length - 2].trim() : S(R.string.mu_noroot), Tip.LENGTH_LONG).show();
+                refreshAll();
+            });
+        }).start();
+    }
+
     // ---------- RootGuardK + bảo vệ bộ nhớ app (từ kpm.txt, protect.txt do rguard gửi) ----------
     private void addKpmCard(Map<String, String> g, boolean gateOpen) {
         String kv = g.get("kpm");
@@ -645,7 +657,17 @@ public class MainActivity extends Activity {
                         : S(maint.startsWith("MO") ? R.string.gate_maint_open : R.string.gate_maint_closed)));
         t.setPadding(0, Ui.px(this, 4), 0, 0);
         c.addView(t);
-        c.addView(note(S(R.string.set_maint_how), Ui.DIM, 4));
+        if ("ksu".equals(g.get("root")) && RgFiles.atLeast(this, 2, 54)) {
+            // SukiSU: ra lệnh cho RootGuardK ngay tại đây, có câu trả lời bằng chữ (ô Thực thi của SukiSU chỉ ghi "Thành công")
+            boolean mo = maint.startsWith("MO") && ml > 0;
+            Button mb = mo ? Ui.primary(this, S(R.string.mt_close)) : Ui.secondary(this, S(R.string.mt_open));
+            mb.setOnClickListener(v -> maintCmd(mo ? "off" : "on"));
+            Button mh = Ui.secondary(this, S(R.string.mt_all));
+            mh.setOnClickListener(v -> secure(new AlertDialog.Builder(this).setTitle(R.string.mt_all).setMessage(R.string.mt_all_ask).setNegativeButton(R.string.btn_cancel, null)
+                    .setPositiveButton(R.string.mt_all, (d, i) -> maintCmd("het")).create()).show());
+            c.addView(row2(mb, mh, 10));
+            c.addView(note(S(R.string.set_maint_how_ksu), Ui.DIM, 6));
+        } else c.addView(note(S(R.string.set_maint_how), Ui.DIM, 4));
         addKernelNote(c);
 
         // app được bảo vệ: protect.txt (uid<TAB>gói, gói trống = đã gỡ); bản module cũ chỉ có uid trong kpm.txt
@@ -1869,6 +1891,8 @@ public class MainActivity extends Activity {
     }
 
     // =================== MODULE ===================
+    private void openMods(String id) { ModUi.show(this, id, () -> runInTerm("rguard update reboot"), this::refreshAll); }
+
     private View buildModules() {
         ScrollView sv = new ScrollView(this);
         moduleCol = Ui.col(this);
@@ -1948,7 +1972,16 @@ public class MainActivity extends Activity {
         if (rgOk) mdc.addView(need(Need.ROOT | Need.NET, 6));
         if (!jobHere(moduleCol, "mod")) moduleCol.addView(mdc, Ui.cardLp(this));
 
-        moduleCol.addView(Ui.section(this, S(R.string.mod_title)));
+        final boolean mu = RgFiles.atLeast(this, 2, 54);   // module cũ chưa có "rguard module": giữ cách duyệt cũ
+        moduleCol.addView(Ui.section(this, S(mu ? R.string.mu_title : R.string.mod_title)));
+        if (mu) {
+            LinearLayout mc = Ui.card(this);
+            mc.addView(note(ModUi.summary(this, ModUi.parse(RgFiles.read(this, "modules.txt"))), Ui.TEXT, 0));
+            Button mb = Ui.secondary(this, S(R.string.mu_open));
+            mb.setOnClickListener(v -> openMods(null));
+            mc.addView(row2(mb, null, 10));
+            moduleCol.addView(mc, Ui.cardLp(this));
+        }
         String p = RgFiles.read(this, "pending.txt");
         int n = 0;
         if (p != null) {
@@ -1964,6 +1997,13 @@ public class MainActivity extends Activity {
                 t.setText(line.substring(tab + 1));
                 t.setPadding(0, Ui.px(this, 4), 0, Ui.px(this, 10));
                 card.addView(t);
+                if (mu) {
+                    Button look = Ui.primary(this, S(R.string.mu_look));
+                    look.setOnClickListener(v -> openMods(id));
+                    card.addView(row2(look, null, 0));
+                    moduleCol.addView(card, Ui.cardLp(this));
+                    continue;
+                }
                 LinearLayout row = new LinearLayout(this);
                 Button see = Ui.secondary(this, S(R.string.btn_see_report));
                 see.setOnClickListener(v -> runInTerm("rguard status"));
@@ -1979,7 +2019,7 @@ public class MainActivity extends Activity {
         }
         TextView nt = Ui.text(this, 13, Ui.DIM);
         nt.setPadding(Ui.px(this, 18), Ui.px(this, 10), Ui.px(this, 18), 0);
-        nt.setText(S(n == 0 ? R.string.mod_none : R.string.mod_hint));
+        nt.setText(S(n == 0 ? R.string.mod_none : mu ? R.string.mu_pend_hint : R.string.mod_hint));
         moduleCol.addView(nt);
     }
 

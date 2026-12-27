@@ -102,6 +102,8 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard part save <tên>` | `part export <tên>` | `part write <tên> <tệp>` | `part files <tên>` | `part del <bản sao>` *(v2.49)*: sao lưu vào kho riêng, xuất ra Download, nạp tệp
   (tự kiểm, tự sao lưu, gõ lại tên để xác nhận, đọc lại so từng byte), xem tệp nạp được, xoá bản sao. Ghi cần `maint het` nếu RootGuardK đang chạy.
 * `rguard cpu [giây]` *(v2.52)*: app nào đang làm nặng máy (trung bình, 1.00 = trọn một nhân CPU) và app nào dùng CPU nhiều nhất từ lúc bật máy. Trong app: nút nổi › Tiến trình nền.
+* `rguard module [on|off|rm|undo|info <id>]` *(v2.54)*: danh sách mô-đun như trong SukiSU / APatch, ai tắt và vì sao; bật, tắt, gỡ, hoàn tác gỡ. Có hiệu lực sau khi khởi động lại.
+* `rguard maint on|het|off` *(v2.54, SukiSU)*: mở, đóng bảo trì. Chỉ nhận trong app Root Guard, Termux bị từ chối.
 * `rguard kernel` *(v2.42)*: khám nhân: thiếu gì, mất lớp nào, móc nào đặt được mà không chạy, người dựng nhân cần bật mục nào. Chỉ đọc; chưa nạp RootGuardK cũng chạy được.
 * `rguard kernel xuat [boot.img]` *(v2.42)*: tách nhân gốc ra `Download/RootGuard_kernel` để đính kèm bài GitHub. Kiểm boot đã vá APatch chưa, gỡ phần vá; còn dấu vết là không xuất.
 * `rguard job xem` *(v2.42)*: xem việc đang chạy (bấm từ app hay gõ ở terminal khác) mà không chạy thêm bản nào. Ctrl+C chỉ thôi xem.

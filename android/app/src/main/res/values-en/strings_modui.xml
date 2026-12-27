@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mu_title">Modules</string>
+    <string name="mu_open">Manage modules</string>
+    <string name="mu_look">See why and decide</string>
+    <string name="mu_sum">%1$d on · %2$d off</string>
+    <string name="mu_sum_rg">%d disabled by Root Guard</string>
+    <string name="mu_hint">Same list as %s: change it in either place. Every change takes effect after a reboot.</string>
+    <string name="mu_noroot">The app has no root right now, so this is the last known list. Open the gate on Home, then come back.</string>
+    <string name="mu_none">No modules installed.</string>
+    <string name="mu_none_yet">No list yet.</string>
+    <string name="mu_loading">Reading the report…</string>
+    <string name="mu_noreport">No detailed report.</string>
+    <string name="mu_fail">That did not work.</string>
+    <string name="mu_s_rm">Will be removed at the next reboot.</string>
+    <string name="mu_s_new">Waiting for a reboot to finish installing.</string>
+    <string name="mu_s_wait">Enabled again, runs from the next boot.</string>
+    <string name="mu_by_rg">Disabled by Root Guard: %s</string>
+    <string name="mu_by_app">Disabled by you in this app</string>
+    <string name="mu_by_boot">Disabled while booting: by the module itself or safe mode, not by Root Guard.</string>
+    <string name="mu_by_other">Disabled in %s or by another command, not by Root Guard</string>
+    <string name="mu_warn">Still running, but worth a look: %s</string>
+    <string name="mu_trust">Trust and enable</string>
+    <string name="mu_undo">Undo removal</string>
+    <string name="mu_remove">Remove</string>
+    <string name="mu_remove_ask">Remove this module at the next reboot? You can undo until then.</string>
+    <string name="mu_reboot">Reboot</string>
+    <string name="mu_reboot_ask">Reboot now to apply?</string>
+    <string name="mu_pend_hint">Check the reason first. If you trust it, enable it right there; no maintenance needed.</string>
+    <string name="mt_open">Open maintenance</string>
+    <string name="mt_close">Close maintenance</string>
+    <string name="mt_all">Unlock all, 5 min</string>
+    <string name="mt_all_ask">Every root process, including Termux and other apps, will be able to change the locked areas for 5 minutes. Use it only to flash boot or work in Termux, and close it right after.</string>
+    <string name="set_maint_how_ksu">Open maintenance: only SukiSU and this app may make changes, for 15 minutes; other root stays blocked. Replies to commands typed in SukiSU appear as a notification.</string>
+</resources>

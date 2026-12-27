@@ -276,6 +276,31 @@ P
   ck "KPM vừa thay: khởi động hỏng một lần là cất" '[ "$a1" = 0 ] && [ -e "$ADB/ap/kpm/RootGuardK/disable" ]'
   rm -rf "$ADB/ap" "$W/data/update" "$W/data/kpm_good" "$W/data/kpm_parked_reason"; echo 0 > "$W/data/boot_count"
 
+  # SukiSU: câu trả lời của KPM hiện thành thông báo (SukiSU chỉ ghi "Thành công")
+  tr_() { lib 'RT=ksu; SU_ST=$RG_DATA/su_watch; mkdir -p $SU_ST; post_note() { echo "NOTE$NOTE_ID $2"; }; kp_tra "'"$1"'" 100'; }
+  o=$(tr_ '<4>[  512.123456] rgk: rgk: MO BAO TRI 15 phut - chi nhan APatch va app Root Guard'); ck "KPM trả lời maint: báo lên màn hình" 'grep -q "^NOTE7 Đã mở bảo trì 15 phút" <<<"$o"'
+  o=$(tr_ '[   12.1] rgk: rgk: MO BAO TRI 15 phut'); ck "KPM: dòng nhật ký cũ thì không báo" '[ -z "$o" ]'
+  o=$(tr_ '[  512.1] rgk: RootGuardK 0.24.11 che do=CHAN khoa=KHOA bao_tri_con=0s cong_root=MO con=130s kp=e00'); ck "KPM trả lời status: nói bằng chữ" 'grep -q "0.24.11: đang chặn. Bảo trì: đóng. Cổng root: mở, còn 3 phút" <<<"$o"'
+  o=$(tr_ '[  512.1] rgk: RootGuardK 0.24.11 che do=CHAN khoa=KHOA bao_tri_con=0s cong_root=DONG con=0s kp=e00\\x0a(khong hieu lenh - lenh: maint)'); ck "KPM: gõ lệnh lạ thì nói không hiểu" 'grep -q "Không hiểu lệnh" <<<"$o"'
+  o=$(tr_ '[  512.1] rgk: rgk: SAI ma (3/10)'); ck "KPM: sai PIN thì nói lần thứ mấy" 'grep -q "SAI PIN hoặc mã (lần 3/10)" <<<"$o"'
+
+  # rguard module: ai tắt, bật tắt qua công cụ của trình quản lý root, tin và bật lại
+  printf '#!/bin/sh\n[ "$1" = module ] || exit 1\ncase "$2" in enable) rm -f "$M/$3/disable";; disable) : > "$M/$3/disable";; uninstall) : > "$M/$3/remove";; undo-uninstall) rm -f "$M/$3/remove";; esac\n' > "$W/bin/ksgia"; chmod 755 "$W/bin/ksgia"
+  mo() { M="$MODS" lib 'export M; RT_D=ksgia; app_sync() { :; }; kpm_dump() { '"${KD:-:}"'; }; kpm_giu_co() { '"${GC:-true}"'; }; '"$1"; }
+  for x in zn.ab la; do mkdir -p "$MODS/$x"; printf 'id=%s\nname=Ten\t%s\nversion=1.2\ndescription=mo ta\n' $x $x > "$MODS/$x/module.prop"; done; mkdir -p "$W/data/pending" "$W/data/approved"
+  : > "$MODS/zn.ab/disable"; : > "$W/data/pending/zn.ab.disabled_by_rg"; echo "12-27 16:42 bản cập nhật - NGUY HIỂM" > "$W/data/pending/zn.ab"; echo "báo cáo dài" > "$W/data/pending/zn.ab.report"; : > "$MODS/la/disable"; touch -d '1970-01-21' "$MODS/la/disable"
+  o=$(mo 'cmd_module may'); ck "mô-đun: Root Guard tắt thì có lý do, id có dấu chấm vẫn thấy" 'grep -qP "^zn\.ab\tTen zn\.ab\t1\.2\toff\trg\t\d+\t1\t12-27 16:42 bản cập nhật - NGUY HIỂM\tmo ta$" <<<"$o"'
+  ck "mô-đun: tắt lúc máy đang khởi động thì nói vậy" 'grep -qP "^la\t.*\toff\tboot\t0\t0\t\t" <<<"$o"'
+  o=$(mo 'cmd_module list'); ck "mô-đun: danh sách bằng chữ" 'grep -q "\[tắt\] Ten zn.ab 1.2 (zn.ab) - Root Guard tắt" <<<"$o"'
+  o=$(mo 'cmd_module info zn.ab'); ck "mô-đun: xem được báo cáo" 'grep -q "báo cáo dài" <<<"$o"'
+  o=$(KD='echo "lock KHOA maint_left=0"' mo 'cmd_module on zn.ab'); ck "mô-đun: bản cách ly kiểu cũ mà đang khoá thì đòi bảo trì, giữ nguyên tắt" '[ "$(tail -n1 <<<"$o")" = KHOA ] && [ -e "$MODS/zn.ab/disable" ]'
+  echo 3:a:b > "$W/data/approved/.cl_zn.ab"; o=$(KD='echo "lock KHOA maint_left=0"' mo 'cmd_module on zn.ab'); ck "mô-đun: tin và bật lại không cần bảo trì" '[ "$(tail -n1 <<<"$o")" = OK ] && [ ! -e "$MODS/zn.ab/disable" ] && [ -s "$W/data/approved/.cl_zn.ab" ]'
+  o=$(mo 'cmd_module may'); ck "mô-đun: bật lại rồi thì ghi chờ khởi động" 'grep -qP "^zn\.ab\t.*\ton\tcho\t" <<<"$o"'
+  : > "$MODS/zn.ab/disable"; o=$(mo 'cmd_module on zn.ab'); ck "mô-đun: đang không khoá thì duyệt luôn" '[ "$(tail -n1 <<<"$o")" = OK ] && [ ! -e "$W/data/pending/zn.ab" ] && grep -q ^3: "$W/data/approved/zn.ab" && [ ! -e "$W/data/approved/.cl_zn.ab" ]'
+  o=$(mo 'cmd_module off zn.ab; cmd_module may'); ck "mô-đun: tắt trong app thì ghi là bạn tắt" 'grep -qP "^zn\.ab\t.*\toff\tapp\t" <<<"$o"'
+  o=$(mo 'cmd_module rm la; cmd_module may; cmd_module undo la; cmd_module off root_guard; cmd_module on "../x"'); ck "mô-đun: gỡ, hoàn tác, không đụng Root Guard, id lạ bị chối" 'grep -qP "^la\t.*\trm\t" <<<"$o" && [ ! -e "$MODS/la/remove" ] && grep -q "^LOI self" <<<"$o" && grep -q "^LOI id" <<<"$o"'
+  rm -rf "$MODS/zn.ab" "$MODS/la" "$W/data/pending"/zn.ab* "$W/data/approved"/*zn.ab "$W/data/mod_off"
+
   # KPM đang nghỉ: nói đang nghỉ và cách đánh thức, không nói chưa nạp; SukiSU có hướng dẫn riêng
   o=$(lib 'cat() { case "$1" in /dev/.rgk_nghi_*) T9=${1#/dev/.rgk_nghi_};; *) command cat "$@";; esac; }; dmesg() { echo "<4>[1.0] rgk-dump_$T9 nghi 420"; }; kpm_dump() { :; }; cmd_kpm log')
   ck "KPM đang nghỉ: chỉ cách gõ thuc" 'grep -q "NGHỈ.*Gõ thuc.*8 phút" <<<"$o"'

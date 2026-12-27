@@ -135,6 +135,7 @@ Dự án bảo vệ máy Android root bằng APatch: **RootGuardK** (KPM, C, tro
 * Vân tay module v2 = `2:<băm>` (có nội dung mã); bản duyệt v1 khớp thì tự chuyển lúc khởi động.
 * Tab Tệp: so kích thước theo BYTE, có `\uFFFD` là không cho Lưu; thao tác tạo tệp trả 17 = đã có, không được xoá.
 * Bài thử giao diện phải kiểm NỘI DUNG trang vừa mở, không chỉ "thấy nút": nút có vị trí rỗng vẫn được tìm thấy và cú chạm rơi vào (0,0).
+* Trang Mô-đun (`ModUi`) đọc `modules.txt` / `rguard module may` (9 cột TAB); "ai tắt" suy từ `pending/<id>.disabled_by_rg`, `mod_off/<id>`, giờ của tệp `disable`. SukiSU 3.0.0 không hiện chữ KPM trả về: `kp_tra` đọc dòng `rgk: rgk: …` rồi báo; đổi câu trả lời trong `rgk_ctl0` thì sửa cả `kp_tra`.
 * Mốc phân vùng (`part_sum`): nhân có Rescue ghi bộ đếm vào 8 KB cuối boot mỗi lần khởi động, chỉ bỏ đúng chỗ đó và chỉ khi có dấu `RG-CUU1`.
 * PIN chỉ ASCII in được (app gửi khác byte với terminal nếu có dấu).
 * **Số đọc từ tệp phải qua `int0`** (hoặc `case` lọc chữ số) trước khi vào `$((…))` hay `[ -gt ]`: mksh chạy lệnh giấu trong `x[$(lệnh)]`, ash/dash thì
