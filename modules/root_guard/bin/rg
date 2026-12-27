@@ -280,14 +280,28 @@ mod_fp1() { # cách tính cũ (tới v2.36): tệp trong bin/lib/system chỉ x�
     done
   } | sha256sum | cut -d' ' -f1
 }
-# v2: thêm mã băm NỘI DUNG của mọi tệp chạy được ở mọi thư mục con (đổi ruột mà giữ nguyên cỡ vẫn bị thấy); bỏ tệp > 20 MB (chỉ xét cỡ)
-mod_fp() {
-  fp1_=$(mod_fp1 "$1")
-  fp2_=$( cd "$1" 2>/dev/null && find . -type f \( -name '*.sh' -o -name '*.so' -o -name '*.apk' -o -name '*.jar' -o -name '*.dex' -o -name '*.kpm' -o -name '*.ko' \
+# băm NỘI DUNG của mọi tệp chạy được ở mọi thư mục con (đổi ruột mà giữ nguyên cỡ vẫn bị thấy); bỏ tệp > 20 MB (chỉ xét cỡ)
+mod_ruot() {
+  ( cd "$1" 2>/dev/null && find . -type f \( -name '*.sh' -o -name '*.so' -o -name '*.apk' -o -name '*.jar' -o -name '*.dex' -o -name '*.kpm' -o -name '*.ko' \
       -o -name '*.js' -o -name '*.html' -o -path '*/bin/*' -o -path '*/xbin/*' -o -path '*/zygisk/*' -o -path '*/lib/*' -o -path '*/lib64/*' -o -path '*/etc/init/*' \) \
       -size -40960 -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -c1-64 )
-  echo "2:$(printf '%s %s' "$fp1_" "$fp2_" | sha256sum | cut -c1-64)"
 }
+mod_fp2() { echo "2:$(printf '%s %s' "$(mod_fp1 "$1")" "$(mod_ruot "$1")" | sha256sum | cut -c1-64)"; } # v2.37 - v2.53.5, còn giữ để chuyển êm
+# v3 = 3:<mã>:<module.prop>. Tách đôi vì có module (Zygisk Next) tự ghi lại module.prop lúc tắt máy: chỉ phần đó lệch thì không phải bị sửa mã
+mod_fp() {
+  mp_=$(grep -v '^description=' "$1/module.prop" 2>/dev/null | sha256sum | cut -c1-16)
+  fp1_=$( d=$1
+    { for f in "$d"/*.sh "$d"/sepolicy.rule "$d"/system.prop; do [ -f "$f" ] && { echo "== ${f##*/}"; cat "$f"; }; done
+      for sub in system vendor product system_ext zygisk bin lib webroot; do
+        [ -d "$d/$sub" ] && find "$d/$sub" -type f 2>/dev/null | sort | while read -r f; do echo "${f#$d/} $(wc -c < "$f")"; done
+      done; } | sha256sum | cut -c1-64 )
+  echo "3:$(printf '%s %s' "$fp1_" "$(mod_ruot "$1")" | sha256sum | cut -c1-64):$mp_"
+}
+
+fp_chuyen() { # đổi bản duyệt cũ (v1, v2) sang v3 ngay lúc cài module, trong khi mọi thứ còn khớp; đang khoá thì thôi, lúc khởi động làm lại
+  for f in "$RG_DATA"/approved/*; do [ -f "$f" ] || continue; i=${f##*/}; [ -d "$MODS/$i" ] || continue; o_=$(cat "$f")
+    case "$o_" in ''|3:*) continue;; 2:*) n_=$(mod_fp2 "$MODS/$i");; *) n_=$(mod_fp1 "$MODS/$i");; esac
+    [ "$o_" = "$n_" ] && { n_=$(mod_fp "$MODS/$i"); echo "$n_" > "$f"; } 2>/dev/null; done; return 0; }
 
 approve_mod() { # $1 = id
   case "$1" in ''|.*|*/*) say "Dùng: rguard approve <id|all> (xem id: rguard status)" "Usage: rguard approve <id|all> (see ids: rguard status)"; return 1;; esac
@@ -327,7 +341,10 @@ cmd_boot_guard() {
     case "$id" in rg_test_*) ap_=; rm -f "$RG_DATA/approved/$id" 2>/dev/null;; esac
     [ "$fp" = "$ap_" ] && continue
     # đã duyệt bằng cách tính cũ và không đổi: chuyển sang cách mới, không bắt duyệt lại
-    case "$ap_" in ''|2:*) ;; *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
+    case "$ap_" in '') ;;
+      3:*) [ "${ap_%:*}" = "${fp%:*}" ] && { log "$id: module.prop khác bản đã duyệt, mã không đổi - để yên"; continue; };;   # không ghi đè bản duyệt
+      2:*) [ "$ap_" = "$(mod_fp2 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };;
+      *) [ "$ap_" = "$(mod_fp1 "$d")" ] && { echo "$fp" > "$RG_DATA/approved/$id"; continue; };; esac
     if [ "$first" = 1 ]; then echo "$fp" > "$RG_DATA/approved/$id"; continue; fi
     known=0; [ -f "$RG_DATA/approved/$id" ] && known=1
     # máy vừa khởi động hỏng 2 lần liền: có thể chính module này (hoặc việc soát nó) làm treo -> tắt luôn mọi module chưa duyệt, không soát
@@ -5168,6 +5185,7 @@ case "$1" in
   approve) shift; need_maint || exit 1; if [ "$1" = all ]; then for p in $(ls "$RG_DATA/pending" | grep -v '\.'); do approve_mod "$p"; done; else approve_mod "$1"; fi;;
   baseline) shift; cmd_baseline "$1";;
   boot-guard) shift; cmd_boot_guard "$1";;
+  fp-chuyen) fp_chuyen;;
   boot-ok) boot_ok;;
   cho-toi) # chờ màn hình tắt rồi mới soát (tối đa $2 giây): soát lúc bạn đang dùng máy là giật
     scr_cho "$(int0 "$2")";;

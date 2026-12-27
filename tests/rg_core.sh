@@ -97,7 +97,17 @@ for SH in ${SHELLS:-mksh dash}; do
   mkdir -p "$MODS/evil"; printf 'id=evil\n' > "$MODS/evil/module.prop"; printf '%s\n' "$EVIL" > "$MODS/evil/service.sh"; rg boot-guard tay
   ck "module độc mới bị cách ly" '[ -e "$MODS/evil/disable" ] && [ -e "$W/data/pending/evil" ]'
   ck "duyệt thiếu tên bị từ chối" 'rg approve | grep -q "Dùng:" && [ ! -e "$W/data/approved/.new" ]'
-  rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^2:" "$W/data/approved/evil"'
+  rg approve evil >/dev/null; ck "duyệt xong thì bật lại" '[ ! -e "$MODS/evil/disable" ] && grep -q "^3:" "$W/data/approved/evil"'
+
+  # Zygisk Next tự ghi lại module.prop lúc tắt máy: lệch module.prop mà mã y nguyên thì không tắt (gặp trên máy thật 27/12/2026)
+  printf 'id=evil\ndescription=dang chay\ntrang thai la' > "$MODS/evil/module.prop"; o1=$(cat "$W/data/approved/evil"); rg boot-guard tay
+  ck "module.prop đổi, mã không đổi: không tắt, bản duyệt giữ nguyên" '[ ! -e "$MODS/evil/disable" ] && [ ! -e "$W/data/pending/evil" ] && [ "$(cat "$W/data/approved/evil")" = "$o1" ]'
+  : > "$MODS/evil/module.prop"; rg boot-guard tay; ck "module.prop bị cụt: không tắt" '[ ! -e "$MODS/evil/disable" ]'; printf 'id=evil\n' > "$MODS/evil/module.prop"
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; rg fp-chuyen; ck "bản duyệt v2 chuyển sang v3 lúc cài" '[ "$(cat "$W/data/approved/evil")" = "$o1" ]'
+  cp "$MODS/evil/service.sh" "$W/ev"; echo 'echo them' >> "$MODS/evil/service.sh"; rg boot-guard tay
+  ck "mã đổi thì vẫn bị tắt" '[ -e "$MODS/evil/disable" ] && [ -e "$W/data/pending/evil" ]'; cp "$W/ev" "$MODS/evil/service.sh"; rg approve evil >/dev/null
+  lib 'mod_fp2 "$MODS/evil" > "$RG_DATA/approved/evil"'; echo 'echo them' >> "$MODS/evil/service.sh"; rg fp-chuyen; ck "bản duyệt cũ không khớp thì không được chuyển" 'grep -q "^2:" "$W/data/approved/evil"'
+  cp "$W/ev" "$MODS/evil/service.sh"; rg approve evil >/dev/null
 
   # khởi động hỏng nhiều lần: module chưa duyệt bị tắt thẳng, không soát (soát có thể chính là chỗ treo); module đã duyệt giữ nguyên
   mkdir -p "$MODS/moi"; printf 'id=moi\n' > "$MODS/moi/module.prop"; echo 'echo ok' > "$MODS/moi/service.sh"; echo 2 > "$W/data/boot_count"; rg boot-guard hook >/dev/null 2>&1

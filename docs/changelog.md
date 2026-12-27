@@ -188,6 +188,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.6**: **sửa lỗi tắt nhầm Zygisk Next**: nó tự ghi lại `module.prop` lúc tắt máy nên có lần khởi động Root Guard tưởng mô-đun bị sửa rồi cách ly. Dấu vân tay nay tách phần mã khỏi `module.prop`; mã không đổi thì không tắt. Bản duyệt cũ tự chuyển.
 * **2.53.5**: SukiSU: bấm "Khởi động mềm" khi RootGuardK đang chạy thì đổi thành khởi động lại thật, khỏi lên thiếu module hoặc đứng máy.
 * **2.53.4**: gửi cho app cách mở cổng (PIN, mã 6 số) cả khi KPM chưa nạp, để app hỏi đúng thứ cần nhập. Trang cứu hộ: không còn đứng ở "…", app quản lý root không trả lời thì báo sau 12 giây và chỉ cách khác.
 * **2.53.3**: chuyển từ APatch sang SukiSU thì **cổng PIN đi theo** (trước đó mất cổng, app được cấp là có root mọi lúc); `rguard test su`, `test kpm` cho kết quả đúng trên SukiSU; nhận ra RootGuardK do app SukiSU lưu; hai bản RootGuardK cùng lúc thì cất cả hai.
