@@ -6,6 +6,8 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.3**: sửa lỗi gặp trên **máy thật**: app SukiSU không cấp được root cho app nào khi RootGuardK đang chạy, vì `ksud` tạm mượn uid của app quản lý và bị coi là giả danh. Nay cho mượn nhưng không coi là app quản lý ở bất cứ
+  chỗ nào; root lạ mượn danh để cấp root vẫn bị chặn (máy ảo 62/62).
 * **0.24.2**: nạp tay từ app **SukiSU** thì khoá có hiệu lực ngay; bản trước phải chờ khởi động lại mới khoá tệp.
 * **0.24.1**: vá các đường vòng chỉ có trên nhân **SukiSU**, đều thử tấn công trong máy ảo (50/50 bài): cửa điều khiển của SukiSU không còn ngỏ 90 giây sau khi máy lên và chặn cả tiến trình uid 0
   nằm ngoài miền su; **ghim uid app quản lý** (`mgr=` trong cổng root) để app khác chép APK của SukiSU không được nhận là app quản lý; khoá thêm `kmods`, `metamodule`, `ksu/profile`; chặn lệnh thô qua "tệp bọc"
