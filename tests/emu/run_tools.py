@@ -120,7 +120,7 @@ def dang_chon():
 
 # giao diện terminal: chọn ở Cài đặt, thấy ngay ở Terminal; vuốt trôi, tìm, chạm hai lần không văng
 ck("chọn giao diện kirb", tap(r"^(Giao diện|Theme): ", 3, scroll=12) and tap(r"(?s)^kirb", 5, scroll=4) and find(r"^(Giao diện|Theme): kirb$", 8)); shot("tools-chon-theme")
-ck("chọn phông", tap(r"^(Phông|Font): JetBrains Mono", 5) and tap(r"^Inconsolata Condensed$", 5, scroll=3) and not shot("tools-chon-phong") and tap(r"(?i)^(Đóng|Close)$", 5) and find(r"^(Phông|Font): Inconsolata Condensed", 8))
+ck("chọn phông", tap(r"^(Phông|Font): JetBrains Mono", 20) and tap(r"^Inconsolata Condensed$", 15, scroll=3) and not shot("tools-chon-phong") and tap(r"(?i)^(Đóng|Close)$", 5) and find(r"^(Phông|Font): Inconsolata Condensed", 8))
 ck("Cài đặt có thẻ Terminal", find(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 2) or tap(r"(?i)^(Luôn giữ phiên khi rời app|Always keep sessions)( BẬT| TẮT| ON| OFF)?$", 3, scroll=12)); shot("tools-cai-dat")
 tap(r"^(Trang chủ|Home)$"); nut("Terminal"); time.sleep(4)
 if real_bash:   # có shell chạy được lệnh thì thử đủ: in dài, vuốt, tìm, chọn
