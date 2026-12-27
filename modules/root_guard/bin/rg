@@ -3038,7 +3038,7 @@ cmd_term() {
   L_="$1"; R_="$RG_DATA/term"; TP_=$APP_PKG; FA_=$APP_PKG/.EntryActivity
   case "$L_" in */"$TOOLS_PKG"-*) TP_=$TOOLS_PKG; R_="$RG_DATA/term_tools"; FA_=$TOOLS_PKG/$APP_PKG.ToolsActivity;; esac
   fb_() { [ -z "$TB_" ] || exit 1; say "Root Guard: $1 - dùng shell root tối giản." "Root Guard: $1 - using a minimal root shell."; exec env -i HOME=/ TERM="${TERM:-xterm-256color}" \
-      PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ap/bin /system/bin/sh -i; }
+      PATH=/system/bin:/system/xbin:/vendor/bin:$RT_BIN /system/bin/sh -i; }
   case "$L_" in /data/app/*/"$TP_"-*/lib/arm64|/data/app/"$TP_"-*/lib/arm64) ;; *) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   case "$L_" in *..*) fb_ "$(M "đường thư viện lạ" "unexpected library path")";; esac
   [ "$(cd "$L_" 2>/dev/null && pwd -P)" = "$L_" ] || fb_ "$(M "đường thư viện lạ" "unexpected library path")"
@@ -3140,7 +3140,7 @@ RC
   [ -e "$R_/bin/bash" ] || ln -s "$L_/libbash.so" "$R_/bin/bash"
   cd "$R_/home" || cd /
   exec env -i RG_APPTERM=1 HOME="$R_/home" TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR="$R_/tmp" \
-    PATH="/system/bin:/system/xbin:/vendor/bin:/data/adb/ap/bin:$R_/bin:$RG_DATA/pkgs/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
+    PATH="/system/bin:/system/xbin:/vendor/bin:$RT_BIN:$R_/bin:$RG_DATA/pkgs/bin" ANDROID_DATA=/data ANDROID_ROOT=/system \
     TERMINFO="$R_/usr/share/terminfo" VIM="$R_/usr/share/vim" VIMRUNTIME="$R_/usr/share/vim" \
     GIT_EXEC_PATH="$R_/usr/libexec/git-core" GIT_TEMPLATE_DIR="$R_/usr/share/git-core/templates" GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 \
     GIT_CONFIG_GLOBAL="$R_/home/.gitconfig" GIT_SSL_CAPATH="$ca_" CURL_HOME="$R_/home" INPUTRC="$R_/inputrc" \
@@ -5156,6 +5156,7 @@ case "$1" in
   log) shift; cmd_log "$1";;
   app) shift; cmd_app "$@";;
   term) shift; cmd_term "$@";;
+  su-list) su_allowed;;   # cho app: tên gói đang được cấp root (APatch hoặc SukiSU)
   pkg) shift; cmd_pkg "$@";;
   rules) shift; cmd_rules "$@";;
   modinstall) shift; cmd_modinstall "$@";;

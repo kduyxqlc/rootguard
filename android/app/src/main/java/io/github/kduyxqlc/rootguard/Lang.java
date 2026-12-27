@@ -89,7 +89,7 @@ final class Lang {
         if (!"vi".equals(v) && !"en".equals(v) && !"auto".equals(v)) return false;
         try {
             // môi trường sạch + đường tuyệt đối: không dùng gì trong thư mục app (xem CLAUDE.md)
-            String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin";
+            String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin";
             Process pr = new ProcessBuilder("/system/bin/env", "-i", "PATH=/system/bin", "/system/bin/su", "-c",
                     "exec " + clean + " /system/bin/sh /data/adb/modules/root_guard/bin/rg lang " + v + " >/dev/null 2>&1")
                     .redirectErrorStream(true).start();

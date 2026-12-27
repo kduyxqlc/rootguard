@@ -79,6 +79,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.29.1**: chạy được trên máy dùng **SukiSU** (thử nghiệm): đọc danh sách app được cấp root, trạng thái cổng PIN, không cho gỡ app SukiSU. Chữ hướng dẫn trong app vẫn viết theo APatch.
 * **0.29.0**: **terminal mới**. Lõi Termux được dựng từ mã nguồn trong kho và vá 9 lỗi (chuỗi lạ làm văng app, làm đứng máy, chép chữ lạ vào shell). Đủ 12 giao diện của NewTerm trên iOS jailbreak, hàng phím kiểu iOS,
   7 kiểu phông đủ chữ tiếng Việt và cài phông từ tệp, chuông rung/bíp. Cuộn theo điểm ảnh, đang xem phía trên thì đứng yên; tìm chữ; chạm liên kết; chạm hai lần chọn từ; gõ tiếng Việt; giữ mũi tên thì lặp. Chặn chương trình tự ghi
   bộ nhớ tạm, hỏi trước khi dán nhiều dòng. [Bên trong terminal](terminal.md).
@@ -173,6 +174,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.1**: thêm `rguard su-list`; terminal root trên SukiSU dùng đúng thư mục công cụ của SukiSU.
 * **2.53.0**: nhận ra máy chạy **SukiSU** (thử nghiệm, chưa chạy máy thật): đọc danh sách app được cấp root, đặt cổng PIN, cất/trả RootGuardK, cài module qua `ksud`. Máy dùng APatch không đổi.
 * **2.52.1**: Terminal root hiểu `sudo`, `pkg`, `apt`: lệnh chép từ hướng dẫn Termux dán vào chạy được (gói lấy từ kho của Root Guard).
 * **2.52.0**: hai lần đưa trạng thái sang app chồng nhau không còn xoá mất của nhau. `rguard cpu`: app nào đang làm nặng máy, app nào dùng CPU nhiều nhất từ lúc bật máy. Test toàn bộ ghi kèm.

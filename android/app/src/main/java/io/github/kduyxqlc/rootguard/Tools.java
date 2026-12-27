@@ -38,7 +38,7 @@ final class Tools {
             "mount", "umount", "losetup", "swapon", "swapoff", "chroot", "switch_root", "pivot_root",
             "insmod", "rmmod", "modprobe", "mdev", "setenforce", "getenforce", "vi", "less", "busybox"));
     private static final String[] SYS_BIN = {"/system/bin", "/system/xbin", "/vendor/bin", "/product/bin",
-            "/system_ext/bin", "/data/adb/ap/bin"};
+            "/system_ext/bin", "/data/adb/ap/bin", "/data/adb/ksu/bin"};
 
     static File bin(Context c) { return new File(c.getFilesDir(), "bin"); }
     static File usr(Context c) { return new File(c.getFilesDir(), "usr"); }
@@ -176,7 +176,7 @@ final class Tools {
         String home = c.getFilesDir().getAbsolutePath();
         String u = usr(c).getAbsolutePath();
         List<String> e = new ArrayList<>();
-        e.add("PATH=" + bin(c).getAbsolutePath() + ":/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin");
+        e.add("PATH=" + bin(c).getAbsolutePath() + ":/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin");
         e.add("HOME=" + home);
         e.add("TERMINFO=" + u + "/share/terminfo");
         e.add("VIMRUNTIME=" + u + "/share/vim");

@@ -64,7 +64,7 @@ final class Sessions implements TermClient.Host {
         String shell = bash != null ? Fs.sq(bash) + " --rcfile " + Fs.sq(rc.getPath()) + " -i" : "/system/bin/sh -i";
         // Shell root KHÔNG dùng gì trong thư mục app (PATH files/bin, HOME, .bashrc: app ghi được, mã độc cùng uid có thể cài sẵn). rguard (tệp của root)
         // dựng môi trường sạch từ nativeLibraryDir + base.apk, xem cmd_term. Module trước 2.20 hay không có module: shell root tối giản.
-        String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
+        String clean = "/system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin:/system/xbin:/vendor/bin TERM=xterm-256color LANG=C.UTF-8";
         String lib = Fs.sq(c.getApplicationInfo().nativeLibraryDir), mod = "/data/adb/modules/root_guard/bin/rg";
         String in = (hongRoot ? "" : "grep -q '^cmd_term()' " + mod + " 2>/dev/null && exec " + clean + " /system/bin/sh " + mod + " term " + lib + "; ")
                 + "exec " + clean + " HOME=/ /system/bin/sh -i";

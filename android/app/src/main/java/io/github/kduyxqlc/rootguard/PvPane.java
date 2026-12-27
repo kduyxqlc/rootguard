@@ -281,7 +281,7 @@ final class PvPane extends LinearLayout {
         chay("write " + p.ten + " " + ma, R.string.pv_dang_ghi, o -> {
             if (!o.contains("PART_LOCKED")) { bao(chu(o)); load(); return; }
             // nhân đang khoá: sang APatch gõ maint het rồi quay lại bấm tiếp, không phải chọn lại tệp
-            Intent i = a.getPackageManager().getLaunchIntentForPackage("me.bmax.apatch");
+            Intent i = a.getPackageManager().getLaunchIntentForPackage(Apps.APATCH);
             AlertDialog d = Ui.show(a, new AlertDialog.Builder(a).setMessage(chu(o)).setCancelable(false).setNegativeButton(R.string.btn_cancel, null)
                     .setPositiveButton(R.string.pv_thu_lai, (x, w) -> ghi(p, ma)).setNeutralButton(i == null ? null : S(R.string.pv_mo_apatch), null));
             Button n = d.getButton(AlertDialog.BUTTON_NEUTRAL);

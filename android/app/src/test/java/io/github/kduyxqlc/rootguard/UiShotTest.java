@@ -1036,7 +1036,7 @@ public class UiShotTest {
         String[] ln = sc.split("\n");
         assertTrue(ln[0], ln[0].contains("/system/bin/su --no-pty -c true") && ln[1].contains("/system/bin/su -c true"));
         for (int i = 0; i < 2; i++) {
-            assertTrue(ln[i], ln[i].startsWith("if /system/bin/env -i PATH=/data/adb/ap/bin:/system/bin") && ln[i].contains(" /system/bin/sh /data/adb/modules/root_guard/bin/rg term ") && !ln[i].contains(home));
+            assertTrue(ln[i], ln[i].startsWith("if /system/bin/env -i PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/system/bin") && ln[i].contains(" /system/bin/sh /data/adb/modules/root_guard/bin/rg term ") && !ln[i].contains(home));
             assertTrue(ln[i], ln[i].contains(String.valueOf(a.getApplicationInfo().nativeLibraryDir)));
         }
         Process p = new ProcessBuilder("/bin/sh", "-n").redirectErrorStream(true).start();
