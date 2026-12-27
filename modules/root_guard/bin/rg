@@ -2773,7 +2773,10 @@ app_sync_() {
   asl_=$(printf '%s\n' "$ak_" | grep '^sugate ')
   agv_() { printf '%s\n' "$asl_" | sed -n "s/.* $1=\([^ ]*\).*/\1/p"; }
   { if [ -z "$asl_" ] || [ "$(agv_ uids)" = 0 ]; then echo "state=off"; elif [ "$(agv_ open_left)" -gt 0 ] 2>/dev/null; then echo "state=open"; else echo "state=closed"; fi
-    echo "left=$(agv_ open_left)"; echo "mode=$(agv_ mode)"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
+    echo "left=$(agv_ open_left)"; am_=$(agv_ mode)
+    # KPM chưa nạp (SukiSU nạp tay): lấy từ tệp cổng, để app biết hỏi PIN hay cả mã 6 số khi cổng bất ngờ đóng
+    [ -n "$asl_" ] || [ ! -f "$SGF" ] || { am_=$(sed -n 's/^mode=//p' "$SGF" | grep -xE 'pin|totp|pin\+totp' | head -n 1); grep -qE '^(pin|pin2|totp)=.' "$SGF" && echo "gcfg=1"; }
+    echo "mode=$am_"; echo "wait=$(agv_ cho)"; echo "hard=$(agv_ khoa_cung)"
     # có dòng app= mà uid không nằm trong uids=: mở cổng được bằng PIN nhưng lúc cổng đóng app vẫn có root
     [ "$(agv_ app)" = "$au_" ] && { [ ! -f "$SGF" ] || sg_has_uid "$au_"; } && echo "linked=1" || echo "linked=0"
     echo "kpm=$(printf '%s\n' "$ak_" | sed -n 's/^begin RootGuardK //p')"

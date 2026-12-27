@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
             show(PAGE_HOME);
             unlockFrom = asked;
             asked = 0;
-            pinDialog(RgFiles.kv(this, "gate.txt").getOrDefault("mode", "pin"));
+            pinDialog(GateLink.mode(this, RgFiles.kv(this, "gate.txt")));
         }
         if (want != null) {   // trang Tệp nhờ chạy một việc (quét virus, soát tệp)
             String c = want;
@@ -570,9 +570,10 @@ public class MainActivity extends Activity {
         gt.setTextColor("open".equals(state) ? Ui.WARN : Ui.TEXT);
         gc.addView(gt);
         TextView gd = Ui.text(this, 13, Ui.DIM);
-        String mode = g.getOrDefault("mode", "pin");
+        String mode = GateLink.mode(this, g);
+        final boolean lost = "closed".equals(state) && GateLink.isLost(this, g);
         String maint = g.getOrDefault("maint", "");
-        gd.setText("off".equals(state) ? S(R.string.gate_setup_hint)
+        gd.setText("off".equals(state) ? S(R.string.gate_setup_hint) : lost ? S(R.string.gate_lost)
                 : ("open".equals(state) ? S(R.string.gate_left, secs(left)) : "")
                 + S(R.string.gate_mode, modeName(mode))
                 + (maint.startsWith("MO") ? "\n" + S(R.string.gate_maint_open) : maint.startsWith("KHOA") ? "\n" + S(R.string.gate_maint_closed) : "")
@@ -600,7 +601,7 @@ public class MainActivity extends Activity {
             if (isOpen) gb.addView(close, cl);   // cổng đang đóng: chỉ cần nút mở
         }
         gc.addView(gb);
-        if (!"off".equals(state) && !"1".equals(g.get("linked"))) {
+        if (!"off".equals(state) && !lost && !"1".equals(g.get("linked"))) {
             Button in = Ui.secondary(this, S(R.string.gate_put));
             in.setOnClickListener(v -> runInTerm("rguard app link"));
             gc.addView(in, fullLp(10));
@@ -618,7 +619,7 @@ public class MainActivity extends Activity {
         if (kv == null || kv.isEmpty()) {
             c.addView(Ui.title(this, "RootGuardK", 16));
             TextView t = Ui.text(this, 13, Ui.DIM);
-            t.setText(S(R.string.kpm_none) + "\n" + S(R.string.set_maint_nokpm));
+            t.setText(GateLink.isLost(this, g) ? S(R.string.kpm_lost) : S(R.string.kpm_none) + "\n" + S(R.string.set_maint_nokpm));
             t.setPadding(0, Ui.px(this, 4), 0, 0);
             c.addView(t);
             addKernelNote(c);
@@ -698,13 +699,29 @@ public class MainActivity extends Activity {
         cardInto().addView(c, Ui.cardLp(this));
     }
 
-    private long freshAt;
+    private long freshAt, probeAt;
+
+    /** gate.txt nói chưa có KPM / chưa có cổng: hỏi su thật. Còn root thì xin trạng thái mới (KPM có thể vừa nạp), mất root thì hiện nút mở cổng. */
+    private void probe(Map<String, String> g) {
+        long now = System.currentTimeMillis();
+        if (now - probeAt < 5000) return;
+        final boolean ask = now - freshAt > 60000;
+        probeAt = now;
+        bg.execute(() -> {
+            boolean root = Gate.hasRoot();
+            if (root) { if (!ask) return; freshAt = now; Gate.syncAsRoot(); }
+            else if (!GateLink.everSet(this, g) || GateLink.isLost(this, g)) return;
+            else GateLink.lost(this);
+            ui.post(() -> { if (!destroyed && pad == null) refreshAll(); });
+        });
+    }
 
     /** cổng đang mở: xin module gửi lại trạng thái (bảo trì, danh sách bảo vệ…) rồi chạy then; cổng đóng thì chạy luôn với dữ liệu đang có */
     private void fresh(Runnable then) {
         Map<String, String> g = RgFiles.kv(this, "gate.txt");
         long now = System.currentTimeMillis();
         boolean can = g.get("rg") != null && !g.getOrDefault("kpm", "").isEmpty() && !"closed".equals(gateState(g)) && !JobRunner.busy();
+        if (g.get("rg") != null && g.getOrDefault("kpm", "").isEmpty() && !JobRunner.busy()) probe(g);
         if (!can || then == null && now - freshAt < 5000) { if (then != null) then.run(); return; }
         freshAt = now;
         bg.execute(() -> {
@@ -1364,7 +1381,7 @@ public class MainActivity extends Activity {
         if ("closed".equals(st) && (what & Need.ROOT) != 0) {
             t.setMinHeight(Ui.px(this, 44));
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setOnClickListener(v -> pinDialog(g.getOrDefault("mode", "pin")));
+            t.setOnClickListener(v -> pinDialog(GateLink.mode(this, g)));
         }
         return t;
     }
@@ -1497,7 +1514,7 @@ public class MainActivity extends Activity {
         if (settingsCol == null) return;
         settingsCol.removeAllViews();
         final Map<String, String> g = RgFiles.kv(this, "gate.txt");
-        final String state = gateState(g), mode = g.getOrDefault("mode", "pin");
+        final String state = gateState(g), mode = GateLink.mode(this, g);
         final boolean mod = g.get("rg") != null;
 
         // tắt nút nổi: các công cụ hiện thành nút ở đây

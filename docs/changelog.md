@@ -87,6 +87,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.29.3**: SukiSU: nạp RootGuardK bằng tay lúc máy đang chạy thì app tưởng "chưa có KPM, chưa có cổng" và không hiện nút nhập PIN. Nay Trang chủ nhận ra app vừa mất root, hiện **Mở cổng**; mở xong thì trạng thái tự cập nhật.
 * **0.29.2**: trên SukiSU, cổng đang đóng thì app không còn tưởng là có root (`su` của SukiSU bị từ chối vẫn chạy lệnh bằng uid của app và báo thành công).
 * **0.29.1**: chạy được trên máy dùng **SukiSU** (thử nghiệm): đọc danh sách app được cấp root, trạng thái cổng PIN, không cho gỡ app SukiSU. Chữ hướng dẫn trong app vẫn viết theo APatch.
 * **0.29.0**: **terminal mới**. Lõi Termux được dựng từ mã nguồn trong kho và vá 9 lỗi (chuỗi lạ làm văng app, làm đứng máy, chép chữ lạ vào shell). Đủ 12 giao diện của NewTerm trên iOS jailbreak, hàng phím kiểu iOS,
@@ -183,6 +184,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.53.4**: gửi cho app cách mở cổng (PIN, mã 6 số) cả khi KPM chưa nạp, để app hỏi đúng thứ cần nhập. Trang cứu hộ: không còn đứng ở "…", app quản lý root không trả lời thì báo sau 12 giây và chỉ cách khác.
 * **2.53.3**: chuyển từ APatch sang SukiSU thì **cổng PIN đi theo** (trước đó mất cổng, app được cấp là có root mọi lúc); `rguard test su`, `test kpm` cho kết quả đúng trên SukiSU; nhận ra RootGuardK do app SukiSU lưu; hai bản RootGuardK cùng lúc thì cất cả hai.
 * **2.53.2**: trên SukiSU, ghim uid app quản lý khi đặt cổng root hoặc `rguard app link`; cất liên kết `metamodule` trỏ ra ngoài thư mục module; app được cấp root mang tên toàn ký tự lạ vẫn hiện trong danh sách.
 * **2.53.1**: thêm `rguard su-list`; terminal root trên SukiSU dùng đúng thư mục công cụ của SukiSU.

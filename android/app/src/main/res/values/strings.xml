@@ -20,6 +20,8 @@
     <string name="st_counts">%1$d nguy hiểm · %2$d chú ý</string>
     <string name="gate_open">🔓  Cổng root: MỞ</string>
     <string name="gate_closed">🔒  Cổng root: ĐÓNG</string>
+    <string name="gate_lost">App đang không có root. Nếu bạn vừa nạp RootGuardK thì cổng đã đóng: bấm Mở cổng, trạng thái sẽ tự cập nhật. Nếu không, xem app đã được cấp root chưa.</string>
+    <string name="kpm_lost">Chưa đọc được RootGuardK vì app đang không có root. Mở cổng ở Trang chủ để cập nhật.</string>
     <string name="gate_off">Cổng root: chưa bật</string>
     <string name="gate_left">"Còn khoảng %s. "</string>
     <string name="gate_mode">Chế độ: %s</string>
@@ -84,7 +86,7 @@
     <string name="nc_first">Cài lần đầu</string>
     <string name="btn_open_pintotp">PIN + mã TOTP</string>
     <string name="toast_opened_noroot">Cổng đã mở nhưng app chưa có root: APatch › Siêu người dùng › bật Root Guard.</string>
-    <string name="kpm_none">RootGuardK chưa nạp (APatch › KPModule).</string>
+    <string name="kpm_none">RootGuardK chưa nạp (APatch › KPModule, SukiSU › KPM).</string>
     <string name="kpm_mode_block">Chặn</string>
     <string name="kpm_mode_watch">Theo dõi</string>
     <string name="kpm_line">Chế độ: %1$s · Khoá đường dẫn: %2$s</string>

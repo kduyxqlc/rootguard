@@ -320,5 +320,11 @@ public class FsTest {
         assertEquals("open", GateLink.pick(g, "closed", 0, 900_000L, 1_100_000L)[0]);
         g.put("state", "off");
         assertEquals("off", GateLink.pick(g, "open", 9_000_000L, 1_050_000L, 1_100_000L)[0]);
+        // SukiSU: nạp KPM bằng tay sau khi rguard đã báo "chưa có cổng"
+        assertTrue(GateLink.lostNow(g, 1_050_000L, 1_100_000L, 900_000L));
+        assertFalse(GateLink.lostNow(g, 950_000L, 1_100_000L, 900_000L));      // rguard đã báo lại sau đó
+        assertFalse(GateLink.lostNow(g, 1_050_000L, 1_100_000L, 1_060_000L));  // đã khởi động lại
+        g.put("state", "closed");
+        assertFalse(GateLink.lostNow(g, 1_050_000L, 1_100_000L, 900_000L));
     }
 }

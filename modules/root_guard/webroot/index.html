@@ -57,10 +57,10 @@ const $ = id => document.getElementById(id);
 function exec(cmd) {
   return new Promise(res => {
     if (typeof ksu === "undefined") return res({ code: 1, out: t("Hãy mở trang này từ app quản lý root.", "Open this page from the root manager app.") });
-    const het = setTimeout(() => res({ code: 1, out: t("Lệnh không trả lời sau 25 giây. App quản lý root chưa mở được shell root: khởi động lại máy rồi mở lại trang.", "No answer after 25 seconds. The root manager could not open a root shell: restart the phone, then reopen this page.") }), 25000);
+    const het = setTimeout(() => res({ code: 1, out: t("Lệnh không trả lời sau 12 giây. App quản lý root chưa mở được shell root cho trang này. Bạn cứ mở thẳng app Root Guard từ màn hình chính.", "No answer after 12 seconds. The root manager could not open a root shell: restart the phone, then reopen this page.") }), 12000);
     const cb = "rg_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
     window[cb] = (code, out, err) => { clearTimeout(het); delete window[cb]; res({ code, out: (out || "") + (err ? "\n" + err : "") }); };
-    try { ksu.exec(cmd, "{}", cb); } catch (e) { delete window[cb]; res({ code: 1, out: String(e) }); }
+    try { ksu.exec("{ " + cmd + "\n} </dev/null", "{}", cb); } catch (e) { delete window[cb]; res({ code: 1, out: String(e) }); }
   });
 }
 function show(el, text) {
@@ -76,8 +76,8 @@ function show(el, text) {
 }
 function help() {
   const items = [
-    t("<b>Mở cổng root:</b> APatch › KPModule › RootGuardK › Điều khiển › gõ <code>su &lt;PIN&gt;</code> › OK.",
-      "<b>Open the root gate:</b> APatch › KPModule › RootGuardK › Control › type <code>su &lt;PIN&gt;</code> › OK."),
+    t("<b>Mở cổng root:</b> APatch › KPModule (SukiSU: tab KPM) › RootGuardK › Điều khiển › gõ <code>su &lt;PIN&gt;</code> › OK.",
+      "<b>Open the root gate:</b> APatch › KPModule (SukiSU: KPM tab) › RootGuardK › Control › type <code>su &lt;PIN&gt;</code> › OK."),
     t("<b>Mở bảo trì 15 phút</b> (để cập nhật/đổi cài đặt): như trên, gõ <code>maint</code>. Đóng sớm: <code>seal</code>.",
       "<b>Open maintenance for 15 min</b> (to update/change settings): as above, type <code>maint</code>. Close early: <code>seal</code>."),
     t("<b>Cài lại app:</b> tải <code>RootGuard_app_*.apk</code> ở github.com/kduyxqlc/rootguard/releases.",
@@ -90,7 +90,9 @@ function help() {
   $("help").innerHTML = items.map(x => "<li>" + x + "</li>").join("");   // chuỗi cố định, không chứa đầu ra lệnh
 }
 async function refresh() {
+  for (const id of ["appstate", "st"]) if ($(id).textContent.trim() === "…") $(id).textContent = t("Đang hỏi app quản lý root…", "Asking the root manager…");
   const app = await exec("pm path " + APP + " >/dev/null 2>&1 && echo yes || echo no");
+  if (!/^(yes|no)/.test((app.out || "").trim())) { $("appstate").textContent = app.out; show($("st"), t("Chưa đọc được.", "Not available.")); return; }
   const has = (app.out || "").trim().startsWith("yes");
   $("appstate").textContent = has ? t("Đã cài - mọi cài đặt nằm trong app.", "Installed - all settings live in the app.")
                                   : t("CHƯA CÀI hoặc đã bị gỡ - xem mục bên dưới.", "NOT installed or removed - see below.");
@@ -130,9 +132,6 @@ function chu() {
 (async () => {
   EN = !/^vi/i.test(navigator.language || "vi");
   chu();
-  const l = await exec(RG + " lang get"), v = (l.out || "").trim();
-  if (v === "en" || v === "vi") EN = v === "en";
-  chu();
   $("b_open").onclick = () => exec("am start -n " + APP + "/.EntryActivity 2>&1 | grep -q Error && am start -n " + APP + "/.MainActivity >/dev/null 2>&1");
   $("b_close").onclick = async () => { const r = await exec(RG + " sugate close 2>&1"); show($("out"), /DONG/.test(r.out) ? t("Đã đóng cổng root.", "Root gate closed.") : r.out); refresh(); };
   // chạy ngầm rồi đọc dần kết quả: lệnh kiểm tra mất ~10 giây, gọi thẳng làm trang đơ tới khi xong
@@ -151,7 +150,9 @@ function chu() {
     }
     busy = false; $("b_check").disabled = false;
   };
-  refresh();
+  await refresh();
+  const l = await exec(RG + " lang get"), v = (l.out || "").trim();
+  if ((v === "en" || v === "vi") && EN !== (v === "en")) { EN = v === "en"; chu(); refresh(); }
 })();
 </script>
 </body>
