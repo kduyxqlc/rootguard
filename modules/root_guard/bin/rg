@@ -1880,7 +1880,7 @@ notify_new() {
   if echo "$nw" | grep -qE '^\[(NGUY HIỂM|DANGER)\]'; then t="$(M "Root Guard: phát hiện NGUY HIỂM" "Root Guard: DANGER detected")"; else t="$(M "Root Guard: có thay đổi cần xem" "Root Guard: changes to review")"; fi
   # "[CHÚ Ý] App được bật Trợ năng - MỚI so với mốc:   + com.x" -> "• App được bật Trợ năng: com.x"
   body=$(echo "$nw" | awk '/   \+ /{l=$0; sub(/^\[[^]]*\] /,"",l); split(l,a,/ - (MỚI so với mốc|NEW vs baseline): *\+ /); print "• " a[1] ": " a[2]; next}
-                           /(MỚI so với mốc|NEW vs baseline):$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | sed -E 's/ [0-9a-f]{64}:?//; s/: +\+ (mới\/đổi|new\/changed): /: /' | head -n 6 | cut -c1-320)
+                           /(MỚI so với mốc|NEW vs baseline):$/{next} {sub(/^\[[^]]*\] /,"• "); print}' | sed -E 's/ [0-9a-f]{64}.*$//; s/: +\+ (mới\/đổi|new\/changed): /: /' | head -n 6 | cut -c1-320)
   post_note "$t" "$(M "$body
 Xem đủ: rguard check" "$body
 Full report: rguard check")"
