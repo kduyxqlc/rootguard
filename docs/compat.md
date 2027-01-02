@@ -7,7 +7,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 ## Đã thử trên máy thật
 
 * **Red Magic 5G** (NX659J): Android 11, nhân 4.19, APatch 11307, RootGuardK 0.23.0. Đạt mọi bài thử.
-* **Red Magic 5G** (NX659J): Android 11, nhân 4.19 có KPM, **SukiSU Nova 3.0.0**, RootGuardK 0.24.9: đã nạp và chạy. RootGuardK 0.24.11 và module từ 2.54 mới thử trong máy ảo.
+* **Red Magic 5G** (NX659J): Android 11, nhân 4.19 có KPM, **SukiSU Nova 3.0.0**, RootGuardK 0.24.11, module 2.55.1. Đạt mọi bài thử. RootGuardK 0.24.12 và module 2.56 mới thử trong máy ảo.
 
 ## Đã đạt trong máy ảo
 

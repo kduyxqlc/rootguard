@@ -70,7 +70,7 @@ dành cho **một** app bạn muốn để tự chạy lệnh root, ví dụ app
 
 1. Cài app (bản release) và cấp root cho nó một lần trong trình quản lý root.
 2. Mở bảo trì, rồi app Root Guard › Quản lý app › chọn app › **Cho tự động hoá**. Hoặc trong Terminal của app Root Guard: `rguard auto add <gói>`.
-3. Thử: `rguard auto test`. Thu hồi: nút **Thu hồi tự động hoá** hoặc `rguard auto off`, không cần mở bảo trì.
+3. Thử: `rguard auto test dong` (đóng cổng root rồi thử app có gọi được root mà không cần PIN không). Thu hồi: nút **Thu hồi tự động hoá** hoặc `rguard auto off`, không cần mở bảo trì.
 
 **Đăng ký làm gì:** nhớ tên gói, uid và chữ ký; thôi báo động khi đúng app đó dùng root, chỉ ghi nhật ký. Nó **không** cấp thêm quyền. Ghi boot và phân vùng,
 tắt hay sửa Root Guard, sửa mốc, tắt SELinux vẫn bị RootGuardK chặn và vẫn báo; muốn làm thì chính bạn mở bảo trì. RootGuardK không chạy thì không đăng ký

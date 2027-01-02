@@ -81,7 +81,7 @@ v2.5 trở về trước. Xem phiên bản đang cài: APatch › APModule › R
 * `rguard app watch [add|del|accept <gói>]` (cần `maint`): `rguard check` so phiên bản, chữ ký, quyền, root với mốc
   (`baseline/appw/`) và báo qua thông báo; không chạy nền.
 * `rguard auto [add <gói>|off|test]` *(v2.55)*: app tự động hoá, xem [Cổng root](root-gate.md#app-tự-động-hoá). `add` cần `maint` và RootGuardK đang chạy;
-  `off` thu hồi bất cứ lúc nào; `test` diễn tập (không ghi gì).
+  `off` thu hồi bất cứ lúc nào; `test` diễn tập (không ghi gì); `test dong` đóng cổng root trước rồi mới thử.
 * Mọi thao tác ghi `guard.log`. Dòng cuối cho app đọc: `OK` / `CAM` / `KHOA` / `LOI …`.
 
 ## Tường lửa theo app *(v2.26, cần root, không cần `maint`)*

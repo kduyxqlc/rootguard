@@ -527,6 +527,26 @@ P
   ck "tự nhận ra SukiSU dù còn thư mục APatch cũ" '[ "$(KSU=true $SH -c ". $W/lib.sh; echo \$RT \$SGF")" = "ksu $W/adb/kpm/RootGuardK/sugate" ] && [ "$($SH -c ". $W/lib.sh; echo \$RT")" = ap ]'
   rm -rf "${W:?}/adb/ksu" "${W:?}/adb/kpm" "${W:?}/adb/ap"
 
+  # v2.56: gọi tên app đứng sau tiến trình bị chặn, không tự báo động vì bài diễn tập, chữ đúng theo trình quản lý root, khoá địa chỉ cập nhật
+  printf 'vn.xau 10555 0 /x\n' > "$W/pl"; KW='FW_PKGL="'$W'/pl"; kd="#4 LOCK_BLOCKED pid=9 comm=ten la uid=10555 x=1 /adb/ksud
+#5 LOCK_BLOCKED pid=9 comm=ten la uid=1010555 x=1 /adb/ksud
+#6 LOCK_BLOCKED pid=8 comm=sh uid=0 x=1 (nhan mo ghi)
+#7 MAINT_BLOCKED pid=8 comm=dd uid=10999 x=1 /adb/apd"; '
+  ck "bị chặn: nói tên tiến trình và app đứng sau" '[ "$(lib "$KW kb_ai LOCK_BLOCKED")" = "sh, ten la (app vn.xau), ten la (app vn.xau)" ] || [ "$(lib "$KW kb_ai LOCK_BLOCKED" | tr "," "\n" | grep -c "ten la (app vn.xau)")" = 2 ]'
+  ck "bị chặn: app không tra được tên thì nói uid" '[ "$(lib "$KW kb_ai MAINT_BLOCKED")" = "dd (app uid 10999)" ]'
+  rm -f "$D/test_blocks" "$D/kd"; TB='tb_boot() { echo lan1; }; kpm_dump() { cat "$RG_DATA/kd"; }; bai() { echo "counts SETUID_BLOCKED=3 LOCK_BLOCKED=5 MEM_BLOCKED=0 MAINT_BLOCKED=2 BLOCK_WRITE=2" > "$RG_DATA/kd"; }; '
+  echo 'counts SETUID_BLOCKED=1 LOCK_BLOCKED=4 MEM_BLOCKED=0 MAINT_BLOCKED=0 BLOCK_WRITE=1' > "$D/kd"; lib "$TB tb_run bai"
+  ck "đếm diễn tập: đủ 6 cột, kể cả lần mở boot" '[ "$(cat "$D/test_blocks")" = "lan1 2 0 1 0 2 1" ] && [ "$(lib "$TB tb_num 6")" = 1 ]'
+  echo 'lan1 1 1 1 1 1' > "$D/test_blocks"; echo 'counts SETUID_BLOCKED=3' > "$D/kd"; lib "$TB tb_run true"; ck "đếm diễn tập: tệp bản cũ 5 cột vẫn đọc được" '[ "$(cat "$D/test_blocks")" = "lan1 1 1 1 1 1 0" ]'
+  rm -f "$D/test_blocks" "$D/kd"
+  ck "chữ theo máy: SukiSU không hiện APatch" 'o=$(lib "RT=ksu; RT_N=SukiSU; RT_KP=\"SukiSU > KPM\"; RT_CTL=\"SukiSU > KPM > RootGuardK\"; kpm_dump() { echo \"lock MO maint_left=9\"; echo \"lock3 lv=1 me=0 anc=0 lin=1\"; echo \"#5 LOCK_BLOCKED pid=9 comm=cp uid=0 x=1 (phan vung boot)\"; }; kpm_why"); [ -n "$o" ] && ! grep -q APatch <<<"$o" && [ "$(RT=ksu rg help | grep -c APatch)" -le 1 ]'
+  mp="$W/mod/module.prop"; cp "$mp" "$W/mp.goc"; sed -i 's#^updateJson=.*#updateJson=https://la.example/x.json#' "$mp"; echo '== Root Guard: 0 nguy hiểm, 2 chú ý & \1 ==' > "$D/last_check.txt"
+  MT='MODDIR_RG="'$W'/mod"; '; lib "$MT mota_ghi"
+  ck "khởi động: trả lại địa chỉ cập nhật bị đổi, ghi dòng mô tả, giữ mọi dòng khác" 'grep -qx "updateJson=https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/root_guard.json" "$mp" && grep -qF "0 nguy hiểm, 2 chú ý & \1" "$mp" && [ "$(grep -c . "$mp")" = "$(grep -c . "$W/mp.goc")" ] && diff <(grep -vE "^(description|updateJson)=" "$mp") <(grep -vE "^(description|updateJson)=" "$W/mp.goc") >/dev/null'
+  ck "tắt nhắc cập nhật: bỏ dòng, khởi động lại vẫn tắt, bật thì có lại" 'lib "$MT cmd_update off" >/dev/null; ! grep -q ^updateJson "$mp" && lib "$MT mota_ghi" && ! grep -q ^updateJson "$mp" && lib "$MT cmd_update on" >/dev/null && grep -q ^updateJson= "$mp"'
+  ck "tệp đang khoá: nói rõ, không đổi lựa chọn" '[[ "$(lib "$MT upd_apply() { return 1; }; cmd_update off")" == *"Bị khoá"* ]] && [ ! -e "$D/update_off" ]'
+  cp "$W/mp.goc" "$mp"; rm -f "$D/last_check.txt" "$D/update_off" "$W/pl"
+
   # App tự động hoá (v2.55): chỉ nhận app lành, chỉ im khi đúng app đó và máy đang khoá, thu hồi lúc nào cũng được
   rm -rf "${W:?}/data/baseline"; mkdir -p "$W/data/baseline" "$W/adb/ap"
   printf 'pkg,exclude,allow,uid,to_uid,sctx\nvn.auto,0,1,10777,0,u:r:magisk:s0\ncom.la,0,1,10888,0,u:r:magisk:s0\n' > "$W/adb/ap/package_config"
@@ -546,6 +566,10 @@ P
   echo "$KH" > "$D/kd"
   ck "tự động hoá: app đã đăng ký không bị báo là app lạ, app khác vẫn báo" '[ "$(au "printf \"vn.auto\ncom.la\n\" | su_la")" = com.la ]'
   ck "tự động hoá: check báo đúng chữ ký, không tính cảnh báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"[OK] App tự động hoá vn.auto"* ]] && [ "$(tail -n 1 <<<"$o")" = 00 ]'
+  printf '#!/bin/sh\necho 0\n' > "$W/rgsut"; AT='gw_left() { echo "$GL"; }; sg_set() { [ -n "$CO" ]; }; as_stranger() { return 0; }; RG_MOD="'$W'/am"; mkdir -p "$RG_MOD/bin"; cp "'$W'/rgsut" "$RG_MOD/bin/rgsut"; chmod 755 "$RG_MOD/bin/rgsut"; '
+  ck "tự động hoá, diễn tập: cổng đang mở thì nói chưa chứng minh được" 'o=$(au "GL=90; CO=1; $AT au_test"); grep -q "^\[CHƯA RÕ\].*rguard auto test dong" <<<"$o" && ! grep -q "ĐẠT\] Gọi su" <<<"$o"'
+  ck "tự động hoá, diễn tập: cổng đóng thì đạt" 'o=$(au "GL=0; CO=1; $AT au_test dong"); grep -q "Đã đóng cổng root" <<<"$o" && grep -q "^\[ĐẠT\] Gọi su không cần PIN (cổng root đang ĐÓNG)" <<<"$o"'
+  ck "tự động hoá, diễn tập: máy không đặt cổng PIN thì không nói cổng đóng" 'au "GL=0; CO=; $AT au_test" | grep -q "chưa đặt cổng PIN"'; rm -rf "$W/am" "$W/rgsut"
   : > "$D/suwatch_off"
   ck "tự động hoá: mục canh gác bị tắt sau khi đăng ký thì báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"đã bị tắt: Báo ngay app mới có root"* ]] && [ "$(tail -n 1 <<<"$o")" = 10 ]'; rm -f "$D/suwatch_off"
   : > "$D/kd"; ck "tự động hoá: RootGuardK không chạy thì báo động như thường" '[ "$(au "echo vn.auto | su_la")" = vn.auto ] && au "WARN=0; HIGH=0; add() { echo \"\$1\"; }; au_check" | grep -q "không khoá máy"'
