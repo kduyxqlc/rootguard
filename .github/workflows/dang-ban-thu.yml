@@ -1,0 +1,38 @@
+# Chạy một lần: đăng đúng các tệp của lượt dựng đã kiểm thành pre-release. Không dựng lại, không đụng main hay bản mới nhất.
+name: Dang ban thu
+on:
+  push:
+    branches: ['tam/dang-ban-thu-2.55.1']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  dang:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: '53329308078'
+      SHA: ae851cafd3d68ec5a193e964b49d76aa922afa2a
+      TAG: thu-nghiem-2.55.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lấy tệp và đối chiếu mã băm
+        run: |
+          set -eu
+          [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .head_sha)" = "$SHA" ]
+          mkdir "$RUNNER_TEMP/out"; gh run download "$RUN" -n rootguard-build -D "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"; ls -l; [ "$(ls | wc -l)" = 4 ]
+          sha256sum -c - <<'H'
+          582ad9ebd4598c1acb82dcaedb55ba0dd433c09635027f80d84338afee5d6f99  RootGuardK-0.24.11.kpm
+          22cfd49b026763f57c0ce7970979b003e3e1d085c57068f6f417125feb3f893b  RootGuard_app_0.31.0.apk
+          27c8705df3cca6c92f141c41950434fa8506999e91956b2c7d124c6ae18a11f0  root_guard_v2.55.1.zip
+          H
+          sha256sum -c SHA256SUMS.txt
+      - name: Đăng pre-release
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG đã có"; exit 1; fi
+          gh release create "$TAG" "$RUNNER_TEMP"/out/* --target "$SHA" --prerelease --latest=false \
+            --title "Root Guard 2.55.1, bản thử nghiệm" --notes-file ghi-chu.md
+          [ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.48.0 ]
