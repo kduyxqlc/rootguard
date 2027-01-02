@@ -132,6 +132,8 @@ static int enforce = 1; /* 1 = chặn, 0 = chỉ theo dõi */
  * cho tới khi zygote tạo ra system_server (zygote chuyển sang UID 1000) - sau mốc đó mới khoá. */
 static int zyg_sealed;
 static int lock_active(void);
+static int mota_khoa(void);
+static int mota_xong;
 static int cur_is_su_dom(void);
 static int cur_pid(void);
 #include "rg_pbkdf2.h"
@@ -663,7 +665,7 @@ static void dump_events(const char* tag) {
          fixsu_fn ? *(uint32_t*)fixsu_fn : 0, secsu_fn ? *(uint32_t*)secsu_fn : 0); /* fs = lệnh đầu của hai hàm: 58000051 (hoặc 14…, 17…) là đã rẽ sang móc */
   printk("rgk-dump%s lock5 ev=%s at=%d now=%d\n", tag, load_ev, load_at, ktime_sec_fn ? (int)ktime_sec_fn() : -1); /* nạp kiểu gì, từ giây thứ mấy */
   printk("rgk-dump%s loghead n=%u h=%s\n", tag, lg_n, lg_head);
-  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d nghi=1\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks);
+  printk("rgk-dump%s lock2 rdev=%d prot_err=%d zygote_sealed=%d kmod=%d ptac=%d av=%d disks=%d dm=%d hw=%d lsm=%d mota=%d nghi=1\n", tag, rdev_ok, prot_err, zyg_sealed, kmod_hooked, ptac_fn ? 1 : 0, lock_hooks ? 1 : 0, ndisk, bdev_hooked, rdev_ok && nprot && ndisk, lsm_hooks, mota_khoa() ? 2 : 1);
   {
     char pl[128];
     int pos = 0;
@@ -919,6 +921,10 @@ static void do_filp_open_before(hook_fargs3_t* args, void* udata) { hit(udata);
     sg_pin_ok_until = 0;
     sg_until = 0;
     sg_apply();
+    return;
+  }
+  if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_mota_xong") && current_uid() == 0) {
+    mota_xong = 1;
     return;
   }
   if (p[1] == 'd' && !strcmp(p, "/dev/.rgk_mtclose") && current_uid() == 0) { /* chỉ ĐÓNG được bảo trì (như seal), không mở được */
@@ -1302,6 +1308,7 @@ static int zone_of(int k, const char* p, uint32_t op) {
     if (starts(p, "/adb/kpm") || starts(p, "/adb/ksu")) return Z_AP; /* kể cả /adb/ksud */
   }
   if (starts(p, "/adb/modules_update/root_guard")) return Z_UPD;
+  if (!strcmp(p, "/adb/modules/root_guard/module.prop")) return Z_RG;
   if (starts(p, "/adb/modules/root_guard/")) {
     const char* q = p + 24;
     return !strcmp(q, "disable") || !strcmp(q, "remove") || !strcmp(q, "update") ? Z_RG : Z_FULL;
@@ -1326,7 +1333,25 @@ static int zone_open(int z) {
   if (anc) return 0;
   return z == Z_RG || w == 1;
 }
-static void lock_rec(uint32_t op, const char* pth) { record(maint_now() ? EV_MAINT_BLK : EV_LOCK_BLK, current_uid(), op, pth); }
+/* 0.24.12: app nào đứng sau tiến trình root này (uid app gần nhất theo dòng dõi), để cảnh báo gọi được tên app. Không thấy (script lúc khởi động, tiến
+ * trình đã tách ra) thì giữ uid hiện tại. Chỉ để ghi, không dùng để cho phép. */
+static uint32_t goc_uid(void) {
+  uint32_t r = current_uid();
+  if (r || !rp_off || rc_off <= 0 || !rcu_lock_fn || !rcu_unlock_fn) return r;
+  rcu_lock_fn();
+  void* t = current;
+  for (int i = 0; t && i < 24; i++) {
+    void* c = *(void**)((uintptr_t)t + rc_off);
+    uint32_t u = c ? cred_id(c, cred_offset.uid_offset) : 0;
+    if (u % 100000 >= 10000 && !half_id(c)) { r = u; break; }
+    void* p = *(void**)((uintptr_t)t + rp_off);
+    if (!kptr((uint64_t)p) || p == t || *(int*)((uintptr_t)p + pid_off) <= 1) break;
+    t = p;
+  }
+  rcu_unlock_fn();
+  return r;
+}
+static void lock_rec(uint32_t op, const char* pth) { record(maint_now() ? EV_MAINT_BLK : EV_LOCK_BLK, goc_uid(), op, pth); }
 static int maint_left(void) {
   if (!maint_until || !ktime_sec_fn) return 0;
   int64_t l = maint_until - ktime_sec_fn();
@@ -1348,6 +1373,9 @@ static int mod_flag(const char* p, uint32_t op) {
   int w = cur_trusted();
   return rp_off && !w; /* nhân không dò được dòng dõi: đừng chặn nhầm app quản lý */
 }
+/* 0.24.12: module.prop của Root Guard (dòng mô tả và địa chỉ cập nhật). service.sh ghi xong lúc khởi động thì mở /dev/.rgk_mota_xong: từ đó tới lần
+ * khởi động sau chỉ app quản lý và app Root Guard sửa được. Kẻ khác báo sớm cũng chỉ làm khoá sớm. Module bản cũ không biết báo: tự khoá sau 20 phút. */
+static int mota_khoa(void) { return mota_xong || (ktime_sec_fn && ktime_sec_fn() > 1200); }
 /* đường dẫn trong phân vùng /data (dentry_path_raw tính từ gốc của /data) */
 static int data_path_protected(const char* p, uint32_t op) {
   /* apd tự xoá/tạo lại các symlink trong ap/bin mỗi lần cài module, LSPosed cũng thêm symlink vào đó,
@@ -1379,7 +1407,7 @@ static int data_path_protected(const char* p, uint32_t op) {
   if (zyg_sealed) {
     if (starts(p, "/adb/modules/root_guard/") || !strcmp(p, "/adb/modules/root_guard")) {
       /* Root Guard tự ghi mô tả vào module.prop (sed -i tạo file tạm "sed..." rồi đổi tên) */
-      if (!strcmp(p, "/adb/modules/root_guard/module.prop") || starts(p, "/adb/modules/root_guard/sed")) return 0;
+      if (!strcmp(p, "/adb/modules/root_guard/module.prop") || starts(p, "/adb/modules/root_guard/sed")) return mota_khoa() && !cur_trusted();
       return 1;
     }
     /* "bản cập nhật" giả của Root Guard sẽ được apd áp dụng lần khởi động sau -> cũng khoá */

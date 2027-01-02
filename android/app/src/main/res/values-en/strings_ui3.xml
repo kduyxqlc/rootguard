@@ -7,10 +7,10 @@
     <string name="part_app">Root Guard app</string>
     <string name="part_module">Root Guard module</string>
     <string name="part_module_none">not found</string>
-    <string name="part_module_off">module scan, device check, log, rguard commands, root terminal. Install in APatch › Modules (installed: grant the app root to sync)</string>
+    <string name="part_module_off">module scan, device check, log, rguard commands, root terminal. Install in SukiSU/APatch › Modules (installed: grant the app root to sync)</string>
     <string name="part_kpm">RootGuardK KPM</string>
     <string name="part_kpm_none">not loaded</string>
-    <string name="part_kpm_off">maintenance lock, APatch impersonation block, app memory protection, PIN gate, kernel-anchored log. The module still scans and warns</string>
+    <string name="part_kpm_off">maintenance lock, root manager impersonation block, app memory protection, PIN gate, kernel-anchored log. The module still scans and warns</string>
     <string name="part_gate">Root gate</string>
     <string name="part_gate_on">enabled</string>
     <string name="part_gate_none">not enabled</string>
@@ -50,7 +50,7 @@
     <string name="set_versions">App %1$s · module %2$s · KPM %3$s</string>
     <string name="set_sec_report">Bug report</string>
     <string name="set_sec_about">About</string>
-    <string name="set_about">Protection and warnings for rooted phones (APatch). Idea and testing: kduyxqlc; code written with Claude; not independently audited. License GPL-3.0.</string>
+    <string name="set_about">Protection and warnings for phones rooted with SukiSU Nova or APatch. Idea and testing: kduyxqlc; code written with Claude; not independently audited. License GPL-3.0.</string>
     <string name="set_open_site">Project page on GitHub</string>
 
 

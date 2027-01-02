@@ -11,7 +11,7 @@
     <string name="ver_kpm_none">" · KPM chưa nạp"</string>
     <string name="ver_app">" · App %s"</string>
     <string name="nc_title">Chưa kết nối với Root Guard</string>
-    <string name="nc_steps">1. Nạp RootGuardK và cài module Root Guard trong APatch, khởi động lại.\n2. APatch › Siêu người dùng › bật Root Guard.\n3. APatch › KPModule › RootGuardK › Điều khiển › gõ maint.\n4. Vào Cài đặt › Thiết lập cổng root, đặt PIN. Từ đó mở cổng bằng PIN ngay trên Trang chủ.\n(Không dùng RootGuardK: chỉ cần bước 1 với module và bước 2.)</string>
+    <string name="nc_steps">1. Cài module Root Guard trong SukiSU Nova hoặc APatch, khởi động lại, rồi nạp RootGuardK (SukiSU: tab KPM; APatch: KPModule).\n2. Mở app quản lý root › Siêu người dùng › bật Root Guard.\n3. Mở bảo trì. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.\n4. Vào Cài đặt › Thiết lập cổng root, đặt PIN. Từ đó mở cổng bằng PIN ngay trên Trang chủ.\n(Không dùng RootGuardK: chỉ cần cài module và bước 2.)</string>
     <string name="st_unchecked">Chưa kiểm tra</string>
     <string name="st_danger">✖  NGUY HIỂM</string>
     <string name="st_warn">⚠  CẦN XEM</string>
@@ -57,12 +57,12 @@
     <string name="err_not_set">Cổng root chưa cài: rguard sugate setup.</string>
     <string name="err_default">Không gửi được: RootGuardK chưa nạp, hoặc app chưa link (cài lại app có thể đổi uid). Mở cổng ở WebUI rồi gõ: rguard app link</string>
     <string name="term_noroot1">Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),</string>
-    <string name="term_noroot2">hoặc Root Guard chưa được cấp root trong APatch.</string>
+    <string name="term_noroot2">hoặc Root Guard chưa được cấp root trong SukiSU/APatch.</string>
     <string name="mod_title">Module bị cách ly / chờ duyệt</string>
     <string name="btn_see_report">Xem báo cáo</string>
     <string name="btn_approve">Duyệt</string>
     <string name="mod_none">Không có module nào bị cách ly.</string>
-    <string name="mod_hint">Duyệt cần cổng root đang mở và mở bảo trì (APatch › KPModule › RootGuardK › Control: maint).</string>
+    <string name="mod_hint">Duyệt cần cổng root đang mở và mở bảo trì (SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint).</string>
     <string name="btn_copy_this">Sao chép nhật ký</string>
     <string name="btn_verify_log">Kiểm nhật ký</string>
     <string name="log_empty">(chưa có: mở cổng root rồi bấm Kiểm tra máy)</string>
@@ -82,10 +82,10 @@
     <string name="ch_name">Cảnh báo Root Guard</string>
     <string name="ch_desc">Cảnh báo mới từ rguard check, app mới được cấp root…</string>
     <string name="nc_relink">Cài lại app hoặc xoá dữ liệu app thì mất trạng thái. App đã link thì chỉ cần mở cổng bằng PIN: app tự kết nối lại.</string>
-    <string name="nc_root_note">Root của app trong APatch chỉ có khi cổng mở. Cổng đóng thì RootGuardK tạm rút quyền: đúng thiết kế, không phải mất root.</string>
+    <string name="nc_root_note">App chỉ có root khi cổng mở. Cổng đóng thì RootGuardK tạm rút quyền: đúng thiết kế, không phải mất root.</string>
     <string name="nc_first">Cài lần đầu</string>
     <string name="btn_open_pintotp">PIN + mã TOTP</string>
-    <string name="toast_opened_noroot">Cổng đã mở nhưng app chưa có root: APatch › Siêu người dùng › bật Root Guard.</string>
+    <string name="toast_opened_noroot">Cổng đã mở nhưng app chưa có root: mở SukiSU/APatch › Siêu người dùng › bật Root Guard.</string>
     <string name="ver_kpm_rest">" · KPM đang nghỉ"</string>
     <string name="kpm_rest">RootGuardK đang nghỉ nên máy không được gác. Mở SukiSU › KPM (hoặc APatch › KPModule), gõ thuc vào ô lệnh của nó. Không làm gì thì trong vòng 10 phút nó tự gác tiếp.</string>
     <string name="kpm_none">RootGuardK chưa nạp (APatch › KPModule, SukiSU › KPM).</string>
@@ -96,7 +96,7 @@
     <string name="kpm_lock_off">tắt</string>
     <string name="kpm_maint_left">Bảo trì: mở, còn %s</string>
     <string name="kpm_maint_all">⚠ Bảo trì: MỞ HẾT cho mọi tiến trình root, còn %s. Xong việc gõ seal ngay</string>
-    <string name="kpm_maint_some">Bảo trì: mở cho APatch và app này, còn %s. Root khác vẫn bị chặn</string>
+    <string name="kpm_maint_some">Bảo trì: mở cho app quản lý root và app này, còn %s. Root khác vẫn bị chặn</string>
     <string name="apm_title">Bảo vệ bộ nhớ app (%d)</string>
     <string name="apm_none">Chưa bảo vệ app nào.</string>
     <string name="apm_orphan">(đã gỡ) uid %s</string>
@@ -104,7 +104,7 @@
     <string name="btn_apm_off">Bỏ</string>
     <string name="btn_apm_add">Chọn app bảo vệ</string>
     <string name="apm_need_gate">Mở cổng root để bật/tắt (cần cả bảo trì: maint).</string>
-    <string name="apm_need_maint">Cần bảo trì (maint): APatch › KPModule › RootGuardK › Control: maint.</string>
+    <string name="apm_need_maint">Cần mở bảo trì. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="apm_done_off">Đã tắt bảo vệ: %s</string>
     <string name="apm_done_on">Đã bảo vệ: %s</string>
     <string name="apm_noroot">Cần mở cổng root trước.</string>
@@ -140,7 +140,7 @@
     <string name="totp_btn_show">Hiện mã</string>
     <string name="totp_btn_manage">Quản lý khoá</string>
     <string name="totp_manage_info">Nạp khoá và Tạo khoá mới cần cổng root đang mở và bảo trì (maint). Sao lưu/khôi phục chỉ làm trong app.</string>
-    <string name="totp_need_maint_hint">Bảo trì đang đóng: APatch › KPModule › RootGuardK › Điều khiển › gõ maint (xong gõ seal).</string>
+    <string name="totp_need_maint_hint">Bảo trì đang đóng. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint (xong gõ seal).</string>
     <string name="totp_act_import">Nạp khoá đang dùng từ Root Guard</string>
     <string name="totp_act_new">Tạo khoá mới</string>
     <string name="totp_act_backup">Sao lưu khoá</string>
@@ -149,7 +149,7 @@
     <string name="totp_loading">Đang lấy khoá từ Root Guard…</string>
     <string name="totp_working">Đang xử lý…</string>
     <string name="totp_err_noroot">Chưa có root: mở cổng root trước (Trang chủ › Mở cổng).</string>
-    <string name="totp_err_maint">Cần mở bảo trì: APatch › KPModule › RootGuardK › Điều khiển › gõ maint, rồi thử lại.</string>
+    <string name="totp_err_maint">Cần mở bảo trì rồi thử lại. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="totp_err_nokey">Root Guard chưa có khoá mã 6 số. Dùng Tạo khoá mới.</string>
     <string name="totp_err_other">Lỗi: %s</string>
     <string name="totp_err_nostored">App chưa lưu khoá.</string>
@@ -173,7 +173,7 @@
     <string name="totp_new_store_fail">Khoá mới đã ghi vào cổng (tạm mở bằng PIN) nhưng app chưa lưu được: %s. Thử Nạp khoá.</string>
     <string name="totp_new_confirm_fail">App đã lưu khoá nhưng chưa xác nhận được với Root Guard (%s). Cổng vẫn mở bằng PIN; thử Tạo khoá mới lần nữa.</string>
     <string name="totp_new_done">Đã bật mã 6 số (chế độ %s)</string>
-    <string name="totp_show_note">Dùng khi cần gõ mã ở nơi khác, vd APatch › RootGuardK › Điều khiển: su &lt;PIN&gt; &lt;mã&gt;. Mỗi mã chỉ dùng được một lần. Không đọc mã cho ai.</string>
+    <string name="totp_show_note">Dùng khi cần gõ mã ở nơi khác, vd ô lệnh của RootGuardK trong SukiSU/APatch: su &lt;PIN&gt; &lt;mã&gt;. Mỗi mã chỉ dùng được một lần. Không đọc mã cho ai.</string>
     <string name="totp_show_left">Còn %d giây</string>
     <string name="totp_show_expired">Mã đã hết hạn. Đóng rồi bấm Hiện mã lại.</string>
     <string name="totp_delete_warn">Xoá khoá mã 6 số khỏi app (khoá trong Root Guard giữ nguyên). Nếu cổng cần mã mà không còn tệp sao lưu, bạn phải mở bảo trì để nạp lại.</string>
@@ -307,8 +307,8 @@
     <string name="adv_bl_d">Màn chờ lúc tắt và mở máy dùng đúng mức sáng của bạn, không loé trắng. Phải nghe nhật ký suốt ngày nên tốn CPU.</string>
     <string name="adv_ask_on">Tự hỏi bản mới khi mở app: đang bật</string>
     <string name="adv_ask_off">Tự hỏi bản mới khi mở app: đang tắt</string>
-    <string name="adv_upd">Nút Cập nhật trong APatch</string>
-    <string name="adv_upd_d">APatch hiện nút Cập nhật ở thẻ Root Guard khi có bản mới. Không bao giờ tự cài.</string>
+    <string name="adv_upd">Nút Cập nhật trong SukiSU/APatch</string>
+    <string name="adv_upd_d">SukiSU/APatch hiện nút Cập nhật ở thẻ Root Guard khi có bản mới. Không bao giờ tự cài.</string>
     <string name="adv_tests">Diễn tập từng phần…</string>
     <string name="test_basic">Kiểm từng chức năng (chi tiết)</string>
     <string name="test_kpm">Các lớp chặn của RootGuardK</string>
@@ -321,7 +321,7 @@
     <string name="chk_dev_text">Soát phân vùng, script ngầm, KPM, quyền nguy hiểm, cổng mạng… so với mốc đã ghi.</string>
     <string name="chk_baseline">Ghi mốc mới</string>
     <string name="chk_baseline_go">Ghi mốc</string>
-    <string name="chk_baseline_msg">Mốc mới coi MỌI thứ trên máy lúc này là bình thường và thôi cảnh báo về chúng. Chỉ ghi khi các thay đổi là do bạn làm (vừa cập nhật APatch, thêm module, cấp quyền…).\n\nCần mở bảo trì trước: APatch › KPModule › RootGuardK › Điều khiển › maint.</string>
+    <string name="chk_baseline_msg">Mốc mới coi MỌI thứ trên máy lúc này là bình thường và thôi cảnh báo về chúng. Chỉ ghi khi các thay đổi là do bạn làm (vừa cập nhật SukiSU/APatch, thêm module, cấp quyền…).\n\nCần mở bảo trì trước. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="chk_mod_title">Module và script lạ</string>
     <string name="av_more">Thêm…</string>
     <string name="pp_ascii">PIN chỉ dùng chữ không dấu, số và ký hiệu.</string>
@@ -364,7 +364,7 @@
     <string name="kpm_got_old">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. RootGuardK › Điều khiển: gõ maint\n2. Bấm + › Cài đặt, chọn tệp vừa tải (báo -5 là chưa mở maint)\n3. Khởi động lại, rồi thử\nKhởi động hỏng thì Root Guard tự cất bản mới. Tệp bản cũ để sẵn cạnh đó.\n⚠ Đừng bấm Dỡ bỏ: APatch xoá cả bản đã cài lẫn PIN.</string>
     <string name="kpm_got_first">Tệp nằm trong Download/RootGuard_update. Trong APatch › KPModule:\n1. Bấm + › Tải, chọn tệp vừa tải\n2. Quay lại đây, bấm Thử\n3. Ổn thì bấm + › Cài đặt để giữ\nLỗi thì khởi động lại là hết.</string>
     <string name="kpm_reboot_first">Đã tải về. Khởi động lại máy trước: module mới chỉ có hiệu lực sau khi khởi động lại. Máy lên rồi mở lại app, thẻ này sẽ chỉ cách nạp.</string>
-    <string name="kpm_why">Lý do APatch báo lỗi</string>
+    <string name="kpm_why">Lý do app quản lý root báo lỗi</string>
     <string name="kpm_try">Đang chạy thử RootGuardK %s</string>
     <string name="kpm_try_d">Đang chạy, nhưng chưa lưu: khởi động lại là về bản cũ. Thử đạt, máy ổn thì giữ lâu dài:\n1. APatch › KPModule › RootGuardK › Điều khiển: maint\n2. Bấm + › Cài đặt, chọn tệp trong Download/RootGuard_update\nXong, từ lần khởi động sau máy tự nạp bản này.</string>
     <string name="kpm_test">Thử RootGuardK</string>
@@ -382,7 +382,7 @@
     <string name="diag_need">Test toàn bộ cần quyền root (cổng đang mở). Gửi log, sao chép log, báo lỗi và kiểm app thì không cần.</string>
     <string name="need_closed_dlg">Cổng root đang đóng: cứ bấm, app sẽ hỏi PIN rồi chạy tiếp.</string>
     <string name="unit_hour">%d giờ</string>
-    <string name="need_maint">bảo trì (APatch › RootGuardK › Điều khiển: maint)</string>
+    <string name="need_maint">bảo trì (SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint)</string>
     <string name="gate_put">Đưa vào cổng</string>
     <string name="old_tools">Tools đã gộp vào đây</string>
     <string name="old_tools_d">Terminal, tệp, nhật ký máy của app Root Guard Tools nay nằm trong nút nổi của app này. Gỡ app Tools cũ được rồi. Tệp bạn để trong thư mục riêng của Tools sẽ mất khi gỡ: cần tệp nào thì chép ra trước.</string>

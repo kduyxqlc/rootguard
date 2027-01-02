@@ -13,13 +13,13 @@
     <string name="am_count">%1$d / %2$d app</string>
     <string name="am_need_root">Mở cổng root để thao tác (vẫn xem được danh sách).</string>
     <string name="am_no_module">Chưa có module Root Guard: thao tác vẫn chạy nhưng không ghi nhật ký; theo dõi và cách ly đầy đủ cần module.</string>
-    <string name="am_need_maint">Bảo vệ bộ nhớ và theo dõi cần bảo trì (maint): APatch › KPModule › RootGuardK › Control: maint.</string>
+    <string name="am_need_maint">Bảo vệ bộ nhớ và theo dõi cần mở bảo trì. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="am_b_system">hệ thống</string>
     <string name="am_b_removed">đã gỡ (khôi phục được)</string>
     <string name="am_b_disabled">đã tắt</string>
     <string name="am_actions">Thao tác</string>
     <string name="am_self">Đây là chính Root Guard: không thao tác ở đây.</string>
-    <string name="am_apatch">APatch: không cho gỡ, tắt, xoá dữ liệu hay cách ly (mất APatch = mất root và cổng).</string>
+    <string name="am_apatch">App quản lý root: không cho gỡ, tắt, xoá dữ liệu hay cách ly (mất nó = mất root và cổng).</string>
     <string name="am_stop">Buộc dừng</string>
     <string name="am_restore">Khôi phục app</string>
     <string name="am_enable">Bật lại</string>
@@ -44,12 +44,17 @@
     <string name="am_watch_on">Theo dõi</string>
     <string name="am_watch_off">Bỏ theo dõi</string>
     <string name="am_watch_accept">Chấp nhận thay đổi</string>
+    <string name="am_auto_on">Cho tự động hoá</string>
+    <string name="am_auto_off">Thu hồi tự động hoá</string>
+    <string name="am_s_auto">App tự động hoá: dùng root không báo động</string>
+    <string name="am_auto_on_q">Root Guard sẽ nhớ uid và chữ ký của app này, thôi báo động khi nó dùng root và không hỏi PIN với nó. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn tới khi bạn mở bảo trì.\n\nRoot đọc và xoá được gần như mọi dữ liệu trên máy. App này bị chiếm thì kẻ chiếm cũng làm được như vậy. Chỉ đăng ký app bạn tự làm hoặc thật sự tin.</string>
+    <string name="am_auto_off_q">Dừng app này cùng mọi lệnh nó đang chạy, tắt app và bỏ đăng ký. Sau đó nhớ tắt root của nó trong trình quản lý root.</string>
     <string name="am_s_user">App người dùng</string>
     <string name="am_s_system">App hệ thống</string>
     <string name="am_s_removed">Đã gỡ cho người dùng này (vẫn còn trong hệ thống: Khôi phục được)</string>
     <string name="am_s_disabled">Đang tắt</string>
     <string name="am_s_quar">Đang cách ly / tạm treo</string>
-    <string name="am_s_root">Có quyền root trong APatch</string>
+    <string name="am_s_root">Có quyền root</string>
     <string name="am_s_noroot">Không có root</string>
     <string name="am_s_prot">Bộ nhớ được RootGuardK bảo vệ</string>
     <string name="am_s_watch">Đang theo dõi thay đổi</string>

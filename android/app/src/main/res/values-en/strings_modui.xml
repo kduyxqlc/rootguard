@@ -31,5 +31,8 @@
     <string name="mt_close">Close maintenance</string>
     <string name="mt_all">Unlock all, 5 min</string>
     <string name="mt_all_ask">Every root process, including Termux and other apps, will be able to change the locked areas for 5 minutes. Use it only to flash boot or work in Termux, and close it right after.</string>
+    <string name="kpm_got_ksu">The file is in Download/RootGuard_update. In SukiSU › KPM:\n1. RootGuardK › Execute: type nghi (the old one steps aside)\n2. Install KPM, pick the downloaded file, choose Embed\n3. Come back here and tap Test\n⚠ Do not tap Uninstall.</string>
+    <string name="kpm_got_ksu_first">The file is in Download/RootGuard_update. In SukiSU › KPM:\n1. Install KPM, pick the downloaded file, choose Embed\n2. Come back here and tap Test</string>
+    <string name="kpm_try_ksu">Running, but not saved: a reboot removes it. To keep it, in SukiSU › KPM:\n1. RootGuardK › Execute: type nghi\n2. Install KPM, pick the file in Download/RootGuard_update, choose Embed</string>
     <string name="set_maint_how_ksu">Open maintenance: only SukiSU and this app may make changes, for 15 minutes; other root stays blocked. Replies to commands typed in SukiSU appear as a notification.</string>
 </resources>

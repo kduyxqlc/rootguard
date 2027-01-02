@@ -6,6 +6,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## RootGuardK (KPM)
 
+* **0.24.12**: khoá `module.prop` của Root Guard (dòng mô tả và địa chỉ cập nhật) sau khi Root Guard ghi xong lúc khởi động. Nhật ký chặn ghi thêm uid của app đứng sau tiến trình, trước đây chỉ thấy uid 0.
 * **0.24.11**: gõ `nghi` rồi mà không nạp bản mới thì gõ `thuc` là gác tiếp, hoặc 10 phút sau tự gác tiếp; lúc nghỉ, phần mô tả ghi rõ máy không được gác.
 * **0.24.10**: gõ lệnh sai, sai PIN hay bị từ chối thì trả mã lỗi. Trước đây SukiSU báo "Thành công" cho mọi thứ gõ vào ô Thực thi. Mô tả ghi luôn các lệnh dùng được.
 * **0.24.9**: giữ cờ tắt của mọi mô-đun: root lạ không tự gỡ `disable` hay dời thư mục mô-đun đi; chỉ app quản lý root, app Root Guard hoặc lúc `maint het` mới bật lại được. Tắt thì ai cũng tắt được như cũ. Nhân không dò được dòng dõi tiến trình thì bỏ qua phần này.
@@ -94,6 +95,7 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## App Root Guard
 
+* **0.31.0**: Quản lý app có nút **Cho tự động hoá** và **Thu hồi tự động hoá** cho một app đã có root (cần module 2.55). Hướng dẫn trong app ghi cho cả SukiSU Nova và APatch; cập nhật RootGuardK có các bước riêng cho SukiSU.
 * **0.30.0**: trang **Mô-đun** (Kiểm tra › Quản lý mô-đun): cùng danh sách với SukiSU, nói rõ ai tắt, "Tin và bật lại" không cần mở bảo trì. Trên SukiSU có nút mở, đóng bảo trì ở thẻ RootGuardK.
 * **0.29.4**: RootGuardK đang nghỉ thì Trang chủ nói rõ và chỉ cách gác tiếp, không báo "chưa nạp".
 * **0.29.3**: SukiSU: nạp RootGuardK bằng tay lúc máy đang chạy thì app tưởng "chưa có KPM, chưa có cổng" và không hiện nút nhập PIN. Nay Trang chủ nhận ra app vừa mất root, hiện **Mở cổng**; mở xong thì trạng thái tự cập nhật.
@@ -193,6 +195,9 @@ Mỗi bản phát hành kèm tệp dựng sẵn ở [Releases](https://github.co
 
 ## Root Guard (module)
 
+* **2.56.0**: cảnh báo bị chặn nói rõ **app nào** đứng sau (RootGuardK 0.24.12). Không còn báo nhầm "ghi phân vùng boot" do chính bài thử của Root Guard. Máy SukiSU hiện đúng tên SukiSU thay cho APatch. `rguard auto test dong` đóng cổng root rồi thử; thử lúc cổng đang mở thì nói rõ là chưa chứng minh được. `test redteam` thêm mục 13 (địa chỉ cập nhật). Với RootGuardK 0.24.12, `rguard update on|off` chỉ chạy trong app Root Guard hoặc lúc mở `maint het`.
+* **2.55.1**: **SukiSU Nova**: app quản lý `com.sukisu.nova` được tin khi báo app dùng root và không cho gỡ, tắt từ `rguard app` (trước chỉ nhận tên SukiSU-Ultra); báo cáo máy ghi đúng SukiSU-Nova.
+* **2.55.0**: **app tự động hoá** (`rguard auto`, mặc định không có app nào): đăng ký một app đã có root, Root Guard nhớ uid và chữ ký, thôi báo động khi đúng app đó dùng root. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn như mọi root khác. `rguard auto off` thu hồi ngay, không cần mở bảo trì.
 * **2.54.0**: lệnh `rguard module`: cùng danh sách với SukiSU / APatch, ghi rõ ai tắt và vì sao, bật, tắt, gỡ qua công cụ của trình quản lý root. Trên SukiSU, câu trả lời của RootGuardK hiện thành thông báo (SukiSU chỉ ghi "Thành công"); `rguard maint on|het|off` mở, đóng bảo trì ngay trong app.
 * **2.53.11**: RootGuardK đang nghỉ thì nói rõ là đang nghỉ và cách đánh thức, không báo "chưa nạp"; hướng dẫn cập nhật KPM viết riêng cho SukiSU.
 * **2.53.10**: nhân có Rescue ghi bộ đếm vào cuối phân vùng boot mỗi lần khởi động: không còn báo "phân vùng bị thay đổi" vì chuyện đó. Thông báo gọn hơn, bỏ dòng trống và mã băm dài, gọi đúng tên SukiSU hoặc APatch.

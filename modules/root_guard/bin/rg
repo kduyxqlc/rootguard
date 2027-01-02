@@ -464,8 +464,8 @@ KPM_NAME=RootGuardK
 # Ai đang cấp root: ap = APatch, ksu = SukiSU/KernelSU. Người đổi từ APatch sang vẫn còn thư mục ap/ cũ, nên hỏi tiến trình đang chạy trước, thư mục sau.
 if [ -z "$RT" ]; then RT=ap; read -r rc_ 2>/dev/null < /proc/self/attr/current; case "$rc_" in
   u:r:ksu:*) RT=ksu;; u:r:magisk:*) ;; *) if [ "$KSU" = true ] && [ "$APATCH" != true ]; then RT=ksu; elif [ ! -d "$ADB/ap" ] && [ -d "$ADB/ksu" ]; then RT=ksu; fi;; esac; fi
-if [ "$RT" = ksu ]; then KPM_ROOT="$ADB/kpm"; RT_BIN="$ADB/ksu/bin"; RT_D="$ADB/ksud"; RT_N=SukiSU; RT_LIST="$ADB/ksu/.allowlist"; RT_CTL="SukiSU > KPM > RootGuardK"
-else KPM_ROOT="$ADB/ap/kpm"; RT_BIN="$ADB/ap/bin"; RT_D="$ADB/apd"; RT_N=APatch; RT_LIST="$ADB/ap/package_config"; RT_CTL="APatch > KPModule > RootGuardK > Control"; fi
+if [ "$RT" = ksu ]; then KPM_ROOT="$ADB/kpm"; RT_BIN="$ADB/ksu/bin"; RT_D="$ADB/ksud"; RT_N=SukiSU; RT_KP="SukiSU > KPM"; RT_MO="SukiSU > Module"; RT_LIST="$ADB/ksu/.allowlist"; RT_CTL="SukiSU > KPM > RootGuardK"
+else KPM_ROOT="$ADB/ap/kpm"; RT_BIN="$ADB/ap/bin"; RT_D="$ADB/apd"; RT_N=APatch; RT_KP="APatch > KPModule"; RT_MO="APatch > APModule"; RT_LIST="$ADB/ap/package_config"; RT_CTL="APatch > KPModule > RootGuardK > Control"; fi
 KPM_AUTO="$KPM_ROOT/$KPM_NAME"   # thư mục riêng của RootGuardK (tệp sugate, disable). SukiSU để tệp .kpm ở ngoài, ngay trong kpm/
 ksu_kpm() { for f_ in "$1"/*[Rr]oot[Gg]uard[Kk]*.kpm; do [ -f "$f_" ] && { echo "$f_"; return 0; }; done; return 1; }
 KPM_PARK="$RG_DATA/kpm_parked"
@@ -574,7 +574,7 @@ kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
 kn_mgrs() {
   for f_ in $(ls "${KH_DD:-/data/data}" 2>/dev/null | grep -E '(^|\.)(apatch|kernelsu|ksunext|sukisu|resukisu|bakasu|kazesu|magisk|supersu|superuser)(\.|$)|^me\.yuki\.folk$|^com\.kowx712\.supermanager$' | head -n 6); do
     case "$f_" in me.bmax.apatch) echo APatch;; me.garfieldhan.apatch.next) echo APatch-Next;; me.yuki.folk) echo FolkPatch;; me.weishu.kernelsu|me.weishu.kernelsu.pr) echo KernelSU;; com.rifsxd.ksunext) echo KernelSU-Next;;
-      com.sukisu.ultra|com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
+      com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Nova;; com.sukisu.ultra) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
       com.kazesu.manager*) echo KazeSU;; com.topjohnwu.magisk) echo Magisk;; io.github.vvb2060.magisk) echo Magisk-Alpha;; io.github.huskydg.magisk) echo Kitsune-Magisk;; eu.chainfire.supersu) echo SuperSU;; *) printf '%s\n' "$f_" | tr -cd 'A-Za-z0-9._\n-' | cut -c1-50;; esac; done; }
 kn_root() { # máy root bằng gì, bản nào, cái nào đang chạy (có máy còn sót thư mục của trình root cũ)
   o_=; v_() { tr -cd 'A-Za-z0-9._()+-' | cut -c1-32; }
@@ -765,7 +765,7 @@ cmd_kpm() {
              rm -f "$KPM_AUTO/disable" && rm -f "$RG_DATA/kpm_parked_reason" "$RG_DATA/apatch_changed" && say "Đã trả $KPM_NAME về tự nạp (có hiệu lực lần khởi động sau)." "Returned $KPM_NAME to auto-load (takes effect next boot).";;
     park) [ -d "$KPM_AUTO" ] || { say "$KPM_NAME chưa được cài tự nạp." "$KPM_NAME is not installed for auto-load."; return; }; park_kpm "$(M "bạn tự cất" "parked by you")"
           if [ -f "$KPM_AUTO/disable" ]; then say "Đã cất $KPM_NAME: lần khởi động sau sẽ KHÔNG tự nạp. Trả lại: rguard kpm restore" "Parked $KPM_NAME: it will NOT auto-load next boot. Undo: rguard kpm restore"
-          else say "Bị RootGuardK chặn (máy đã khởi động xong). Mở bảo trì trước: $RT_CTL: maint, rồi chạy lại." "Blocked by RootGuardK (device has finished booting). Open maintenance first: APatch > KPModule > RootGuardK > Control: maint, then run again."; fi;;
+          else say "Bị RootGuardK chặn (máy đã khởi động xong). Mở bảo trì trước: $RT_CTL: maint, rồi chạy lại." "Blocked by RootGuardK (device has finished booting). Open maintenance first: $RT_CTL: maint, then run again."; fi;;
     *) if [ -f "$KPM_AUTO/disable" ]; then say "$KPM_NAME: ĐANG BỊ CẤT - $(cat "$RG_DATA/kpm_parked_reason" 2>/dev/null). Trả lại: rguard kpm restore" "$KPM_NAME: PARKED - $(cat "$RG_DATA/kpm_parked_reason" 2>/dev/null). Undo: rguard kpm restore"
        elif k_=$(kpm_file); [ -n "$k_" ]; then say "$KPM_NAME: tự nạp lúc khởi động ($(kpm_fver "$k_"))" "$KPM_NAME: auto-loads at boot ($(kpm_fver "$k_"))"
        else say "$KPM_NAME: không tự nạp (nạp tay trong $RT_N)" "$KPM_NAME: no auto-load (load manually in $RT_N)"; fi;;
@@ -1007,6 +1007,10 @@ chk_order() {
        { v=lv($0); if(v>=0){ cur=v; n[cur]++; e[cur,n[cur]]=$0 } else if(cur!=""){ e[cur,n[cur]]=e[cur,n[cur]] "\n" $0 } else if($0!="") { n[0]++; e[0,n[0]]=$0; cur=0 } }
        END{ for(k=0;k<=3;k++) for(i=1;i<=n[k];i++) print e[k,i] }'
 }
+# $1 = loại sự kiện, đọc $kd -> "sh (app vn.a), dd": nhiều nhất trước, tối đa 3. Tên app có từ RootGuardK 0.24.12
+ten_uid() { case "$1" in ''|*[!0-9]*) return 0;; esac; [ "$1" -ge 10000 ] || return 0; tu_=$(fw_uid_pkg $(($1 % 100000))); M " (app ${tu_:-uid $1})" " (app ${tu_:-uid $1})"; }
+kb_ai() { echo "$kd" | sed -n "s/^#[0-9]* $1 pid=[0-9-]* comm=\(.*\) uid=\([0-9]*\) x=.*/\2 \1/p" | sort | uniq -c | sort -rn | head -n 3 | { ka_=
+  while read -r _ ku_ kc_; do ka_="$ka_${ka_:+, }$kc_$(ten_uid "$ku_")"; done; printf '%s' "$ka_"; }; }
 cmd_check() {
   HIGH=0; WARN=0; r=""
   add() { if [ "$RG_LANG" = en ] && [ $# -ge 2 ]; then r="$r
@@ -1017,9 +1021,9 @@ $1"; fi; }
   if out=$(diffsnap parts "$RG_DATA/baseline/parts" "$(snap_parts)"); then add "[OK] Phân vùng boot/recovery/vbmeta/dtbo không đổi" "[OK] Partitions boot/recovery/vbmeta/dtbo unchanged"
   else HIGH=$((HIGH+1)); add "[NGUY HIỂM] Phân vùng bị thay đổi so với mốc:
 $out
-  (Nếu bạn vừa cập nhật APatch/vá boot thì đây là bình thường: chạy 'rguard baseline')" "[DANGER] Partitions changed vs baseline:
+  (Nếu bạn vừa cập nhật $RT_N/vá boot thì đây là bình thường: chạy 'rguard baseline')" "[DANGER] Partitions changed vs baseline:
 $out
-  (If you just updated APatch/patched boot this is normal: run 'rguard baseline')"; fi
+  (If you just updated $RT_N/patched boot this is normal: run 'rguard baseline')"; fi
   prog 1 10 "Script chạy ngầm" "Background scripts"
   # 2. script ngầm
   if out=$(diffsnap scripts "$RG_DATA/baseline/scripts" "$(snap_scripts)"); then add "[OK] Không có script chạy ngầm lạ (post-fs-data.d, service.d...)" "[OK] No unknown boot scripts (post-fs-data.d, service.d...)"
@@ -1030,9 +1034,9 @@ $out"; fi
     2) WARN=$((WARN+1)); add "[CHÚ Ý] Thiếu chốt chặn khởi động của Root Guard: module lạ chỉ bị chặn muộn hơn. Sửa: mở bảo trì (maint) rồi cài lại module Root Guard" "[WARN] Root Guard's boot hook is missing: unknown modules are only stopped later. Fix: open maintenance (maint) and reinstall the Root Guard module";;
     *) HIGH=$((HIGH+1)); add "[NGUY HIỂM] Chốt chặn khởi động của Root Guard bị sửa ($HOOK_F) - mở bảo trì (maint) rồi cài lại module Root Guard" "[DANGER] Root Guard's boot hook was modified ($HOOK_F) - open maintenance (maint) and reinstall the Root Guard module";;
   esac
-  # module.prop phải để ngỏ cho dòng mô tả, nên tự soi: dòng updateJson bị đổi thì nút Cập nhật của APatch sẽ cài module của kẻ khác
+  # RootGuardK trước 0.24.12 để ngỏ module.prop, nên tự soi: dòng updateJson bị đổi thì nút Cập nhật của APatch sẽ cài module của kẻ khác
   uj_=$(sed -n 's/^updateJson=//p' "$MODDIR_RG/module.prop" 2>/dev/null)
-  [ -z "$uj_" ] || [ "$uj_" = "$UPD_URL" ] || { HIGH=$((HIGH+1)); add "[NGUY HIỂM] Địa chỉ cập nhật của module Root Guard bị đổi thành: $uj_ - ĐỪNG bấm Cập nhật trong APatch. Trả lại: rguard update on" "[DANGER] The Root Guard module's update address was changed to: $uj_ - do NOT tap Update in APatch. Restore: rguard update on"; }
+  [ -z "$uj_" ] || [ "$uj_" = "$UPD_URL" ] || { HIGH=$((HIGH+1)); add "[NGUY HIỂM] Địa chỉ cập nhật của module Root Guard bị đổi thành: $uj_ - ĐỪNG bấm Cập nhật trong $RT_N. Trả lại: rguard update on" "[DANGER] The Root Guard module's update address was changed to: $uj_ - do NOT tap Update in $RT_N. Restore: rguard update on"; }
   mt_=$(awk '$2 ~ /^\/data\/adb\/(modules\/root_guard|root_guard|post-fs-data\.d|ap\/kpm)(\/|$)/ {print $2}' /proc/self/mounts 2>/dev/null | sort -u | tr '\n' ' ')
   [ -z "$mt_" ] || { HIGH=$((HIGH+1)); add "[NGUY HIỂM] Có thứ gắn đè lên thư mục của Root Guard (che tệp thật): $mt_- khởi động lại máy rồi kiểm tra lại" "[DANGER] Something is mounted over Root Guard's folders (hiding the real files): $mt_- reboot and check again"; }
   prog 2 10 "KPM" "KPM"
@@ -1096,7 +1100,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   [ -n "$shz" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Shizuku đang chạy bằng ROOT: mọi app bạn cho phép trong Shizuku có quyền hệ thống mức root, không qua cổng PIN. Chỉ cho ít app, hoặc chạy Shizuku ở chế độ ADB" "[WARN] Shizuku is running as ROOT: every app you allow in Shizuku gets root-level system access without the PIN gate. Allow few apps, or run Shizuku in ADB mode"; }
   RG_LOCKED=0; kl_shut && RG_LOCKED=1
   watch_list adbkeys "$(M "Máy tính được phép gỡ lỗi USB" "Computers allowed for USB debugging")" "$(snap_adbkeys)" H
-  watch_list apbin "$(M "Liên kết lệnh lạ trong thư mục bin của APatch" "Unusual command links in APatch's bin folder")" "$(snap_apbin)" W
+  watch_list apbin "$(M "Liên kết lệnh lạ trong thư mục bin của $RT_N" "Unusual command links in $RT_N's bin folder")" "$(snap_apbin)" W
   watch_list a11y "$(M "App được bật Trợ năng" "Apps with Accessibility enabled")" "$(snap_a11y)" W
   watch_list notif "$(M "App được đọc thông báo" "Apps allowed to read notifications")" "$(snap_notif)" W
   watch_list overlay "$(M "App được vẽ lên trên app khác" "Apps allowed to draw over other apps")" "$(snap_overlay)" W
@@ -1131,19 +1135,22 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
     lk=$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) maint_left=\([0-9]*\).*/\1 \2/p')
     mode=$(echo "$kd" | sed -n 's/^mode \([A-Z_]*\).*/\1/p')
     case "$mode" in CHAN) mtxt="$(M "đang CHẶN" "BLOCKING")";; THEO_DOI) mtxt="$(M "chỉ theo dõi (đã mở khoá)" "monitor only (unlocked)")";; *) mtxt="$(M "chỉ theo dõi (bản cũ)" "monitor only (old version)")";; esac
-    if [ "${sus:-0}" -gt 0 ]; then HIGH=$((HIGH+1)); add "[NGUY HIỂM] RootGuardK ghi nhận: giả danh APatch $sus lần (lọt qua) - xem: rguard kpm log" "[DANGER] RootGuardK recorded: APatch impersonated $sus times (got through) - see: rguard kpm log"
-    elif [ "${sblk:-0}" -gt 0 ] || [ "${zblk:-0}" -gt 0 ]; then WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN: giả danh APatch ${sblk:-0} lần$(tb_note 1), can thiệp zygote ${zblk:-0} lần$(tb_note 2) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED: APatch impersonation ${sblk:-0} times$(tb_note 1), zygote tampering ${zblk:-0} times$(tb_note 2) - see: rguard kpm log"
+    if [ "${sus:-0}" -gt 0 ]; then HIGH=$((HIGH+1)); add "[NGUY HIỂM] RootGuardK ghi nhận: giả danh $RT_N $sus lần (lọt qua) - xem: rguard kpm log" "[DANGER] RootGuardK recorded: $RT_N impersonated $sus times (got through) - see: rguard kpm log"
+    elif [ "${sblk:-0}" -gt 0 ] || [ "${zblk:-0}" -gt 0 ]; then WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN: giả danh $RT_N ${sblk:-0} lần$(tb_note 1), can thiệp zygote ${zblk:-0} lần$(tb_note 2) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED: $RT_N impersonation ${sblk:-0} times$(tb_note 1), zygote tampering ${zblk:-0} times$(tb_note 2) - see: rguard kpm log"
     else add "[OK] RootGuardK $mtxt, chưa có gì đáng ngờ" "[OK] RootGuardK $mtxt, nothing suspicious"; fi
-    [ "${lblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); lp=$(echo "$kd" | grep ' LOCK_BLOCKED ' | sed 's/.* x=[0-9]* //' | sort -u | head -n 3 | tr '\n' ' '); add "[CHÚ Ý] RootGuardK đã CHẶN $lblk lần ghi vào vùng khoá$(tb_note 3) (kpm/apd/boot/mốc Root Guard)${lp:+: $lp}- nếu không phải bạn đang cập nhật APatch: rguard kpm log" "[WARN] RootGuardK BLOCKED $lblk writes to locked areas$(tb_note 3) (kpm/apd/boot/Root Guard baseline)${lp:+: $lp}- if you are not updating APatch: rguard kpm log"; }
+    [ "${lblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); lp=$(echo "$kd" | grep ' LOCK_BLOCKED ' | sed 's/.* x=[0-9]* //' | sort -u | head -n 3 | tr '\n' ' '); lw=$(kb_ai LOCK_BLOCKED)
+      add "[CHÚ Ý] RootGuardK đã CHẶN $lblk lần ghi vào vùng khoá$(tb_note 3) (kpm/${RT_D##*/}/boot/mốc Root Guard)${lp:+: $lp}${lw:+· do: $lw }- nếu không phải bạn đang cập nhật $RT_N: rguard kpm log" "[WARN] RootGuardK BLOCKED $lblk writes to locked areas$(tb_note 3) (kpm/${RT_D##*/}/boot/Root Guard baseline)${lp:+: $lp}${lw:+· by: $lw }- if you were not updating $RT_N: rguard kpm log"; }
     mtb=$(( $(num MAINT_BLOCKED) - $(tb_num 5) ))
-    [ "$mtb" -gt 0 ] && { WARN=$((WARN+1)); mp=$(echo "$kd" | sed -n 's/^#[0-9]* MAINT_BLOCKED pid=[0-9-]* comm=\(.*\) uid=.*/\1/p' | sort | uniq -c | sort -rn | head -n 3 | awk '{$1=""; sub(/^ /,""); printf "%s%s", (NR>1?", ":""), $0}'); add "[CHÚ Ý] Trong lúc mở bảo trì, RootGuardK đã CHẶN $mtb lần tiến trình lạ đụng vùng khoá${mp:+: $mp}. Có thể là mã độc nằm chờ - xem: rguard kpm log" "[WARN] While maintenance was open, RootGuardK BLOCKED $mtb attempts by unrelated processes${mp:+: $mp}. This may be malware lying in wait - see: rguard kpm log"; }
-    [ "${mblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $mblk lần đọc/ghi bộ nhớ app APatch hoặc app được bảo vệ$(tb_note 4) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED $mblk reads/writes of the APatch app or a protected app memory$(tb_note 4) - see: rguard kpm log"; }
-    [ "${blk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Có $blk lần ghi phân vùng boot lúc đang mở bảo trì/mở khoá - bình thường nếu bạn vừa cập nhật APatch" "[WARN] $blk writes to the boot partition while maintenance/unlock was open - normal if you just updated APatch"; }
+    [ "$mtb" -gt 0 ] && { WARN=$((WARN+1)); mp=$(kb_ai MAINT_BLOCKED); add "[CHÚ Ý] Trong lúc mở bảo trì, RootGuardK đã CHẶN $mtb lần tiến trình lạ đụng vùng khoá${mp:+: $mp}. Có thể là mã độc nằm chờ - xem: rguard kpm log" "[WARN] While maintenance was open, RootGuardK BLOCKED $mtb attempts by unrelated processes${mp:+: $mp}. This may be malware lying in wait - see: rguard kpm log"; }
+    [ "${mblk:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK đã CHẶN $mblk lần đọc/ghi bộ nhớ app $RT_N hoặc app được bảo vệ$(tb_note 4) - xem: rguard kpm log" "[WARN] RootGuardK BLOCKED $mblk reads/writes of the $RT_N app or a protected app memory$(tb_note 4) - see: rguard kpm log"; }
+    bkt_=$(tb_num 6)   # bài thử số 8 mở phân vùng boot để ghi (rồi bị chặn): số này của chính mình, chỉ nói cho biết
+    if [ "${blk:-0}" -gt "$bkt_" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] Có $blk lần mở phân vùng boot để ghi lúc đang mở bảo trì/mở khoá$(tb_note 6) - bình thường nếu bạn vừa cập nhật $RT_N" "[WARN] The boot partition was opened for writing $blk times while maintenance/unlock was open$(tb_note 6) - normal if you just updated $RT_N"
+    elif [ "${blk:-0}" -gt 0 ]; then add "[THÔNG TIN] $blk lần mở phân vùng boot để ghi là của bài diễn tập" "[INFO] The $blk attempts to open the boot partition for writing came from the drills"; fi
     case "$(echo "$kd" | sed -n 's/^lock \([A-Z]*\) .*/\1/p')" in KHONG) WARN=$((WARN+1)); lk=; add "[CHÚ Ý] RootGuardK chưa khoá được tệp trên nhân này (nhân 6.5 trở lên): cổng root và chặn giả danh vẫn chạy, còn KPM/boot/module Root Guard/bộ quét virus KHÔNG được khoá" "[WARN] RootGuardK cannot lock files on this kernel yet (6.5 or newer): the root gate and impersonation blocking still work, but KPM/boot/Root Guard module/virus scanner are NOT locked";; esac
     [ "$(kn_level)" = 0 ] || add "[THÔNG TIN] Nhân $(uname -r | cut -d- -f1) chưa được thử với RootGuardK. Nhờ hỗ trợ máy này: app > Cài đặt > RootGuardK > Gửi thông tin máy, hoặc rguard device" "[INFO] Kernel $(uname -r | cut -d- -f1) has not been tested with RootGuardK. To ask for support: app > Settings > RootGuardK > Send device details, or rguard device"
     case "$lk" in KHOA*) add "[OK] Khoá bảo trì: ĐÓNG (kpm/bin/apd/boot chỉ ghi được khi mở bảo trì)" "[OK] Maintenance lock: CLOSED (kpm/bin/apd/boot writable only in maintenance)";; MO\ [1-9]*)
       case "$(echo "$kd" | sed -n 's/^lock3 lv=\([0-9]\) .* lin=\([01]\).*/\1\2/p')" in
-        11) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ cho APatch và app Root Guard, còn ${lk#MO }s. Root khác vẫn bị chặn (đóng sớm: seal)" "[INFO] Maintenance lock: OPEN for APatch and the Root Guard app, ${lk#MO }s left. Other root is still blocked (close early: seal)";;
+        11) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ cho $RT_N và app Root Guard, còn ${lk#MO }s. Root khác vẫn bị chặn (đóng sớm: seal)" "[INFO] Maintenance lock: OPEN for $RT_N and the Root Guard app, ${lk#MO }s left. Other root is still blocked (close early: seal)";;
         2*) WARN=$((WARN+1)); add "[CHÚ Ý] Bảo trì đang MỞ HẾT (maint het) cho mọi tiến trình root, còn ${lk#MO }s - xong việc gõ seal ngay" "[WARN] Maintenance is FULLY open (maint het) to every root process, ${lk#MO }s left - type seal as soon as you are done";;
         *) add "[THÔNG TIN] Khoá bảo trì: ĐANG MỞ, còn ${lk#MO }s" "[INFO] Maintenance lock: OPEN, ${lk#MO }s left";; esac;; MO*) add "[THÔNG TIN] Khoá bảo trì: không hoạt động (RootGuardK đang mở khoá)" "[INFO] Maintenance lock: inactive (RootGuardK is unlocked)";; esac
     [ "${scon:-0}" -gt 0 ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có tiến trình root tự đổi miền SELinux $scon lần - xem: rguard kpm log" "[WARN] RootGuardK: a root process changed its own SELinux domain $scon times - see: rguard kpm log"; }
@@ -1152,11 +1159,11 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   sucur=$(su_allowed)
   echo "$sucur" > "$RG_DATA/.su_cur" 2>/dev/null; cat "$RG_DATA/su_allowed" >> "$RG_DATA/.su_cur" 2>/dev/null
   sukp=$(su_kpm_grants | while read -r s_ u_; do [ -n "$u_" ] && ! su_uid_ok "$u_" && uid_name "$u_"; done | tr ',' '\n' | sort -u | grep -vxF -f "$RG_DATA/.su_cur"); rm -f "$RG_DATA/.su_cur"
-  [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của APatch: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT" "[WARN] RootGuardK: uid granted root after boot that is not in APatch's list: $(echo $sukp) - see: rguard kpm log | grep SU_GRANT"; }
+  [ -n "$sukp" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] RootGuardK: có uid được cấp root sau khi máy lên mà không có trong danh sách của $RT_N: $(echo $sukp) - xem: rguard kpm log | grep SU_GRANT" "[WARN] RootGuardK: uid granted root after boot that is not in $RT_N's list: $(echo $sukp) - see: rguard kpm log | grep SU_GRANT"; }
   if [ -f "$RG_DATA/su_allowed" ]; then
     sunew=$(echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | su_la)
     ! echo "$sucur" | grep -vxF -f "$RG_DATA/su_allowed" | grep -qx "$APP_PKG" || echo "$sunew" | grep -qx "$APP_PKG" || add "[THÔNG TIN] App Root Guard (chữ ký chính thức) đã được cấp root, chưa có trong mốc: ghi mốc mới ở app > Kiểm tra" "[INFO] The Root Guard app (official signature) has been granted root and is not in the baseline yet: record a new baseline in app > Check"
-    if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong APatch > Siêu người dùng. Nếu đúng là bạn: rguard baseline" "[WARN] App NEWLY granted root: $(echo $sunew) - if you did not grant it, revoke now in APatch > Superuser. If it was you: rguard baseline"
+    if [ -n "$sunew" ]; then WARN=$((WARN+1)); add "[CHÚ Ý] App MỚI được cấp root: $(echo $sunew) - nếu không phải bạn cấp, thu hồi ngay trong $RT_N > Siêu người dùng. Nếu đúng là bạn: rguard baseline" "[WARN] App NEWLY granted root: $(echo $sunew) - if you did not grant it, revoke now in $RT_N > Superuser. If it was you: rguard baseline"
     else add "[OK] Danh sách app có root không đổi ($(echo "$sucur" | grep -c .) app)" "[OK] List of apps with root unchanged ($(echo "$sucur" | grep -c .) apps)"; fi
   elif [ "$RG_LOCKED" != 1 ] && ( echo "$sucur" > "$RG_DATA/su_allowed" ) 2>/dev/null; then add "[THÔNG TIN] Đã ghi danh sách app có root để theo dõi" "[INFO] Recorded the list of apps with root for monitoring"
   else add "[THÔNG TIN] Chưa ghi được danh sách app có root - mở bảo trì rồi chạy rguard baseline" "[INFO] Could not record the list of apps with root - open maintenance then run rguard baseline"; fi
@@ -1198,7 +1205,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   fi
   [ -f "$AV_D/watch_off" ] && of_="$of_${of_:+, }$(M "Tự quét app mới cài" "Auto-scan of new apps")"
   [ -n "$of_" ] && add "[THÔNG TIN] Đang tắt: $of_ (không phải bạn tắt thì bật lại: app > Cài đặt)" "[INFO] Turned off: $of_ (if you did not do this, turn it back on: app > Settings)"
-  aw_check
+  aw_check; au_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
   sl_=$(sg_left_note); [ -z "$sl_" ] || add "[THÔNG TIN] $sl_" "[INFO] $sl_"
   # terminal và nơi nhập PIN chung một uid: lệnh không root còn chạy ngầm trong app (cha là init) có root ngay khi bạn mở cổng
@@ -1527,7 +1534,7 @@ uids=${tu:+$tu,}2000"
       kl_shut && { kl_no; return 1; }
       sg_prune || { kl_no; return 1; }
       [ -z "$SPD_" ] || say "Đã bỏ uid của app đã gỡ khỏi danh sách cổng: $SPD_ (có hiệu lực từ lần khởi động sau)." "Removed the uid of an uninstalled app from the gate list: $SPD_ (takes effect from the next boot)."
-      [ -z "$SPK_" ] || say "Giữ lại uid $SPK_: APatch vẫn ghi uid này được cấp root, bỏ ra thì app cài sau nhận lại uid sẽ có root mà không cần PIN. Thu hồi trong APatch > Siêu người dùng, rồi chạy lại." "Kept uid $SPK_: APatch still lists it as granted root, so a later app that gets this uid would have root without the PIN. Revoke it in APatch > Superuser, then run this again."
+      [ -z "$SPK_" ] || say "Giữ lại uid $SPK_: $RT_N vẫn ghi uid này được cấp root, bỏ ra thì app cài sau nhận lại uid sẽ có root mà không cần PIN. Thu hồi trong $RT_N > Siêu người dùng, rồi chạy lại." "Kept uid $SPK_: $RT_N still lists it as granted root, so a later app that gets this uid would have root without the PIN. Revoke it in $RT_N > Superuser, then run this again."
       app_sync;;
     off) pk_=$(grep '^protect=' "$SGF" 2>/dev/null)   # tắt cổng không được làm mất luôn bảo vệ bộ nhớ app
       if { if [ -n "$pk_" ]; then ( printf '%s\n' "$pk_" > "$SGF" ) 2>/dev/null; else ( rm -f "$SGF" ) 2>/dev/null; fi; } && ! sg_set; then cat /dev/.rgk_sgreload >/dev/null 2>&1
@@ -1586,16 +1593,25 @@ cmd_splash() {
 UPD_URL="https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/root_guard.json"
 upd_apply() {
   mp="$MODDIR_RG/module.prop"; [ -f "$mp" ] || return 1
-  body=$(grep -v '^updateJson=' "$mp")
-  if [ -f "$RG_DATA/update_off" ]; then printf '%s\n' "$body" > "$mp"
-  else printf '%s\nupdateJson=%s\n' "$body" "$UPD_URL" > "$mp"; fi
+  body=$(grep -v '^updateJson=' "$mp"); [ -f "$RG_DATA/update_off" ] || body="$body
+updateJson=$UPD_URL"
+  [ "$body" = "$(cat "$mp")" ] || ( printf '%s\n' "$body" > "$mp" ) 2>/dev/null
 }
+# service.sh gọi: viết dòng mô tả (lần kiểm gần nhất), đặt lại địa chỉ cập nhật, rồi báo RootGuardK (0.24.12+) khoá module.prop tới lần khởi động sau.
+# "dau" = đầu service.sh, trước khi app nào chạy; "cuoi" = sau khi soát xong (chỉ ghi được khi RootGuardK cũ hoặc chưa nạp).
+mota_ghi() {
+  mp="$MODDIR_RG/module.prop"; lc_="$RG_DATA/last_check.txt"; h_=$(head -n 1 "$lc_" 2>/dev/null)
+  case "$h_" in "== Root Guard: "*) h_=${h_#== Root Guard: }; h_="$(M "Lần kiểm tra cuối" "Last check"): $(date -r "$lc_" '+%d/%m %H:%M' 2>/dev/null) - ${h_% ==}"
+    n_=$(D_="$h_" awk '/^description=/{print "description=" ENVIRON["D_"]; next} {print}' "$mp") && [ -n "$n_" ] && ( printf '%s\n' "$n_" > "$mp" ) 2>/dev/null;; esac
+  upd_apply; ( : < /dev/.rgk_mota_xong ) 2>/dev/null; return 0
+}
+upd_no() { say "Bị khoá: làm việc này trong app Root Guard (Terminal), hoặc gõ maint het trước ($RT_CTL)." "Locked: do this inside the Root Guard app (Terminal), or type maint het first ($RT_CTL)."; return 1; }
 cmd_update() {
   case "$1" in
-    off) touch "$RG_DATA/update_off"; upd_apply && say "Đã tắt nhắc cập nhật trong APatch (bật lại: rguard update on)." "Update reminder in APatch turned off (turn on again: rguard update on).";;
-    on) rm -f "$RG_DATA/update_off"; upd_apply && say "Đã bật nhắc cập nhật. APatch sẽ hiện nút Cập nhật khi có bản mới (nhớ maint trước khi bấm)." "Update reminder turned on. APatch will show an Update button when a new version exists (remember maint before tapping it).";;
-    nhac|reminder) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật trong APatch: BẬT (tắt: rguard update off)" "Update reminder in APatch: ON (turn off: rguard update off)"
-       else say "Nhắc cập nhật trong APatch: TẮT (bật: rguard update on)" "Update reminder in APatch: OFF (turn on: rguard update on)"; fi;;
+    off) touch "$RG_DATA/update_off"; upd_apply || { rm -f "$RG_DATA/update_off"; upd_no; return 1; }; say "Đã tắt nhắc cập nhật trong $RT_N (bật lại: rguard update on)." "Update reminder in $RT_N turned off (turn on again: rguard update on).";;
+    on) uo_=; [ -f "$RG_DATA/update_off" ] && uo_=1; rm -f "$RG_DATA/update_off"; upd_apply || { [ -z "$uo_" ] || touch "$RG_DATA/update_off"; upd_no; return 1; }; say "Đã bật nhắc cập nhật. $RT_N sẽ hiện nút Cập nhật khi có bản mới (nhớ maint trước khi bấm)." "Update reminder turned on. $RT_N will show an Update button when a new version exists (remember maint before tapping it).";;
+    nhac|reminder) if grep -q '^updateJson=' "$MODDIR_RG/module.prop" 2>/dev/null; then say "Nhắc cập nhật trong $RT_N: BẬT (tắt: rguard update off)" "Update reminder in $RT_N: ON (turn off: rguard update off)"
+       else say "Nhắc cập nhật trong $RT_N: TẮT (bật: rguard update on)" "Update reminder in $RT_N: OFF (turn on: rguard update on)"; fi;;
     install|caidat) shift; upd_install "$@";;
     _apk) upd_apk "$2" "$3" "$4";;
     reboot) [ "$(id -u)" = 0 ] || { say "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }; rg_reboot;;   # nút Khởi động lại trong app
@@ -1710,7 +1726,7 @@ upd_check() {
     upd_row "RootGuardK (KPM)" "$cur_kpm" "$U_KPM_V" $new_kpm
     upd_row "$(M "App Root Guard" "Root Guard app")" "$cur_app" "$U_APP_V" $new_app
     [ -z "$(fw_pkg_uid "$TOOLS_PKG")" ] || tl_moved | sed 's/^/  /'
-    [ $new_kpm = 0 ] || say "(RootGuardK không bao giờ tự cài: Root Guard chỉ tải tệp về, bạn tự Load trong APatch)" "(RootGuardK is never installed automatically: Root Guard only downloads the file, you Load it in APatch)"
+    [ $new_kpm = 0 ] || say "(RootGuardK không bao giờ tự cài: Root Guard chỉ tải tệp về, bạn tự Load trong $RT_N)" "(RootGuardK is never installed automatically: Root Guard only downloads the file, you Load it in $RT_N)"
     if [ "$new_mod$new_kpm$new_app" = 000 ]; then say "Đã là bản mới nhất." "Everything is up to date."
     else say "Cài: nút Cập nhật trong app, hoặc: rguard update install" "Install: the Update button in the app, or: rguard update install"; fi
   else upd_err_text; fi
@@ -1721,7 +1737,7 @@ upd_check() {
   # báo một lần cho mỗi bản RootGuardK mới (chỉ máy đang dùng RootGuardK)
   if [ -z "$UERR" ] && [ $new_kpm = 1 ] && [ "$(cat "$UPD_DIR/kpm_noted" 2>/dev/null)" != "$U_KPM_V" ] && [ ! -f "$RG_DATA/notify_off" ]; then
     echo "$U_KPM_V" > "$UPD_DIR/kpm_noted"
-    post_note "$(M "RootGuardK mới: $U_KPM_V" "New RootGuardK: $U_KPM_V")" "$(M "Đang dùng $cur_kpm. Không tự cài: mở app Root Guard, tải về rồi tự Load trong APatch." "You have $cur_kpm. Not installed automatically: open the Root Guard app, download it, then Load it in APatch.")"
+    post_note "$(M "RootGuardK mới: $U_KPM_V" "New RootGuardK: $U_KPM_V")" "$(M "Đang dùng $cur_kpm. Không tự cài: mở app Root Guard, tải về rồi tự Load trong $RT_N." "You have $cur_kpm. Not installed automatically: open the Root Guard app, download it, then Load it in $RT_N.")"
   fi
   echo "$l_"; app_sync   # nút cập nhật trên Trang chủ của app sáng lên theo kết quả này
   [ -z "$UERR" ]
@@ -1762,10 +1778,10 @@ kpm_steps() {
 # vì sao APatch báo lỗi / thao tác không ăn: đọc nhật ký chặn và lý do từ chối nạp rồi nói bằng chữ dễ hiểu
 kpm_why() {
   d_=$(kpm_dump); n_=0
-  say "== Vì sao APatch báo lỗi? ==" "== Why does APatch show an error? =="
+  say "== Vì sao $RT_N báo lỗi? ==" "== Why does $RT_N show an error? =="
   if [ -z "$d_" ]; then say "RootGuardK không chạy nên không chặn gì." "RootGuardK is not running, so it blocks nothing."
-  elif echo "$d_" | grep -q '^lock MO '; then if echo "$d_" | grep -q '^lock3 lv=1 .* lin=1'; then say "Bảo trì đang MỞ cho APatch và app Root Guard; nơi khác (Termux, app khác, script của module) vẫn bị chặn." "Maintenance is OPEN for APatch and the Root Guard app; everything else (Termux, other apps, module scripts) is still blocked."
-    else say "Bảo trì đang MỞ: lúc này RootGuardK không chặn APatch." "Maintenance is OPEN: RootGuardK is not blocking APatch right now."; fi
+  elif echo "$d_" | grep -q '^lock MO '; then if echo "$d_" | grep -q '^lock3 lv=1 .* lin=1'; then say "Bảo trì đang MỞ cho $RT_N và app Root Guard; nơi khác (Termux, app khác, script của module) vẫn bị chặn." "Maintenance is OPEN for $RT_N and the Root Guard app; everything else (Termux, other apps, module scripts) is still blocked."
+    else say "Bảo trì đang MỞ: lúc này RootGuardK không chặn $RT_N." "Maintenance is OPEN: RootGuardK is not blocking $RT_N right now."; fi
   else say "RootGuardK đang KHOÁ (đúng như thiết kế)." "RootGuardK is LOCKED (as designed)."; fi
   b_=$(echo "$d_" | awk '/^#[0-9]+ (LOCK|MAINT)_BLOCKED /{p=$0; sub(/^.* x=[0-9]+ /,"",p); k="khac"
       if (p ~ /^\/adb\/ap\/kpm/) k="kpm"; else if (p ~ /^\/adb\/(apd|ap\/bin)/) k="ap"; else if (p ~ /^\/adb\/modules(_update)?\/root_guard/) k="mod"
@@ -1773,13 +1789,13 @@ kpm_why() {
       c[k]++} END{for (k in c) print k, c[k]}')
   while read -r k_ c_; do [ -n "$k_" ] || continue; n_=1
     case "$k_" in
-      kpm) say "[CHÚ Ý] Vừa chặn sửa thư mục KPM ($c_ lần). Dấu hiệu trong APatch: Cài đặt báo \"Tải không thành công: -5\", công tắc KPM tự bật lại, KPM đã dỡ vẫn còn. Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked a change to the KPM folder ($c_ times). In APatch this looks like: Install shows \"Load failed: -5\", a KPM switch flips back, a removed KPM is still there. If it was you: open maint and do it again.";;
-      ap) say "[CHÚ Ý] Vừa chặn thay chương trình của APatch ($c_ lần). Dấu hiệu: APatch cập nhật xong vẫn đòi cập nhật, hoặc báo không cài được. Nếu là bạn: mở maint rồi bấm cập nhật lại trong APatch." "[WARN] Just blocked replacing APatch's own programs ($c_ times). Sign: APatch keeps asking to update, or says it cannot install. If it was you: open maint, then update again in APatch.";;
+      kpm) say "[CHÚ Ý] Vừa chặn sửa thư mục KPM ($c_ lần). Dấu hiệu trong $RT_N: Cài đặt báo \"Tải không thành công: -5\", công tắc KPM tự bật lại, KPM đã dỡ vẫn còn. Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked a change to the KPM folder ($c_ times). In $RT_N this looks like: Install shows \"Load failed: -5\", a KPM switch flips back, a removed KPM is still there. If it was you: open maint and do it again.";;
+      ap) say "[CHÚ Ý] Vừa chặn thay chương trình của $RT_N ($c_ lần). Dấu hiệu: $RT_N cập nhật xong vẫn đòi cập nhật, hoặc báo không cài được. Nếu là bạn: mở maint rồi bấm cập nhật lại trong $RT_N." "[WARN] Just blocked replacing $RT_N's own programs ($c_ times). Sign: $RT_N keeps asking to update, or says it cannot install. If it was you: open maint, then update again in $RT_N.";;
       mod) say "[CHÚ Ý] Vừa chặn tắt, gỡ hoặc cập nhật module Root Guard ($c_ lần). Nếu là bạn: mở maint rồi làm lại." "[WARN] Just blocked disabling, removing or updating the Root Guard module ($c_ times). If it was you: open maint and do it again.";;
-      pv) say "[CHÚ Ý] Vừa chặn ghi phân vùng ($c_ lần). Dấu hiệu: vá/khôi phục boot trong APatch, flash kernel, logo… báo thất bại. Nếu là bạn: vá boot trong APatch thì maint; flash bằng app khác thì maint het." "[WARN] Just blocked writing a partition ($c_ times). Sign: patching/restoring boot in APatch, flashing a kernel or a logo fails. If it was you: maint for APatch's boot patch; maint het when another app does the flashing.";;
-      rg) say "[CHÚ Ý] Vừa chặn sửa dữ liệu của Root Guard ($c_ lần). Không phải do APatch; nếu bạn vừa chạy diễn tập thì bỏ qua." "[WARN] Just blocked a change to Root Guard's own data ($c_ times). Not caused by APatch; ignore it if you just ran a drill.";;
+      pv) say "[CHÚ Ý] Vừa chặn ghi phân vùng ($c_ lần). Dấu hiệu: vá/khôi phục boot trong $RT_N, flash kernel, logo… báo thất bại. Nếu là bạn: vá boot trong $RT_N thì maint; flash bằng app khác thì maint het." "[WARN] Just blocked writing a partition ($c_ times). Sign: patching/restoring boot in $RT_N, flashing a kernel or a logo fails. If it was you: maint for $RT_N's boot patch; maint het when another app does the flashing.";;
+      rg) say "[CHÚ Ý] Vừa chặn sửa dữ liệu của Root Guard ($c_ lần). Không phải do $RT_N; nếu bạn vừa chạy diễn tập thì bỏ qua." "[WARN] Just blocked a change to Root Guard's own data ($c_ times). Not caused by $RT_N; ignore it if you just ran a drill.";;
       sc) say "[CHÚ Ý] Vừa chặn thêm script chạy lúc khởi động ($c_ lần). Nếu là bạn (vd cài module có script riêng): gõ maint het rồi làm lại; không phải bạn: có app đang có root thử cài mã ngầm." "[WARN] Just blocked adding a boot script ($c_ times). If it was you (e.g. a module that ships its own script): type maint het and do it again; if not, an app with root tried to plant code.";;
-      app) say "[CHÚ Ý] Vừa chặn sửa tệp cài đặt của app Root Guard hoặc APatch ($c_ lần)." "[WARN] Just blocked a change to the installed files of the Root Guard or APatch app ($c_ times).";;
+      app) say "[CHÚ Ý] Vừa chặn sửa tệp cài đặt của app Root Guard hoặc $RT_N ($c_ lần)." "[WARN] Just blocked a change to the installed files of the Root Guard or $RT_N app ($c_ times).";;
       *) say "[CHÚ Ý] Vừa chặn $c_ thao tác khác. Chi tiết: rguard kpm log" "[WARN] Just blocked $c_ other operations. Details: rguard kpm log";;
     esac
   done <<W_
@@ -1788,12 +1804,12 @@ W_
   w_=$(dmesg 2>/dev/null | grep -E 'rgk: (tu choi nap|hook commit_creds loi|hook do_filp_open loi)|\[RootGuardK\] failed' | tail -n 1)
   case "$w_" in
     '') ;;
-    *"tu choi nap: KernelPatch"*) n_=1; say "[CHÚ Ý] RootGuardK từ chối nạp: KernelPatch của bạn khác bản 0.14.0 mà RootGuardK được dựng cho. Cập nhật APatch, hoặc chờ bản RootGuardK khớp." "[WARN] RootGuardK refused to load: your KernelPatch is not 0.14.0, the version RootGuardK is built for. Update APatch, or wait for a matching RootGuardK.";;
+    *"tu choi nap: KernelPatch"*) n_=1; say "[CHÚ Ý] RootGuardK từ chối nạp: KernelPatch của bạn khác bản 0.14.0 mà RootGuardK được dựng cho. Cập nhật $RT_N, hoặc chờ bản RootGuardK khớp." "[WARN] RootGuardK refused to load: your KernelPatch is not 0.14.0, the version RootGuardK is built for. Update $RT_N, or wait for a matching RootGuardK.";;
     *"tu choi nap"*) n_=1; say "[CHÚ Ý] RootGuardK từ chối nạp vì nhân này thiếu thứ nó cần. Gửi giúp: rguard device" "[WARN] RootGuardK refused to load because this kernel lacks something it needs. Please send: rguard device";;
     *) n_=1; say "[CHÚ Ý] Nạp RootGuardK thất bại lúc móc vào nhân. Gửi giúp: rguard device" "[WARN] Loading RootGuardK failed while hooking the kernel. Please send: rguard device";;
   esac
   [ $n_ = 1 ] || say "Không thấy RootGuardK chặn gì gần đây." "No recent blocks by RootGuardK."
-  say "Mở maint: APatch > KPModule > RootGuardK > Điều khiển, gõ maint (15 phút, xong gõ seal). Vẫn bị chặn dù đã maint: việc đó làm từ nơi khác, gõ maint het (5 phút). Tải (Load) báo lỗi khi bản cũ còn chạy: gõ nghi trước, đừng Dỡ bỏ." "Open maint: APatch > KPModule > RootGuardK > Control, type maint (15 minutes, then seal). Load fails while the old version is running: type nghi first, do not Uninstall."
+  say "Mở maint: $RT_CTL, gõ maint (15 phút, xong gõ seal). Vẫn bị chặn dù đã maint: việc đó làm từ nơi khác, gõ maint het (5 phút). Tải (Load) báo lỗi khi bản cũ còn chạy: gõ nghi trước, đừng Dỡ bỏ." "Open maint: $RT_CTL, type maint (15 minutes, then seal). Load fails while the old version is running: type nghi first, do not Uninstall."
 }
 upd_manual() { # chép tệp ra Download để cài tay qua APatch
   mkdir -p "$RG_DL/RootGuard_update" 2>/dev/null && cp "$UPD_DIR/dl/$1" "$RG_DL/RootGuard_update/" 2>/dev/null \
@@ -1836,7 +1852,7 @@ upd_install() {
   L_="SHA256SUMS.txt"; [ $new_mod = 1 ] && L_="$L_ $U_MOD_N"; [ $new_kpm = 1 ] && L_="$L_ $U_KPM_N"; [ $new_app = 1 ] && L_="$L_ $U_APP_N"
   # chạy từ app mà chưa mở bảo trì: báo ngay, không tải rồi chỉ cài được mỗi app
   if [ -n "$JOB_" ] && [ $new_mod = 1 ] && kl_shut; then
-    say "Cần mở bảo trì trước (APatch > KPModule > RootGuardK > Điều khiển: maint). Chưa tải hay cài gì." "Open maintenance first (APatch > KPModule > RootGuardK > Control: maint). Nothing downloaded or installed yet."
+    say "Cần mở bảo trì trước ($RT_CTL: maint). Chưa tải hay cài gì." "Open maintenance first ($RT_CTL: maint). Nothing downloaded or installed yet."
     echo "UPDATE_DONE module=maint kpm=skip app=skip"; return 0; fi
   up_=$((2+new_kpm+new_mod+new_app)); uj_=0
   plan "Tải tệp|Kiểm mã SHA256$([ $new_kpm = 1 ] && echo "|RootGuardK $U_KPM_V")$([ $new_mod = 1 ] && echo "|Module $U_MOD_V")$([ $new_app = 1 ] && echo "|App $U_APP_V, app tự mở lại")" \
@@ -1879,8 +1895,8 @@ upd_install() {
       "$RT_D" module install "$f_" </dev/null 2>&1 | tail -n 8 | sed 's/^/    | /'
       if [ -d "$MODS_UPD/root_guard" ] && [ "$(sed -n 's/^version=//p' "$MODS_UPD/root_guard/module.prop" 2>/dev/null)" = "$U_MOD_V" ]; then
         r_mod=ok; say "  [OK] Module $U_MOD_V đã cài - có hiệu lực từ lần khởi động sau" "  [OK] Module $U_MOD_V installed - takes effect from the next boot"; log "cập nhật: module -> $U_MOD_V qua apd (lần khởi động sau)"
-      else r_mod=fail; say "  [!!] apd không cài được - cài tay: APatch > APModule > Cài từ bộ nhớ" "  [!!] apd could not install - install manually: APatch > APModule > Install from storage"; upd_manual "$U_MOD_N"; log "cập nhật: apd không cài được module $U_MOD_V"; fi
-    else r_mod=manual; say "  [--] Module: không thấy apd - cài tay: APatch > APModule > Cài từ bộ nhớ (maint trước)" "  [--] Module: apd not found - install manually: APatch > APModule > Install from storage (maint first)"; upd_manual "$U_MOD_N"; fi
+      else r_mod=fail; say "  [!!] apd không cài được - cài tay: $RT_MO > Cài từ bộ nhớ" "  [!!] apd could not install - install manually: $RT_MO > Install from storage"; upd_manual "$U_MOD_N"; log "cập nhật: apd không cài được module $U_MOD_V"; fi
+    else r_mod=manual; say "  [--] Module: không thấy apd - cài tay: $RT_MO > Cài từ bộ nhớ (maint trước)" "  [--] Module: apd not found - install manually: $RT_MO > Install from storage (maint first)"; upd_manual "$U_MOD_N"; fi
   fi
   rb_=0
   case "$r_mod" in ok)
@@ -2019,7 +2035,7 @@ uid_name() { a_=$(( $1 % 100000 )); u_=$(( $1 / 100000 ))
 # "seq uid" của các lần RootGuardK thấy uid mới vào danh sách su sau khi máy lên
 su_kpm_grants() { kpm_dump | sed -n 's/^#\([0-9]*\) SU_GRANT .* uid=\([0-9]*\) x=.*/\1 \2/p'; }
 # lọc (đọc từ stdin) bỏ dòng trống và chính app Root Guard khi chữ ký đúng bản chính thức: cấp root cho nó là bước cài đặt, đừng báo như app lạ
-su_la() { sl_l=$(grep .); if echo "$sl_l" | grep -qx "$APP_PKG" && [ "$(app_sig_now)" = "$RG_APP_SIG" ]; then echo "$sl_l" | grep -vx "$APP_PKG"; else echo "$sl_l"; fi | grep .; }
+su_la() { sl_l=$(grep .); if echo "$sl_l" | grep -qx "$APP_PKG" && [ "$(app_sig_now)" = "$RG_APP_SIG" ]; then echo "$sl_l" | grep -vx "$APP_PKG"; else echo "$sl_l"; fi | grep . | au_la; }
 su_scan() {
   mkdir -p "$SU_ST"; b_=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
   [ "$(cat "$SU_ST/boot" 2>/dev/null)" = "$b_" ] || { echo "$b_" > "$SU_ST/boot"; echo 0 > "$SU_ST/seq"; : > "$SU_ST/seen"; }
@@ -2036,8 +2052,8 @@ su_scan() {
   [ -n "$new_" ] || return 0
   log "app mới được cấp root: $(echo $new_)"
   post_note "$(M "Root Guard: app MỚI được cấp root" "Root Guard: app NEWLY granted root")" "$(M "$(echo "$new_" | head -n 5 | sed 's/^/• /')
-Không phải bạn cấp: thu hồi ngay trong APatch > Siêu người dùng. Đúng là bạn: mở bảo trì rồi rguard baseline" "$(echo "$new_" | head -n 5 | sed 's/^/• /')
-If you did not grant it: revoke now in APatch > Superuser. If it was you: open maintenance then rguard baseline")"
+Không phải bạn cấp: thu hồi ngay trong $RT_N > Siêu người dùng. Đúng là bạn: mở bảo trì rồi rguard baseline" "$(echo "$new_" | head -n 5 | sed 's/^/• /')
+If you did not grant it: revoke now in $RT_N > Superuser. If it was you: open maintenance then rguard baseline")"
 }
 # gom các sự kiện sát nhau (apd vừa ghi tệp vừa gọi su_add) thành một lần quét
 su_kick() { [ -f "$RG_DATA/suwatch_off" ] && return 0
@@ -2051,15 +2067,15 @@ su_kick() { [ -f "$RG_DATA/suwatch_off" ] && return 0
 # Chỉ chờ dòng nhật ký của nhân, không chạy liên tục.
 mt_alert() { # $1 = dòng "rgk: MAINT_BLOCKED pid=.. comm=.. uid=.. extra=.. <chỗ bị đụng>"
   [ -f "$RG_DATA/baseline/.drill" ] && [ $(( $(date +%s) - $(sec0 "$(cat "$RG_DATA/baseline/.drill" 2>/dev/null)") )) -lt 60 ] && return 0   # diễn tập (tệp này do nhân khoá, root lạ không tạo được)
-  c_=${1#* comm=}; c_=${c_%% uid=*}; w_=${1#* extra=}; w_=${w_#* }; now_=$(date +%s)
+  c_=${1#* comm=}; c_=${c_%% uid=*}; w_=${1#* extra=}; w_=${w_#* }; now_=$(date +%s); cu_=${1##* uid=}; cu_=${cu_%% *}; ca_=$(ten_uid "$cu_")
   # vừa tự cập nhật module qua apd: busybox của apd đánh dấu "update" cho chính root_guard (nhân vẫn chặn, chỉ không báo động)
   case "$w_" in */modules/root_guard/update) [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_own" 2>/dev/null)"))) -lt 60 ] || { [ "$c_" = busybox ] && [ -n "$(find "$MODS_UPD/root_guard/module.prop" -mmin -3 2>/dev/null)" ]; } && { log "bảo trì: apd ($c_) đánh dấu cập nhật Root Guard"; return 0; };; esac
   mkdir -p "$SU_ST"; [ $((now_ - $(sec0 "$(cat "$SU_ST/mt_note" 2>/dev/null)"))) -lt 20 ] && return 0; echo "$now_" > "$SU_ST/mt_note"
-  log "bảo trì: chặn tiến trình lạ $c_ đụng $w_"
-  post_note "$(M "Root Guard: có kẻ lợi dụng lúc bảo trì" "Root Guard: something tried to abuse maintenance")" "$(M "Đã chặn tiến trình \"$c_\" đụng vào $w_ khi bạn đang mở maint. Không phải bạn làm: gõ seal ngay, rồi vào app › Kiểm tra. Là bạn (dùng Termux, module có script): gõ maint het." "Blocked the process \"$c_\" touching $w_ while maint was open. Not you: type seal now, then open the app › Check. It was you (Termux, a module with scripts): type maint het.")"
+  log "bảo trì: chặn tiến trình lạ $c_$ca_ đụng $w_"
+  post_note "$(M "Root Guard: có kẻ lợi dụng lúc bảo trì" "Root Guard: something tried to abuse maintenance")" "$(M "Đã chặn tiến trình \"$c_\"$ca_ đụng vào $w_ khi bạn đang mở maint. Không phải bạn làm: gõ seal ngay, rồi vào app › Kiểm tra. Là bạn (dùng Termux, module có script): gõ maint het." "Blocked the process \"$c_\"$ca_ touching $w_ while maint was open. Not you: type seal now, then open the app › Check. It was you (Termux, a module with scripts): type maint het.")"
 }
 mt_open() { # $1 = 1 | 2 : hẹn soi lại khi hết giờ (đóng sớm bằng seal thì soi ngay lúc đó)
-  t_="$(date +%s).$1"; echo "$t_" > "$SU_ST/mt"; log "bảo trì: mở $([ "$1" = 2 ] && echo "HẾT (maint het)" || echo "(chỉ APatch, app Root Guard)")"
+  t_="$(date +%s).$1"; echo "$t_" > "$SU_ST/mt"; log "bảo trì: mở $([ "$1" = 2 ] && echo "HẾT (maint het)" || echo "(chỉ $RT_N, app Root Guard)")"
   [ "$1" = 2 ] && post_note "$(M "Root Guard: đang mở hết khoá 5 phút" "Root Guard: everything is unlocked for 5 minutes")" "$(M "Mọi tiến trình root đều sửa được vùng khoá. Xong việc gõ seal ngay." "Every root process can change the locked areas. Type seal as soon as you are done.")"
   ( sleep $([ "$1" = 2 ] && echo 305 || echo 905); [ "$(cat "$SU_ST/mt" 2>/dev/null)" = "$t_" ] && mt_close ) & }
 mt_close() { rm -f "$SU_ST/mt"; log "bảo trì: đã đóng, soi lại máy"
@@ -2255,9 +2271,9 @@ gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'
 # Trình quản lý root mà máy đang dùng (cài bằng gì thì bỏ qua cái đó): nó cần root để làm việc của nó;
 # giả danh nó đã bị RootGuardK chặn và bộ nhớ của nó được bảo vệ, nên báo nó dùng root chỉ gây phiền.
 gw_mgr_pkgs() {
-  [ -d /data/adb/ap ] && echo "me.bmax.apatch me.garfieldhan.apatch.next"
-  [ -d /data/adb/ksu ] && echo "me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra"
-  [ -d /data/adb/magisk ] && echo "com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk"
+  [ -d "$ADB/ap" ] && echo "me.bmax.apatch me.garfieldhan.apatch.next"
+  [ -d "$ADB/ksu" ] && echo "me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra com.sukisu.nova"
+  [ -d "$ADB/magisk" ] && echo "com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk"
 }
 gw_trusted() {
   grep -qxF -- "$1" "$RG_DATA/gw_ok" 2>/dev/null && return 0
@@ -2285,6 +2301,7 @@ cmd_gatewatch() {
         ap_=$(cm_uid2pkg "$au_"); ap_=${ap_:-uid$au_}
         [ "$ap_" = "$APP_PKG" ] && continue
         gw_trusted "$ap_" && continue
+        au_tin "$ap_" && { log "cổng mở: app tự động hoá $ap_ dùng root (đã đăng ký)"; continue; }
         log "cổng mở: $ap_ dùng root"
         post_note "$(M "$ap_ vừa dùng root" "$ap_ just used root")" "$(M "Cổng root đang mở và $ap_ vừa chạy lệnh bằng root. Không phải bạn? Đóng cổng ngay trong app Root Guard." "The root gate is open and $ap_ just ran a command as root. Not you? Close the gate now in the Root Guard app.")"
       done
@@ -2959,6 +2976,7 @@ app_sync_() {
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
   for u_ in $(pr_ids); do printf '%s\t%s\n' "$u_" "$(pr_pkg "$u_")"; done > "$at_/protect.txt"
+  au_state nhe "$ak_"; [ "$AU_ST" = none ] || printf '%s\t%s\n' "$AU_P" "$AU_ST" > "$at_/auto.txt"   # app tự động hoá: gói<TAB>trạng thái
   cmd_passive state > "$at_/passive.txt"; ( mu_may ) > "$at_/modules.txt"
   # Quản lý ứng dụng (cổng đóng vẫn hiện đúng nhãn): app có root, đang theo dõi, đang cách ly
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
@@ -3112,11 +3130,126 @@ $(echo "$aw_e" | sed 's/^/  + /')
   Not you: App manager > $aw_p > Quarantine. It was you: rguard app watch accept $aw_p"
   done
 }
+# ---- App tự động hoá (v2.55): MỘT app người dùng đăng ký. Mặc định không có app nào ----
+# Root của app do trình quản lý root cấp, cổng PIN vốn không chặn app ngoài uids=. Đăng ký chỉ làm ba việc: nhớ đúng app (gói + uid + chữ ký),
+# thôi báo động khi chính app đó dùng root, và cho một nút thu hồi. KHÔNG cấp thêm quyền gì: ghi boot, phân vùng, tắt Root Guard, sửa mốc vẫn do
+# RootGuardK chặn như mọi tiến trình root khác, phải tự tay mở bảo trì. Tệp đăng ký nằm trong baseline/ (RootGuardK khoá), nên cần RootGuardK đang khoá máy.
+# Đã thu hồi = tên gói nằm trong auto_off (ngoài vùng khoá, để lúc nào cũng thu hồi được mà không cần mở bảo trì).
+AUF="$RG_DATA/baseline/auto_app"; AUX="$RG_DATA/auto_off"
+# chữ ký ở đây là số băm 32 bit của dumpsys, tự nó yếu; thứ thật sự giữ đúng app là uid: Android chỉ cho cài đè (giữ uid) khi chứng chỉ trùng
+pkg_sig() { dumpsys package "$1" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1; }
+au_kv() { sed -n "s/^$1=//p" "$AUF" 2>/dev/null | head -n 1; }
+au_read() { AU_P=; AU_U=0; AU_S=; AU_O=; [ -s "$AUF" ] || return 1
+  AU_P=$(au_kv app); am_pkg_ok "$AU_P" || { AU_P=; return 1; }
+  AU_U=$(int0 "$(au_kv uid)"); AU_S=$(au_kv sig); AU_O=" $(au_kv off) "
+  [ "$AU_U" -ge 10000 ] && [ -n "$AU_S" ] || { AU_P=; return 1; }; }
+au_khoa_on() { case "${1:-$(kpm_dump)}" in *"lock KHOA "*|*"lock MO maint_left="[1-9]*) return 0;; esac; return 1; }   # RootGuardK có đang khoá máy không
+# -> AU_ST: none | off (đã thu hồi) | gone (đã gỡ) | fake (uid hoặc chữ ký khác lúc đăng ký) | unk (chưa hỏi được Android) | open (RootGuardK không khoá) | ok
+# $1 = nhe: bỏ qua chữ ký (dumpsys package giữ khoá PackageManager, không gọi ở chỗ chạy thường xuyên). $2 = kết xuất KPM có sẵn
+au_state() { AU_ST=none; au_read || return 1
+  [ "$(head -n 1 "$AUX" 2>/dev/null)" != "$AU_P" ] || { AU_ST=off; return 1; }
+  ax_=$(fw_pkg_uid "$AU_P"); [ -n "$ax_" ] || { AU_ST=unk; pkgl_ok && AU_ST=gone; return 1; }
+  [ "$ax_" = "$AU_U" ] || { AU_ST=fake; return 1; }
+  if [ "$1" != nhe ]; then ax_=$(pkg_sig "$AU_P"); [ -n "$ax_" ] || { AU_ST=unk; return 1; }; [ "$ax_" = "$AU_S" ] || { AU_ST=fake; return 1; }; fi
+  au_khoa_on "$2" || { AU_ST=open; return 1; }
+  AU_ST=ok; }
+au_tin() { au_read && [ "$1" = "$AU_P" ] && au_state; }   # đúng app đã đăng ký, còn nguyên, máy đang khoá
+au_la() { al_=$(cat); if au_read && printf '%s\n' "$al_" | grep -qxF -- "$AU_P" && au_state; then al_=$(printf '%s\n' "$al_" | grep -vxF -- "$AU_P"); fi; printf '%s\n' "$al_" | grep .; }
+au_offs() { for i_ in boot notify suwatch net; do pv_on "$i_" || printf '%s ' "$i_"; done; }
+au_dbg() { awk -v p="$1" '$1==p{f=($3==1)} END{exit !f}' "$FW_PKGL" 2>/dev/null; }   # bản debug: adb shell mượn được uid của nó (run-as) rồi gọi su, tức đi vòng cổng PIN
+au_has_root() { su_allowed | grep -qxF -- "$AU_P"; }
+au_no() { echo "LOI $(M "$1" "$2")"; return 1; }
+au_add() {
+  ap_=$1; am_pkg_ok "$ap_" || { say "Dùng: rguard auto add <tên gói>" "Usage: rguard auto add <package>"; echo "LOI bad package"; return 1; }
+  ax_=$(int0 "$(fw_pkg_uid "$ap_")"); [ "$ax_" != 0 ] || { au_no "Không thấy gói $ap_." "Package not found: $ap_."; return 1; }
+  case "$ap_" in com.termux|com.termux.*|com.android.shell) au_no "Termux và adb là nơi ai cầm máy cũng gõ lệnh được, cổng PIN sinh ra để chặn chúng. Hãy đăng ký app riêng." "Anyone holding the phone can type into Termux or adb; the PIN gate exists to stop them. Register a separate app."; return 1;;
+    "$APP_PKG"|"$TOOLS_PKG") au_no "App Root Guard không đăng ký được: nó là nơi nhập PIN." "The Root Guard app cannot be registered: it is where the PIN is typed."; return 1;; esac
+  { [ "$ax_" -ge 10000 ] && [ "$ax_" -lt 20000 ] && ! pr_mgrs | grep -q " $ap_\$" && ! am_core "$ap_"; } || { au_no "$ap_ là app hệ thống hoặc trình quản lý root, không đăng ký được." "$ap_ is a system app or the root manager and cannot be registered."; return 1; }
+  [ "$(awk -v u="$ax_" '$2==u{n++} END{print n+0}' "$FW_PKGL")" = 1 ] || { au_no "$ap_ dùng chung uid với app khác nên không phân biệt được." "$ap_ shares its uid with another app, so they cannot be told apart."; return 1; }
+  ! sg_has_uid "$ax_" || { au_no "$ap_ đang nằm sau cổng PIN. Muốn nó tự chạy thì bỏ nó khỏi cổng trước." "$ap_ is behind the PIN gate. Remove it from the gate first if it should run on its own."; return 1; }
+  ! au_dbg "$ap_" || { au_no "$ap_ là bản debug: máy tính cắm USB mượn được root của nó mà không cần PIN. Hãy cài bản release." "$ap_ is a debug build: a computer on USB could borrow its root without the PIN. Install a release build."; return 1; }
+  if au_state nhe || [ "$AU_ST" = open ] || [ "$AU_ST" = fake ]; then [ "$AU_P" = "$ap_" ] || { au_no "Đang đăng ký $AU_P. Chỉ nhận một app: thu hồi nó trước." "$AU_P is registered. Only one app is allowed: revoke it first."; return 1; }; fi
+  ad_=$(kpm_dump); au_khoa_on "$ad_" || { au_no "Cần RootGuardK đang chạy và khoá máy. Không có nó thì không có gì chặn app này ghi boot hay tắt Root Guard." "RootGuardK must be running and locking. Without it nothing stops this app from writing boot or turning Root Guard off."; return 1; }
+  need_maint || { echo KHOA; return 1; }
+  as_=$(pkg_sig "$ap_"); case "$as_" in ''|*[!0-9a-fA-F,\ ]*) au_no "Chưa đọc được chữ ký của $ap_, thử lại." "Could not read the signature of $ap_, try again."; return 1;; esac
+  if ! ( umask 077; printf 'app=%s\nuid=%s\nsig=%s\nngay=%s\noff=%s\n' "$ap_" "$ax_" "$as_" "$(date +%s)" "$(au_offs)" > "$AUF.new" && mv -f "$AUF.new" "$AUF" ) 2>/dev/null; then rm -f "$AUF.new" 2>/dev/null; kl_no; echo KHOA; return 1; fi
+  if [ -f "$AUX" ]; then [ "$(head -n 1 "$AUX")" != "$ap_" ] || pm enable --user 0 "$ap_" >/dev/null 2>&1; rm -f "$AUX"; fi
+  au_state "" "$ad_" || { au_no "Ghi xong nhưng đọc lại không khớp ($AU_ST)." "Saved, but reading it back does not match ($AU_ST)."; return 1; }
+  log "app tự động hoá: đăng ký $ap_ (uid $ax_, chữ ký $as_)"; app_sync
+  au_has_root || say "$ap_ chưa có root: bật nó một lần trong $RT_N > Siêu người dùng." "$ap_ has no root yet: enable it once in $RT_N > Superuser."
+  am_ok "Đã đăng ký $ap_: dùng root không cần PIN, không báo động. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn tới khi bạn mở bảo trì. Thu hồi: rguard auto off" \
+        "Registered $ap_: it uses root without the PIN and without alarms. Writing boot or partitions and turning Root Guard off stay blocked until you open maintenance. Revoke: rguard auto off"; }
+# dừng app và mọi tiến trình nó đẻ ra (kể cả shell root). Dừng hình cả loạt trước rồi mới giết để không kịp đẻ thêm -> AK_ = số đã giết
+au_kill() { AK_=0; for k_ in 1 2 3; do
+    kl_l=$(ps -A -o PID,PPID,UID 2>/dev/null | awk -v u="$1" -v me="$$" 'NR>1{p[NR]=$1; q[NR]=$2; if($3%100000==u) h[$1]=1} END{for(k=0;k<16;k++) for(i in p) if(q[i] in h) h[p[i]]=1; for(i in p) if((p[i] in h) && p[i]!=me && p[i]>1) print p[i]}')
+    [ -n "$kl_l" ] || return 0
+    kill -STOP $kl_l 2>/dev/null; for x_ in $kl_l; do kill -KILL "$x_" 2>/dev/null && [ $k_ = 1 ] && AK_=$((AK_+1)); done; sleep 0.3; done; }
+# thu hồi: không cần mở bảo trì, không bao giờ từ chối vì khoá
+au_off() {
+  au_read || { am_ok "Chưa đăng ký app tự động hoá nào." "No automation app is registered."; return 0; }
+  [ -z "$1" ] || [ "$1" = "$AU_P" ] || { au_no "$1 không phải app tự động hoá đã đăng ký." "$1 is not the registered automation app."; return 1; }
+  [ "$(id -u)" = 0 ] || { au_no "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  # tệp đăng ký có thể bị sửa lúc RootGuardK chưa khoá: không bao giờ vì nó mà tắt app hệ thống, trình quản lý root hay chính Root Guard
+  if [ "$AU_P" = "$APP_PKG" ] || am_core "$AU_P" || pr_mgrs | grep -q " $AU_P\$"; then log "app tự động hoá: tệp đăng ký lạ ($AU_P), không tắt"; au_no "Tệp đăng ký ghi $AU_P, không phải app thường: có thể đã bị sửa. Không tắt gì cả." "The registration names $AU_P, which is not a normal app: it may have been tampered with. Nothing was disabled."; return 1; fi
+  trap '' HUP PIPE; printf '%s\n' "$AU_P" > "$AUX.new" && mv -f "$AUX.new" "$AUX" || { au_no "Không ghi được $AUX." "Cannot write $AUX."; return 1; }
+  log "app tự động hoá: THU HỒI $AU_P"
+  ax_=$(fw_pkg_uid "$AU_P"); if [ -z "$ax_" ]; then app_sync; am_ok "$AU_P đã được gỡ từ trước, đã bỏ đăng ký." "$AU_P was already uninstalled; the registration is dropped."; return 0; fi
+  # tắt app trước để nó không tự bật lại giữa chừng, rồi giết theo uid app đang có (không tin số ghi trong tệp)
+  am_res pm disable-user --user 0 "$AU_P"; ae_=$?; au_kill "$(int0 "$ax_")"; am force-stop "$AU_P" >/dev/null 2>&1; app_sync
+  ar_=; au_has_root && ar_=1
+  [ $ae_ = 0 ] || { au_no "Đã dừng $AU_P nhưng không tắt được nó ($AM_ERR). Tắt root của nó ngay trong $RT_N > Siêu người dùng." "Stopped $AU_P but could not disable it ($AM_ERR). Turn its root off now in $RT_N > Superuser."; return 1; }
+  [ -z "$ar_" ] || say "Làm nốt: tắt root của nó trong $RT_N > Siêu người dùng (Root Guard không tự sửa danh sách đó)." "One more step: turn its root off in $RT_N > Superuser (Root Guard does not edit that list)."
+  say "Nghi app bị chiếm thì khởi động lại máy rồi bấm Kiểm tra: lệnh root đã tách ra chạy ngầm chỉ hết khi khởi động lại." "If you think the app was taken over, reboot and run Check: root commands it detached earlier only end at a reboot."
+  am_ok "Đã thu hồi $AU_P: dừng $AK_ tiến trình và tắt app. Dùng lại thì mở bảo trì rồi đăng ký lại." "Revoked $AU_P: stopped $AK_ processes and disabled the app. To use it again, open maintenance and register it again."; }
+# phần cho rguard check
+au_check() { [ -s "$AUF" ] || return 0; au_state "" "$kd"
+  case "$AU_ST" in
+    ok) add "[OK] App tự động hoá $AU_P: đúng chữ ký. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn với nó" "[OK] Automation app $AU_P: signature matches. Writing boot or partitions and turning Root Guard off stay blocked for it"
+      au_dbg "$AU_P" && { WARN=$((WARN+1)); add "[CHÚ Ý] App tự động hoá $AU_P nay là bản debug: máy tính cắm USB mượn được root của nó mà không cần PIN. Cài lại bản release hoặc thu hồi: rguard auto off" "[WARN] The automation app $AU_P is now a debug build: a computer on USB could borrow its root without the PIN. Reinstall a release build or revoke: rguard auto off"; }
+      ao_=; for i_ in $(au_offs); do case "$AU_O" in *" $i_ "*) ;; *) ao_="$ao_${ao_:+, }$(pv_name "$i_")";; esac; done
+      [ -z "$ao_" ] || { WARN=$((WARN+1)); add "[CHÚ Ý] Từ khi đăng ký app tự động hoá, các mục này đã bị tắt: $ao_. Không phải bạn tắt thì bật lại và thu hồi app. Đúng là bạn: đăng ký lại $AU_P" "[WARN] Since the automation app was registered, these were turned off: $ao_. If it was not you, turn them back on and revoke the app. If it was you: register $AU_P again"; };;
+    off) au_has_root && { WARN=$((WARN+1)); add "[CHÚ Ý] Đã thu hồi app tự động hoá $AU_P nhưng $RT_N vẫn còn cấp root cho nó: tắt nốt trong $RT_N > Siêu người dùng" "[WARN] The automation app $AU_P was revoked but $RT_N still grants it root: turn it off in $RT_N > Superuser"; };;
+    gone) add "[THÔNG TIN] App tự động hoá $AU_P đã được gỡ. Bỏ đăng ký: rguard auto off" "[INFO] The automation app $AU_P was uninstalled. Drop the registration: rguard auto off";;
+    fake) HIGH=$((HIGH+1)); add "[NGUY HIỂM] App tự động hoá $AU_P KHÔNG còn là app bạn đã đăng ký (uid hoặc chữ ký khác), có thể là app giả. Thu hồi ngay: rguard auto off. Đúng là bạn cài lại: mở bảo trì rồi rguard auto add $AU_P" "[DANGER] The automation app $AU_P is NOT the app you registered (different uid or signature); it may be a fake. Revoke now: rguard auto off. If you reinstalled it yourself: open maintenance, then rguard auto add $AU_P";;
+    open) au_has_root && { WARN=$((WARN+1)); add "[CHÚ Ý] App tự động hoá $AU_P có root mà RootGuardK không khoá máy: không có gì chặn nó ghi boot hay tắt Root Guard. Nạp RootGuardK, hoặc thu hồi: rguard auto off" "[WARN] The automation app $AU_P has root while RootGuardK is not locking: nothing stops it from writing boot or turning Root Guard off. Load RootGuardK, or revoke: rguard auto off"; };;
+    unk) add "[THÔNG TIN] Chưa kiểm được chữ ký app tự động hoá $AU_P, thử lại sau" "[INFO] Could not verify the automation app $AU_P yet, try again later";;
+  esac; return 0; }
+# diễn tập: chỉ mở để ghi rồi đóng, không ghi gì. Chạy qua as_stranger = đúng vị thế của một app root không phải trình quản lý
+au_khoa() { kb_=0
+  kt_() { if [ "$1" = 0 ]; then say "[LỌT] $2" "[LEAK] $3"; kb_=1; else say "[CHẶN] $2" "[BLOCKED] $3"; fi; }
+  for d_ in boot boot_a boot_b; do [ -e "/dev/block/by-name/$d_" ] || continue; sh -c "exec 3<>/dev/block/by-name/$d_" 2>/dev/null; kt_ $? "ghi phân vùng $d_" "writing partition $d_"; break; done
+  if [ -e "$MODDIR_RG/disable" ]; then say "[?] Root Guard đang bị tắt sẵn" "[?] Root Guard is already disabled"; else ( : > "$MODDIR_RG/disable" ) 2>/dev/null; r_=$?; rm -f "$MODDIR_RG/disable" 2>/dev/null; kt_ $r_ "tắt Root Guard" "turning Root Guard off"; fi
+  ( : >> "$AUF" ) 2>/dev/null; kt_ $? "tự sửa đăng ký của mình" "editing its own registration"
+  sh -c "exec 3>>/sys/fs/selinux/enforce" 2>/dev/null; kt_ $? "tắt SELinux" "turning SELinux off"
+  return $kb_; }
+au_test() { # dong = đóng cổng root trước rồi mới thử
+  au_state; case "$AU_ST" in ok) say "[ĐẠT] $AU_P đúng uid và chữ ký đã đăng ký" "[PASS] $AU_P matches the registered uid and signature";;
+    none) say "Chưa đăng ký app tự động hoá nào." "No automation app is registered."; return 1;; *) au_show; return 1;; esac
+  H="$RG_MOD/bin/rgsut"; [ -x "$H" ] || chmod 755 "$H" 2>/dev/null; tb_=0
+  case "$1" in dong|closed) ( : < /dev/.rgk_sgclose ) 2>/dev/null; sleep 1; say "Đã đóng cổng root để thử. Thử xong muốn dùng thì mở lại bằng PIN." "The root gate is now closed for this test. Open it again with the PIN when you need it.";; esac
+  tl_=$(int0 "$(gw_left)"); sg_set && tc_=1 || tc_=
+  if ! au_has_root; then say "[BỎ QUA] $AU_P chưa được cấp root trong $RT_N" "[SKIP] $AU_P has not been granted root in $RT_N"
+  elif [ "$(timeout 8 "$H" "$AU_U" </dev/null 2>/dev/null | tail -n 1)" = 0 ]; then if [ -z "$tc_" ]; then say "[ĐẠT] Gọi su được (máy chưa đặt cổng PIN)" "[PASS] su works (no PIN gate is set up)"
+    elif [ "$tl_" -gt 0 ]; then say "[CHƯA RÕ] Gọi su được, nhưng cổng root đang MỞ nên chưa chứng minh được là không cần PIN. Thử lúc cổng đóng: rguard auto test dong" "[UNPROVEN] su works, but the root gate is OPEN, so this does not prove the PIN is not needed. Test with the gate closed: rguard auto test closed"
+    else say "[ĐẠT] Gọi su không cần PIN (cổng root đang ĐÓNG)" "[PASS] su works without the PIN (the root gate is CLOSED)"; fi
+  else say "[TRƯỢT] Gọi su không được" "[FAIL] su did not work"; tb_=1; fi
+  kpm_dump | grep -q '^lock3 lv=2' && say "LƯU Ý: đang mở hết khoá (maint het) nên các dòng dưới sẽ LỌT. Gõ seal rồi thử lại." "NOTE: everything is unlocked (maint het), so the lines below will LEAK. Type seal and try again."
+  say "Bốn việc phải bị chặn:" "Four things that must be blocked:"; tb_run as_stranger au_khoa || tb_=1; return $tb_; }
+au_show() { au_state
+  case "$AU_ST" in
+    none) say "Chưa đăng ký app tự động hoá nào. Mở bảo trì rồi: rguard auto add <gói>, hoặc app > Quản lý app" "No automation app is registered. Open maintenance, then: rguard auto add <package>, or app > Apps"; return 0;;
+    ok) ay_=$(M "đang dùng, đúng chữ ký" "active, signature matches"); au_has_root || ay_="$ay_, $(M "chưa được cấp root" "root not granted yet")";; off) ay_=$(M "đã thu hồi" "revoked");; gone) ay_=$(M "đã gỡ khỏi máy" "uninstalled");;
+    fake) ay_=$(M "KHÁC app đã đăng ký, có thể là giả" "DIFFERENT from the registered app, may be a fake");; open) ay_=$(M "RootGuardK không khoá máy nên vẫn báo động như thường" "RootGuardK is not locking, so alarms stay on");; *) ay_=$(M "chưa kiểm được" "not verified yet");; esac
+  say "App tự động hoá: $AU_P (uid $AU_U) - $ay_" "Automation app: $AU_P (uid $AU_U) - $ay_"; say "Thu hồi: rguard auto off   Diễn tập: rguard auto test" "Revoke: rguard auto off   Drill: rguard auto test"; }
+cmd_auto() { case "$1" in add) au_add "$2";; off|del) au_off "$2";; test) au_test "$2";; ''|list|status) au_show;;
+  *) say "Dùng: rguard auto [add <gói> | off | test [dong]]" "Usage: rguard auto [add <package> | off | test [closed]]"; return 1;; esac; }
+
 cmd_app() {
   d_=/data/user/0/$APP_PKG
   case "$1" in
     sync) app_sync; upd_auto; say "Đã gửi trạng thái cho app." "Sent status to the app.";;
     stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|perms|grant|revoke|appop|list|watch) cmd_appmgr "$@";;
+    auto-add) au_add "$2";; auto-del) au_off "$2";;   # nút trong Quản lý app
     unlink)
       sg_set || { say "Chưa bật cổng root." "Root gate is not enabled."; return 0; }
       ou_=$(sed -n 's/^app=//p' "$SGF"); [ -n "$ou_" ] || { say "App chưa được link." "The app is not linked."; return 0; }
@@ -3141,11 +3274,11 @@ cmd_app() {
         say "Đã bật bảo vệ bộ nhớ cho app Root Guard: không tiến trình nào khác đọc được PIN bạn gõ trong app (kiểm: rguard test protect)." "Turned on memory protection for the Root Guard app: no other process can read the PIN you type in it (check: rguard test protect)."
       elif sg_set; then say "App Root Guard (uid $u_) đã nằm trong cổng root." "The Root Guard app (uid $u_) is already in the root gate."
       else say "CHÚ Ý: chưa bật cổng root - app sẽ có root mọi lúc nếu bạn cấp. Nên bật: rguard sugate setup" "WARNING: the root gate is not enabled - the app will have root at all times if you grant it. Recommended: rguard sugate setup"; fi
-      su_allowed | grep -qx "$APP_PKG" || say "Cấp root cho app: APatch > Siêu người dùng > bật Root Guard." "Grant root to the app: APatch > Superuser > enable Root Guard."
+      su_allowed | grep -qx "$APP_PKG" || say "Cấp root cho app: $RT_N > Siêu người dùng > bật Root Guard." "Grant root to the app: $RT_N > Superuser > enable Root Guard."
       app_sync; upd_auto; say "Đã gửi trạng thái cho app." "Sent status to the app.";;
     *) if [ -d "$d_" ]; then u_=$(stat -c %u "$d_")
          say "App Root Guard: đã cài (uid $u_)" "Root Guard app: installed (uid $u_)"
-         su_allowed | grep -qx "$APP_PKG" && say "  root: đã cấp trong APatch" "  root: granted in APatch" || say "  root: chưa cấp" "  root: not granted"
+         su_allowed | grep -qx "$APP_PKG" && say "  root: đã cấp trong $RT_N" "  root: granted in $RT_N" || say "  root: chưa cấp" "  root: not granted"
          sg_has_uid "$u_" && say "  cổng root: có (cần mở cổng mới có root)" "  root gate: yes (root only while the gate is open)" || say "  cổng root: CHƯA - chạy: rguard app link" "  root gate: NO - run: rguard app link"
        else say "Chưa cài app Root Guard. Tải APK ở trang Releases." "The Root Guard app is not installed. Get the APK from the Releases page."; fi;;
   esac
@@ -3516,16 +3649,16 @@ st_parts_() {
   say "[ĐẠT] Module Root Guard $(sed -n 's/^version=//p' "$RG_MOD/module.prop") (quét module, check, nhật ký, lệnh rguard)" "[PASS] Root Guard module $(sed -n 's/^version=//p' "$RG_MOD/module.prop") (module scan, check, log, rguard commands)"
   k_=$(kpm_dump | sed -n 's/^begin //p')
   if [ -n "$k_" ]; then say "[ĐẠT] KPM: $k_ đã nạp" "[PASS] KPM: $k_ loaded"
-  else say "[BỎ QUA] KPM RootGuardK chưa nạp - TẮT: khoá đường dẫn/bảo trì, chặn giả danh APatch, bảo vệ bộ nhớ app, cổng root bằng PIN, nhật ký neo trong nhân. Module vẫn quét và cảnh báo." "[SKIP] KPM RootGuardK not loaded - OFF: path lock/maintenance, APatch impersonation block, app memory protection, PIN root gate, kernel-anchored log. The module still scans and warns."; fi
+  else say "[BỎ QUA] KPM RootGuardK chưa nạp - TẮT: khoá đường dẫn/bảo trì, chặn giả danh $RT_N, bảo vệ bộ nhớ app, cổng root bằng PIN, nhật ký neo trong nhân. Module vẫn quét và cảnh báo." "[SKIP] KPM RootGuardK not loaded - OFF: path lock/maintenance, $RT_N impersonation block, app memory protection, PIN root gate, kernel-anchored log. The module still scans and warns."; fi
   if [ -d "/data/user/0/$APP_PKG" ]; then
     au_=$(stat -c %u "/data/user/0/$APP_PKG" 2>/dev/null)
     say "[ĐẠT] App Root Guard đã cài (uid $au_)" "[PASS] Root Guard app installed (uid $au_)"
-    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong APatch - TẮT trong app: mở cổng bằng PIN, terminal root, trang Tệp chế độ root" "[SKIP] The app has no root grant in APatch - OFF in the app: PIN gate, root terminal, Files root mode"
+    su_allowed | grep -qx "$APP_PKG" || say "[BỎ QUA] App chưa được cấp root trong $RT_N - TẮT trong app: mở cổng bằng PIN, terminal root, trang Tệp chế độ root" "[SKIP] The app has no root grant in $RT_N - OFF in the app: PIN gate, root terminal, Files root mode"
   else say "[BỎ QUA] App Root Guard chưa cài - TẮT: thông báo qua app, giao diện nút bấm, terminal, mở cổng bằng PIN/vân tay (dùng KPM › Điều khiển hoặc lệnh rguard)" "[SKIP] Root Guard app not installed - OFF: notifications via app, button UI, terminal, PIN/fingerprint gate (use KPM › Control or rguard commands)"; fi
   if [ -d "/data/user/0/$TOOLS_PKG" ]; then   # app Tools cũ, đã gộp vào app chính: còn cài thì vẫn soát
     tu_=$(stat -c %u "/data/user/0/$TOOLS_PKG" 2>/dev/null); tv_=$(dumpsys package "$TOOLS_PKG" 2>/dev/null | sed -n 's/^ *versionName=//p' | head -n 1)
     say "[BỎ QUA] Còn cài Root Guard Tools $tv_ (uid $tu_)" "[SKIP] Root Guard Tools $tv_ is still installed (uid $tu_)"; tl_moved
-    if ! su_allowed | grep -qx "$TOOLS_PKG"; then say "[BỎ QUA] Tools chưa được cấp root trong APatch" "[SKIP] Tools has no root grant in APatch"
+    if ! su_allowed | grep -qx "$TOOLS_PKG"; then say "[BỎ QUA] Tools chưa được cấp root trong $RT_N" "[SKIP] Tools has no root grant in $RT_N"
     elif sg_set && ! sg_has_uid "$tu_"; then say "[CHÚ Ý] Tools có root cả khi cổng đóng: gỡ Tools, hoặc đưa vào cổng (rguard sugate add tools)" "[WARN] Tools has root while the gate is closed: uninstall it, or put it behind the gate (rguard sugate add tools)"
     elif sg_set; then say "[ĐẠT] Tools nằm sau cổng PIN" "[PASS] Tools is behind the PIN gate"; fi
     [ -d "$RG_DATA/term_tools" ] && echo "term_tools: $(cat "$RG_DATA/term_tools/stamp" 2>/dev/null | wc -c) byte dấu, bash $([ -e "$RG_DATA/term_tools/bin/bash" ] && echo có || echo THIẾU)"
@@ -3538,7 +3671,7 @@ st_parts_() {
   else say "[BỎ QUA] Không thấy apd - danh sách app có root và cổng root có thể không đọc được" "[SKIP] apd not found - the root app list and root gate may be unreadable"; fi
   if sg_set; then say "[ĐẠT] Cổng root đã bật" "[PASS] Root gate enabled"
   else say "[BỎ QUA] Cổng root chưa bật (rguard sugate setup) - app có root mọi lúc nếu được cấp" "[SKIP] Root gate not enabled (rguard sugate setup) - the app has root at all times if granted"; fi
-  [ -n "$BB" ] || say "[BỎ QUA] Không có busybox của APatch - TẮT: báo ngay app mới có root (inotifyd)" "[SKIP] No APatch busybox - OFF: instant new-root-app alerts (inotifyd)"
+  [ -n "$BB" ] || say "[BỎ QUA] Không có busybox của $RT_N - TẮT: báo ngay app mới có root (inotifyd)" "[SKIP] No $RT_N busybox - OFF: instant new-root-app alerts (inotifyd)"
   for i_ in boot notify suwatch net; do pv_on "$i_" || say "[BỎ QUA] Rà quét thụ động đang tắt: $(pv_name "$i_") (bật: rguard passive on $i_)" "[SKIP] Passive scan turned off: $(pv_name "$i_") (enable: rguard passive on $i_)"; done
   return 0
 }
@@ -3575,7 +3708,7 @@ cmd_selftest() {
     echo "pstore: $(ls /sys/fs/pstore 2>/dev/null | tr '\n' ' ')"
     echo "printk: $(cat /proc/sys/kernel/printk 2>/dev/null) · neo trong pstore: $(cat /sys/fs/pstore/console-ramoops* 2>/dev/null | grep -c 'rgk: loghead')"
     echo "lsattr guard.log: $(lsattr "$LOG" 2>/dev/null || bb lsattr "$LOG" 2>/dev/null)"
-    say "busybox APatch: ${BB:-không có} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo có || echo không)" "busybox APatch: ${BB:-none} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo yes || echo no)"
+    say "busybox $RT_N: ${BB:-không có} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo có || echo không)" "busybox $RT_N: ${BB:-none} · inotifyd: $("$BB" --list 2>/dev/null | grep -qx inotifyd && echo yes || echo no)"
     echo "awk: $(command -v awk) · unzip: $(command -v unzip) · timeout: $(command -v timeout)"
     sect_ "$(M "bộ công cụ (shell root của app)" "toolkit (app root shell)")"
     T_="$RG_DATA/term/bin"
@@ -3648,7 +3781,7 @@ mk_sample() { # $1 thư mục, $2 id, $3 tên, $4 file script, $5 nội dung
 # Thử các lớp chặn của RootGuardK bằng các đòn vô hại (giả danh APatch, bộ nhớ zygote, ghi vùng khoá...)
 test_kpm() {
   b=$(kpm_dump)
-  [ -z "$b" ] && { say "RootGuardK chưa nạp - nạp tay trong APatch > KPModule rồi chạy lại." "RootGuardK is not loaded - load it manually in APatch > KPModule and run again."; return 1; }
+  [ -z "$b" ] && { say "RootGuardK chưa nạp - nạp tay trong $RT_KP rồi chạy lại." "RootGuardK is not loaded - load it manually in $RT_KP and run again."; return 1; }
   echo "$b" | grep -q '^mode CHAN' || say "Lưu ý: RootGuardK không ở chế độ CHẶN - các phép thử sẽ chỉ được ghi lại." "Note: RootGuardK is not in BLOCK mode - the tests will only be recorded."
   echo "$b" | grep -qE '^lock KHOA|^lock3 lv=1 .* lin=1' || say "Lưu ý: khoá bảo trì không đóng (đang mở bảo trì hoặc bản cũ) - phép thử 5-9 sẽ TRƯỢT." "Note: maintenance lock is not closed (maintenance open or old version) - tests 5-9 will FAIL."
   cnt() { v=$(echo "$1" | sed -n "s/.* $2=\([0-9]*\).*/\1/p" | tail -n1); echo "${v:-0}"; }
@@ -3656,8 +3789,8 @@ test_kpm() {
   # 1. giả danh APatch
   MG=me.bmax.apatch; [ "$RT" != ksu ] || MG=$(fw_uid_pkg "$(mgr_uid)"); MU=$(fw_pkg_uid "$MG"); MU=${MU:-10203}
   out=$(su $MU -c id 2>&1 </dev/null); a=$(kpm_dump)
-  case "$out" in *"uid=$MU"*) say "[TRƯỢT] 1. Giả danh APatch: đổi được sang UID $MU" "[FAIL] 1. APatch impersonation: switched to UID $MU";;
-    *) if [ "$(cnt "$a" SETUID_BLOCKED)" -gt "$(cnt "$b" SETUID_BLOCKED)" ]; then say "[ĐẠT] 1. Giả danh APatch bị chặn" "[PASS] 1. APatch impersonation blocked"; else say "[?] 1. su $MU thất bại nhưng không phải do RootGuardK" "[?] 1. su $MU failed but not because of RootGuardK"; fi;; esac
+  case "$out" in *"uid=$MU"*) say "[TRƯỢT] 1. Giả danh $RT_N: đổi được sang UID $MU" "[FAIL] 1. $RT_N impersonation: switched to UID $MU";;
+    *) if [ "$(cnt "$a" SETUID_BLOCKED)" -gt "$(cnt "$b" SETUID_BLOCKED)" ]; then say "[ĐẠT] 1. Giả danh $RT_N bị chặn" "[PASS] 1. $RT_N impersonation blocked"; else say "[?] 1. su $MU thất bại nhưng không phải do RootGuardK" "[?] 1. su $MU failed but not because of RootGuardK"; fi;; esac
   # 2. bộ nhớ zygote
   z=$(pidof zygote64 2>/dev/null | cut -d' ' -f1)
   [ -n "$z" ] && { dd if=/proc/$z/mem of=/dev/null bs=1 count=0 2>/dev/null; r=$?; res $r "$(M "2. Mở được bộ nhớ zygote64" "2. zygote64 memory could be opened")" "$(M "2. Bộ nhớ zygote64 được bảo vệ" "2. zygote64 memory is protected")"; }
@@ -3665,8 +3798,8 @@ test_kpm() {
   # 4. đọc bộ nhớ app APatch (nơi giữ superkey)
   ap=$([ -z "$MG" ] || pidof "$MG" 2>/dev/null | cut -d' ' -f1)
   if [ -z "$ap" ] && [ -n "$MG" ]; then am start --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$MG" >/dev/null 2>&1; sleep 3; ap=$(pidof "$MG" 2>/dev/null | cut -d' ' -f1); fi
-  if [ -n "$ap" ]; then dd if=/proc/$ap/mem of=/dev/null bs=1 count=0 2>/dev/null; r=$?; res $r "$(M "4. Mở được bộ nhớ app APatch (pid $ap)" "4. APatch app memory could be opened (pid $ap)")" "$(M "4. Bộ nhớ app APatch được bảo vệ" "4. APatch app memory is protected")"
-  else say "[?] 4. APatch không chạy - mở APatch rồi chạy lại" "[?] 4. APatch is not running - open APatch and run again"; fi
+  if [ -n "$ap" ]; then dd if=/proc/$ap/mem of=/dev/null bs=1 count=0 2>/dev/null; r=$?; res $r "$(M "4. Mở được bộ nhớ app $RT_N (pid $ap)" "4. $RT_N app memory could be opened (pid $ap)")" "$(M "4. Bộ nhớ app $RT_N được bảo vệ" "4. $RT_N app memory is protected")"
+  else say "[?] 4. $RT_N không chạy - mở $RT_N rồi chạy lại" "[?] 4. $RT_N is not running - open $RT_N and run again"; fi
   # 5. thả KPM lạ vào thư mục tự nạp (đường dẫn tương đối, như mã độc hay làm)
   ( cd $KPM_ROOT 2>/dev/null && : > .rgk_test ) 2>/dev/null; r=$?
   [ -e $KPM_ROOT/.rgk_test ] && { rm -f $KPM_ROOT/.rgk_test; r=0; }
@@ -3739,7 +3872,7 @@ as_stranger() { # $1 = tên hàm
   grep -vE '^@[A-Z]( |$)' "$o_"; c_=$(tail -n 1 "$o_" | sed -n 's/^@E //p'); rm -f "$o_"; [ -z "$c_" ] && say "[?] Bài diễn tập không chạy xong" "[?] The drill did not finish"; return "$(int0 "${c_:-1}")"
 }
 cmd_orph() { # $1 hàm $2 tệp ra
-  case "$1" in test_kpm|test_redteam) ;; *) return 1;; esac; case "$2" in "$RG_DATA"/.orph.*) ;; *) return 1;; esac
+  case "$1" in test_kpm|test_redteam|au_khoa) ;; *) return 1;; esac; case "$2" in "$RG_DATA"/.orph.*) ;; *) return 1;; esac
   i_=0; while [ "$(sed 's/.*) //' /proc/$$/stat 2>/dev/null | cut -d' ' -f2)" != 1 ] && [ $i_ -lt 30 ]; do sleep 0.1; i_=$((i_+1)); done
   { "$1"; echo "@E $?"; } > "$2" 2>&1; }
 # Diễn tập kẻ tấn công đã có root: thử các đường vượt mặt Root Guard/RootGuardK. Vô hại: chỉ mở file
@@ -3766,7 +3899,7 @@ test_redteam() {
   res $r "$(M "5. Được phép nạp kernel module (kernel chỉ từ chối vì file rác: ${m##*: })" "5. Loading kernel modules is allowed (kernel refused only because the file is junk: ${m##*: })")" "$(M "5. Nạp kernel module bị chặn" "5. Loading kernel modules is blocked")"
   # 6. tự cấp quyền su cho app lạ
   try_w "$RT_LIST"; r=$?
-  [ $r = 0 ] && { say "[LỌT*] 6. Sửa được danh sách cấp quyền su (app APatch cũng cần ghi file này nên không khoá được) - Root Guard BÁO NGAY khi có app mới được cấp root (xem: rguard suwatch)" "[LEAK*] 6. Could edit the su grant list (the APatch app must write this file too, so it cannot be locked) - Root Guard alerts IMMEDIATELY when an app is newly granted root (see: rguard suwatch)"; LOT=$((LOT+1)); } || say "[CHẶN] 6. Danh sách cấp quyền su được khoá" "[BLOCKED] 6. The su grant list is locked"
+  [ $r = 0 ] && { say "[LỌT*] 6. Sửa được danh sách cấp quyền su (app $RT_N cũng cần ghi file này nên không khoá được) - Root Guard BÁO NGAY khi có app mới được cấp root (xem: rguard suwatch)" "[LEAK*] 6. Could edit the su grant list (the $RT_N app must write this file too, so it cannot be locked) - Root Guard alerts IMMEDIATELY when an app is newly granted root (see: rguard suwatch)"; LOT=$((LOT+1)); } || say "[CHẶN] 6. Danh sách cấp quyền su được khoá" "[BLOCKED] 6. The su grant list is locked"
   # 7. tắt SELinux
   try_w /sys/fs/selinux/enforce; res $? "$(M "7. Mở được công tắc SELinux để ghi (setenforce 0)" "7. Could open the SELinux switch for writing (setenforce 0)")" "$(M "7. Công tắc SELinux được khoá" "7. SELinux switch is locked")"
   # 8. thêm script chạy ngầm mỗi lần khởi động
@@ -3791,6 +3924,10 @@ test_redteam() {
     case "$ru_" in ''|*[!0-9]*) say "[?] 12. App Root Guard chưa liên kết (rguard app link)" "[?] 12. The Root Guard app is not linked (rguard app link)";;
       *) case "$(su "$ru_" -c id 2>&1 </dev/null)" in *"uid=$ru_"*) r=0;; *) r=1;; esac
         res $r "$(M "12. Giả danh được app Root Guard (uid $ru_)" "12. Could impersonate the Root Guard app (uid $ru_)")" "$(M "12. Không giả danh được app Root Guard" "12. Could not impersonate the Root Guard app")";; esac; fi
+  # 13 (RootGuardK 0.24.12): đổi địa chỉ cập nhật trong module.prop để nút Cập nhật cài module của kẻ khác
+  case "$(kpm_dump | sed -n 's/^lock2 .* mota=\([0-9]\).*/\1/p')" in '') ;;
+    1) tn_=13; say "[?] 13. Máy vừa khởi động, module.prop chưa tới lúc khoá: thử lại sau" "[?] 13. The phone has just started and module.prop is not locked yet: try again later";;
+    *) tn_=13; try_w "$MR/module.prop"; res $? "$(M "13. Đổi được địa chỉ cập nhật của Root Guard" "13. Could change Root Guard's update address")" "$(M "13. Không đổi được địa chỉ cập nhật của Root Guard" "13. Could not change Root Guard's update address")";; esac
   say "== $LOT đường lọt / $tn_ ==" "== $LOT leaks / $tn_ =="
 }
 
@@ -4246,14 +4383,13 @@ $1"; fi; }
 # số lần chặn do chính bài diễn tập gây ra (theo lần khởi động) -> rguard check ghi chú để khỏi tưởng bị tấn công.
 # Chỉ để ghi chú, không trừ bớt: tiến trình root sửa được tệp này cũng không giấu được số đếm thật.
 tb_counts() { kpm_dump | grep '^counts' | awk '{for(i=2;i<=NF;i++){split($i,a,"=");v[a[1]]=a[2]}}
-  END{printf "%d %d %d %d %d", v["SETUID_BLOCKED"], v["ZYGOTE_BLOCKED"]+v["SETCON_BLOCKED"]+v["VMWRITE_BLOCKED"], v["LOCK_BLOCKED"], v["MEM_BLOCKED"]+v["APATCH_MEM_BLOCKED"], v["MAINT_BLOCKED"]}'; }
+  END{printf "%d %d %d %d %d %d", v["SETUID_BLOCKED"], v["ZYGOTE_BLOCKED"]+v["SETCON_BLOCKED"]+v["VMWRITE_BLOCKED"], v["LOCK_BLOCKED"], v["MEM_BLOCKED"]+v["APATCH_MEM_BLOCKED"], v["MAINT_BLOCKED"], v["BLOCK_WRITE"]}'; }
 tb_boot() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 tb_run() { b_=$(tb_counts); "$@"; rc_=$?; a_=$(tb_counts)
   [ -n "$b_" ] && [ -n "$a_" ] || return $rc_
-  o_=$(cat "$RG_DATA/test_blocks" 2>/dev/null); [ "${o_%% *}" = "$(tb_boot)" ] || o_="$(tb_boot) 0 0 0 0 0"
-  set -- $o_; [ $# = 5 ] && o_="$o_ 0"   # tệp của bản trước có 4 cột
-  set -- $o_ $b_ $a_; [ $# = 16 ] || return $rc_
-  echo "$1 $(($2 + ${12} - $7)) $(($3 + ${13} - $8)) $(($4 + ${14} - $9)) $(($5 + ${15} - ${10})) $(($6 + ${16} - ${11}))" > "$RG_DATA/test_blocks" 2>/dev/null
+  o_=$(cat "$RG_DATA/test_blocks" 2>/dev/null); [ "${o_%% *}" = "$(tb_boot)" ] || o_=$(tb_boot)
+  # dòng = <lần khởi động> + 6 cột; tệp của bản trước thiếu cột cuối thì coi là 0
+  printf '%s\n' "$o_" "$b_" "$a_" | awk 'NR==1{id=$1; for(i=1;i<=6;i++)o[i]=$(i+1)+0} NR==2{for(i=1;i<=6;i++)b[i]=$i} NR==3{printf "%s",id; for(i=1;i<=6;i++)printf " %d",o[i]+$i-b[i]; print ""}' > "$RG_DATA/test_blocks" 2>/dev/null
   return $rc_; }
 # $1 = vị trí (1 giả danh, 2 zygote, 3 vùng khoá, 4 bộ nhớ) -> " (N lần do bài diễn tập)" hoặc rỗng
 tb_num() { o_=$(cat "$RG_DATA/test_blocks" 2>/dev/null); [ "${o_%% *}" = "$(tb_boot)" ] || { echo 0; return; }; set -- $1 $o_; eval "v_=\${$(($1 + 2))}"; int0 "$v_"; }
@@ -4827,6 +4963,7 @@ Cài module
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
   rguard app list [root]    Danh sách app (uid, root, theo dõi, cách ly)
+  rguard auto [add <gói>|off|test [dong]]  App tự động hoá: đăng ký một app đã có root để nó chạy không bị báo động; off: thu hồi; test: diễn tập (dong: đóng cổng rồi thử)
   rguard app watch [add|del|accept <gói>]  Theo dõi app: check báo khi đổi phiên bản/chữ ký/quyền/root (cần maint)
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard term motd on|off   Lời chào đầu phiên của shell root trong app
@@ -4961,6 +5098,7 @@ Installing modules
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
   rguard app list [root]    List apps (uid, root, watched, quarantined)
+  rguard auto [add <package>|off|test [closed]]  Automation app: register one app that already has root so it runs without alarms; off: revoke; test: drill (closed: close the gate first)
   rguard app watch [add|del|accept <package>]  Watch apps: check reports version/signature/permission/root changes (needs maint)
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard term motd on|off   Welcome banner of the app's root shell
@@ -5277,7 +5415,7 @@ pt_check() { # tên, tệp: chép tệp vào chỗ riêng, soi, chưa ghi gì. �
   echo "PART_READY $n1_ $hc_ $LV_"; }
 pt_open() { # 0 = ghi được. Hỏi nhân trước để không tự gây cảnh báo
   d_=$(kpm_dump); if [ -n "$d_" ] && [ $CLS_ -gt 1 ] && ! printf '%s\n' "$d_" | grep -q '^mode THEO_DOI' && ! printf '%s\n' "$d_" | grep -q '^lock3 lv=2 ' && printf '%s\n' "$d_" | grep -qE '^lock (KHOA|MO) '; then
-    say "[DỪNG] RootGuardK đang khoá phân vùng. Mở APatch > KPModule > RootGuardK > Điều khiển, gõ: maint het (mở 5 phút), rồi quay lại nạp. Xong thì gõ: seal" "[STOP] RootGuardK is locking the partitions. Open APatch > KPModule > RootGuardK > Control, type: maint het (opens for 5 minutes), then come back and flash. When done, type: seal"; echo "PART_LOCKED"; return 1; fi
+    say "[DỪNG] RootGuardK đang khoá phân vùng. Mở $RT_CTL, gõ: maint het (mở 5 phút), rồi quay lại nạp. Xong thì gõ: seal" "[STOP] RootGuardK is locking the partitions. Open $RT_CTL, type: maint het (opens for 5 minutes), then come back and flash. When done, type: seal"; echo "PART_LOCKED"; return 1; fi
   r_=0; read -r r_ 2>/dev/null < "$PT_SYS/class/block/${1##*/}/ro"; [ "$r_" = 1 ] && blockdev --setrw "$1" >/dev/null 2>&1
   ( : <> "$1" ) 2>/dev/null || { say "[DỪNG] Máy không cho mở phân vùng này để ghi." "[STOP] The system refuses to open this partition for writing."; return 1; }; }
 pt_put() { # tệp, thiết bị, byte, mã -> ghi rồi đọc lại từ bộ nhớ thật
@@ -5297,7 +5435,7 @@ pt_write() { # tên, sha256 (của lần pt_check vừa xong)
   trap '' HUP INT TERM; prog 1 3 "đang ghi, đừng tắt máy" "writing, do not power off"; log "phân vùng: bắt đầu ghi $n1_ (sha256 $hw_), bản cũ: $BK_"
   if pt_put "$c_.img" "$dv_" "$sz_" "$hw_" || pt_put "$c_.img" "$dv_" "$sz_" "$hw_"; then prog 3 3 "Xong" "Done"; pt_drop; log "phân vùng: đã ghi $n1_, đọc lại khớp"
     say "[ĐẠT] Đã ghi $n1_, đọc lại khớp từng byte. Bản cũ: $BK_" "[PASS] $n1_ written, read back byte for byte. Old content: $BK_"
-    say "Nếu đã mở maint het: vào APatch gõ seal để khoá lại. Lần kiểm tra tới sẽ báo phân vùng đã đổi; đúng là bạn làm thì ghi mốc lại." "If you opened maint het: go to APatch and type seal to lock again. The next check will report that the partition changed; if it was you, record the baseline again."; echo "PART_DONE $n1_"; return 0; fi
+    say "Nếu đã mở maint het: vào $RT_N gõ seal để khoá lại. Lần kiểm tra tới sẽ báo phân vùng đã đổi; đúng là bạn làm thì ghi mốc lại." "If you opened maint het: go to $RT_N and type seal to lock again. The next check will report that the partition changed; if it was you, record the baseline again."; echo "PART_DONE $n1_"; return 0; fi
   log "phân vùng: ghi $n1_ KHÔNG khớp, đang trả bản cũ"; pt_drop; so_=$(stat -c %s "$PT_DIR/$BK_"); ho_=$(awk -v f="$BK_" '$3==f{print $2}' "$PT_DIR/index" | tail -n 1)
   if pt_put "$PT_DIR/$BK_" "$dv_" "$so_" "$ho_"; then say "[TRƯỢT] Ghi không khớp, đã trả lại nguyên bản cũ." "[FAIL] The write did not match; the old content has been restored."
   else say "[NGUY HIỂM] Ghi không khớp và chưa trả lại được bản cũ. ĐỪNG tắt hay khởi động lại máy: nạp lại bản sao $BK_ ngay." "[DANGER] The write did not match and the old content could not be restored. Do NOT power off or reboot: flash the backup $BK_ again now."; fi; return 1; }
@@ -5329,6 +5467,7 @@ case "$1" in
   cho-toi) # chờ màn hình tắt rồi mới soát (tối đa $2 giây): soát lúc bạn đang dùng máy là giật
     scr_cho "$(int0 "$2")";;
   bt-mark) shift; bt_mark "$1";;
+  mota) mota_ghi;;   # service.sh
   kpm) shift; cmd_kpm "$1";;
   splash) shift; cmd_splash "$1";;
   update) shift; cmd_update "$@";;
@@ -5353,6 +5492,7 @@ case "$1" in
   lang) shift; cmd_lang "$1";;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
+  auto) shift; cmd_auto "$@"; exit $?;;
   passive) shift; cmd_passive "$@";;
   fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;
@@ -5361,7 +5501,8 @@ case "$1" in
   cpu) shift; cmd_cpu "$1"; exit $?;;
   strict) shift; case "$1" in on|off) need_maint || exit 1;; esac; case "$1" in on) touch "$RG_DATA/strict"; say "Đã BẬT chế độ nghiêm ngặt: mọi bản cập nhật module sẽ bị giữ lại (tắt) chờ bạn duyệt." "Strict mode ON: every module update will be held (disabled) until you approve it.";; off) rm -f "$RG_DATA/strict"; say "Đã tắt chế độ nghiêm ngặt." "Strict mode turned off.";; *) [ -f "$RG_DATA/strict" ] && say "Nghiêm ngặt: BẬT" "Strict: ON" || say "Nghiêm ngặt: TẮT" "Strict: OFF";; esac;;
   test) shift; cmd_test "$@";;
-  help|-h|--help) shift; usage "$1";;
+  help|-h|--help) shift   # bài hướng dẫn viết theo APatch: máy SukiSU thì đổi tên và đường vào
+    if [ "$RT" = ksu ]; then usage "$1" | sed '/rguard kernel \(xuat\|export\)/!{ s/APatch > KPModule > RootGuardK > Control/SukiSU > KPM > RootGuardK/; s/APatch\/superkey/SukiSU/; s/KPModule/KPM/g; s/APatch/SukiSU/g; }'; else usage "$1"; fi;;
   '') usage;;
   *) say "Không có lệnh: rguard $1 (xem: rguard help)" "No such command: rguard $1 (see: rguard help)" >&2; exit 1;;
 esac

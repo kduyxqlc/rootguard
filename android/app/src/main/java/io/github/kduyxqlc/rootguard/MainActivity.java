@@ -349,9 +349,17 @@ public class MainActivity extends Activity {
         homeCol.addView(c, Ui.cardLp(this));
     }
 
+    /** root do SukiSU quản lý (module ghi vào gate.txt) */
+    private boolean ksu() { return "ksu".equals(RgFiles.kv(this, "gate.txt").get("root")); }
+
+    /** cách giữ lâu dài bản đang chạy thử */
+    int kpmKeep() { return ksu() ? R.string.kpm_try_ksu : R.string.kpm_try_d; }
+
     /** cách tự nạp bản mới tuỳ bản đang chạy: 0.20.1+ biết "nghi" (nhường chỗ) nên Load thử được; bản cũ hơn thì maint + Install. Không bao giờ Dỡ bỏ. */
     int kpmHow(String running) {
-        if (running == null || running.trim().isEmpty()) return R.string.kpm_got_first;
+        boolean first = running == null || running.trim().isEmpty();
+        if (ksu()) return first ? R.string.kpm_got_ksu_first : R.string.kpm_got_ksu;
+        if (first) return R.string.kpm_got_first;
         String d = RgFiles.read(this, "kpm.txt");
         return d != null && d.contains(" nghi=1") ? R.string.kpm_got_d : R.string.kpm_got_old;
     }
@@ -396,7 +404,7 @@ public class MainActivity extends Activity {
         if (k == null || JobRunner.job != null && "upd".equals(JobRunner.job.slot)) return;
         LinearLayout c = Ui.card(this);
         c.addView(Ui.title(this, S("try".equals(k[1]) ? R.string.kpm_try : R.string.kpm_new, k[0]), 16));
-        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : needReboot() && !"try".equals(k[1]) ? S(R.string.kpm_reboot_first) : S("got".equals(k[1]) ? kpmHow(running) : R.string.kpm_try_d), Ui.DIM, 4));
+        c.addView(note("new".equals(k[1]) ? S(R.string.kpm_new_d, k[2]) : needReboot() && !"try".equals(k[1]) ? S(R.string.kpm_reboot_first) : S("got".equals(k[1]) ? kpmHow(running) : kpmKeep()), Ui.DIM, 4));
         if ("new".equals(k[1])) {
             Button b = Ui.primary(this, S(R.string.kpm_get));
             b.setOnClickListener(v -> runInTerm("rguard update install kpm"));
@@ -1867,6 +1875,7 @@ public class MainActivity extends Activity {
             @Override public void closeJob() { if (jobSheet != null) jobSheet.dismiss(); JobRunner.clear(); }
             @Override public void sendLog() { sendLogDialog(); }
             @Override public void sendKpm() { kernelDialog(); }
+            @Override public int kpmKeep() { return MainActivity.this.kpmKeep(); }
             @Override public int kpmHow() { return MainActivity.this.kpmHow(RgFiles.kv(MainActivity.this, "gate.txt").get("kpm")); }
             @Override public void manageApp(String pkg) { new AppManager(MainActivity.this, MainActivity.this::refreshAll).open(pkg); }
             @Override public void secureShow(AlertDialog d) { secure(d).show(); }

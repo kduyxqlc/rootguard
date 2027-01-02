@@ -27,6 +27,7 @@ final class JobUi {
         void sendLog();
         void sendKpm();
         int kpmHow();
+        int kpmKeep();
         void manageApp(String pkg);
         void secureShow(AlertDialog d);
     }
@@ -370,7 +371,7 @@ final class JobUi {
             r.level = maint || bad ? 1 : 0;
             r.title = S(maint ? R.string.job_in_maint : trial ? R.string.job_in_trial : keep ? R.string.job_in_keep : bad ? R.string.job_in_part : ud.contains("none") ? R.string.job_up_none : R.string.job_in_ok);
             r.sub = S(maint ? R.string.job_in_maint_d : ud.contains("app=started") ? R.string.job_in_app_d : ok ? R.string.job_in_ok_d : R.string.job_in_other_d);
-            if (trial || keep) r.sub = S(trial ? host.kpmHow() : R.string.kpm_try_d) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
+            if (trial || keep) r.sub = S(trial ? host.kpmHow() : host.kpmKeep()) + (ok || ud.contains("app=started") ? "\n\n" + r.sub : "");
             if (ok) { r.act = R.string.job_reboot; r.actCmd = "rguard update reboot"; } else if (maint) { r.act = R.string.job_again; r.actCmd = j.cmd; }
             return r;
         }

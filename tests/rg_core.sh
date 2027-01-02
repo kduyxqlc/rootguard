@@ -383,7 +383,7 @@ K
   printf 'MAGISK_VER="27.0"\nMAGISK_VER_CODE=27000\n' > "$W/adb/magisk/util_functions.sh"; ck "ghi trình root và phiên bản: Magisk" 'rg device | grep -q "^root Magisk 27.0 (27000)"'
   rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'
   printf '#!/bin/sh\n[ "$1" = -V ] && echo "ksud 1.0.5"; [ "$1" = debug ] && echo "Kernel Version: 12081"; exit 0\n' > "$W/adb/ksud"; chmod 755 "$W/adb/ksud"; mkdir -p "$W/dd/com.sukisu.nova" "$W/dd/me.yuki.folk" "$W/dd/org.la.kernelsu.x" "$W/dd/com.bank.app" "$W/dd/com.starksun.game"
-  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Ultra org.la.kernelsu.x$"'
+  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Nova org.la.kernelsu.x$"'
   rm -rf "$W/adb/ksu" "$W/adb/ksud"; mkdir -p "$W/adb/ap/bin"; echo 11307 > "$W/adb/ap/version"; printf '#!/bin/sh\n[ "$1" = -v ] && echo e00\n' > "$W/adb/ap/bin/kptools"; chmod 755 "$W/adb/ap/bin/kptools"
   ck "ghi trình root và phiên bản: APatch, chưa nạp KPM" 'KH_DD="$W/dd0" rg device | grep -q "^root APatch 11307.* · KernelPatch 0.14.0$"'; rm -rf "$W/adb/ap" "$W/dd"; unset RG_DL KH_BOOT
 
@@ -512,6 +512,7 @@ P
   ck "SukiSU: app được cấp root mang tên lạ vẫn hiện" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows")" = "ten.la 10555" ]'
   printf 'com.a 10001 0 /x\ncom.sukisu.nova 10321 0 /x\n' > "$W/pl"
   ck "SukiSU: ghim đúng uid app quản lý, APatch thì không" '[ "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" = 10321 ] && [ -z "$(RT=ap $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
+  ck "SukiSU Nova: app quản lý được tin, không cho gỡ hay tắt" '[ "$(RT=ksu $SH -c ". $W/lib.sh; gw_trusted com.sukisu.nova && ! gw_trusted com.sukisu.novaa && cmd_appmgr uninstall com.sukisu.nova -f" | tail -n 1)" = CAM ]'
   echo 'com.sukisu.ultra 10322 0 /x' >> "$W/pl"
   ck "SukiSU: có hai app quản lý thì không đoán" '[ -z "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
   mkdir -p "$W/adb/modules/mm_that" "$W/la"; ln -sfn "$W/la" "$W/adb/metamodule"; RT=ksu rg boot-guard >/dev/null 2>&1
@@ -525,6 +526,83 @@ P
   ck "SukiSU: trả RootGuardK về tự nạp" 'RT=ksu rg kpm restore >/dev/null; [ -f "$W/adb/kpm/RootGuardK-0.24.0.kpm" ] && [ ! -e "$W/adb/kpm/RootGuardK/disable" ]'
   ck "tự nhận ra SukiSU dù còn thư mục APatch cũ" '[ "$(KSU=true $SH -c ". $W/lib.sh; echo \$RT \$SGF")" = "ksu $W/adb/kpm/RootGuardK/sugate" ] && [ "$($SH -c ". $W/lib.sh; echo \$RT")" = ap ]'
   rm -rf "${W:?}/adb/ksu" "${W:?}/adb/kpm" "${W:?}/adb/ap"
+
+  # v2.56: gọi tên app đứng sau tiến trình bị chặn, không tự báo động vì bài diễn tập, chữ đúng theo trình quản lý root, khoá địa chỉ cập nhật
+  printf 'vn.xau 10555 0 /x\n' > "$W/pl"; KW='FW_PKGL="'$W'/pl"; kd="#4 LOCK_BLOCKED pid=9 comm=ten la uid=10555 x=1 /adb/ksud
+#5 LOCK_BLOCKED pid=9 comm=ten la uid=1010555 x=1 /adb/ksud
+#6 LOCK_BLOCKED pid=8 comm=sh uid=0 x=1 (nhan mo ghi)
+#7 MAINT_BLOCKED pid=8 comm=dd uid=10999 x=1 /adb/apd"; '
+  ck "bị chặn: nói tên tiến trình và app đứng sau" '[ "$(lib "$KW kb_ai LOCK_BLOCKED")" = "sh, ten la (app vn.xau), ten la (app vn.xau)" ] || [ "$(lib "$KW kb_ai LOCK_BLOCKED" | tr "," "\n" | grep -c "ten la (app vn.xau)")" = 2 ]'
+  ck "bị chặn: app không tra được tên thì nói uid" '[ "$(lib "$KW kb_ai MAINT_BLOCKED")" = "dd (app uid 10999)" ]'
+  rm -f "$D/test_blocks" "$D/kd"; TB='tb_boot() { echo lan1; }; kpm_dump() { cat "$RG_DATA/kd"; }; bai() { echo "counts SETUID_BLOCKED=3 LOCK_BLOCKED=5 MEM_BLOCKED=0 MAINT_BLOCKED=2 BLOCK_WRITE=2" > "$RG_DATA/kd"; }; '
+  echo 'counts SETUID_BLOCKED=1 LOCK_BLOCKED=4 MEM_BLOCKED=0 MAINT_BLOCKED=0 BLOCK_WRITE=1' > "$D/kd"; lib "$TB tb_run bai"
+  ck "đếm diễn tập: đủ 6 cột, kể cả lần mở boot" '[ "$(cat "$D/test_blocks")" = "lan1 2 0 1 0 2 1" ] && [ "$(lib "$TB tb_num 6")" = 1 ]'
+  echo 'lan1 1 1 1 1 1' > "$D/test_blocks"; echo 'counts SETUID_BLOCKED=3' > "$D/kd"; lib "$TB tb_run true"; ck "đếm diễn tập: tệp bản cũ 5 cột vẫn đọc được" '[ "$(cat "$D/test_blocks")" = "lan1 1 1 1 1 1 0" ]'
+  rm -f "$D/test_blocks" "$D/kd"
+  ck "chữ theo máy: SukiSU không hiện APatch" 'o=$(lib "RT=ksu; RT_N=SukiSU; RT_KP=\"SukiSU > KPM\"; RT_CTL=\"SukiSU > KPM > RootGuardK\"; kpm_dump() { echo \"lock MO maint_left=9\"; echo \"lock3 lv=1 me=0 anc=0 lin=1\"; echo \"#5 LOCK_BLOCKED pid=9 comm=cp uid=0 x=1 (phan vung boot)\"; }; kpm_why"); [ -n "$o" ] && ! grep -q APatch <<<"$o" && [ "$(RT=ksu rg help | grep -c APatch)" -le 1 ]'
+  mp="$W/mod/module.prop"; cp "$mp" "$W/mp.goc"; sed -i 's#^updateJson=.*#updateJson=https://la.example/x.json#' "$mp"; echo '== Root Guard: 0 nguy hiểm, 2 chú ý & \1 ==' > "$D/last_check.txt"
+  MT='MODDIR_RG="'$W'/mod"; '; lib "$MT mota_ghi"
+  ck "khởi động: trả lại địa chỉ cập nhật bị đổi, ghi dòng mô tả, giữ mọi dòng khác" 'grep -qx "updateJson=https://raw.githubusercontent.com/kduyxqlc/rootguard/main/update/root_guard.json" "$mp" && grep -qF "0 nguy hiểm, 2 chú ý & \1" "$mp" && [ "$(grep -c . "$mp")" = "$(grep -c . "$W/mp.goc")" ] && diff <(grep -vE "^(description|updateJson)=" "$mp") <(grep -vE "^(description|updateJson)=" "$W/mp.goc") >/dev/null'
+  ck "tắt nhắc cập nhật: bỏ dòng, khởi động lại vẫn tắt, bật thì có lại" 'lib "$MT cmd_update off" >/dev/null; ! grep -q ^updateJson "$mp" && lib "$MT mota_ghi" && ! grep -q ^updateJson "$mp" && lib "$MT cmd_update on" >/dev/null && grep -q ^updateJson= "$mp"'
+  ck "tệp đang khoá: nói rõ, không đổi lựa chọn" '[[ "$(lib "$MT upd_apply() { return 1; }; cmd_update off")" == *"Bị khoá"* ]] && [ ! -e "$D/update_off" ]'
+  cp "$W/mp.goc" "$mp"; rm -f "$D/last_check.txt" "$D/update_off" "$W/pl"
+
+  # App tự động hoá (v2.55): chỉ nhận app lành, chỉ im khi đúng app đó và máy đang khoá, thu hồi lúc nào cũng được
+  rm -rf "${W:?}/data/baseline"; mkdir -p "$W/data/baseline" "$W/adb/ap"
+  printf 'pkg,exclude,allow,uid,to_uid,sctx\nvn.auto,0,1,10777,0,u:r:magisk:s0\ncom.la,0,1,10888,0,u:r:magisk:s0\n' > "$W/adb/ap/package_config"
+  printf '%s\n' 'com.android.settings 1000 0 /x' 'vn.auto 10777 0 /x' 'com.la 10888 0 /x' 'vn.debug 10779 1 /x' 'vn.chung1 10780 0 /x' 'vn.chung2 10780 0 /x' 'com.termux 10300 0 /x' 'vn.cong 10781 0 /x' 'me.bmax.apatch 10203 0 /x' "$(printf 'io.github.kduyxqlc.rootguard 10500 0 /x')" > "$W/pl"
+  echo a1b2c3 > "$D/chuky"
+  AU='FW_PKGL="'$W'/pl"; RG_PKGL="'$W'/pl"; dumpsys() { echo "    signatures=PackageSignatures{9f version:2, signatures:[$(cat "$RG_DATA/chuky")], past signatures:[]}"; }; kpm_dump() { cat "$RG_DATA/kd"; }; app_sync() { :; }; pm() { echo "pm $*" >> "$RG_DATA/pm"; }; cmd() { :; }; SGF="'$W'/sg"; post_note() { echo "$1" >> "$RG_DATA/note"; }; '
+  echo 'uids=10300,2000,10781' > "$W/sg"; KH='lock KHOA maint_left=0 boot_parts=6'; MO='lock MO maint_left=600 boot_parts=6'
+  au() { RT=ap lib "$AU$1"; }
+  echo "$MO" > "$D/kd"
+  for x in com.termux:cổng io.github.kduyxqlc.rootguard:PIN vn.debug:debug vn.chung1:chung vn.cong:"sau cổng" me.bmax.apatch:"quản lý" com.android.settings:"hệ thống" khong.co:"Không thấy" 'vn.auto;id':package; do
+    ck "tự động hoá: từ chối ${x%%:*}" 'o=$(au "cmd_auto add \"${x%%:*}\""); [[ "$o" == *LOI*"${x#*:}"* ]] && [ ! -e "$D/baseline/auto_app" ]'; done
+  : > "$D/kd"; ck "tự động hoá: không có RootGuardK thì từ chối" '[[ "$(au "cmd_auto add vn.auto" | tail -n 1)" == "LOI Cần RootGuardK"* ]] && [ ! -e "$D/baseline/auto_app" ]'
+  echo 'lock MO maint_left=0' > "$D/kd"; ck "tự động hoá: RootGuardK chỉ theo dõi cũng từ chối" '[[ "$(au "cmd_auto add vn.auto" | tail -n 1)" == "LOI Cần RootGuardK"* ]]'
+  echo "$KH" > "$D/kd"; ck "tự động hoá: chưa mở bảo trì thì không đăng ký được" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = KHOA ] && [ ! -e "$D/baseline/auto_app" ]'
+  echo "$MO" > "$D/kd"; ck "tự động hoá: đăng ký được khi mở bảo trì" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = OK ] && grep -qx app=vn.auto "$D/baseline/auto_app" && grep -qx sig=a1b2c3 "$D/baseline/auto_app"'
+  ck "tự động hoá: chỉ nhận một app" '[[ "$(au "cmd_auto add com.la" | tail -n 1)" == "LOI Đang đăng ký vn.auto"* ]]'
+  echo "$KH" > "$D/kd"
+  ck "tự động hoá: app đã đăng ký không bị báo là app lạ, app khác vẫn báo" '[ "$(au "printf \"vn.auto\ncom.la\n\" | su_la")" = com.la ]'
+  ck "tự động hoá: check báo đúng chữ ký, không tính cảnh báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"[OK] App tự động hoá vn.auto"* ]] && [ "$(tail -n 1 <<<"$o")" = 00 ]'
+  printf '#!/bin/sh\necho 0\n' > "$W/rgsut"; AT='gw_left() { echo "$GL"; }; sg_set() { [ -n "$CO" ]; }; as_stranger() { return 0; }; RG_MOD="'$W'/am"; mkdir -p "$RG_MOD/bin"; cp "'$W'/rgsut" "$RG_MOD/bin/rgsut"; chmod 755 "$RG_MOD/bin/rgsut"; '
+  ck "tự động hoá, diễn tập: cổng đang mở thì nói chưa chứng minh được" 'o=$(au "GL=90; CO=1; $AT au_test"); grep -q "^\[CHƯA RÕ\].*rguard auto test dong" <<<"$o" && ! grep -q "ĐẠT\] Gọi su" <<<"$o"'
+  ck "tự động hoá, diễn tập: cổng đóng thì đạt" 'o=$(au "GL=0; CO=1; $AT au_test dong"); grep -q "Đã đóng cổng root" <<<"$o" && grep -q "^\[ĐẠT\] Gọi su không cần PIN (cổng root đang ĐÓNG)" <<<"$o"'
+  ck "tự động hoá, diễn tập: máy không đặt cổng PIN thì không nói cổng đóng" 'au "GL=0; CO=; $AT au_test" | grep -q "chưa đặt cổng PIN"'; rm -rf "$W/am" "$W/rgsut"
+  : > "$D/suwatch_off"
+  ck "tự động hoá: mục canh gác bị tắt sau khi đăng ký thì báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"đã bị tắt: Báo ngay app mới có root"* ]] && [ "$(tail -n 1 <<<"$o")" = 10 ]'; rm -f "$D/suwatch_off"
+  : > "$D/kd"; ck "tự động hoá: RootGuardK không chạy thì báo động như thường" '[ "$(au "echo vn.auto | su_la")" = vn.auto ] && au "WARN=0; HIGH=0; add() { echo \"\$1\"; }; au_check" | grep -q "không khoá máy"'
+  echo "$KH" > "$D/kd"; echo d4e5f6 > "$D/chuky"
+  ck "tự động hoá: đổi chữ ký là app giả: báo NGUY HIỂM, hết im lặng" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$HIGH"); [[ "$o" == *"NGUY HIỂM"* ]] && [ "$(tail -n 1 <<<"$o")" = 1 ] && [ "$(au "echo vn.auto | su_la")" = vn.auto ]'
+  echo a1b2c3 > "$D/chuky"; sed -i 's/^vn.auto 10777/vn.auto 10999/' "$W/pl"
+  ck "tự động hoá: cài lại (uid khác) cũng là app khác" '[ "$(au "echo vn.auto | su_la")" = vn.auto ]'; sed -i 's/^vn.auto 10999/vn.auto 10777/' "$W/pl"
+  : > "$D/chuky"; ck "tự động hoá: Android chưa trả lời thì không kết luận là giả" 'au "au_state; echo \$AU_ST" | grep -qx unk'; echo a1b2c3 > "$D/chuky"
+  # thu hồi lúc máy đang khoá: giết app và shell root nó đẻ ra, chừa tiến trình khác
+  python3 -c 'import os,time
+c=os.fork()
+if c==0: time.sleep(60); os._exit(0)
+os.setuid(10777); time.sleep(60)' & pa=$!; sleep 60 & pb=$!; pc=; for x in $(seq 50); do pc=$(pgrep -P $pa) && [ "$(stat -c %u /proc/$pa)" = 10777 ] && break; sleep 0.1; done; rm -f "$D/pm"
+  ck "tự động hoá: thu hồi không cần bảo trì" '[ "$(au "cmd_auto off" | tail -n 1)" = OK ] && grep -qx "pm disable-user --user 0 vn.auto" "$D/pm" && [ -n "$pc" ] && ! grep -q "^State:.[RSDTt]" /proc/$pc/status 2>/dev/null'
+  ck "tự động hoá: thu hồi không đụng tiến trình khác" 'kill -0 $pb'; kill $pb; wait $pa $pb 2>/dev/null
+  ck "tự động hoá: thu hồi rồi thì báo động lại, nhắc tắt root" '[ "$(au "echo vn.auto | su_la")" = vn.auto ] && au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check" | grep -q "vẫn còn cấp root"'
+  echo "$MO" > "$D/kd"; ck "tự động hoá: đăng ký lại thì bật app lại" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = OK ] && grep -qx "pm enable --user 0 vn.auto" "$D/pm" && [ ! -e "$D/auto_off" ]'
+  sed -i 's/^app=.*/app=com.android.settings/' "$D/baseline/auto_app"; rm -f "$D/pm"
+  ck "tự động hoá: tệp đăng ký bị sửa thành app hệ thống thì thu hồi không tắt gì" '[[ "$(au "cmd_auto off" | tail -n 1)" == "LOI Tệp đăng ký"* ]] && [ ! -e "$D/pm" ]'
+  printf 'app=vn.auto\nuid=x[$(touch %s/pwn)]\nsig=a1b2c3\noff=$(touch %s/pwn)\n' "$W" "$W" > "$D/baseline/auto_app"
+  ck "tự động hoá: tệp đăng ký bị nhét lệnh thì bỏ qua, không chạy" 'au "au_check; cmd_auto; cmd_auto off" >/dev/null; [ ! -e "$W/pwn" ]'
+  # cùng việc đó trên SukiSU Nova: danh sách root là tệp nhị phân của ksud, app quản lý là com.sukisu.nova
+  rm -rf "$D/baseline" "$D/auto_off" "${W:?}/adb/ap"; mkdir -p "$D/baseline" "$W/adb/ksu"; echo 'com.sukisu.nova 10321 0 /x' >> "$W/pl"
+  python3 - "$W/adb/ksu/.allowlist" <<'P'
+import struct,sys
+r=lambda k,u: struct.pack('<I',3)+k.ljust(256,b'\0')+struct.pack('<iB',u,1)
+open(sys.argv[1],'wb').write(struct.pack('<II',0x7f4b5355,3)+r(b'vn.auto',10777).ljust(776,b'\0'))
+P
+  au() { RT=ksu lib "$AU$1"; }
+  ck "SukiSU Nova, tự động hoá: không nhận app quản lý" '[[ "$(au "cmd_auto add com.sukisu.nova")" == *LOI*"quản lý"* ]]'
+  ck "SukiSU Nova, tự động hoá: đăng ký được, thấy app đã có root" 'o=$(au "cmd_auto add vn.auto"); [ "$(tail -n 1 <<<"$o")" = OK ] && [[ "$o" != *"chưa có root"* ]]'
+  echo "$KH" > "$D/kd"; ck "SukiSU Nova, tự động hoá: im đúng app, thu hồi nhắc tắt root trong SukiSU" '[ -z "$(au "echo vn.auto | su_la")" ] && o=$(au "cmd_auto off") && [ "$(tail -n 1 <<<"$o")" = OK ] && [[ "$o" == *"SukiSU > Siêu người dùng"* && "$o" != *APatch* ]]'
+  rm -rf "$D"/{chuky,kd,pm,note,auto_off,baseline} "${W:?}/adb/ksu"; mkdir -p "$D/baseline"
 
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'

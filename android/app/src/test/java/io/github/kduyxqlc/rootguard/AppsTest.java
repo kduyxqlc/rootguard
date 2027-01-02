@@ -21,6 +21,8 @@ public class AppsTest {
         assertArrayEquals(new String[]{"grant", "com.x", "android.permission.CAMERA"}, Apps.args("grant", "com.x", false, "android.permission.CAMERA"));
         assertArrayEquals(new String[]{"appop", "com.x", "SYSTEM_ALERT_WINDOW", "ignore"}, Apps.args("appop", "com.x", false, "SYSTEM_ALERT_WINDOW", "ignore"));
         assertArrayEquals(new String[]{"watch-add", "com.x"}, Apps.args("watch-add", "com.x", false));
+        assertArrayEquals(new String[]{"auto-del", "com.x"}, Apps.args("auto-del", "com.x", false));
+        assertNull(Apps.args("auto-add", Apps.SELF, false));
     }
 
     @Test
@@ -101,7 +103,7 @@ public class AppsTest {
 
     @Test
     public void infoParsed() {
-        Apps.State s = Apps.parseInfo("RG/1\nSU/com.x\nSU/bad pkg\nPR/10234\nWA/com.w\nQU/com.q\nPK/com.hidden 10999\nPK/x;y 1\n");
+        Apps.State s = Apps.parseInfo("RG/1\nSU/com.x\nSU/bad pkg\nPR/10234\nWA/com.w\nQU/com.q\nAU/com.x\nAU/bad;pkg\nPK/com.hidden 10999\nPK/x;y 1\n");
         assertTrue(s.rg);
         assertFalse(s.fw);
         assertEquals(1, s.su.size());
@@ -110,6 +112,13 @@ public class AppsTest {
         assertTrue(s.quar.contains("com.q"));
         assertEquals(Integer.valueOf(10999), s.uids.get("com.hidden"));
         assertEquals(1, s.uids.size());
+        assertEquals(java.util.Collections.singleton("com.x"), s.auto);
+        java.util.Set<String> au = new java.util.HashSet<>();
+        Apps.autoApp("com.x\toff\n", au);
+        Apps.autoApp("com.y\n", au);
+        assertTrue(au.isEmpty());   // đã thu hồi, hoặc dòng thiếu trạng thái: không coi là đang được phép
+        Apps.autoApp("com.x\tok\n", au);
+        assertTrue(au.contains("com.x"));
         List<Apps.Info> l = new ArrayList<>();
         l.add(info("com.x", "Xa", 10001, false));
         l.add(info("com.w", "Wb", 10234, false));
@@ -155,6 +164,7 @@ public class AppsTest {
         assertEquals("LOI bad package", sh("stop", "1x"));
         assertEquals("LOI bad permission", sh("grant", "com.x", "a$b"));
         assertEquals("NORG", sh("watch-add", "com.x"));
+        assertEquals("NORG", sh("auto-add", "com.x"));
         assertEquals("LOI bad op", sh("evil", "com.x"));
         // đối số là dữ liệu: không bao giờ chạy thành lệnh, kể cả khi bỏ qua kiểm tra ở Java
         File mark = new File(System.getProperty("java.io.tmpdir"), "rg_apps_pwn_" + System.nanoTime());

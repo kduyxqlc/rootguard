@@ -30,7 +30,7 @@ ui_print "            ▀▄▄     ▄▄▀"
 ui_print "               ▀▀▀▀▀"
 ui_print " "
 ui_print "     R O O T   G U A R D  $VER"
-ui_print "$(M "   khiên bảo vệ cho máy root APatch" "   shield for rooted APatch devices")"
+ui_print "$(M "   khiên bảo vệ cho máy root (SukiSU Nova, APatch)" "   shield for rooted devices (SukiSU Nova, APatch)")"
 ui_print " "
 
 # ---------- 1. Môi trường ----------
@@ -39,7 +39,7 @@ if [ -n "$APATCH" ]; then ok "APatch ${APATCH_VER:-?}"
 elif [ -n "$KSU" ]; then
   if [ -d /data/adb/kpm ] || grep -q ' sukisu_kpm_bridge$' /proc/kallsyms 2>/dev/null; then warn "$(M "SukiSU ${KSU_VER:-?}: hỗ trợ thử nghiệm, cần RootGuardK 0.24.0 trở lên" "SukiSU ${KSU_VER:-?}: experimental support, needs RootGuardK 0.24.0 or newer")"
   else warn "$(M "KernelSU: chạy được phần module, nhưng nhân này không nạp được KPM RootGuardK" "KernelSU: the module part works, but this kernel cannot load the RootGuardK KPM")"; fi
-else warn "$(M "Không phải APatch: lớp bảo vệ trong nhân sẽ không có" "Not APatch: the in-kernel protection layer will be missing")"; fi
+else warn "$(M "Không phải SukiSU hay APatch: lớp bảo vệ trong nhân sẽ không có" "Not SukiSU or APatch: the in-kernel protection layer will be missing")"; fi
 case "$ARCH" in arm64) ok "$(M "Kiến trúc arm64" "Architecture arm64")";; *) warn "$(M "Kiến trúc $ARCH: công cụ đi kèm chỉ dựng cho arm64" "Architecture $ARCH: bundled tools are built for arm64 only")";; esac
 ok "$(M "Nhân $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)" "Kernel $(uname -r | cut -d- -f1), Android $(getprop ro.build.version.release)")"
 case "$(uname -r)" in 4.19.*) ;; *) [ -z "$APATCH" ] || warn "$(M "RootGuardK chưa được thử trên nhân này: Load thử trước, đừng Install ngay. Nhờ hỗ trợ: rguard device" "RootGuardK is untested on this kernel: Load it first, do not Install yet. Ask for support: rguard device")";; esac
@@ -150,13 +150,13 @@ fi
 bar 100
 
 # ---------- Tóm tắt ----------
-TIPS="$(M "Trước khi cập nhật APatch hoặc cài KPM: Control > maint, xong thì seal.
+TIPS="$(M "Trước khi cập nhật app quản lý root hoặc cài KPM: mở bảo trì (maint), xong thì seal.
 Máy treo khi khởi động: giữ nguồn tới khi màn hình sáng, THẢ RA, rồi mới bấm-thả giảm âm lượng nhiều lần (không giữ cùng nút nguồn - đó là fastboot).
 Quét module lạ TRƯỚC khi cài: rguard scan <file.zip>.
 Kiểm tra mọi app có root cùng lúc: rguard test su.
 Quên PIN cổng root: Control > unlock > maint > rguard sugate off.
 Xem RootGuardK đã chặn gì: rguard kpm log.
-Bật mã dùng một lần (an toàn khi quay màn hình): rguard sugate totp." "Before updating APatch or installing a KPM: Control > maint, then seal when done.
+Bật mã dùng một lần (an toàn khi quay màn hình): rguard sugate totp." "Before updating the root manager or installing a KPM: open maintenance (maint), then seal when done.
 Boot loop: hold power until the screen lights up, RELEASE it, then press-release volume down repeatedly (do not hold with power - that is fastboot).
 Scan unknown modules BEFORE installing: rguard scan <file.zip>.
 Test every app with root at once: rguard test su.

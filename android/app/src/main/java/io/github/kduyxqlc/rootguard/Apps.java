@@ -47,14 +47,14 @@ final class Apps {
         long versionCode;
         boolean system, enabled = true, suspended, installed = true;
         // trạng thái từ Root Guard (info / tệp đồng bộ)
-        boolean root, prot, watched, quarantined;
+        boolean root, prot, watched, quarantined, auto;
         ApplicationInfo ai;
     }
 
     /** trạng thái chung lấy bằng root (op info) hoặc từ tệp app_sync gửi */
     static final class State {
         boolean rg, fw, fromRoot;
-        final Set<String> su = new HashSet<>(), watch = new HashSet<>(), quar = new HashSet<>();
+        final Set<String> su = new HashSet<>(), watch = new HashSet<>(), quar = new HashSet<>(), auto = new HashSet<>();
         final Set<Integer> prot = new HashSet<>();
         final Map<String, Integer> uids = new LinkedHashMap<>();   // packages.list (cả app bị ẩn)
     }
@@ -87,7 +87,7 @@ final class Apps {
 
     static final Set<String> ACTIONS = new HashSet<>(java.util.Arrays.asList(
             "stop", "disable", "enable", "uninstall", "uninstall-user", "restore", "clear", "quarantine", "unquarantine",
-            "grant", "revoke", "appop", "watch-add", "watch-del", "watch-accept"));
+            "grant", "revoke", "appop", "watch-add", "watch-del", "watch-accept", "auto-add", "auto-del"));
 
     static final Set<String> DESTROY = new HashSet<>(java.util.Arrays.asList(
             "disable", "uninstall", "uninstall-user", "clear", "quarantine"));
@@ -143,6 +143,8 @@ final class Apps {
             "  if [ -n \"$KS\" ]; then hasrg && /system/bin/sh \"$RG\" su-list 2>/dev/null | sed \"s#^#SU/#\"; else grep -v \"^pkg,\" /data/adb/ap/package_config 2>/dev/null | while IFS=, read -r p e al rest; do [ \"$al\" = 1 ] && echo \"SU/$p\"; done; fi",
             "  sed -n \"s/^protect=//p\" \"$SGF\" 2>/dev/null | tr \",\" \"\\n\" | grep -E \"^[0-9]+$\" | sed \"s#^#PR/#\"",
             "  sed \"s#^#WA/#\" /data/adb/root_guard/baseline/appwatch 2>/dev/null",
+            "  f=/data/adb/root_guard/baseline/auto_app; o=$(head -n 1 /data/adb/root_guard/auto_off 2>/dev/null)",
+            "  [ -f $f ] && while IFS== read -r k v; do [ \"$k\" = app ] && [ \"$v\" != \"$o\" ] && echo \"AU/$v\"; done < $f",
             "  ls /data/adb/root_guard/quarantine 2>/dev/null | sed \"s#^#QU/#\"",
             "  cut -d\" \" -f1,2 /data/system/packages.list 2>/dev/null | sed \"s#^#PK/#\"; true;;",
             // chi tiết cho màn quyền: dumpsys package (quyền, chữ ký), appops, quyền đặc biệt (chỉ đọc)
@@ -170,7 +172,7 @@ final class Apps {
             "    res cmd appops set \"$1\" \"$2\" \"$3\";;",
             "  quarantine) am force-stop \"$1\"; res pm suspend --user 0 \"$1\";;",
             "  unquarantine) res pm unsuspend --user 0 \"$1\";;",
-            "  watch-*) echo NORG;;",
+            "  watch-*|auto-*) echo NORG;;",
             "  *) echo \"LOI bad op\"; exit 91;;",
             "  esac;;",
             "esac");
@@ -207,6 +209,7 @@ final class Apps {
             else if (s.equals("FW/1")) st.fw = true;
             else if (s.startsWith("SU/") && pkgOk(s.substring(3))) st.su.add(s.substring(3));
             else if (s.startsWith("WA/") && pkgOk(s.substring(3).trim())) st.watch.add(s.substring(3).trim());
+            else if (s.startsWith("AU/") && pkgOk(s.substring(3))) st.auto.add(s.substring(3));
             else if (s.startsWith("QU/") && pkgOk(s.substring(3))) st.quar.add(s.substring(3));
             else if (s.startsWith("PR/")) { try { st.prot.add(Integer.parseInt(s.substring(3).trim())); } catch (Exception ignored) { } }
             else if (s.startsWith("PK/")) {
@@ -228,8 +231,16 @@ final class Apps {
         lines(RgFiles.read(c, "su.txt"), st.su);
         lines(RgFiles.read(c, "watch.txt"), st.watch);
         lines(RgFiles.read(c, "quarantine.txt"), st.quar);
+        autoApp(RgFiles.read(c, "auto.txt"), st.auto);
         st.rg = RgFiles.kv(c, "gate.txt").containsKey("rg");
         return st;
+    }
+
+    /** auto.txt: gói TAB trạng thái của app tự động hoá; đã thu hồi (off) thì coi như không có */
+    static void autoApp(String s, Set<String> into) {
+        if (s == null) return;
+        String[] a = s.trim().split("\t");
+        if (a.length == 2 && pkgOk(a[0]) && !a[1].equals("off")) into.add(a[0]);
     }
 
     private static void lines(String s, Set<String> into) {
@@ -280,6 +291,7 @@ final class Apps {
             i.root = st.su.contains(i.pkg);
             i.prot = st.prot.contains(i.uid);
             i.watched = st.watch.contains(i.pkg);
+            i.auto = st.auto.contains(i.pkg);
             i.quarantined = st.quar.contains(i.pkg) || i.suspended;
         }
     }

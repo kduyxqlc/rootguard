@@ -36,7 +36,7 @@
     <string name="fm_more_entries">" · chỉ hiện %d mục đầu (dùng Lọc)"</string>
     <string name="fm_skipped">" · bỏ qua %d tên có xuống dòng"</string>
     <string name="fm_root_lost">Không chạy được su: cổng root đã đóng. Đã về chế độ thường - mở cổng ở Trang chủ để dùng ROOT.</string>
-    <string name="fm_locked">Bị từ chối: vùng này do RootGuardK khoá ngoài bảo trì. Cần bảo trì (APatch › KPModule › RootGuardK › Control: maint) rồi thử lại.</string>
+    <string name="fm_locked">Bị từ chối: vùng này do RootGuardK khoá ngoài bảo trì. Mở bảo trì rồi thử lại. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="fm_cant_open">Không mở được: %s</string>
     <string name="fm_need_gate">Chế độ ROOT cần cổng root đang mở: Trang chủ › Mở bằng PIN.</string>
     <string name="fm_bad_name">Tên không hợp lệ (không được có / hoặc xuống dòng).</string>
@@ -105,8 +105,8 @@
     <string name="fm_zip_title">Nén %d mục</string>
     <string name="fm_compressing">Đang nén…</string>
     <string name="fm_cant_read">Không đọc được %s</string>
-    <string name="fm_install_ask">Xem kết luận ở trên. Cài module này bằng APatch? Gõ cai rồi Enter (Enter trống = huỷ): </string>
-    <string name="fm_install_fail">Không cài được. Nếu RootGuardK đang khoá: mở bảo trì (maint) rồi thử lại, hoặc cài trong APatch › APModule.</string>
+    <string name="fm_install_ask">Xem kết luận ở trên. Cài module này? Gõ cai rồi Enter (Enter trống = huỷ): </string>
+    <string name="fm_install_fail">Không cài được. Nếu RootGuardK đang khoá: mở bảo trì (maint) rồi thử lại, hoặc cài trong SukiSU/APatch › Module.</string>
     <string name="fm_no_app">Không có app nào mở được tệp này.</string>
     <string name="fm_imported">Đã nhận tệp: %s</string>
     <string name="fm_import_fail">Không nhận được tệp: %s</string>

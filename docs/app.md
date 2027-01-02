@@ -9,9 +9,9 @@ Termux. Tải `RootGuard_app_<phiên bản>.apk` ở [Releases](https://github.c
 
 ## Cài lần đầu
 
-1. Nạp RootGuardK, cài module Root Guard trong APatch, khởi động lại, cài APK.
-2. APatch › Siêu người dùng › bật **Root Guard**.
-3. APatch › KPModule › RootGuardK › Điều khiển › gõ `maint`.
+1. Cài module Root Guard trong SukiSU Nova hoặc APatch, cài APK, khởi động lại, rồi nạp RootGuardK (SukiSU Nova: tab KPM; APatch: KPModule).
+2. SukiSU Nova hoặc APatch › Siêu người dùng › bật **Root Guard**.
+3. Mở bảo trì. SukiSU Nova: trong app, **Cài đặt › RootGuardK › Mở bảo trì**. APatch: KPModule › RootGuardK › Điều khiển › gõ `maint`.
 4. Trong app: **Cài đặt › Thiết lập cổng root**, đặt PIN. App tự được đưa vào cổng: **chỉ có root khi bạn mở cổng**.
    Từ đó mở cổng ở **Trang chủ › Mở bằng PIN**. Đã có PIN từ trước: gõ `rguard app link` trong Terminal.
 
@@ -103,7 +103,7 @@ có attestation), không dùng apt hay kho gói bên ngoài. Applet nguy hiểm 
   thuộc tính (quyền, chủ, SELinux, SHA-256, dung lượng thư mục), chmod (root).
 * Nén zip / tar.gz / tar, xem và giải nén (từ chối mục `../`, đường tuyệt đối, liên kết trong tar).
 * Xem/sửa văn bản nhỏ (≤ 1 MB, UTF-8), mở trong nano, mở bằng app khác / chia sẻ (chỉ tệp ở bộ nhớ trong, chỉ đọc).
-* **Quét bằng Root Guard** (.sh/.zip), **Cài module** (quét trước, gõ `cai` để cài bằng APatch), **Chạy an toàn**
+* **Quét bằng Root Guard** (.sh/.zip), **Cài module** (quét trước, gõ `cai` để cài bằng SukiSU hoặc APatch), **Chạy an toàn**
   (`rguard run`). **Terminal: cd tới đây / dán đường dẫn**.
 * App khác **Chia sẻ** tệp tới Root Guard: tệp được chép vào `Download/RootGuard` rồi mở bảng thao tác.
 * Vùng RootGuardK khoá ngoài bảo trì báo "cần bảo trì" thay vì lỗi khó hiểu.

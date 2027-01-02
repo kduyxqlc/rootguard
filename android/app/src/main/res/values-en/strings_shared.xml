@@ -36,7 +36,7 @@
     <string name="fm_more_entries">" · showing the first %d only (use Filter)"</string>
     <string name="fm_skipped">" · %d names with line breaks skipped"</string>
     <string name="fm_root_lost">su did not run: the root gate is closed. Back to normal mode - open the gate on Home to use ROOT.</string>
-    <string name="fm_locked">Denied: RootGuardK locks this area outside maintenance. Enable maintenance (APatch › KPModule › RootGuardK › Control: maint) and retry.</string>
+    <string name="fm_locked">Denied: RootGuardK locks this area outside maintenance. Open maintenance and retry. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.</string>
     <string name="fm_cant_open">Cannot open: %s</string>
     <string name="fm_need_gate">ROOT mode needs the root gate open: Home › Open with PIN.</string>
     <string name="fm_bad_name">Invalid name (no / or line breaks).</string>
@@ -105,8 +105,8 @@
     <string name="fm_zip_title">Compress %d items</string>
     <string name="fm_compressing">Compressing…</string>
     <string name="fm_cant_read">Cannot read %s</string>
-    <string name="fm_install_ask">Check the verdict above. Install this module with APatch? Type yes and press Enter (empty Enter = cancel): </string>
-    <string name="fm_install_fail">Install failed. If RootGuardK is locking: enable maintenance (maint) and retry, or install in APatch › APModule.</string>
+    <string name="fm_install_ask">Check the verdict above. Install this module? Type yes and press Enter (empty Enter = cancel): </string>
+    <string name="fm_install_fail">Install failed. If RootGuardK is locking: enable maintenance (maint) and retry, or install in SukiSU/APatch › Modules.</string>
     <string name="fm_no_app">No app can open this file.</string>
     <string name="fm_imported">File received: %s</string>
     <string name="fm_import_fail">Could not receive the file: %s</string>

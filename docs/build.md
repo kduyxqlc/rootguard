@@ -57,16 +57,14 @@ So kết quả với `SHA256SUMS.txt` của bản phát hành cùng phiên bản
 ## Dùng trên máy khác
 
 Root Guard **không chỉ dành cho Red Magic 5G**. Phân vùng được tự tìm (cả máy A/B). Điều kiện là máy **ARM64** chạy
-**APatch**. Riêng logo trạng thái chỉ dành cho Red Magic 5G/5S.
+**APatch** hoặc **SukiSU Nova** có KPM. Riêng logo trạng thái chỉ dành cho Red Magic 5G/5S.
 
 **RootGuardK bám vào cấu trúc trong nhân nên phụ thuộc đời nhân** (xem bằng `uname -r`). Bảng máy đã thử, điều cần cân nhắc và cách gửi kết quả:
 [Máy nào chạy được](compat.md). Tóm tắt: **Load** trước, chạy `rguard test kpm`, `rguard test su`, ổn hết mới **Install**.
 
-**Trình root khác có hỗ trợ KPM** (SukiSU-Ultra, ReSukiSU…): chưa ai thử. Các trình này giữ phần nạp KPM nhưng bỏ hệ
-thống su của KernelPatch, mà cổng root của RootGuardK lại dùng hệ thống đó. Vì vậy bản hiện tại nhiều khả năng **bị từ
-chối nạp** (không gây hại gì). Bạn giúp được bằng cách Load thử rồi gửi kết quả cùng log
-`su -c 'dmesg | grep -i -E "rgk|kpm|symbol"'` vào Issue #5. Có log là biết chính xác cần sửa gì để làm bản riêng: giữ
-bảo vệ bộ nhớ và khoá boot, viết lại cổng root theo kiểu KernelSU.
+**SukiSU Nova** (nhân bật `CONFIG_KPM`): chạy được từ RootGuardK 0.24.0, module 2.53, app 0.29.1, cùng một tệp với APatch. Đã chạy trên máy thật với
+SukiSU Nova 3.0.0. **SukiSU-Ultra, ReSukiSU**: dùng chung cách làm đó nhưng chưa ai thử; nạp không được thì gửi log
+`su -c 'dmesg | grep -i -E "rgk|kpm|symbol"'` vào Issue #5.
 
 ### Bạn tự dựng nhân (non-GKI)? Bật những mục này
 

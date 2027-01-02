@@ -2,7 +2,7 @@
 
 <h1 align="center">Root Guard</h1>
 
-<p align="center"><b>Bảo vệ máy Android root bằng APatch: khoá trong nhân, cảnh báo sớm,<br>và bộ công cụ root bấm nút là dùng.</b></p>
+<p align="center"><b>Bảo vệ máy Android root bằng SukiSU Nova hoặc APatch: khoá trong nhân, cảnh báo sớm,<br>và bộ công cụ root bấm nút là dùng.</b></p>
 
 <p align="center"><img src="docs/screenshots/preview.jpg" width="720" alt="App Root Guard: Trang chủ, Nút nổi, Phân vùng, Gói lệnh"></p>
 
@@ -17,6 +17,7 @@
 <p align="center">
 <a href="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml"><img src="https://github.com/kduyxqlc/rootguard/actions/workflows/release.yml/badge.svg?branch=main" alt="build"></a>
 <a href="https://github.com/kduyxqlc/rootguard/releases/latest"><img src="https://img.shields.io/github/v/release/kduyxqlc/rootguard?label=release" alt="release"></a>
+<a href="https://github.com/SukiSU-Nova/SukiSU-Nova"><img src="https://img.shields.io/badge/SukiSU%20Nova-KPM-orange" alt="SukiSU Nova KPM"></a>
 <a href="https://github.com/bmax121/APatch"><img src="https://img.shields.io/badge/APatch-KPM-orange" alt="APatch KPM"></a>
 <a href="docs/build.md#dùng-trên-máy-khác"><img src="https://img.shields.io/badge/Android-ARM64-3DDC84?logo=android&logoColor=white" alt="Android ARM64"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0"></a>
@@ -34,7 +35,15 @@
 
 ## Máy nào chạy được
 
-* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, APatch 11307.
+**Trình quản lý root:**
+
+* ✅ **SukiSU Nova** (3.0.0) và **APatch** (11307): đủ chức năng, đã chạy trên máy thật. SukiSU Nova cần nhân có bật KPM và module Root Guard từ 2.53 (bản v0.48.0 trở về trước chưa hỗ trợ).
+* 🧪 **SukiSU-Ultra**, ReSukiSU: cùng cách làm với SukiSU Nova, chưa ai thử.
+* ⚠️ **KernelSU gốc, KernelSU Next, Magisk**: không có KPM nên [thiếu phần khoá trong nhân](#khong-kpm).
+
+**Máy:**
+
+* ✅ **Máy thật:** Red Magic 5G (NX659J), Android 11, kernel 4.19, với APatch và với SukiSU Nova.
 * 🧪 **Đạt trong máy ảo:** toàn bộ Red Magic từ Mars đến 12 Pro và nhiều máy Redmi, Poco, OnePlus, realme, Legion, ROG → [xem danh sách](docs/compat.md#đã-đạt-trong-máy-ảo)
 * ❔ **Chưa thử được:** Samsung, vivo, một số máy MediaTek, nubia Neo 2, Neo 5, Neo 5 GT… → [xem máy nào, vì sao](docs/compat.md#chưa-thử-được-và-vì-sao)
 
@@ -60,8 +69,9 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
 > của mình. Luôn **Load (nạp thử) KPM trước khi Install**, sao lưu dữ liệu, và đọc trước
 > 🆘 [Lối thoát khi máy không khởi động được](docs/rescue.md).
 
-> 📱 **Không chỉ Red Magic:** máy ARM64 chạy APatch, hoặc trình root khác có hỗ trợ KPM (như SukiSU-Ultra), đều có thể
-> thử. Máy chưa có trong mục trên: hãy cân nhắc, sao lưu, **Load thử trước**, tốt hay xấu cũng gửi kết quả giúp →
+<a name="khong-kpm"></a>
+
+> 📱 **Không chỉ Red Magic:** máy ARM64 chạy SukiSU Nova (nhân có KPM) hoặc APatch đều có thể thử. Máy chưa có trong mục trên: hãy cân nhắc, sao lưu, **Load thử trước**, tốt hay xấu cũng gửi kết quả giúp →
 > [Trước khi thử và cách giúp](docs/compat.md#trước-khi-thử-hãy-cân-nhắc).
 >
 > **Máy không có KPM** (Magisk, KernelSU gốc…) vẫn cài được module Root Guard, chỉ **không đủ chức năng**:
@@ -86,7 +96,7 @@ Chưa cài app thì [tạo bài ở đây](https://github.com/kduyxqlc/rootguard
   vùng nhớ đó (`/proc/<pid>/mem`, `ptrace`, `process_vm_readv/writev`). Bật trong app (Cài đặt) hoặc `rguard protect add <gói>`,
   kiểm chứng bằng `rguard test protect`. Không che được tệp dữ liệu trên bộ nhớ trong và module Zygisk chạy *bên trong*
   app ([chi tiết](docs/root-gate.md#bảo-vệ-bộ-nhớ-app)).
-* 🧱 **Khoá boot, KPM và APatch** ngoài giờ bảo trì; chặn giả danh APatch.
+* 🧱 **Khoá boot, KPM và trình quản lý root** ngoài giờ bảo trì; chặn app giả danh SukiSU, APatch.
 * 🔍 **Quét module và script** trước khi cài/chạy (`rguard run` quét rồi mới chạy), cách ly module lạ.
 * 🚨 **Cảnh báo sớm** bằng thông báo khi có quyền Trợ năng, thông báo, lớp phủ mới, bàn phím mới, module LSPosed/Zygisk
   mới, app quản trị thiết bị, VPN/DNS lạ, khoá ADB mới, chứng chỉ CA lạ.
@@ -113,7 +123,8 @@ Termux / adb shell
 
 App, module có root
  └─▶ RootGuardK (trong nhân)
-      ├─ chặn ghi boot, KPM, APatch
+      ├─ chặn ghi boot, KPM,
+      │  SukiSU / APatch
       ├─ chặn đọc trộm bộ nhớ
       │  app được bảo vệ
       └─ khoá mốc ngoài giờ bảo trì
@@ -139,13 +150,15 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 ## Cài đặt
 
 1. Tải ở [Releases](https://github.com/kduyxqlc/rootguard/releases).
-2. **Module** và **app** trước: APatch › APModule › cài `root_guard_*.zip`; cài `RootGuard_app_*.apk`. Rồi **khởi động lại**, vì module chỉ có
-   hiệu lực sau khi khởi động lại.
-3. **KPM** sau: APatch › KPModule › **Load** (chạy ngay, khởi động lại là mất) để thử, ổn rồi mới **Install** (tự nạp từ lần khởi động sau).
-4. **Đặt PIN**: APatch › Siêu người dùng › bật Root Guard. Gõ `maint` trong
-   Control, mở app › Cài đặt › **Thiết lập cổng root**, đặt PIN. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
+2. **Module** và **app** trước: SukiSU Nova › Module (APatch › APModule) › cài `root_guard_*.zip`; cài `RootGuard_app_*.apk`. Rồi
+   **khởi động lại**, vì module chỉ có hiệu lực sau khi khởi động lại.
+3. **KPM** sau, bạn tự nạp bằng tay:
+   * **SukiSU Nova** › KPM › Cài KPM › chọn `RootGuardK-*.kpm`. Nạp tạm để thử trước, ổn rồi nạp lại kiểu lưu lại (Embed).
+   * **APatch** › KPModule › **Load** (chạy ngay, khởi động lại là mất) để thử, ổn rồi mới **Install** (tự nạp từ lần khởi động sau).
+4. **Đặt PIN**: SukiSU Nova hoặc APatch › Siêu người dùng › bật Root Guard. Mở bảo trì (mục dưới), rồi mở app › Cài đặt ›
+   **Thiết lập cổng root**, đặt PIN. Từ đó mở cổng bằng PIN ngay trong app ([hướng dẫn](docs/app.md)).
 5. App có sẵn trạng thái, cảnh báo, duyệt module, bảo vệ bộ nhớ app và **terminal root** (bash, nano, vim, git, curl…),
-   không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng KPM › Điều khiển `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
+   không cần Termux. Không có app vẫn dùng được: WebUI của module là trang **cứu hộ** (trạng thái, đóng cổng, kiểm tra), mở cổng bằng ô lệnh của RootGuardK `su <PIN>`, lệnh `rguard` trong Termux ([cổng root](docs/root-gate.md), [lệnh](docs/commands.md)).
 
    🔧 `maint` *(khi cần thay đổi)* → 🔐 mở cổng bằng PIN trong app → ⌨️ `rguard …` → 🔒 `dong` + `seal`
 6. Gặp lỗi: Cài đặt › Báo lỗi › **Test toàn bộ**, rồi **Báo lỗi trên GitHub**, hoặc **Gửi tệp log** cho tác giả qua
@@ -154,12 +167,16 @@ Chi tiết và cách tự phòng: [Mô hình bảo mật](THREAT_MODEL.md), riê
 ## Cập nhật
 
 **Bảo trì (`maint`)** là "mở khoá tạm" 15 phút: ngoài lúc này RootGuardK khoá cứng các tệp của Root Guard và
-APatch, kể cả với root, để mã độc không sửa được. Mở: APatch › KPModule › RootGuardK › **Control** › gõ `maint` ›
-Gửi. Hết giờ tự đóng (đóng sớm: gõ `seal`). Chỉ app APatch
-và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì gõ `maint het` (mở hết, 5 phút).
+trình quản lý root, kể cả với root, để mã độc không sửa được. Hết giờ tự đóng. Mở:
+
+* **SukiSU Nova**: app Root Guard › Cài đặt › RootGuardK › **Mở bảo trì** (đóng sớm: Đóng bảo trì).
+* **APatch** › KPModule › RootGuardK › **Control** › gõ `maint` › Gửi (đóng sớm: gõ `seal`).
+
+Chỉ trình quản lý root và app Root Guard được nhận lúc này; dùng Termux hoặc app flash thì gõ `maint het` (mở hết, 5 phút).
 
 * **App và module**: mở `maint` → mở cổng root bằng PIN trong app → nút **cập nhật** ở góc trên phải Trang chủ → **khởi động lại**.
-* **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. Gõ `nghi` → **Load**: chạy ngay, không cần khởi động lại.
+* **KPM** (sau khi đã khởi động lại): thẻ RootGuardK ở Trang chủ chỉ từng bước. SukiSU Nova: Thực thi `nghi` → Cài KPM, chọn kiểu lưu lại (Embed).
+  APatch: gõ `nghi` → **Load**. Chạy ngay, không cần khởi động lại.
 * **Luật soát** module và script: mở cổng root → tab **Kiểm tra** › **Cập nhật luật soát**. Không cần `maint`.
 * **Gói terminal** (ssh, 7zip, tmux…): mở cổng root → nút nổi › **Gói lệnh** › đánh dấu các gói cần → Cài.
 
@@ -181,7 +198,8 @@ rootguard/
 ├─ docs/
 │    hướng dẫn chi tiết
 ├─ update/
-│    nút Cập nhật của APatch
+│    nút Cập nhật của
+│    SukiSU / APatch
 ├─ .github/workflows/
 │    dựng tự động + chứng thực
 ├─ THREAT_MODEL.md
@@ -230,8 +248,8 @@ hơn và tiếp tục phát triển. Không ủng hộ cũng hoàn toàn không 
 
 ---
 
-<a id="english-summary"></a>**English summary:** Root Guard hardens APatch-rooted Android: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
-protects chosen apps' memory even from root, locks boot/KernelPatch files outside a maintenance window; a module scans
+<a id="english-summary"></a>**English summary:** Root Guard hardens Android rooted with SukiSU Nova (KPM-enabled kernel) or APatch: a KPM gates `su` for Termux/adb behind a PIN or PIN + TOTP,
+protects chosen apps' memory even from root, locks boot and root manager files outside a maintenance window; a module scans
 modules/scripts and warns about risky permission changes. The app adds a root terminal with 22 optional packages, file manager,
 per-app firewall, device info and a colour-coded partition viewer. It does not protect against superkey holders, physical access,
 authorized ADB, malicious Zygisk modules or non-root trojans. Docs are in Vietnamese ([docs/](docs/)); the app, `rguard`

@@ -7,6 +7,7 @@ RootGuardK chạy trong nhân nên mỗi đời máy một khác. Dự án chỉ
 ## Đã thử trên máy thật
 
 * **Red Magic 5G** (NX659J): Android 11, nhân 4.19, APatch 11307, RootGuardK 0.23.0. Đạt mọi bài thử.
+* **Red Magic 5G** (NX659J): Android 11, nhân 4.19 có KPM, **SukiSU Nova 3.0.0**, RootGuardK 0.24.11, module 2.55.1. Đạt mọi bài thử. RootGuardK 0.24.12 và module 2.56 mới thử trong máy ảo.
 
 ## Đã đạt trong máy ảo
 
@@ -28,7 +29,7 @@ Nhân gốc Google 5.10, 5.15, 6.1, 6.6, 6.12 được chạy lại trên GitHub
 
 **"Đạt" nghĩa là gì?** Nhân lấy từ một bản ROM gốc của máy, chạy trong QEMU, qua khoảng 190 phép thử: tấn công, chịu tải, gỡ và nạp lại. Máy ảo **không** có driver, dịch vụ hay lớp bảo vệ của hãng
 (có driver phải bỏ qua mới khởi động được), bản ROM khác của cùng máy cũng có thể khác. Vì vậy đạt ở đây là *đáng để thử*, chưa phải *an toàn để cài*.
-Danh sách cũng không nói máy có mở khoá bootloader được hay không: phải mở được và chạy APatch thì mới dùng được RootGuardK.
+Danh sách cũng không nói máy có mở khoá bootloader được hay không: phải mở được và chạy APatch hoặc SukiSU Nova (nhân có KPM) thì mới dùng được RootGuardK.
 
 ## Chưa thử được, và vì sao
 
@@ -42,7 +43,7 @@ Chưa thử được nghĩa là **chưa biết**, không phải là không chạ
 
 ## Trước khi thử, hãy cân nhắc
 
-* Máy phải mở khoá bootloader và chạy APatch ổn định sẵn. Có dữ liệu quan trọng thì **sao lưu trước**; máy dùng hằng ngày thì nên chờ người khác thử.
+* Máy phải mở khoá bootloader và chạy APatch hoặc SukiSU Nova ổn định sẵn. Có dữ liệu quan trọng thì **sao lưu trước**; máy dùng hằng ngày thì nên chờ người khác thử.
 * Luôn **Load**, đừng Install. Load treo thì giữ nút nguồn khởi động lại là hết. Đọc sẵn [Lối thoát](rescue.md).
 * Một số hãng có lớp bảo vệ nhân riêng, dễ không chạy hoặc tự khởi động lại:
   * **Samsung**: RKP, KDP, DEFEX. Bản thân APatch cũng chưa hỗ trợ chính thức các máy này.
@@ -53,7 +54,7 @@ Chưa thử được nghĩa là **chưa biết**, không phải là không chạ
 **Chưa dám nạp gì?** Bấm **Khám nhân** (app › Cài đặt › RootGuardK) rồi **Gửi kết quả**: app không nạp gì (đã nạp RootGuardK thì chạy thêm bài thử vô hại), mà đủ để chúng tôi biết máy bạn thiếu gì và
 dựng thử trong máy ảo trước. Bản gửi có đời máy, chip, bản ROM, đời nhân; không có số máy, IMEI hay tên app.
 
-1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi làm theo các bước trên thẻ (thẻ tự chọn cách hợp với bản bạn đang chạy). **Đừng bấm Dỡ bỏ** trong APatch: nút đó xoá cả bản
+1. App › Trang chủ › **RootGuardK mới** › Tải về, rồi làm theo các bước trên thẻ (thẻ tự chọn cách hợp với bản bạn đang chạy). **Đừng bấm Dỡ bỏ** trong APatch hay **Gỡ cài đặt** trong SukiSU: nút đó xoá cả bản
    đã cài lẫn PIN cổng root.
 2. Bấm **Thử RootGuardK**. Bài thử không ghi gì vào phân vùng.
 3. Bấm **Gửi kết quả**. App soạn sẵn: đời máy, đời nhân, từng dòng đạt/trượt. Bạn đọc lại rồi mới gửi, không có gì gửi ngầm.
