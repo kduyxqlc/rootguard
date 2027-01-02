@@ -1,5 +1,6 @@
-**Sửa lỗi có thể làm máy treo** · app 0.30.0, module v2.54.0, RootGuardK 0.24.11 (thay đổi so với v0.48.0)
+**Sửa lỗi có thể làm máy treo** · app 0.31.0, module v2.55.0, RootGuardK 0.24.11 (thay đổi so với v0.48.0)
 
+* **App tự động hoá** (module 2.55 + app 0.31, mặc định tắt): đăng ký một app đã có root để nó chạy mà không bị báo động, thu hồi bằng một nút. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn. App đó bị chiếm thì kẻ chiếm có root, nên chỉ đăng ký app bạn thật sự tin. Chưa thử trên máy thật.
 * **Sửa lỗi treo máy** (RootGuardK): máy dùng Zygisk mà Android tự chạy lại giữa chừng (hệ thống bị sập, khởi động mềm) thì màn hình đứng luôn, phải giữ nút nguồn. **Phải nạp bản KPM mới mới hết**, dùng APatch hay SukiSU cũng vậy. Bấm "Khởi động mềm" trong SukiSU nay thành khởi động lại thật.
 * **Hết tắt nhầm Zygisk Next** (module): sau vài lần khởi động lại, Root Guard tưởng nó bị sửa rồi tắt nó, dù chỉ tệp thông tin `module.prop` đổi còn mã y nguyên.
 * **Trang Mô-đun trong app** (Kiểm tra › Quản lý mô-đun): cùng danh sách với SukiSU hoặc APatch, bật, tắt, gỡ ngay tại đó. Mô-đun nào đang tắt thì ghi rõ do ai và vì sao; do Root Guard tắt thì xem lý do rồi bấm "Tin và bật lại".
