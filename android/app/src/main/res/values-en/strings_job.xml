@@ -57,7 +57,7 @@
     <string name="job_in_other_d">See the details below if needed.</string>
     <string name="job_in_part">Some parts were not updated</string>
     <string name="job_in_maint">Open maintenance first</string>
-    <string name="job_in_maint_d">APatch › KPModule › RootGuardK › Control › type maint, then tap Run again.</string>
+    <string name="job_in_maint_d">SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint. Then tap Run again.</string>
     <string name="job_reboot">Reboot the phone</string>
     <string name="job_test">%1$d passed, %2$d failed</string>
     <string name="job_done">Done</string>

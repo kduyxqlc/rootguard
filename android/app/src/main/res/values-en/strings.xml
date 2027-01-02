@@ -10,7 +10,7 @@
     <string name="ver_kpm_none">" · KPM not loaded"</string>
     <string name="ver_app">" · App %s"</string>
     <string name="nc_title">Not connected to Root Guard</string>
-    <string name="nc_steps">1. Load RootGuardK and install the Root Guard module in APatch, then reboot.\n2. APatch › Superuser › enable Root Guard.\n3. APatch › KPModule › RootGuardK › Control › type maint.\n4. Go to Settings › Set up root gate and choose a PIN. From then on, open the gate with your PIN on Home.\n(Without RootGuardK: only step 1 with the module, and step 2.)</string>
+    <string name="nc_steps">1. Install the Root Guard module in SukiSU Nova or APatch, reboot, then load RootGuardK (SukiSU: KPM tab; APatch: KPModule).\n2. Root manager › Superuser › enable Root Guard.\n3. Open maintenance. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.\n4. Go to Settings › Set up root gate and choose a PIN. From then on, open the gate with your PIN on Home.\n(Without RootGuardK: only the module and step 2.)</string>
     <string name="st_unchecked">Not checked yet</string>
     <string name="st_danger">✖  DANGER</string>
     <string name="st_warn">⚠  REVIEW</string>
@@ -56,12 +56,12 @@
     <string name="err_not_set">Root gate not set up: rguard sugate setup.</string>
     <string name="err_default">Could not send: RootGuardK is not loaded, or the app is not linked (reinstalling may change its uid). Open the gate in the WebUI, then type: rguard app link</string>
     <string name="term_noroot1">No root: the root gate is closed (open it in Home › Open with PIN),</string>
-    <string name="term_noroot2">or Root Guard has not been granted root in APatch.</string>
+    <string name="term_noroot2">or Root Guard has not been granted root in SukiSU/APatch.</string>
     <string name="mod_title">Quarantined / pending modules</string>
     <string name="btn_see_report">See report</string>
     <string name="btn_approve">Approve</string>
     <string name="mod_none">No quarantined modules.</string>
-    <string name="mod_hint">Approving needs the root gate open and maintenance open (APatch › KPModule › RootGuardK › Control: maint).</string>
+    <string name="mod_hint">Approving needs the root gate open and maintenance open (SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint).</string>
     <string name="btn_copy_this">Copy this log</string>
     <string name="btn_verify_log">Verify log</string>
     <string name="log_empty">(nothing yet: open the root gate, then tap Check device)</string>
@@ -81,10 +81,10 @@
     <string name="ch_name">Root Guard alerts</string>
     <string name="ch_desc">New alerts from rguard check, apps newly granted root…</string>
     <string name="nc_relink">Reinstalling the app or clearing its data loses its status. If the app is already linked, just open the gate with your PIN: it reconnects by itself.</string>
-    <string name="nc_root_note">The app has root in APatch only while the gate is open. When the gate is closed RootGuardK withdraws it: by design, root is not lost.</string>
+    <string name="nc_root_note">The app has root only while the gate is open. When the gate is closed RootGuardK withdraws it: by design, root is not lost.</string>
     <string name="nc_first">First-time setup</string>
     <string name="btn_open_pintotp">PIN + TOTP code</string>
-    <string name="toast_opened_noroot">Gate opened but the app has no root: APatch › Superuser › enable Root Guard.</string>
+    <string name="toast_opened_noroot">Gate opened but the app has no root: SukiSU/APatch › Superuser › enable Root Guard.</string>
     <string name="ver_kpm_rest">" · KPM resting"</string>
     <string name="kpm_rest">RootGuardK is resting, so the phone is not guarded. Open SukiSU › KPM (or APatch › KPModule) and type thuc in its command box. If you do nothing it resumes by itself within 10 minutes.</string>
     <string name="kpm_none">RootGuardK is not loaded (APatch › KPModule, SukiSU › KPM).</string>
@@ -95,7 +95,7 @@
     <string name="kpm_lock_off">off</string>
     <string name="kpm_maint_left">Maintenance: open, %s left</string>
     <string name="kpm_maint_all">⚠ Maintenance: FULLY open to every root process, %s left. Type seal when done</string>
-    <string name="kpm_maint_some">Maintenance: open for APatch and this app, %s left. Other root is still blocked</string>
+    <string name="kpm_maint_some">Maintenance: open for the root manager and this app, %s left. Other root is still blocked</string>
     <string name="apm_title">App memory protection (%d)</string>
     <string name="apm_none">No protected apps yet.</string>
     <string name="apm_orphan">(uninstalled) uid %s</string>
@@ -103,7 +103,7 @@
     <string name="btn_apm_off">Remove</string>
     <string name="btn_apm_add">Pick apps to protect</string>
     <string name="apm_need_gate">Open the root gate to change this (maintenance needed too: maint).</string>
-    <string name="apm_need_maint">Maintenance needed (maint): APatch › KPModule › RootGuardK › Control: maint.</string>
+    <string name="apm_need_maint">Maintenance needed. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.</string>
     <string name="apm_done_off">Protection off: %s</string>
     <string name="apm_done_on">Now protecting: %s</string>
     <string name="apm_noroot">Open the root gate first.</string>
@@ -139,7 +139,7 @@
     <string name="totp_btn_show">Show code</string>
     <string name="totp_btn_manage">Manage key</string>
     <string name="totp_manage_info">Load key and New key need the root gate open and maintenance (maint). Backup/restore happen inside the app only.</string>
-    <string name="totp_need_maint_hint">Maintenance is closed: APatch › KPModule › RootGuardK › Control › type maint (then seal when done).</string>
+    <string name="totp_need_maint_hint">Maintenance is closed. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint (then seal when done).</string>
     <string name="totp_act_import">Load the current key from Root Guard</string>
     <string name="totp_act_new">Create a new key</string>
     <string name="totp_act_backup">Back up key</string>
@@ -148,7 +148,7 @@
     <string name="totp_loading">Getting the key from Root Guard…</string>
     <string name="totp_working">Working…</string>
     <string name="totp_err_noroot">No root: open the root gate first (Home › Open gate).</string>
-    <string name="totp_err_maint">Maintenance needed: APatch › KPModule › RootGuardK › Control › type maint, then try again.</string>
+    <string name="totp_err_maint">Open maintenance, then try again. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.</string>
     <string name="totp_err_nokey">Root Guard has no code key yet. Use Create a new key.</string>
     <string name="totp_err_other">Error: %s</string>
     <string name="totp_err_nostored">The app has no stored key.</string>
@@ -172,7 +172,7 @@
     <string name="totp_new_store_fail">The new key is in the gate (temporarily PIN-only) but the app could not store it: %s. Try Load key.</string>
     <string name="totp_new_confirm_fail">The app stored the key but could not confirm it with Root Guard (%s). The gate still opens with the PIN; try Create a new key again.</string>
     <string name="totp_new_done">6-digit codes enabled (mode %s)</string>
-    <string name="totp_show_note">For typing the code elsewhere, e.g. APatch › RootGuardK › Control: su &lt;PIN&gt; &lt;code&gt;. Each code works once. Never read a code out to anyone.</string>
+    <string name="totp_show_note">For typing the code elsewhere, e.g. the RootGuardK command box in SukiSU/APatch: su &lt;PIN&gt; &lt;code&gt;. Each code works once. Never read a code out to anyone.</string>
     <string name="totp_show_left">%d seconds left</string>
     <string name="totp_show_expired">The code expired. Close and tap Show code again.</string>
     <string name="totp_delete_warn">Remove the code key from the app (the key in Root Guard stays). If the gate needs a code and you have no backup file, you must open maintenance to load it again.</string>
@@ -306,8 +306,8 @@
     <string name="adv_bl_d">The shutdown and boot animations use your own brightness, without a white flash. It reads the log all day, so it uses CPU.</string>
     <string name="adv_ask_on">Check for updates when the app opens: on</string>
     <string name="adv_ask_off">Check for updates when the app opens: off</string>
-    <string name="adv_upd">Update button in APatch</string>
-    <string name="adv_upd_d">APatch shows an Update button on the Root Guard card when there is a new version. It never installs by itself.</string>
+    <string name="adv_upd">Update button in SukiSU/APatch</string>
+    <string name="adv_upd_d">SukiSU/APatch shows an Update button on the Root Guard card when there is a new version. It never installs by itself.</string>
     <string name="adv_tests">Single drills…</string>
     <string name="test_basic">Every function (details)</string>
     <string name="test_kpm">RootGuardK blocking layers</string>
@@ -320,7 +320,7 @@
     <string name="chk_dev_text">Checks partitions, hidden scripts, KPM, risky permissions, open ports… against the recorded baseline.</string>
     <string name="chk_baseline">New baseline</string>
     <string name="chk_baseline_go">Record</string>
-    <string name="chk_baseline_msg">A new baseline treats EVERYTHING on the phone right now as normal and stops warning about it. Only record it when the changes were yours (you just updated APatch, added a module, granted access…).\n\nOpen maintenance first: APatch › KPModule › RootGuardK › Control › maint.</string>
+    <string name="chk_baseline_msg">A new baseline treats EVERYTHING on the phone right now as normal and stops warning about it. Only record it when the changes were yours (you just updated SukiSU/APatch, added a module, granted access…).\n\nOpen maintenance first. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.</string>
     <string name="chk_mod_title">Unknown modules and scripts</string>
     <string name="av_more">More…</string>
     <string name="pp_ascii">The PIN can use plain letters, digits and symbols only.</string>
@@ -363,7 +363,7 @@
     <string name="kpm_got_old">The file is in Download/RootGuard_update. In APatch › KPModule:\n1. RootGuardK › Control: type maint\n2. Tap + › Install, pick the downloaded file (-5 means maint is not open)\n3. Reboot, then test\nIf the boot fails, Root Guard parks the new version. The old file is kept next to it.\n⚠ Do not tap Uninstall: APatch deletes the installed version and the PIN.</string>
     <string name="kpm_got_first">The file is in Download/RootGuard_update. In APatch › KPModule:\n1. Tap + › Load, pick the downloaded file\n2. Come back here and tap Test\n3. If it works, tap + › Install to keep it\nIf something goes wrong, just reboot.</string>
     <string name="kpm_reboot_first">Downloaded. Reboot the phone first: the new module only takes effect after a reboot. Then open the app again and this card shows how to load it.</string>
-    <string name="kpm_why">APatch error reasons</string>
+    <string name="kpm_why">Root manager error reasons</string>
     <string name="kpm_try">Trying RootGuardK %s</string>
     <string name="kpm_try_d">Running, but not saved: a reboot brings the old version back. If the test passes and the phone is fine, keep it:\n1. APatch › KPModule › RootGuardK › Control: maint\n2. Tap + › Install, pick the file in Download/RootGuard_update\nDone. From the next boot this version loads by itself.</string>
     <string name="kpm_test">Test RootGuardK</string>
@@ -381,7 +381,7 @@
     <string name="diag_need">Test everything needs root access (gate open). Sending or copying the log, reporting and the app check do not.</string>
     <string name="need_closed_dlg">Root gate is closed: just tap, the app asks for the PIN and then continues.</string>
     <string name="unit_hour">%d h</string>
-    <string name="need_maint">maintenance (APatch › RootGuardK › Control: maint)</string>
+    <string name="need_maint">maintenance (SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint)</string>
     <string name="gate_put">Put behind the gate</string>
     <string name="old_tools">Tools is now part of this app</string>
     <string name="old_tools_d">The terminal, files and system log of Root Guard Tools now live in the floating button here. You can remove the old Tools app. Files kept in its private folder are deleted with it: copy out what you need first.</string>

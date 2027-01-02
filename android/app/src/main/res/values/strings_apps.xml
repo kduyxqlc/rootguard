@@ -13,13 +13,13 @@
     <string name="am_count">%1$d / %2$d app</string>
     <string name="am_need_root">Mở cổng root để thao tác (vẫn xem được danh sách).</string>
     <string name="am_no_module">Chưa có module Root Guard: thao tác vẫn chạy nhưng không ghi nhật ký; theo dõi và cách ly đầy đủ cần module.</string>
-    <string name="am_need_maint">Bảo vệ bộ nhớ và theo dõi cần bảo trì (maint): APatch › KPModule › RootGuardK › Control: maint.</string>
+    <string name="am_need_maint">Bảo vệ bộ nhớ và theo dõi cần mở bảo trì. SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint.</string>
     <string name="am_b_system">hệ thống</string>
     <string name="am_b_removed">đã gỡ (khôi phục được)</string>
     <string name="am_b_disabled">đã tắt</string>
     <string name="am_actions">Thao tác</string>
     <string name="am_self">Đây là chính Root Guard: không thao tác ở đây.</string>
-    <string name="am_apatch">APatch: không cho gỡ, tắt, xoá dữ liệu hay cách ly (mất APatch = mất root và cổng).</string>
+    <string name="am_apatch">App quản lý root: không cho gỡ, tắt, xoá dữ liệu hay cách ly (mất nó = mất root và cổng).</string>
     <string name="am_stop">Buộc dừng</string>
     <string name="am_restore">Khôi phục app</string>
     <string name="am_enable">Bật lại</string>
@@ -54,7 +54,7 @@
     <string name="am_s_removed">Đã gỡ cho người dùng này (vẫn còn trong hệ thống: Khôi phục được)</string>
     <string name="am_s_disabled">Đang tắt</string>
     <string name="am_s_quar">Đang cách ly / tạm treo</string>
-    <string name="am_s_root">Có quyền root trong APatch</string>
+    <string name="am_s_root">Có quyền root</string>
     <string name="am_s_noroot">Không có root</string>
     <string name="am_s_prot">Bộ nhớ được RootGuardK bảo vệ</string>
     <string name="am_s_watch">Đang theo dõi thay đổi</string>

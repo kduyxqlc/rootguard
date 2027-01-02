@@ -1309,7 +1309,7 @@ public class UiShotTest {
         assertTrue(TermClient.looksLikePrompt("root:~# "));
         assertTrue(TermClient.looksLikePrompt("bash-5.2$"));
         assertTrue(!TermClient.looksLikePrompt(""));
-        assertTrue(!TermClient.looksLikePrompt("hoặc Root Guard chưa được cấp root trong APatch."));
+        assertTrue(!TermClient.looksLikePrompt("hoặc Root Guard chưa được cấp root trong SukiSU/APatch."));
         assertTrue(!TermClient.looksLikePrompt("Chưa có root: cổng root đang đóng (mở ở Trang chủ › Mở bằng PIN),"));
     }
 

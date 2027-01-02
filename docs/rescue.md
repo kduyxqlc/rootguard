@@ -34,7 +34,7 @@ RootGuardK khoá các chỗ APatch cần ghi, nên khi chưa mở bảo trì APa
 | Vá, khôi phục boot, flash kernel, logo thất bại | phân vùng đang khoá | trong APatch: `maint`; bằng app khác: `maint het` |
 | Không tắt, gỡ, cập nhật được module Root Guard | module tự bảo vệ | `maint` rồi làm lại |
 
-`maint`, `seal`, `nghi` gõ ở APatch › KPModule › RootGuardK › **Điều khiển**. `maint` mở 15 phút cho riêng APatch và app Root Guard; `maint het` mở 5 phút cho mọi tiến trình root (Termux, app flash,
+`maint`, `seal`, `nghi` gõ ở APatch › KPModule › RootGuardK › **Điều khiển**, hoặc SukiSU Nova › KPM › RootGuardK › **Thực thi**. `maint` mở 15 phút cho riêng trình quản lý root và app Root Guard; `maint het` mở 5 phút cho mọi tiến trình root (Termux, app flash,
 module có script khởi động). Xong gõ `seal`.
 
 ⚠️ **Dỡ bỏ** RootGuardK trong APatch xoá luôn bản đã cài **và tệp PIN cổng root**. Muốn thử bản mới thì gõ `nghi` *(RootGuardK 0.20.1)*: bản cũ nhường chỗ, khởi động lại là trở về.

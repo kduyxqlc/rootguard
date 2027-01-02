@@ -574,7 +574,7 @@ kh_bit() { [ $(( (0x${1:-0} >> $2) & 1 )) = 1 ]; }
 kn_mgrs() {
   for f_ in $(ls "${KH_DD:-/data/data}" 2>/dev/null | grep -E '(^|\.)(apatch|kernelsu|ksunext|sukisu|resukisu|bakasu|kazesu|magisk|supersu|superuser)(\.|$)|^me\.yuki\.folk$|^com\.kowx712\.supermanager$' | head -n 6); do
     case "$f_" in me.bmax.apatch) echo APatch;; me.garfieldhan.apatch.next) echo APatch-Next;; me.yuki.folk) echo FolkPatch;; me.weishu.kernelsu|me.weishu.kernelsu.pr) echo KernelSU;; com.rifsxd.ksunext) echo KernelSU-Next;;
-      com.sukisu.ultra|com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
+      com.sukisu.nova|com.sukisu.nova.pr) echo SukiSU-Nova;; com.sukisu.ultra) echo SukiSU-Ultra;; com.resukisu.resukisu|org.resukisu.resukisu|org.bakasu.bakasu) echo ReSukiSU-BakaSU;; com.kowx712.supermanager|me.kowx712.kernelsu) echo KowSU;; com.midori.kernelsu|me.midori01.kernelsu) echo MidoriSU;;
       com.kazesu.manager*) echo KazeSU;; com.topjohnwu.magisk) echo Magisk;; io.github.vvb2060.magisk) echo Magisk-Alpha;; io.github.huskydg.magisk) echo Kitsune-Magisk;; eu.chainfire.supersu) echo SuperSU;; *) printf '%s\n' "$f_" | tr -cd 'A-Za-z0-9._\n-' | cut -c1-50;; esac; done; }
 kn_root() { # máy root bằng gì, bản nào, cái nào đang chạy (có máy còn sót thư mục của trình root cũ)
   o_=; v_() { tr -cd 'A-Za-z0-9._()+-' | cut -c1-32; }
@@ -2255,9 +2255,9 @@ gw_left() { kpm_dump | grep '^sugate' | sed -n 's/.*open_left=\([0-9]*\).*/\1/p'
 # Trình quản lý root mà máy đang dùng (cài bằng gì thì bỏ qua cái đó): nó cần root để làm việc của nó;
 # giả danh nó đã bị RootGuardK chặn và bộ nhớ của nó được bảo vệ, nên báo nó dùng root chỉ gây phiền.
 gw_mgr_pkgs() {
-  [ -d /data/adb/ap ] && echo "me.bmax.apatch me.garfieldhan.apatch.next"
-  [ -d /data/adb/ksu ] && echo "me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra"
-  [ -d /data/adb/magisk ] && echo "com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk"
+  [ -d "$ADB/ap" ] && echo "me.bmax.apatch me.garfieldhan.apatch.next"
+  [ -d "$ADB/ksu" ] && echo "me.weishu.kernelsu com.rifsxd.ksunext com.sukisu.ultra com.sukisu.nova"
+  [ -d "$ADB/magisk" ] && echo "com.topjohnwu.magisk io.github.vvb2060.magisk io.github.huskydg.magisk"
 }
 gw_trusted() {
   grep -qxF -- "$1" "$RG_DATA/gw_ok" 2>/dev/null && return 0

@@ -8,10 +8,10 @@
     <string name="part_app">App Root Guard</string>
     <string name="part_module">Module Root Guard</string>
     <string name="part_module_none">chưa thấy</string>
-    <string name="part_module_off">quét module, kiểm tra máy, nhật ký, lệnh rguard, terminal root. Cài trong APatch › Module (đã cài: cấp root cho app để đồng bộ)</string>
+    <string name="part_module_off">quét module, kiểm tra máy, nhật ký, lệnh rguard, terminal root. Cài trong SukiSU/APatch › Module (đã cài: cấp root cho app để đồng bộ)</string>
     <string name="part_kpm">KPM RootGuardK</string>
     <string name="part_kpm_none">chưa nạp</string>
-    <string name="part_kpm_off">khoá bảo trì, chặn giả danh APatch, bảo vệ bộ nhớ app, mở cổng bằng PIN, nhật ký neo trong nhân. Module vẫn quét và cảnh báo</string>
+    <string name="part_kpm_off">khoá bảo trì, chặn giả danh app quản lý root, bảo vệ bộ nhớ app, mở cổng bằng PIN, nhật ký neo trong nhân. Module vẫn quét và cảnh báo</string>
     <string name="part_gate">Cổng root</string>
     <string name="part_gate_on">đã bật</string>
     <string name="part_gate_none">chưa bật</string>
@@ -51,7 +51,7 @@
     <string name="set_versions">App %1$s · module %2$s · KPM %3$s</string>
     <string name="set_sec_report">Báo lỗi</string>
     <string name="set_sec_about">Giới thiệu</string>
-    <string name="set_about">Bảo vệ và cảnh báo cho máy root (APatch). Ý tưởng và thử nghiệm: kduyxqlc; mã viết cùng Claude; chưa được kiểm định độc lập. Giấy phép GPL-3.0.</string>
+    <string name="set_about">Bảo vệ và cảnh báo cho máy root bằng SukiSU Nova hoặc APatch. Ý tưởng và thử nghiệm: kduyxqlc; mã viết cùng Claude; chưa được kiểm định độc lập. Giấy phép GPL-3.0.</string>
     <string name="set_open_site">Trang dự án trên GitHub</string>
 
 

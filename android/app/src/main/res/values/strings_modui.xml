@@ -31,5 +31,8 @@
     <string name="mt_close">Đóng bảo trì</string>
     <string name="mt_all">Mở hết 5 phút</string>
     <string name="mt_all_ask">Mọi tiến trình root, kể cả Termux và app khác, sẽ sửa được vùng đang khoá trong 5 phút. Chỉ dùng khi nạp boot hoặc làm việc trong Termux, xong thì đóng ngay.</string>
+    <string name="kpm_got_ksu">Tệp nằm trong Download/RootGuard_update. Trong SukiSU › KPM:\n1. RootGuardK › Thực thi: gõ nghi (bản cũ nhường chỗ)\n2. Cài KPM, chọn tệp vừa tải, chọn kiểu lưu lại (Embed)\n3. Quay lại đây, bấm Thử\n⚠ Đừng bấm Gỡ cài đặt.</string>
+    <string name="kpm_got_ksu_first">Tệp nằm trong Download/RootGuard_update. Trong SukiSU › KPM:\n1. Cài KPM, chọn tệp vừa tải, chọn kiểu lưu lại (Embed)\n2. Quay lại đây, bấm Thử</string>
+    <string name="kpm_try_ksu">Đang chạy, nhưng chưa lưu: khởi động lại là mất. Muốn giữ lâu dài, trong SukiSU › KPM:\n1. RootGuardK › Thực thi: gõ nghi\n2. Cài KPM, chọn tệp trong Download/RootGuard_update, chọn kiểu lưu lại (Embed)</string>
     <string name="set_maint_how_ksu">Mở bảo trì: chỉ SukiSU và app này được sửa, trong 15 phút; root khác vẫn bị chặn. Gõ lệnh trong SukiSU thì câu trả lời hiện thành thông báo.</string>
 </resources>

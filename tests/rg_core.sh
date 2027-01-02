@@ -383,7 +383,7 @@ K
   printf 'MAGISK_VER="27.0"\nMAGISK_VER_CODE=27000\n' > "$W/adb/magisk/util_functions.sh"; ck "ghi trình root và phiên bản: Magisk" 'rg device | grep -q "^root Magisk 27.0 (27000)"'
   rm -rf "$W/adb/magisk" "$W/dl"; mkdir -p "$W/adb/ksu"; o=$(rg kernel xuat); ck "KernelSU: không có công cụ thì chỉ cách khác" 'printf "%s\n" "$o" | grep -q "dán link ROM gốc"'
   printf '#!/bin/sh\n[ "$1" = -V ] && echo "ksud 1.0.5"; [ "$1" = debug ] && echo "Kernel Version: 12081"; exit 0\n' > "$W/adb/ksud"; chmod 755 "$W/adb/ksud"; mkdir -p "$W/dd/com.sukisu.nova" "$W/dd/me.yuki.folk" "$W/dd/org.la.kernelsu.x" "$W/dd/com.bank.app" "$W/dd/com.starksun.game"
-  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Ultra org.la.kernelsu.x$"'
+  ck "ghi trình root và phiên bản: KernelSU, bản phái sinh" 'KH_DD="$W/dd" rg device | grep -q "^root KernelSU 1.0.5 (nhân 12081).* · app FolkPatch SukiSU-Nova org.la.kernelsu.x$"'
   rm -rf "$W/adb/ksu" "$W/adb/ksud"; mkdir -p "$W/adb/ap/bin"; echo 11307 > "$W/adb/ap/version"; printf '#!/bin/sh\n[ "$1" = -v ] && echo e00\n' > "$W/adb/ap/bin/kptools"; chmod 755 "$W/adb/ap/bin/kptools"
   ck "ghi trình root và phiên bản: APatch, chưa nạp KPM" 'KH_DD="$W/dd0" rg device | grep -q "^root APatch 11307.* · KernelPatch 0.14.0$"'; rm -rf "$W/adb/ap" "$W/dd"; unset RG_DL KH_BOOT
 
@@ -512,6 +512,7 @@ P
   ck "SukiSU: app được cấp root mang tên lạ vẫn hiện" '[ "$(RT=ksu $SH -c ". $W/lib.sh; su_rows")" = "ten.la 10555" ]'
   printf 'com.a 10001 0 /x\ncom.sukisu.nova 10321 0 /x\n' > "$W/pl"
   ck "SukiSU: ghim đúng uid app quản lý, APatch thì không" '[ "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" = 10321 ] && [ -z "$(RT=ap $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
+  ck "SukiSU Nova: app quản lý được tin, không cho gỡ hay tắt" '[ "$(RT=ksu $SH -c ". $W/lib.sh; gw_trusted com.sukisu.nova && ! gw_trusted com.sukisu.novaa && cmd_appmgr uninstall com.sukisu.nova -f" | tail -n 1)" = CAM ]'
   echo 'com.sukisu.ultra 10322 0 /x' >> "$W/pl"
   ck "SukiSU: có hai app quản lý thì không đoán" '[ -z "$(RT=ksu $SH -c ". $W/lib.sh; FW_PKGL=$W/pl; mgr_uid")" ]'
   mkdir -p "$W/adb/modules/mm_that" "$W/la"; ln -sfn "$W/la" "$W/adb/metamodule"; RT=ksu rg boot-guard >/dev/null 2>&1
@@ -566,7 +567,18 @@ os.setuid(10777); time.sleep(60)' & pa=$!; sleep 60 & pb=$!; pc=; for x in $(seq
   ck "tự động hoá: tệp đăng ký bị sửa thành app hệ thống thì thu hồi không tắt gì" '[[ "$(au "cmd_auto off" | tail -n 1)" == "LOI Tệp đăng ký"* ]] && [ ! -e "$D/pm" ]'
   printf 'app=vn.auto\nuid=x[$(touch %s/pwn)]\nsig=a1b2c3\noff=$(touch %s/pwn)\n' "$W" "$W" > "$D/baseline/auto_app"
   ck "tự động hoá: tệp đăng ký bị nhét lệnh thì bỏ qua, không chạy" 'au "au_check; cmd_auto; cmd_auto off" >/dev/null; [ ! -e "$W/pwn" ]'
-  rm -rf "$D"/{chuky,kd,pm,note,auto_off,baseline} "${W:?}/adb/ap"; mkdir -p "$D/baseline"
+  # cùng việc đó trên SukiSU Nova: danh sách root là tệp nhị phân của ksud, app quản lý là com.sukisu.nova
+  rm -rf "$D/baseline" "$D/auto_off" "${W:?}/adb/ap"; mkdir -p "$D/baseline" "$W/adb/ksu"; echo 'com.sukisu.nova 10321 0 /x' >> "$W/pl"
+  python3 - "$W/adb/ksu/.allowlist" <<'P'
+import struct,sys
+r=lambda k,u: struct.pack('<I',3)+k.ljust(256,b'\0')+struct.pack('<iB',u,1)
+open(sys.argv[1],'wb').write(struct.pack('<II',0x7f4b5355,3)+r(b'vn.auto',10777).ljust(776,b'\0'))
+P
+  au() { RT=ksu lib "$AU$1"; }
+  ck "SukiSU Nova, tự động hoá: không nhận app quản lý" '[[ "$(au "cmd_auto add com.sukisu.nova")" == *LOI*"quản lý"* ]]'
+  ck "SukiSU Nova, tự động hoá: đăng ký được, thấy app đã có root" 'o=$(au "cmd_auto add vn.auto"); [ "$(tail -n 1 <<<"$o")" = OK ] && [[ "$o" != *"chưa có root"* ]]'
+  echo "$KH" > "$D/kd"; ck "SukiSU Nova, tự động hoá: im đúng app, thu hồi nhắc tắt root trong SukiSU" '[ -z "$(au "echo vn.auto | su_la")" ] && o=$(au "cmd_auto off") && [ "$(tail -n 1 <<<"$o")" = OK ] && [[ "$o" == *"SukiSU > Siêu người dùng"* && "$o" != *APatch* ]]'
+  rm -rf "$D"/{chuky,kd,pm,note,auto_off,baseline} "${W:?}/adb/ksu"; mkdir -p "$D/baseline"
 
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'

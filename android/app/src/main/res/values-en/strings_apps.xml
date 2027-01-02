@@ -13,13 +13,13 @@
     <string name="am_count">%1$d / %2$d apps</string>
     <string name="am_need_root">Open the root gate to make changes (you can still browse the list).</string>
     <string name="am_no_module">Root Guard module not installed: actions still work but are not logged; watching and full quarantine need the module.</string>
-    <string name="am_need_maint">Memory protection and watching need maintenance (maint): APatch › KPModule › RootGuardK › Control: maint.</string>
+    <string name="am_need_maint">Memory protection and watching need maintenance. SukiSU: Settings › RootGuardK › Open maintenance; APatch: KPModule › RootGuardK › Control, type maint.</string>
     <string name="am_b_system">system</string>
     <string name="am_b_removed">removed (can restore)</string>
     <string name="am_b_disabled">disabled</string>
     <string name="am_actions">Actions</string>
     <string name="am_self">This is Root Guard itself: no actions here.</string>
-    <string name="am_apatch">APatch: cannot be uninstalled, disabled, cleared or quarantined (losing APatch means losing root and the gate).</string>
+    <string name="am_apatch">Root manager: cannot be uninstalled, disabled, cleared or quarantined (losing it means losing root and the gate).</string>
     <string name="am_stop">Force stop</string>
     <string name="am_restore">Restore app</string>
     <string name="am_enable">Enable</string>
@@ -54,7 +54,7 @@
     <string name="am_s_removed">Removed for this user (still on the system: can be restored)</string>
     <string name="am_s_disabled">Disabled</string>
     <string name="am_s_quar">Quarantined / suspended</string>
-    <string name="am_s_root">Has root in APatch</string>
+    <string name="am_s_root">Has root</string>
     <string name="am_s_noroot">No root</string>
     <string name="am_s_prot">Memory protected by RootGuardK</string>
     <string name="am_s_watch">Watched for changes</string>

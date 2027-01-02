@@ -57,7 +57,7 @@
     <string name="job_in_other_d">Xem chi tiết bên dưới nếu cần.</string>
     <string name="job_in_part">Chưa cập nhật hết</string>
     <string name="job_in_maint">Cần mở bảo trì trước</string>
-    <string name="job_in_maint_d">APatch › KPModule › RootGuardK › Điều khiển › gõ maint, rồi bấm Chạy lại.</string>
+    <string name="job_in_maint_d">SukiSU: Cài đặt › RootGuardK › Mở bảo trì; APatch: KPModule › RootGuardK › Điều khiển, gõ maint. Rồi bấm Chạy lại.</string>
     <string name="job_reboot">Khởi động lại máy</string>
     <string name="job_test">%1$d đạt, %2$d trượt</string>
     <string name="job_done">Xong</string>

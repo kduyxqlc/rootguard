@@ -7,11 +7,11 @@
 
 [← Về trang chính](../README.md)
 
-Khi bật, Termux và `adb shell` **không có root** cho tới khi bạn mở cổng. Các app khác đã được cấp root trong APatch
-không bị ảnh hưởng. Mọi thao tác nằm trong **WebUI**: APatch › APModule › chạm vào thẻ Root Guard.
+Khi bật, Termux và `adb shell` **không có root** cho tới khi bạn mở cổng. Các app khác đã được cấp root trong SukiSU/APatch
+không bị ảnh hưởng. Mọi thao tác nằm trong **WebUI**: SukiSU Nova › Module (APatch › APModule) › chạm vào thẻ Root Guard.
 
-Muốn đổi cài đặt thì mở bảo trì trước: APatch › KPModule › RootGuardK › **Điều khiển** › gõ `maint`. Làm xong gõ `seal`.
-Từ RootGuardK 0.21, `maint` chỉ nhận lệnh từ app Root Guard (và APatch); đổi cài đặt bằng Termux thì gõ `maint het`.
+Muốn đổi cài đặt thì mở bảo trì trước. SukiSU Nova: app Root Guard › Cài đặt › RootGuardK › **Mở bảo trì**. APatch: KPModule › RootGuardK › **Điều khiển** › gõ `maint`. Làm xong gõ `seal`.
+Từ RootGuardK 0.21, `maint` chỉ nhận lệnh từ app Root Guard (và trình quản lý root); đổi cài đặt bằng Termux thì gõ `maint het`.
 
 > 🔒 **Khoá luôn app APatch** bằng tính năng khoá ứng dụng của máy (vân tay hoặc mật khẩu). App APatch lưu sẵn superkey,
 > nên ai mở được nó là vượt được cổng PIN.
@@ -89,7 +89,7 @@ root. Lệnh root đã tách hẳn ra chạy ngầm từ trước thì chỉ h�
 ## Bảo vệ bộ nhớ app
 
 **Luôn được bảo vệ, không cần bấm gì:** app Root Guard và app quản lý root đang dùng (APatch, KernelSU, SukiSU…; máy có hai trình root thì cả hai). Cần RootGuardK đang chạy:
-KernelSU gốc và Magisk không nạp được KPM, SukiSU chưa ai thử.
+KernelSU gốc và Magisk không nạp được KPM, SukiSU Nova thì nạp được nếu nhân có bật KPM.
 
 App › Cài đặt › Cổng root và RootGuardK › **Bảo vệ bộ nhớ app** › chọn app xác thực, ví… (cần bảo trì, tối đa 16 app). Hoặc
 lệnh: `rguard protect add <tên gói>`, `rguard protect del <tên gói>`, xem danh sách bằng `rguard protect`.
