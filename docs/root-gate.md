@@ -63,6 +63,29 @@ WebUI › nhập **PIN** › *Tiếp* › sang app xác thực xem mã › mở 
 2 phút, nên trang WebUI bị đóng giữa chừng cũng không sao. Cũng có thể gõ một lần trong ô Điều khiển:
 `su <PIN> <mã> [phút]`. Đóng cổng: nút **Đóng cổng ngay**, hoặc gõ `dong`.
 
+## App tự động hoá
+
+Cổng PIN chỉ chặn Termux, `adb` và app Root Guard. App khác đã được bạn cấp root trong APatch/SukiSU thì vốn không bị hỏi PIN. Mục này (module 2.55)
+dành cho **một** app bạn muốn để tự chạy lệnh root, ví dụ app tự động hoá của chính bạn. Mặc định không có app nào.
+
+1. Cài app (bản release) và cấp root cho nó một lần trong trình quản lý root.
+2. Mở bảo trì, rồi app Root Guard › Quản lý app › chọn app › **Cho tự động hoá**. Hoặc trong Terminal của app Root Guard: `rguard auto add <gói>`.
+3. Thử: `rguard auto test`. Thu hồi: nút **Thu hồi tự động hoá** hoặc `rguard auto off`, không cần mở bảo trì.
+
+**Đăng ký làm gì:** nhớ tên gói, uid và chữ ký; thôi báo động khi đúng app đó dùng root, chỉ ghi nhật ký. Nó **không** cấp thêm quyền. Ghi boot và phân vùng,
+tắt hay sửa Root Guard, sửa mốc, tắt SELinux vẫn bị RootGuardK chặn và vẫn báo; muốn làm thì chính bạn mở bảo trì. RootGuardK không chạy thì không đăng ký
+được, và app đã đăng ký lại bị báo động như thường.
+
+**Không nhận:** Termux và `adb` (ai cầm máy cũng gõ được), app đang nằm sau cổng PIN, app dùng chung uid, app hệ thống, trình quản lý root, bản **debug**
+(máy tính cắm USB mượn được uid của nó qua `run-as` rồi gọi `su`, tức là đi vòng cổng PIN).
+
+**App đó vẫn làm được gì:** root đọc, sửa, xoá được gần như mọi thứ trong `/data` và bộ nhớ trong (ảnh, tin nhắn, dữ liệu app không tự mã hoá), cài và gỡ app,
+chụp và **chạm màn hình thay bạn**, tắt các mục thông báo của Root Guard. Ai chiếm được app đó cũng làm được như vậy, mà Root Guard không báo động riêng chuyện
+nó dùng root. Nếu một mục canh gác bị tắt từ sau lúc đăng ký thì `rguard check` có báo.
+
+**Thu hồi làm gì:** dừng app cùng mọi lệnh nó đẻ ra, tắt app, bỏ đăng ký. Root Guard không tự sửa danh sách cấp root, nên tắt nốt root của nó trong trình quản lý
+root. Lệnh root đã tách hẳn ra chạy ngầm từ trước thì chỉ hết khi khởi động lại.
+
 ## Bảo vệ bộ nhớ app
 
 **Luôn được bảo vệ, không cần bấm gì:** app Root Guard và app quản lý root đang dùng (APatch, KernelSU, SukiSU…; máy có hai trình root thì cả hai). Cần RootGuardK đang chạy:

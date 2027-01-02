@@ -400,6 +400,9 @@ final class AppManager {
         rb.add(btn(S(i.watched ? R.string.am_watch_off : R.string.am_watch_on), mt && state.rg, false,
                 () -> doAction(i, d, body, i.watched ? "watch-del" : "watch-add", false)));
         if (i.watched) rb.add(btn(S(R.string.am_watch_accept), mt && state.rg, false, () -> doAction(i, d, body, "watch-accept", false)));
+        // app tự động hoá: thu hồi được cả khi chưa mở bảo trì, đăng ký thì phải mở
+        if (i.auto) rb.add(btn(S(R.string.am_auto_off), root && state.rg, true, () -> confirm(i, d, body, "auto-del", S(R.string.am_auto_off_q))));
+        else if (i.root && !i.system && !keep) rb.add(btn(S(R.string.am_auto_on), mt && state.rg, false, () -> confirm(i, d, body, "auto-add", S(R.string.am_auto_on_q))));
         grid2(rg, rb);
         body.addView(rg, Ui.cardLp(a));
     }
@@ -413,6 +416,7 @@ final class AppManager {
         b.append("\n").append(S(i.root ? R.string.am_s_root : R.string.am_s_noroot));
         if (i.prot) b.append("\n").append(S(R.string.am_s_prot));
         if (i.watched) b.append("\n").append(S(R.string.am_s_watch));
+        if (i.auto) b.append("\n").append(S(R.string.am_s_auto));
         return b.toString();
     }
 
@@ -522,6 +526,8 @@ final class AppManager {
             case "unquarantine": i.quarantined = false; i.suspended = false; state.quar.remove(i.pkg); break;
             case "watch-add": i.watched = true; state.watch.add(i.pkg); break;
             case "watch-del": i.watched = false; state.watch.remove(i.pkg); break;
+            case "auto-add": i.auto = true; i.enabled = true; state.auto.add(i.pkg); break;
+            case "auto-del": i.auto = false; i.enabled = false; state.auto.remove(i.pkg); break;
         }
         if (action.equals("uninstall") && d != null) d.dismiss();
         else if (body != null) fillDetail(body, i, d);

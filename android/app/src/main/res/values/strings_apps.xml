@@ -44,6 +44,11 @@
     <string name="am_watch_on">Theo dõi</string>
     <string name="am_watch_off">Bỏ theo dõi</string>
     <string name="am_watch_accept">Chấp nhận thay đổi</string>
+    <string name="am_auto_on">Cho tự động hoá</string>
+    <string name="am_auto_off">Thu hồi tự động hoá</string>
+    <string name="am_s_auto">App tự động hoá: dùng root không báo động</string>
+    <string name="am_auto_on_q">Root Guard sẽ nhớ uid và chữ ký của app này, thôi báo động khi nó dùng root và không hỏi PIN với nó. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn tới khi bạn mở bảo trì.\n\nRoot đọc và xoá được gần như mọi dữ liệu trên máy. App này bị chiếm thì kẻ chiếm cũng làm được như vậy. Chỉ đăng ký app bạn tự làm hoặc thật sự tin.</string>
+    <string name="am_auto_off_q">Dừng app này cùng mọi lệnh nó đang chạy, tắt app và bỏ đăng ký. Sau đó nhớ tắt root của nó trong trình quản lý root.</string>
     <string name="am_s_user">App người dùng</string>
     <string name="am_s_system">App hệ thống</string>
     <string name="am_s_removed">Đã gỡ cho người dùng này (vẫn còn trong hệ thống: Khôi phục được)</string>

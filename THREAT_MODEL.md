@@ -29,6 +29,10 @@ và người đóng góp biết nên tập trung vào đâu.
 
 ## Ngoài phạm vi (KHÔNG chống được)
 
+- **App tự động hoá mà chính bạn đăng ký** (module 2.55, mặc định không có): app đó có root mọi lúc, không cần PIN, và Root Guard thôi báo động khi nó dùng root.
+  Nó (hoặc kẻ chiếm được nó) đọc, sửa, xoá được gần như mọi dữ liệu trên máy, cài app, chạm màn hình thay bạn. Chỉ các vùng RootGuardK khoá là còn giữ được: boot và
+  phân vùng, mã và mốc của Root Guard, SELinux, bộ nhớ app được bảo vệ. Root khác giả uid của nó (`su <uid>`) thì thông báo "vừa dùng root lúc cổng mở" cũng im theo,
+  chỉ còn dòng trong nhật ký.
 - **Kẻ có bootloader đã mở khoá và cầm máy vật lý**: có thể `fastboot boot` một ảnh tuỳ ý, bỏ qua toàn bộ KPM.
   Khi đó chỉ còn **mã hoá /data** và **mật khẩu màn hình khoá** giữ dữ liệu. Hãy đặt mật khẩu mạnh.
 - **Chế độ nạp cấp thấp của chip** – mọi hãng chip đều có:

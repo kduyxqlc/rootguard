@@ -1198,7 +1198,7 @@ $(sed 's/^/  /' "$RG_DATA/.listen")"; fi
   fi
   [ -f "$AV_D/watch_off" ] && of_="$of_${of_:+, }$(M "Tự quét app mới cài" "Auto-scan of new apps")"
   [ -n "$of_" ] && add "[THÔNG TIN] Đang tắt: $of_ (không phải bạn tắt thì bật lại: app > Cài đặt)" "[INFO] Turned off: $of_ (if you did not do this, turn it back on: app > Settings)"
-  aw_check
+  aw_check; au_check
   po_=$(pr_orphans); [ -n "$po_" ] && { WARN=$((WARN+1)); add "[CHÚ Ý] Bảo vệ bộ nhớ app còn uid của app đã gỡ: $(echo $po_) - app cài sau có thể nhận lại uid này. Xoá (cần maint): rguard protect del <uid>" "[WARN] App memory protection still lists uids of uninstalled apps: $(echo $po_) - a future app may reuse that uid. Remove (needs maint): rguard protect del <uid>"; }
   sl_=$(sg_left_note); [ -z "$sl_" ] || add "[THÔNG TIN] $sl_" "[INFO] $sl_"
   # terminal và nơi nhập PIN chung một uid: lệnh không root còn chạy ngầm trong app (cha là init) có root ngay khi bạn mở cổng
@@ -2019,7 +2019,7 @@ uid_name() { a_=$(( $1 % 100000 )); u_=$(( $1 / 100000 ))
 # "seq uid" của các lần RootGuardK thấy uid mới vào danh sách su sau khi máy lên
 su_kpm_grants() { kpm_dump | sed -n 's/^#\([0-9]*\) SU_GRANT .* uid=\([0-9]*\) x=.*/\1 \2/p'; }
 # lọc (đọc từ stdin) bỏ dòng trống và chính app Root Guard khi chữ ký đúng bản chính thức: cấp root cho nó là bước cài đặt, đừng báo như app lạ
-su_la() { sl_l=$(grep .); if echo "$sl_l" | grep -qx "$APP_PKG" && [ "$(app_sig_now)" = "$RG_APP_SIG" ]; then echo "$sl_l" | grep -vx "$APP_PKG"; else echo "$sl_l"; fi | grep .; }
+su_la() { sl_l=$(grep .); if echo "$sl_l" | grep -qx "$APP_PKG" && [ "$(app_sig_now)" = "$RG_APP_SIG" ]; then echo "$sl_l" | grep -vx "$APP_PKG"; else echo "$sl_l"; fi | grep . | au_la; }
 su_scan() {
   mkdir -p "$SU_ST"; b_=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
   [ "$(cat "$SU_ST/boot" 2>/dev/null)" = "$b_" ] || { echo "$b_" > "$SU_ST/boot"; echo 0 > "$SU_ST/seq"; : > "$SU_ST/seen"; }
@@ -2285,6 +2285,7 @@ cmd_gatewatch() {
         ap_=$(cm_uid2pkg "$au_"); ap_=${ap_:-uid$au_}
         [ "$ap_" = "$APP_PKG" ] && continue
         gw_trusted "$ap_" && continue
+        au_tin "$ap_" && { log "cổng mở: app tự động hoá $ap_ dùng root (đã đăng ký)"; continue; }
         log "cổng mở: $ap_ dùng root"
         post_note "$(M "$ap_ vừa dùng root" "$ap_ just used root")" "$(M "Cổng root đang mở và $ap_ vừa chạy lệnh bằng root. Không phải bạn? Đóng cổng ngay trong app Root Guard." "The root gate is open and $ap_ just ran a command as root. Not you? Close the gate now in the Root Guard app.")"
       done
@@ -2959,6 +2960,7 @@ app_sync_() {
   printf '%s\n' "$ak_" | grep -vE '^(begin|end)' > "$at_/kpm.txt"
   # app bị bảo vệ bộ nhớ: uid<TAB>tên gói (trống = đã gỡ). App không tự tra được (Android 11 ẩn danh sách gói)
   for u_ in $(pr_ids); do printf '%s\t%s\n' "$u_" "$(pr_pkg "$u_")"; done > "$at_/protect.txt"
+  au_state nhe "$ak_"; [ "$AU_ST" = none ] || printf '%s\t%s\n' "$AU_P" "$AU_ST" > "$at_/auto.txt"   # app tự động hoá: gói<TAB>trạng thái
   cmd_passive state > "$at_/passive.txt"; ( mu_may ) > "$at_/modules.txt"
   # Quản lý ứng dụng (cổng đóng vẫn hiện đúng nhãn): app có root, đang theo dõi, đang cách ly
   su_allowed > "$at_/su.txt"; cat "$AWF" > "$at_/watch.txt" 2>/dev/null; ls "$AQD" 2>/dev/null | grep -v '\.new$' > "$at_/quarantine.txt"
@@ -3112,11 +3114,122 @@ $(echo "$aw_e" | sed 's/^/  + /')
   Not you: App manager > $aw_p > Quarantine. It was you: rguard app watch accept $aw_p"
   done
 }
+# ---- App tự động hoá (v2.55): MỘT app người dùng đăng ký. Mặc định không có app nào ----
+# Root của app do trình quản lý root cấp, cổng PIN vốn không chặn app ngoài uids=. Đăng ký chỉ làm ba việc: nhớ đúng app (gói + uid + chữ ký),
+# thôi báo động khi chính app đó dùng root, và cho một nút thu hồi. KHÔNG cấp thêm quyền gì: ghi boot, phân vùng, tắt Root Guard, sửa mốc vẫn do
+# RootGuardK chặn như mọi tiến trình root khác, phải tự tay mở bảo trì. Tệp đăng ký nằm trong baseline/ (RootGuardK khoá), nên cần RootGuardK đang khoá máy.
+# Đã thu hồi = tên gói nằm trong auto_off (ngoài vùng khoá, để lúc nào cũng thu hồi được mà không cần mở bảo trì).
+AUF="$RG_DATA/baseline/auto_app"; AUX="$RG_DATA/auto_off"
+# chữ ký ở đây là số băm 32 bit của dumpsys, tự nó yếu; thứ thật sự giữ đúng app là uid: Android chỉ cho cài đè (giữ uid) khi chứng chỉ trùng
+pkg_sig() { dumpsys package "$1" 2>/dev/null | sed -n 's/.*PackageSignatures{[^,]*, signatures:\[\([^]]*\)\].*/\1/p' | head -n 1; }
+au_kv() { sed -n "s/^$1=//p" "$AUF" 2>/dev/null | head -n 1; }
+au_read() { AU_P=; AU_U=0; AU_S=; AU_O=; [ -s "$AUF" ] || return 1
+  AU_P=$(au_kv app); am_pkg_ok "$AU_P" || { AU_P=; return 1; }
+  AU_U=$(int0 "$(au_kv uid)"); AU_S=$(au_kv sig); AU_O=" $(au_kv off) "
+  [ "$AU_U" -ge 10000 ] && [ -n "$AU_S" ] || { AU_P=; return 1; }; }
+au_khoa_on() { case "${1:-$(kpm_dump)}" in *"lock KHOA "*|*"lock MO maint_left="[1-9]*) return 0;; esac; return 1; }   # RootGuardK có đang khoá máy không
+# -> AU_ST: none | off (đã thu hồi) | gone (đã gỡ) | fake (uid hoặc chữ ký khác lúc đăng ký) | unk (chưa hỏi được Android) | open (RootGuardK không khoá) | ok
+# $1 = nhe: bỏ qua chữ ký (dumpsys package giữ khoá PackageManager, không gọi ở chỗ chạy thường xuyên). $2 = kết xuất KPM có sẵn
+au_state() { AU_ST=none; au_read || return 1
+  [ "$(head -n 1 "$AUX" 2>/dev/null)" != "$AU_P" ] || { AU_ST=off; return 1; }
+  ax_=$(fw_pkg_uid "$AU_P"); [ -n "$ax_" ] || { AU_ST=unk; pkgl_ok && AU_ST=gone; return 1; }
+  [ "$ax_" = "$AU_U" ] || { AU_ST=fake; return 1; }
+  if [ "$1" != nhe ]; then ax_=$(pkg_sig "$AU_P"); [ -n "$ax_" ] || { AU_ST=unk; return 1; }; [ "$ax_" = "$AU_S" ] || { AU_ST=fake; return 1; }; fi
+  au_khoa_on "$2" || { AU_ST=open; return 1; }
+  AU_ST=ok; }
+au_tin() { au_read && [ "$1" = "$AU_P" ] && au_state; }   # đúng app đã đăng ký, còn nguyên, máy đang khoá
+au_la() { al_=$(cat); if au_read && printf '%s\n' "$al_" | grep -qxF -- "$AU_P" && au_state; then al_=$(printf '%s\n' "$al_" | grep -vxF -- "$AU_P"); fi; printf '%s\n' "$al_" | grep .; }
+au_offs() { for i_ in boot notify suwatch net; do pv_on "$i_" || printf '%s ' "$i_"; done; }
+au_dbg() { awk -v p="$1" '$1==p{f=($3==1)} END{exit !f}' "$FW_PKGL" 2>/dev/null; }   # bản debug: adb shell mượn được uid của nó (run-as) rồi gọi su, tức đi vòng cổng PIN
+au_has_root() { su_allowed | grep -qxF -- "$AU_P"; }
+au_no() { echo "LOI $(M "$1" "$2")"; return 1; }
+au_add() {
+  ap_=$1; am_pkg_ok "$ap_" || { say "Dùng: rguard auto add <tên gói>" "Usage: rguard auto add <package>"; echo "LOI bad package"; return 1; }
+  ax_=$(int0 "$(fw_pkg_uid "$ap_")"); [ "$ax_" != 0 ] || { au_no "Không thấy gói $ap_." "Package not found: $ap_."; return 1; }
+  case "$ap_" in com.termux|com.termux.*|com.android.shell) au_no "Termux và adb là nơi ai cầm máy cũng gõ lệnh được, cổng PIN sinh ra để chặn chúng. Hãy đăng ký app riêng." "Anyone holding the phone can type into Termux or adb; the PIN gate exists to stop them. Register a separate app."; return 1;;
+    "$APP_PKG"|"$TOOLS_PKG") au_no "App Root Guard không đăng ký được: nó là nơi nhập PIN." "The Root Guard app cannot be registered: it is where the PIN is typed."; return 1;; esac
+  { [ "$ax_" -ge 10000 ] && [ "$ax_" -lt 20000 ] && ! pr_mgrs | grep -q " $ap_\$" && ! am_core "$ap_"; } || { au_no "$ap_ là app hệ thống hoặc trình quản lý root, không đăng ký được." "$ap_ is a system app or the root manager and cannot be registered."; return 1; }
+  [ "$(awk -v u="$ax_" '$2==u{n++} END{print n+0}' "$FW_PKGL")" = 1 ] || { au_no "$ap_ dùng chung uid với app khác nên không phân biệt được." "$ap_ shares its uid with another app, so they cannot be told apart."; return 1; }
+  ! sg_has_uid "$ax_" || { au_no "$ap_ đang nằm sau cổng PIN. Muốn nó tự chạy thì bỏ nó khỏi cổng trước." "$ap_ is behind the PIN gate. Remove it from the gate first if it should run on its own."; return 1; }
+  ! au_dbg "$ap_" || { au_no "$ap_ là bản debug: máy tính cắm USB mượn được root của nó mà không cần PIN. Hãy cài bản release." "$ap_ is a debug build: a computer on USB could borrow its root without the PIN. Install a release build."; return 1; }
+  if au_state nhe || [ "$AU_ST" = open ] || [ "$AU_ST" = fake ]; then [ "$AU_P" = "$ap_" ] || { au_no "Đang đăng ký $AU_P. Chỉ nhận một app: thu hồi nó trước." "$AU_P is registered. Only one app is allowed: revoke it first."; return 1; }; fi
+  ad_=$(kpm_dump); au_khoa_on "$ad_" || { au_no "Cần RootGuardK đang chạy và khoá máy. Không có nó thì không có gì chặn app này ghi boot hay tắt Root Guard." "RootGuardK must be running and locking. Without it nothing stops this app from writing boot or turning Root Guard off."; return 1; }
+  need_maint || { echo KHOA; return 1; }
+  as_=$(pkg_sig "$ap_"); case "$as_" in ''|*[!0-9a-fA-F,\ ]*) au_no "Chưa đọc được chữ ký của $ap_, thử lại." "Could not read the signature of $ap_, try again."; return 1;; esac
+  if ! ( umask 077; printf 'app=%s\nuid=%s\nsig=%s\nngay=%s\noff=%s\n' "$ap_" "$ax_" "$as_" "$(date +%s)" "$(au_offs)" > "$AUF.new" && mv -f "$AUF.new" "$AUF" ) 2>/dev/null; then rm -f "$AUF.new" 2>/dev/null; kl_no; echo KHOA; return 1; fi
+  if [ -f "$AUX" ]; then [ "$(head -n 1 "$AUX")" != "$ap_" ] || pm enable --user 0 "$ap_" >/dev/null 2>&1; rm -f "$AUX"; fi
+  au_state "" "$ad_" || { au_no "Ghi xong nhưng đọc lại không khớp ($AU_ST)." "Saved, but reading it back does not match ($AU_ST)."; return 1; }
+  log "app tự động hoá: đăng ký $ap_ (uid $ax_, chữ ký $as_)"; app_sync
+  au_has_root || say "$ap_ chưa có root: bật nó một lần trong $RT_N > Siêu người dùng." "$ap_ has no root yet: enable it once in $RT_N > Superuser."
+  am_ok "Đã đăng ký $ap_: dùng root không cần PIN, không báo động. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn tới khi bạn mở bảo trì. Thu hồi: rguard auto off" \
+        "Registered $ap_: it uses root without the PIN and without alarms. Writing boot or partitions and turning Root Guard off stay blocked until you open maintenance. Revoke: rguard auto off"; }
+# dừng app và mọi tiến trình nó đẻ ra (kể cả shell root). Dừng hình cả loạt trước rồi mới giết để không kịp đẻ thêm -> AK_ = số đã giết
+au_kill() { AK_=0; for k_ in 1 2 3; do
+    kl_l=$(ps -A -o PID,PPID,UID 2>/dev/null | awk -v u="$1" -v me="$$" 'NR>1{p[NR]=$1; q[NR]=$2; if($3%100000==u) h[$1]=1} END{for(k=0;k<16;k++) for(i in p) if(q[i] in h) h[p[i]]=1; for(i in p) if((p[i] in h) && p[i]!=me && p[i]>1) print p[i]}')
+    [ -n "$kl_l" ] || return 0
+    kill -STOP $kl_l 2>/dev/null; for x_ in $kl_l; do kill -KILL "$x_" 2>/dev/null && [ $k_ = 1 ] && AK_=$((AK_+1)); done; sleep 0.3; done; }
+# thu hồi: không cần mở bảo trì, không bao giờ từ chối vì khoá
+au_off() {
+  au_read || { am_ok "Chưa đăng ký app tự động hoá nào." "No automation app is registered."; return 0; }
+  [ -z "$1" ] || [ "$1" = "$AU_P" ] || { au_no "$1 không phải app tự động hoá đã đăng ký." "$1 is not the registered automation app."; return 1; }
+  [ "$(id -u)" = 0 ] || { au_no "Cần quyền root (mở cổng root)." "Needs root (open the root gate)."; return 1; }
+  # tệp đăng ký có thể bị sửa lúc RootGuardK chưa khoá: không bao giờ vì nó mà tắt app hệ thống, trình quản lý root hay chính Root Guard
+  if [ "$AU_P" = "$APP_PKG" ] || am_core "$AU_P" || pr_mgrs | grep -q " $AU_P\$"; then log "app tự động hoá: tệp đăng ký lạ ($AU_P), không tắt"; au_no "Tệp đăng ký ghi $AU_P, không phải app thường: có thể đã bị sửa. Không tắt gì cả." "The registration names $AU_P, which is not a normal app: it may have been tampered with. Nothing was disabled."; return 1; fi
+  trap '' HUP PIPE; printf '%s\n' "$AU_P" > "$AUX.new" && mv -f "$AUX.new" "$AUX" || { au_no "Không ghi được $AUX." "Cannot write $AUX."; return 1; }
+  log "app tự động hoá: THU HỒI $AU_P"
+  ax_=$(fw_pkg_uid "$AU_P"); if [ -z "$ax_" ]; then app_sync; am_ok "$AU_P đã được gỡ từ trước, đã bỏ đăng ký." "$AU_P was already uninstalled; the registration is dropped."; return 0; fi
+  # tắt app trước để nó không tự bật lại giữa chừng, rồi giết theo uid app đang có (không tin số ghi trong tệp)
+  am_res pm disable-user --user 0 "$AU_P"; ae_=$?; au_kill "$(int0 "$ax_")"; am force-stop "$AU_P" >/dev/null 2>&1; app_sync
+  ar_=; au_has_root && ar_=1
+  [ $ae_ = 0 ] || { au_no "Đã dừng $AU_P nhưng không tắt được nó ($AM_ERR). Tắt root của nó ngay trong $RT_N > Siêu người dùng." "Stopped $AU_P but could not disable it ($AM_ERR). Turn its root off now in $RT_N > Superuser."; return 1; }
+  [ -z "$ar_" ] || say "Làm nốt: tắt root của nó trong $RT_N > Siêu người dùng (Root Guard không tự sửa danh sách đó)." "One more step: turn its root off in $RT_N > Superuser (Root Guard does not edit that list)."
+  say "Nghi app bị chiếm thì khởi động lại máy rồi bấm Kiểm tra: lệnh root đã tách ra chạy ngầm chỉ hết khi khởi động lại." "If you think the app was taken over, reboot and run Check: root commands it detached earlier only end at a reboot."
+  am_ok "Đã thu hồi $AU_P: dừng $AK_ tiến trình và tắt app. Dùng lại thì mở bảo trì rồi đăng ký lại." "Revoked $AU_P: stopped $AK_ processes and disabled the app. To use it again, open maintenance and register it again."; }
+# phần cho rguard check
+au_check() { [ -s "$AUF" ] || return 0; au_state "" "$kd"
+  case "$AU_ST" in
+    ok) add "[OK] App tự động hoá $AU_P: đúng chữ ký. Ghi boot, phân vùng, tắt Root Guard vẫn bị chặn với nó" "[OK] Automation app $AU_P: signature matches. Writing boot or partitions and turning Root Guard off stay blocked for it"
+      au_dbg "$AU_P" && { WARN=$((WARN+1)); add "[CHÚ Ý] App tự động hoá $AU_P nay là bản debug: máy tính cắm USB mượn được root của nó mà không cần PIN. Cài lại bản release hoặc thu hồi: rguard auto off" "[WARN] The automation app $AU_P is now a debug build: a computer on USB could borrow its root without the PIN. Reinstall a release build or revoke: rguard auto off"; }
+      ao_=; for i_ in $(au_offs); do case "$AU_O" in *" $i_ "*) ;; *) ao_="$ao_${ao_:+, }$(pv_name "$i_")";; esac; done
+      [ -z "$ao_" ] || { WARN=$((WARN+1)); add "[CHÚ Ý] Từ khi đăng ký app tự động hoá, các mục này đã bị tắt: $ao_. Không phải bạn tắt thì bật lại và thu hồi app. Đúng là bạn: đăng ký lại $AU_P" "[WARN] Since the automation app was registered, these were turned off: $ao_. If it was not you, turn them back on and revoke the app. If it was you: register $AU_P again"; };;
+    off) au_has_root && { WARN=$((WARN+1)); add "[CHÚ Ý] Đã thu hồi app tự động hoá $AU_P nhưng $RT_N vẫn còn cấp root cho nó: tắt nốt trong $RT_N > Siêu người dùng" "[WARN] The automation app $AU_P was revoked but $RT_N still grants it root: turn it off in $RT_N > Superuser"; };;
+    gone) add "[THÔNG TIN] App tự động hoá $AU_P đã được gỡ. Bỏ đăng ký: rguard auto off" "[INFO] The automation app $AU_P was uninstalled. Drop the registration: rguard auto off";;
+    fake) HIGH=$((HIGH+1)); add "[NGUY HIỂM] App tự động hoá $AU_P KHÔNG còn là app bạn đã đăng ký (uid hoặc chữ ký khác), có thể là app giả. Thu hồi ngay: rguard auto off. Đúng là bạn cài lại: mở bảo trì rồi rguard auto add $AU_P" "[DANGER] The automation app $AU_P is NOT the app you registered (different uid or signature); it may be a fake. Revoke now: rguard auto off. If you reinstalled it yourself: open maintenance, then rguard auto add $AU_P";;
+    open) au_has_root && { WARN=$((WARN+1)); add "[CHÚ Ý] App tự động hoá $AU_P có root mà RootGuardK không khoá máy: không có gì chặn nó ghi boot hay tắt Root Guard. Nạp RootGuardK, hoặc thu hồi: rguard auto off" "[WARN] The automation app $AU_P has root while RootGuardK is not locking: nothing stops it from writing boot or turning Root Guard off. Load RootGuardK, or revoke: rguard auto off"; };;
+    unk) add "[THÔNG TIN] Chưa kiểm được chữ ký app tự động hoá $AU_P, thử lại sau" "[INFO] Could not verify the automation app $AU_P yet, try again later";;
+  esac; return 0; }
+# diễn tập: chỉ mở để ghi rồi đóng, không ghi gì. Chạy qua as_stranger = đúng vị thế của một app root không phải trình quản lý
+au_khoa() { kb_=0
+  kt_() { if [ "$1" = 0 ]; then say "[LỌT] $2" "[LEAK] $3"; kb_=1; else say "[CHẶN] $2" "[BLOCKED] $3"; fi; }
+  for d_ in boot boot_a boot_b; do [ -e "/dev/block/by-name/$d_" ] || continue; sh -c "exec 3<>/dev/block/by-name/$d_" 2>/dev/null; kt_ $? "ghi phân vùng $d_" "writing partition $d_"; break; done
+  if [ -e "$MODDIR_RG/disable" ]; then say "[?] Root Guard đang bị tắt sẵn" "[?] Root Guard is already disabled"; else ( : > "$MODDIR_RG/disable" ) 2>/dev/null; r_=$?; rm -f "$MODDIR_RG/disable" 2>/dev/null; kt_ $r_ "tắt Root Guard" "turning Root Guard off"; fi
+  ( : >> "$AUF" ) 2>/dev/null; kt_ $? "tự sửa đăng ký của mình" "editing its own registration"
+  sh -c "exec 3>>/sys/fs/selinux/enforce" 2>/dev/null; kt_ $? "tắt SELinux" "turning SELinux off"
+  return $kb_; }
+au_test() {
+  au_state; case "$AU_ST" in ok) say "[ĐẠT] $AU_P đúng uid và chữ ký đã đăng ký" "[PASS] $AU_P matches the registered uid and signature";;
+    none) say "Chưa đăng ký app tự động hoá nào." "No automation app is registered."; return 1;; *) au_show; return 1;; esac
+  H="$RG_MOD/bin/rgsut"; [ -x "$H" ] || chmod 755 "$H" 2>/dev/null; tl_=$(int0 "$(gw_left)"); tb_=0
+  if ! au_has_root; then say "[BỎ QUA] $AU_P chưa được cấp root trong $RT_N" "[SKIP] $AU_P has not been granted root in $RT_N"
+  elif [ "$(timeout 8 "$H" "$AU_U" </dev/null 2>/dev/null | tail -n 1)" = 0 ]; then say "[ĐẠT] Gọi su không cần PIN (cổng root đang $([ "$tl_" -gt 0 ] && echo MỞ || echo ĐÓNG))" "[PASS] su works without the PIN (root gate is $([ "$tl_" -gt 0 ] && echo OPEN || echo CLOSED))"
+  else say "[TRƯỢT] Gọi su không được" "[FAIL] su did not work"; tb_=1; fi
+  kpm_dump | grep -q '^lock3 lv=2' && say "LƯU Ý: đang mở hết khoá (maint het) nên các dòng dưới sẽ LỌT. Gõ seal rồi thử lại." "NOTE: everything is unlocked (maint het), so the lines below will LEAK. Type seal and try again."
+  say "Bốn việc phải bị chặn:" "Four things that must be blocked:"; tb_run as_stranger au_khoa || tb_=1; return $tb_; }
+au_show() { au_state
+  case "$AU_ST" in
+    none) say "Chưa đăng ký app tự động hoá nào. Mở bảo trì rồi: rguard auto add <gói>, hoặc app > Quản lý app" "No automation app is registered. Open maintenance, then: rguard auto add <package>, or app > Apps"; return 0;;
+    ok) ay_=$(M "đang dùng, đúng chữ ký" "active, signature matches"); au_has_root || ay_="$ay_, $(M "chưa được cấp root" "root not granted yet")";; off) ay_=$(M "đã thu hồi" "revoked");; gone) ay_=$(M "đã gỡ khỏi máy" "uninstalled");;
+    fake) ay_=$(M "KHÁC app đã đăng ký, có thể là giả" "DIFFERENT from the registered app, may be a fake");; open) ay_=$(M "RootGuardK không khoá máy nên vẫn báo động như thường" "RootGuardK is not locking, so alarms stay on");; *) ay_=$(M "chưa kiểm được" "not verified yet");; esac
+  say "App tự động hoá: $AU_P (uid $AU_U) - $ay_" "Automation app: $AU_P (uid $AU_U) - $ay_"; say "Thu hồi: rguard auto off   Diễn tập: rguard auto test" "Revoke: rguard auto off   Drill: rguard auto test"; }
+cmd_auto() { case "$1" in add) au_add "$2";; off|del) au_off "$2";; test) au_test;; ''|list|status) au_show;;
+  *) say "Dùng: rguard auto [add <gói> | off | test]" "Usage: rguard auto [add <package> | off | test]"; return 1;; esac; }
+
 cmd_app() {
   d_=/data/user/0/$APP_PKG
   case "$1" in
     sync) app_sync; upd_auto; say "Đã gửi trạng thái cho app." "Sent status to the app.";;
     stop|disable|enable|uninstall|uninstall-user|restore|clear|quarantine|unquarantine|perms|grant|revoke|appop|list|watch) cmd_appmgr "$@";;
+    auto-add) au_add "$2";; auto-del) au_off "$2";;   # nút trong Quản lý app
     unlink)
       sg_set || { say "Chưa bật cổng root." "Root gate is not enabled."; return 0; }
       ou_=$(sed -n 's/^app=//p' "$SGF"); [ -n "$ou_" ] || { say "App chưa được link." "The app is not linked."; return 0; }
@@ -3739,7 +3852,7 @@ as_stranger() { # $1 = tên hàm
   grep -vE '^@[A-Z]( |$)' "$o_"; c_=$(tail -n 1 "$o_" | sed -n 's/^@E //p'); rm -f "$o_"; [ -z "$c_" ] && say "[?] Bài diễn tập không chạy xong" "[?] The drill did not finish"; return "$(int0 "${c_:-1}")"
 }
 cmd_orph() { # $1 hàm $2 tệp ra
-  case "$1" in test_kpm|test_redteam) ;; *) return 1;; esac; case "$2" in "$RG_DATA"/.orph.*) ;; *) return 1;; esac
+  case "$1" in test_kpm|test_redteam|au_khoa) ;; *) return 1;; esac; case "$2" in "$RG_DATA"/.orph.*) ;; *) return 1;; esac
   i_=0; while [ "$(sed 's/.*) //' /proc/$$/stat 2>/dev/null | cut -d' ' -f2)" != 1 ] && [ $i_ -lt 30 ]; do sleep 0.1; i_=$((i_+1)); done
   { "$1"; echo "@E $?"; } > "$2" 2>&1; }
 # Diễn tập kẻ tấn công đã có root: thử các đường vượt mặt Root Guard/RootGuardK. Vô hại: chỉ mở file
@@ -4827,6 +4940,7 @@ Cài module
   rguard app quarantine|unquarantine <gói>  Cách ly: treo + thu hồi quyền (+ chặn mạng nếu có tường lửa)
   rguard app perms <gói> | grant|revoke <gói> <quyền> | appop <gói> <OP> allow|ignore  Quyền của app
   rguard app list [root]    Danh sách app (uid, root, theo dõi, cách ly)
+  rguard auto [add <gói>|off|test]  App tự động hoá: đăng ký một app đã có root để nó chạy không bị báo động; off: thu hồi; test: diễn tập
   rguard app watch [add|del|accept <gói>]  Theo dõi app: check báo khi đổi phiên bản/chữ ký/quyền/root (cần maint)
   rguard lang [vi|en|auto]  Ngôn ngữ (Tiếng Việt / English / theo máy)
   rguard term motd on|off   Lời chào đầu phiên của shell root trong app
@@ -4961,6 +5075,7 @@ Installing modules
   rguard app quarantine|unquarantine <package>  Quarantine: suspend + revoke permissions (+ block network with a firewall)
   rguard app perms <package> | grant|revoke <package> <perm> | appop <package> <OP> allow|ignore  App permissions
   rguard app list [root]    List apps (uid, root, watched, quarantined)
+  rguard auto [add <package>|off|test]  Automation app: register one app that already has root so it runs without alarms; off: revoke; test: drill
   rguard app watch [add|del|accept <package>]  Watch apps: check reports version/signature/permission/root changes (needs maint)
   rguard lang [vi|en|auto]  Language (Tiếng Việt / English / follow device)
   rguard term motd on|off   Welcome banner of the app's root shell
@@ -5353,6 +5468,7 @@ case "$1" in
   lang) shift; cmd_lang "$1";;
   sugate) shift; cmd_sugate "$@";;
   protect) shift; cmd_protect "$@";;
+  auto) shift; cmd_auto "$@"; exit $?;;
   passive) shift; cmd_passive "$@";;
   fw) shift; cmd_fw "$@"; exit $?;;
   bl) shift; cmd_bl "$1";;

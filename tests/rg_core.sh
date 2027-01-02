@@ -526,6 +526,48 @@ P
   ck "tự nhận ra SukiSU dù còn thư mục APatch cũ" '[ "$(KSU=true $SH -c ". $W/lib.sh; echo \$RT \$SGF")" = "ksu $W/adb/kpm/RootGuardK/sugate" ] && [ "$($SH -c ". $W/lib.sh; echo \$RT")" = ap ]'
   rm -rf "${W:?}/adb/ksu" "${W:?}/adb/kpm" "${W:?}/adb/ap"
 
+  # App tự động hoá (v2.55): chỉ nhận app lành, chỉ im khi đúng app đó và máy đang khoá, thu hồi lúc nào cũng được
+  rm -rf "${W:?}/data/baseline"; mkdir -p "$W/data/baseline" "$W/adb/ap"
+  printf 'pkg,exclude,allow,uid,to_uid,sctx\nvn.auto,0,1,10777,0,u:r:magisk:s0\ncom.la,0,1,10888,0,u:r:magisk:s0\n' > "$W/adb/ap/package_config"
+  printf '%s\n' 'com.android.settings 1000 0 /x' 'vn.auto 10777 0 /x' 'com.la 10888 0 /x' 'vn.debug 10779 1 /x' 'vn.chung1 10780 0 /x' 'vn.chung2 10780 0 /x' 'com.termux 10300 0 /x' 'vn.cong 10781 0 /x' 'me.bmax.apatch 10203 0 /x' "$(printf 'io.github.kduyxqlc.rootguard 10500 0 /x')" > "$W/pl"
+  echo a1b2c3 > "$D/chuky"
+  AU='FW_PKGL="'$W'/pl"; RG_PKGL="'$W'/pl"; dumpsys() { echo "    signatures=PackageSignatures{9f version:2, signatures:[$(cat "$RG_DATA/chuky")], past signatures:[]}"; }; kpm_dump() { cat "$RG_DATA/kd"; }; app_sync() { :; }; pm() { echo "pm $*" >> "$RG_DATA/pm"; }; cmd() { :; }; SGF="'$W'/sg"; post_note() { echo "$1" >> "$RG_DATA/note"; }; '
+  echo 'uids=10300,2000,10781' > "$W/sg"; KH='lock KHOA maint_left=0 boot_parts=6'; MO='lock MO maint_left=600 boot_parts=6'
+  au() { RT=ap lib "$AU$1"; }
+  echo "$MO" > "$D/kd"
+  for x in com.termux:cổng io.github.kduyxqlc.rootguard:PIN vn.debug:debug vn.chung1:chung vn.cong:"sau cổng" me.bmax.apatch:"quản lý" com.android.settings:"hệ thống" khong.co:"Không thấy" 'vn.auto;id':package; do
+    ck "tự động hoá: từ chối ${x%%:*}" 'o=$(au "cmd_auto add \"${x%%:*}\""); [[ "$o" == *LOI*"${x#*:}"* ]] && [ ! -e "$D/baseline/auto_app" ]'; done
+  : > "$D/kd"; ck "tự động hoá: không có RootGuardK thì từ chối" '[[ "$(au "cmd_auto add vn.auto" | tail -n 1)" == "LOI Cần RootGuardK"* ]] && [ ! -e "$D/baseline/auto_app" ]'
+  echo 'lock MO maint_left=0' > "$D/kd"; ck "tự động hoá: RootGuardK chỉ theo dõi cũng từ chối" '[[ "$(au "cmd_auto add vn.auto" | tail -n 1)" == "LOI Cần RootGuardK"* ]]'
+  echo "$KH" > "$D/kd"; ck "tự động hoá: chưa mở bảo trì thì không đăng ký được" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = KHOA ] && [ ! -e "$D/baseline/auto_app" ]'
+  echo "$MO" > "$D/kd"; ck "tự động hoá: đăng ký được khi mở bảo trì" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = OK ] && grep -qx app=vn.auto "$D/baseline/auto_app" && grep -qx sig=a1b2c3 "$D/baseline/auto_app"'
+  ck "tự động hoá: chỉ nhận một app" '[[ "$(au "cmd_auto add com.la" | tail -n 1)" == "LOI Đang đăng ký vn.auto"* ]]'
+  echo "$KH" > "$D/kd"
+  ck "tự động hoá: app đã đăng ký không bị báo là app lạ, app khác vẫn báo" '[ "$(au "printf \"vn.auto\ncom.la\n\" | su_la")" = com.la ]'
+  ck "tự động hoá: check báo đúng chữ ký, không tính cảnh báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"[OK] App tự động hoá vn.auto"* ]] && [ "$(tail -n 1 <<<"$o")" = 00 ]'
+  : > "$D/suwatch_off"
+  ck "tự động hoá: mục canh gác bị tắt sau khi đăng ký thì báo" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$WARN\$HIGH"); [[ "$o" == *"đã bị tắt: Báo ngay app mới có root"* ]] && [ "$(tail -n 1 <<<"$o")" = 10 ]'; rm -f "$D/suwatch_off"
+  : > "$D/kd"; ck "tự động hoá: RootGuardK không chạy thì báo động như thường" '[ "$(au "echo vn.auto | su_la")" = vn.auto ] && au "WARN=0; HIGH=0; add() { echo \"\$1\"; }; au_check" | grep -q "không khoá máy"'
+  echo "$KH" > "$D/kd"; echo d4e5f6 > "$D/chuky"
+  ck "tự động hoá: đổi chữ ký là app giả: báo NGUY HIỂM, hết im lặng" 'o=$(au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check; echo \$HIGH"); [[ "$o" == *"NGUY HIỂM"* ]] && [ "$(tail -n 1 <<<"$o")" = 1 ] && [ "$(au "echo vn.auto | su_la")" = vn.auto ]'
+  echo a1b2c3 > "$D/chuky"; sed -i 's/^vn.auto 10777/vn.auto 10999/' "$W/pl"
+  ck "tự động hoá: cài lại (uid khác) cũng là app khác" '[ "$(au "echo vn.auto | su_la")" = vn.auto ]'; sed -i 's/^vn.auto 10999/vn.auto 10777/' "$W/pl"
+  : > "$D/chuky"; ck "tự động hoá: Android chưa trả lời thì không kết luận là giả" 'au "au_state; echo \$AU_ST" | grep -qx unk'; echo a1b2c3 > "$D/chuky"
+  # thu hồi lúc máy đang khoá: giết app và shell root nó đẻ ra, chừa tiến trình khác
+  python3 -c 'import os,time
+c=os.fork()
+if c==0: time.sleep(60); os._exit(0)
+os.setuid(10777); time.sleep(60)' & pa=$!; sleep 60 & pb=$!; pc=; for x in $(seq 50); do pc=$(pgrep -P $pa) && [ "$(stat -c %u /proc/$pa)" = 10777 ] && break; sleep 0.1; done; rm -f "$D/pm"
+  ck "tự động hoá: thu hồi không cần bảo trì" '[ "$(au "cmd_auto off" | tail -n 1)" = OK ] && grep -qx "pm disable-user --user 0 vn.auto" "$D/pm" && [ -n "$pc" ] && ! grep -q "^State:.[RSDTt]" /proc/$pc/status 2>/dev/null'
+  ck "tự động hoá: thu hồi không đụng tiến trình khác" 'kill -0 $pb'; kill $pb; wait $pa $pb 2>/dev/null
+  ck "tự động hoá: thu hồi rồi thì báo động lại, nhắc tắt root" '[ "$(au "echo vn.auto | su_la")" = vn.auto ] && au "WARN=0; HIGH=0; kd=\$(kpm_dump); add() { echo \"\$1\"; }; au_check" | grep -q "vẫn còn cấp root"'
+  echo "$MO" > "$D/kd"; ck "tự động hoá: đăng ký lại thì bật app lại" '[ "$(au "cmd_auto add vn.auto" | tail -n 1)" = OK ] && grep -qx "pm enable --user 0 vn.auto" "$D/pm" && [ ! -e "$D/auto_off" ]'
+  sed -i 's/^app=.*/app=com.android.settings/' "$D/baseline/auto_app"; rm -f "$D/pm"
+  ck "tự động hoá: tệp đăng ký bị sửa thành app hệ thống thì thu hồi không tắt gì" '[[ "$(au "cmd_auto off" | tail -n 1)" == "LOI Tệp đăng ký"* ]] && [ ! -e "$D/pm" ]'
+  printf 'app=vn.auto\nuid=x[$(touch %s/pwn)]\nsig=a1b2c3\noff=$(touch %s/pwn)\n' "$W" "$W" > "$D/baseline/auto_app"
+  ck "tự động hoá: tệp đăng ký bị nhét lệnh thì bỏ qua, không chạy" 'au "au_check; cmd_auto; cmd_auto off" >/dev/null; [ ! -e "$W/pwn" ]'
+  rm -rf "$D"/{chuky,kd,pm,note,auto_off,baseline} "${W:?}/adb/ap"; mkdir -p "$D/baseline"
+
   ck "lệnh lạ: báo và trả mã lỗi" '! rg khongco 2>/dev/null && rg khongco 2>&1 | grep -q "Không có lệnh"'
   ck "bài thử lạ: không chạy bài mô phỏng" '! rg test khongco >/dev/null && rg test khongco | grep -q "Không có bài thử"'
   ck "rguard log chữ: báo cách dùng" 'rg log abc | grep -q "Dùng:"'
